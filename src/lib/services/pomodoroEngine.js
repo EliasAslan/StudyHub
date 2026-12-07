@@ -35,6 +35,9 @@ import {
 let current = null;
 let prefs = null;
 let intervalId = null;
+let endTimer = null;
+let lastTickAt = 0;
+let sleepGapMs = 0;
 let audioCtx = null;
 let initialized = false;
 let autoTimer = null;
@@ -146,17 +149,36 @@ function persist() {
   }
 }
 
+/**
+ * The desktop companion asks for this: a pause in ticking longer than
+ * `ms` means the computer slept, and a running timer is paused at the
+ * moment it fell asleep instead of counting the sleep as focus. Off (0) on
+ * the website, where a locked phone or a background tab still counts.
+ */
+export function setSleepGuard(ms) {
+  sleepGapMs = Math.max(0, Number(ms) || 0);
+}
+
 function stopTicking() {
   if (intervalId) {
     clearInterval(intervalId);
     intervalId = null;
+  }
+  if (endTimer) {
+    clearTimeout(endTimer);
+    endTimer = null;
   }
 }
 
 function startTicking() {
   stopTicking();
   if (!current || current.status !== STATUS.running) return;
+  lastTickAt = Date.now();
   intervalId = setInterval(tickNow, 1000);
+  // The phase end on its own timer: a hidden window ticks as little as once
+  // a minute, and the end (sound, notification, auto-continue) must not wait
+  // for the next tick.
+  endTimer = setTimeout(tickNow, remainingMs(current, lastTickAt) + 30);
 }
 
 function tickNow() {
@@ -164,12 +186,29 @@ function tickNow() {
     stopTicking();
     return;
   }
-  const { state, event } = tickPomodoro(current, Date.now());
+  const now = Date.now();
+  const sleptSince = lastTickAt;
+  lastTickAt = now;
+  if (
+    sleepGapMs &&
+    sleptSince &&
+    current.status === STATUS.running &&
+    now - sleptSince > sleepGapMs &&
+    remainingMs(current, sleptSince) > 0
+  ) {
+    current = { ...pauseTimerState(current, sleptSince), updatedAt: now };
+    persist();
+    stopTicking();
+    clearAuto();
+    emit('sleep-pause');
+    return;
+  }
+  const { state, event } = tickPomodoro(current, now);
   if (state !== current) {
     current = state;
     persist();
     if (event) {
-      if (current.status !== STATUS.running) stopTicking();
+      stopTicking();
       if (event === 'workDone' || event === 'breakDone') {
         saveSessionFromCurrent();
       }

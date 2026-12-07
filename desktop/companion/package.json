@@ -1,7 +1,7 @@
 {
   "name": "study-hub-companion",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Study Hub desktop companion (Tauri 2). The UI is built by the root Vite setup from shared Study Hub code.",
   "type": "module",
   "scripts": {
