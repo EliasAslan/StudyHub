@@ -60,14 +60,14 @@ website's keys), and window geometry, notifications and opened links are recorde
 2. Tag `companion-vX.Y.Z` and push the tag. The workflow `.github/workflows/companion.yml` builds
    the NSIS installer and publishes a GitHub release; the website's `#/desktop` page offers it.
 
-In-app updates (Einstellungen → Updates, also the tray): the public key is in
-`tauri.conf.json` (`plugins.updater.pubkey`); the matching private key and its password are the
-repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. With them
-a release also carries the signed installer and `latest.json`, and the app downloads it with
-progress (size, speed, time left), checks the signature, installs and restarts. Without them the
-workflow warns and the app links to the new installer instead. A new key means a new public key in
-`tauri.conf.json`, and versions built with the old one need one manual install. The app checks
-15 s after start and every six hours; the browser preview with `?update` simulates a 24 MB update.
+In-app updates (Einstellungen → Updates, also the tray), no keys or secrets: the app reads the
+GitHub release list, takes the newest `companion-v…` release and its `…_x64-setup.exe` with the
+size and SHA-256 GitHub lists for it. `update_install` (`src-tauri/src/lib.rs`) accepts only
+installers from this repository's releases, downloads to `%TEMP%StudyHubUpdate` with progress
+(size, download speed, written to disk, time left), compares size and checksum, then runs the
+installer in update mode (`/P /UPDATE /R`: no wizard, settings kept, app restarts). Versions
+before 1.3.0 need one manual install. The app checks 15 s after start and every six hours; the
+browser preview with `?update` simulates a 24 MB update.
 
 ## One server setting
 

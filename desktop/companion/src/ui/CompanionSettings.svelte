@@ -142,7 +142,7 @@
 
   const PHASES = {
     downloading: 'Wird heruntergeladen',
-    verifying: 'Signatur wird geprüft',
+    verifying: 'Prüfsumme wird geprüft',
     installing: 'Wird installiert',
     restarting: 'Study Hub startet neu …',
   };
@@ -377,8 +377,9 @@
                 <dl class="stats">
                   {#if p}
                     <div><dt>Geladen</dt><dd>{formatBytes(p.downloaded)}{#if p.total}{` von ${formatBytes(p.total)}`}{/if}</dd></div>
+                    <div><dt>Auf Festplatte</dt><dd>{formatBytes(p.written)}</dd></div>
                     {#if $update.state === 'downloading'}
-                      <div><dt>Geschwindigkeit</dt><dd>{p.speed ? `${formatBytes(p.speed)}/s` : '…'}</dd></div>
+                      <div><dt>Download</dt><dd>{p.speed ? `${formatBytes(p.speed)}/s` : '…'}</dd></div>
                       <div><dt>Restzeit</dt><dd>{formatTimeLeft(p.secondsLeft) || '…'}</dd></div>
                     {/if}
                     {#if p.fraction != null}<div><dt>Fortschritt</dt><dd>{Math.round(p.fraction * 100)} %</dd></div>{/if}
@@ -393,7 +394,7 @@
         {/if}
 
         <div class="buttons">
-          {#if $update.state === 'available' || ($update.state === 'error' && $update.version && !$update.url)}
+          {#if $update.state === 'available' || ($update.state === 'error' && $update.asset)}
             <button class="btn btn-sm btn-primary" type="button" on:click={installUpdate}>
               {$update.state === 'error' ? 'Erneut versuchen' : 'Jetzt aktualisieren'}
             </button>
@@ -407,12 +408,12 @@
           {/if}
         </div>
         {#if $update.state === 'current'}<p class="note">Du hast die neuste Version.</p>{/if}
-        {#if $update.state === 'manual'}<p class="note">Diese Version lässt sich noch nicht direkt in der App installieren: einmal herunterladen und den Installer öffnen. Danach gehen Updates hier mit einem Klick.</p>{/if}
+        {#if $update.state === 'manual'}<p class="note">Zu diesem Release gibt es keinen Windows-Installer zum direkten Einspielen. Die Download-Seite hat ihn.</p>{/if}
         {#if $update.state === 'error'}<p class="note warn">{$update.error}</p>{/if}
       </section>
       <section>
         <label class="row switch"><span>Automatisch nach Updates suchen</span><input type="checkbox" checked={prefs.autoUpdate} on:change={(e) => set({ autoUpdate: e.currentTarget.checked })} /></label>
-        <p class="note">Beim Start und alle sechs Stunden. Installiert wird nur, wenn du es bestätigst. Updates kommen signiert von GitHub; ein verändertes Update wird abgelehnt.</p>
+        <p class="note">Beim Start und alle sechs Stunden. Installiert wird nur, wenn du es bestätigst. Updates kommen von den GitHub-Releases von Study Hub; ein unvollständiger oder beschädigter Download wird nicht installiert.</p>
         <div class="buttons"><button class="btn btn-sm btn-ghost" type="button" on:click={() => invoke('open_external', { url: DOWNLOAD_PAGE })}>Download-Seite</button></div>
       </section>
     {:else}

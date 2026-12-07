@@ -78,25 +78,22 @@ const preview = {
   app_info() {
     return { version: '1.0.0', updater: true, autostarted: false, preview: true };
   },
-  // Preview: "?update" in the address pretends a 24 MB update exists and plays
-  // its download (2 MB/s), so the progress view can be seen and tested.
-  update_check() {
-    if (!new URLSearchParams(location.search).has('update')) return null;
-    return { version: '9.9.9', notes: 'Vorschau-Update\n- Rechtsklick-Menüs\n- Updates in der App', date: Math.floor(Date.now() / 1000) };
-  },
-  async update_install() {
-    const total = 24_000_000;
+  // Preview: with "?update" in the address updates.js pretends a 24 MB
+  // release; this plays its download (about 2 MB/s) for the progress view.
+  async update_install({ asset }) {
+    previewLog.updateAsset = asset;
+    const total = asset?.size || 24_000_000;
     const step = 100;
     previewEmit('companion://update', { phase: 'check' });
     for (let t = step; ; t += step) {
       await new Promise((r) => setTimeout(r, step));
       const downloaded = Math.min(total, Math.round((t / 1000) * 2_000_000 * (0.8 + Math.random() * 0.4)));
-      previewEmit('companion://update', { phase: 'download', downloaded, total, elapsedMs: t });
+      previewEmit('companion://update', { phase: 'download', downloaded, written: downloaded, total, elapsedMs: t });
       if (downloaded >= total) break;
     }
     previewEmit('companion://update', { phase: 'verify' });
     await new Promise((r) => setTimeout(r, 600));
-    previewEmit('companion://update', { phase: 'install', downloaded: total, total });
+    previewEmit('companion://update', { phase: 'install' });
     await new Promise((r) => setTimeout(r, 1200));
     previewEmit('companion://update', { phase: 'restart' });
     previewLog.updated = true;

@@ -59,16 +59,6 @@
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       }
-    },
-    "createUpdaterArtifacts": false
-  },
-  "plugins": {
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ4NzYwNUJGODI3NjIzN0UKUldSK0kzYUN2d1YyU0lybzEwZkplMnZMSit5MXJTa2loWDR2NW5KalZHZDlpL1Qvc2NRQjRYWkQK",
-      "endpoints": ["https://github.com/EliasAslan/StudyHub/releases/latest/download/latest.json"],
-      "windows": {
-        "installMode": "passive"
-      }
     }
   }
 }

@@ -367,8 +367,9 @@ export function dueReminders(state, now = new Date(), sent = []) {
 export const SPEED_WINDOW_MS = 3000;
 
 /**
- * Add a progress report { downloaded, total, elapsedMs } to the running state
- * and work out speed (bytes/s over the last few seconds) and time left.
+ * Add a progress report { downloaded, written, total, elapsedMs } to the
+ * running state and work out speed (bytes/s over the last few seconds) and
+ * time left. `written`: what is on disk already.
  */
 export function updateProgress(prev, report) {
   const samples = [...(prev?.samples || []), { t: report.elapsedMs || 0, bytes: report.downloaded || 0 }].filter(
@@ -383,6 +384,7 @@ export function updateProgress(prev, report) {
   return {
     samples,
     downloaded: last.bytes,
+    written: report.written ?? last.bytes,
     total,
     fraction: total ? Math.min(1, last.bytes / total) : null,
     speed,
@@ -415,11 +417,28 @@ export function formatTimeLeft(seconds) {
 /** A failed update in words the user can act on. */
 export function describeUpdateError(message) {
   const m = String(message || '').toLowerCase();
-  if (m.includes('signature')) return 'Die Signatur des Updates stimmt nicht. Es wurde nichts installiert.';
+  if (m.includes('checksum') || m.includes('incomplete'))
+    return 'Der Download war unvollständig oder beschädigt (Prüfsumme stimmt nicht). Es wurde nichts installiert.';
   if (m.includes('busy')) return 'Ein Update läuft schon.';
-  if (m.includes('could not fetch') || m.includes('network') || m.includes('connect') || m.includes('dns') || m.includes('timed out'))
+  if (m.includes('disk')) return 'Das Update konnte nicht gespeichert werden. Ist genug Speicherplatz frei?';
+  if (m.includes('network') || m.includes('connect') || m.includes('dns') || m.includes('timed out'))
     return 'Keine Verbindung zu GitHub. Später nochmals versuchen.';
   return 'Das Update hat nicht geklappt. Die bisherige Version läuft weiter.';
+}
+
+/**
+ * The Windows installer of a GitHub release, as update_install (lib.rs) takes
+ * it: address, size and SHA-256 (GitHub lists it as "sha256:…").
+ */
+export function pickUpdateAsset(release) {
+  const asset = (release?.assets || []).find((a) => /_x64-setup\.exe$/i.test(a.name || '') && a.browser_download_url);
+  if (!asset) return null;
+  const digest = String(asset.digest || '');
+  return {
+    url: asset.browser_download_url,
+    size: Number(asset.size) || null,
+    sha256: digest.startsWith('sha256:') ? digest.slice(7) : null,
+  };
 }
 
 /** "1.2.0" > "1.1.9"; tags may start with "companion-v". */

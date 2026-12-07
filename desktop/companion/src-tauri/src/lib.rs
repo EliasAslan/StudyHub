@@ -22,7 +22,8 @@ use tauri::{
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_updater::UpdaterExt;
+use sha2::{Digest, Sha256};
+use std::io::Write;
 
 /// The documents the page may read and write: one JSON file each.
 const STORE_KEYS: &[&str] = &[
@@ -538,78 +539,122 @@ fn app_info(app: AppHandle) -> serde_json::Value {
     })
 }
 
-/// In-app updates (tauri-plugin-updater): the release's latest.json names the
-/// installer and its signature; the public key is in tauri.conf.json. Without a
-/// signed release the check fails and the page falls back to a download link.
-#[tauri::command]
-async fn update_check(app: AppHandle) -> Result<Option<serde_json::Value>, String> {
-    let update = app.updater().map_err(err)?.check().await.map_err(err)?;
-    Ok(update.map(|found| {
-        serde_json::json!({
-            "version": found.version,
-            "notes": found.body,
-            "date": found.date.map(|d| d.unix_timestamp()),
-        })
-    }))
+/// In-app updates: the page finds a newer release on GitHub (with the
+/// installer's address, size and SHA-256 from GitHub's asset list) and passes
+/// it here. Only installers of this project's releases are accepted.
+const RELEASE_PREFIX: &str = "https://github.com/EliasAslan/StudyHub/releases/download/companion-v";
+
+#[derive(serde::Deserialize)]
+struct UpdateAsset {
+    url: String,
+    size: Option<u64>,
+    sha256: Option<String>,
 }
 
 /// One update at a time (a second click, or the tray while it runs).
 static UPDATING: AtomicBool = AtomicBool::new(false);
 
-/// Download with progress ("companion://update" events, at most ten a second),
-/// then verify the signature and run the installer, which replaces the app and
-/// starts it again. The page saves its data before it calls this.
+/// Download the installer to a temporary folder with progress
+/// ("companion://update" events, at most ten a second), check size and
+/// SHA-256, then start it quietly in update mode (/P /UPDATE /R: no wizard,
+/// keep the settings, start the app again) and quit, as Tauri's own updater
+/// does. The page saves its data before it calls this.
 #[tauri::command]
-async fn update_install(app: AppHandle) -> Result<(), String> {
+async fn update_install(app: AppHandle, asset: UpdateAsset) -> Result<(), String> {
+    let valid = asset.url.starts_with(RELEASE_PREFIX)
+        && asset.url.ends_with("-setup.exe")
+        && !asset.url[RELEASE_PREFIX.len()..].contains("..");
+    if !valid {
+        return Err("not a Study Hub release".into());
+    }
     if UPDATING.swap(true, Ordering::SeqCst) {
         return Err("busy".into());
     }
-    let result = download_and_install(&app).await;
+    let result = download_update(&app, &asset).await;
     UPDATING.store(false, Ordering::SeqCst);
-    match result {
-        Err(error) => Err(error),
-        Ok(false) => Ok(()),
-        Ok(true) => app.restart(),
-    }
+    let path = result?;
+    let _ = app.emit("companion://update", serde_json::json!({ "phase": "install" }));
+    std::process::Command::new(&path)
+        .args(["/P", "/UPDATE", "/R"])
+        .spawn()
+        .map_err(err)?;
+    let _ = app.emit("companion://update", serde_json::json!({ "phase": "restart" }));
+    // A moment for the page to show it, then make room for the installer.
+    std::thread::sleep(Duration::from_millis(400));
+    app.exit(0);
+    Ok(())
 }
 
-async fn download_and_install(app: &AppHandle) -> Result<bool, String> {
+async fn download_update(app: &AppHandle, asset: &UpdateAsset) -> Result<PathBuf, String> {
     let emit = |payload: serde_json::Value| {
         let _ = app.emit("companion://update", payload);
     };
     emit(serde_json::json!({ "phase": "check" }));
-    let Some(update) = app.updater().map_err(err)?.check().await.map_err(err)? else {
-        return Ok(false);
-    };
+
+    let dir = std::env::temp_dir().join("StudyHubUpdate");
+    let _ = fs::remove_dir_all(&dir); // an earlier, unfinished download
+    fs::create_dir_all(&dir).map_err(err)?;
+    let name = asset.url.rsplit('/').next().unwrap_or("Study.Hub-setup.exe");
+    let path = dir.join(name);
+
+    let client = reqwest::Client::builder()
+        .user_agent(concat!("StudyHub-Companion/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(Duration::from_secs(15))
+        .build()
+        .map_err(err)?;
+    let mut response = client
+        .get(&asset.url)
+        .send()
+        .await
+        .map_err(|e| format!("network: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("network: {e}"))?;
+    let total = response.content_length().or(asset.size);
+
+    let mut file = fs::File::create(&path).map_err(err)?;
+    let mut hasher = Sha256::new();
     let started = Instant::now();
     let mut downloaded: u64 = 0;
+    let mut written: u64 = 0;
     let mut last_sent: Option<Instant> = None;
-    let bytes = update
-        .download(
-            |chunk, total| {
-                downloaded += chunk as u64;
-                let done = total.is_some_and(|t| downloaded >= t);
-                if done || last_sent.map_or(true, |at| at.elapsed() >= Duration::from_millis(100)) {
-                    last_sent = Some(Instant::now());
-                    emit(serde_json::json!({
-                        "phase": "download",
-                        "downloaded": downloaded,
-                        "total": total,
-                        "elapsedMs": started.elapsed().as_millis() as u64,
-                    }));
-                }
-            },
-            || emit(serde_json::json!({ "phase": "verify" })),
-        )
-        .await
-        .map_err(err)?;
-    let size = bytes.len() as u64;
-    // install() checks the signature first; on Windows it then hands over to
-    // the installer, which closes this app and starts the new version.
-    emit(serde_json::json!({ "phase": "install", "downloaded": size, "total": size }));
-    update.install(bytes).map_err(err)?;
-    emit(serde_json::json!({ "phase": "restart" }));
-    Ok(true)
+    while let Some(chunk) = response.chunk().await.map_err(|e| format!("network: {e}"))? {
+        downloaded += chunk.len() as u64;
+        hasher.update(&chunk);
+        file.write_all(&chunk).map_err(|e| format!("disk: {e}"))?;
+        written += chunk.len() as u64;
+        let done = total.is_some_and(|t| downloaded >= t);
+        if done || last_sent.map_or(true, |at| at.elapsed() >= Duration::from_millis(100)) {
+            last_sent = Some(Instant::now());
+            emit(serde_json::json!({
+                "phase": "download",
+                "downloaded": downloaded,
+                "written": written,
+                "total": total,
+                "elapsedMs": started.elapsed().as_millis() as u64,
+            }));
+        }
+    }
+    file.sync_all().map_err(|e| format!("disk: {e}"))?;
+    drop(file);
+
+    emit(serde_json::json!({ "phase": "verify", "downloaded": downloaded, "written": written, "total": total }));
+    let fail = |message: String| {
+        let _ = fs::remove_file(&path);
+        Err(message)
+    };
+    if let Some(expected) = total {
+        if downloaded != expected {
+            return fail(format!("incomplete: {downloaded} of {expected} bytes"));
+        }
+    }
+    if let Some(expected) = asset.sha256.as_deref() {
+        let expected = expected.trim().trim_start_matches("sha256:").to_ascii_lowercase();
+        let actual = format!("{:x}", hasher.finalize());
+        if !expected.is_empty() && expected != actual {
+            return fail("checksum mismatch".into());
+        }
+    }
+    Ok(path)
 }
 
 /// The tray entry for updates: "Nach Updates suchen", or the version found.
@@ -761,14 +806,13 @@ fn watch_startup(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // Must be first: a second start only brings the running one forward.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| reveal(app, "expanded")))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .manage(StageState(Mutex::new(Stage::default())));
-    builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .invoke_handler(tauri::generate_handler![
             store_read_all,
@@ -789,7 +833,6 @@ pub fn run() {
             open_external,
             app_info,
             app_ready,
-            update_check,
             update_install,
             tray_update,
             app_quit

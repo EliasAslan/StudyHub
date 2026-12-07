@@ -17,6 +17,7 @@ import {
   formatBytes as formatUpdateBytes,
   formatTimeLeft,
   describeUpdateError,
+  pickUpdateAsset,
 } from '../desktop/companion/src/logic.js';
 import { createFileAdapter } from '../desktop/companion/src/fileStorage.js';
 import { pickCompanionRelease, formatBytes } from '../src/lib/services/companionRelease.js';
@@ -331,6 +332,28 @@ describe('in-app update progress', () => {
     expect(p.samples.length).toBeLessThanOrEqual(8);
   });
 
+  it('picks the Windows installer with size and checksum from a GitHub release', () => {
+    const release = {
+      assets: [
+        { name: 'latest.json', browser_download_url: 'https://x/latest.json' },
+        { name: 'Study.Hub_1.3.0_x64-setup.exe', size: 2196068, digest: 'sha256:abc123', browser_download_url: 'https://github.com/EliasAslan/StudyHub/releases/download/companion-v1.3.0/Study.Hub_1.3.0_x64-setup.exe' },
+      ],
+    };
+    expect(pickUpdateAsset(release)).toEqual({
+      url: 'https://github.com/EliasAslan/StudyHub/releases/download/companion-v1.3.0/Study.Hub_1.3.0_x64-setup.exe',
+      size: 2196068,
+      sha256: 'abc123',
+    });
+    expect(pickUpdateAsset({ assets: [{ name: 'notes.txt', browser_download_url: 'x' }] })).toBeNull();
+    expect(pickUpdateAsset({ assets: [{ name: 'a_x64-setup.exe', browser_download_url: 'u' }] }).sha256).toBeNull();
+  });
+
+  it('keeps what is on disk next to what was downloaded', () => {
+    const p = updateProgress(null, { downloaded: 1000, written: 900, total: 2000, elapsedMs: 100 });
+    expect(p.written).toBe(900);
+    expect(updateProgress(p, { downloaded: 2000, total: 2000, elapsedMs: 200 }).written).toBe(2000);
+  });
+
   it('copes with an unknown size', () => {
     const p = updateProgress(updateProgress(null, { downloaded: 0, elapsedMs: 0 }), { downloaded: 300_000, total: null, elapsedMs: 1000 });
     expect(p).toMatchObject({ total: null, fraction: null, secondsLeft: null });
@@ -349,8 +372,10 @@ describe('in-app update progress', () => {
   });
 
   it('explains failures and keeps auto-check on by default', () => {
-    expect(describeUpdateError('signature verification failed')).toMatch(/Signatur/);
-    expect(describeUpdateError('error sending request: could not fetch')).toMatch(/Verbindung/);
+    expect(describeUpdateError('checksum mismatch')).toMatch(/Prüfsumme/);
+    expect(describeUpdateError('incomplete: 10 of 20 bytes')).toMatch(/unvollständig/);
+    expect(describeUpdateError('network: error sending request')).toMatch(/Verbindung/);
+    expect(describeUpdateError('disk: Zugriff verweigert')).toMatch(/Speicherplatz/);
     expect(describeUpdateError('something else')).toMatch(/bisherige Version/);
     expect(normalizePrefs({}).autoUpdate).toBe(true);
     expect(normalizePrefs({ autoUpdate: false }).autoUpdate).toBe(false);
