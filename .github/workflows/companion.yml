@@ -75,8 +75,6 @@ jobs:
         if: "!startsWith(github.ref, 'refs/tags/companion-v')"
         shell: bash
         working-directory: desktop/companion
-        env:
-          STUDYHUB_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: npx tauri build --ci
 
       - uses: actions/upload-artifact@v4
@@ -86,16 +84,14 @@ jobs:
           path: desktop/companion/src-tauri/target/release/bundle/nsis/*.exe
           retention-days: 14
 
-      # Release: the installer on GitHub Releases. With the signing secrets set,
-      # also the signed updater files (latest.json) for in-app updates.
+      # Release: the installer on GitHub Releases. The app updates itself from
+      # here too: it downloads the "…_x64-setup.exe", compares it with the
+      # SHA-256 GitHub lists for the asset, and runs it in update mode.
       - name: Release
         if: startsWith(github.ref, 'refs/tags/companion-v')
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          STUDYHUB_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: desktop/companion
           tagName: ${{ github.ref_name }}
@@ -103,5 +99,3 @@ jobs:
           releaseBody: 'Installer: «Study Hub_…_x64-setup.exe» herunterladen und öffnen. Download-Seite: https://em-vs-study-hub.vercel.app/#/desktop'
           releaseDraft: false
           prerelease: false
-          includeUpdaterJson: ${{ vars.TAURI_UPDATER_PUBKEY != '' }}
-          args: ${{ vars.TAURI_UPDATER_PUBKEY != '' && '--config src-tauri/tauri.updater.conf.json' || '' }}

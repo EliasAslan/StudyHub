@@ -134,6 +134,7 @@ export const PREFS_DEFAULTS = Object.freeze({
   onTop: true,
   notifyTimer: true,
   notifySessions: true,
+  autoUpdate: true, // look for a new version on start and every few hours
   autostartSet: false, // autostart was turned on once on the first run
   signedOut: false, // signed out here on purpose: the local copy is no longer "linked"
   content: CONTENT_DEFAULTS,
@@ -180,6 +181,7 @@ export function normalizePrefs(raw) {
     onTop: true,
     notifyTimer: p.notifyTimer !== false,
     notifySessions: p.notifySessions !== false,
+    autoUpdate: p.autoUpdate !== false,
     autostartSet: p.autostartSet === true,
     signedOut: p.signedOut === true,
     content,
@@ -357,6 +359,86 @@ export function dueReminders(state, now = new Date(), sent = []) {
     }
   }
   return out;
+}
+
+/* ---------- update progress ---------- */
+
+/** How far back the download speed looks: smooth, but quick to follow a change. */
+export const SPEED_WINDOW_MS = 3000;
+
+/**
+ * Add a progress report { downloaded, written, total, elapsedMs } to the
+ * running state and work out speed (bytes/s over the last few seconds) and
+ * time left. `written`: what is on disk already.
+ */
+export function updateProgress(prev, report) {
+  const samples = [...(prev?.samples || []), { t: report.elapsedMs || 0, bytes: report.downloaded || 0 }].filter(
+    (s, i, all) => all.at(-1).t - s.t <= SPEED_WINDOW_MS || i === all.length - 2,
+  );
+  const first = samples[0];
+  const last = samples.at(-1);
+  const dt = (last.t - first.t) / 1000;
+  const speed = dt > 0.05 ? Math.max(0, (last.bytes - first.bytes) / dt) : prev?.speed || 0;
+  const total = report.total > 0 ? report.total : null;
+  const left = total ? Math.max(0, total - last.bytes) : null;
+  return {
+    samples,
+    downloaded: last.bytes,
+    written: report.written ?? last.bytes,
+    total,
+    fraction: total ? Math.min(1, last.bytes / total) : null,
+    speed,
+    secondsLeft: total && speed > 0 ? left / speed : null,
+  };
+}
+
+/** 1536 → "1.5 KB", 2_400_000 → "2.4 MB" (decimal units, like Windows' download dialogs). */
+export function formatBytes(bytes) {
+  const n = Math.max(0, Number(bytes) || 0);
+  if (n < 1000) return `${Math.round(n)} B`;
+  const units = ['KB', 'MB', 'GB'];
+  let value = n / 1000;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`.replace('.', ',');
+}
+
+/** Time left: "noch 3 s", "noch 2 min". */
+export function formatTimeLeft(seconds) {
+  if (seconds == null || !Number.isFinite(seconds)) return '';
+  if (seconds < 1) return 'gleich fertig';
+  if (seconds < 60) return `noch ${Math.ceil(seconds)} s`;
+  return `noch ${Math.ceil(seconds / 60)} min`;
+}
+
+/** A failed update in words the user can act on. */
+export function describeUpdateError(message) {
+  const m = String(message || '').toLowerCase();
+  if (m.includes('checksum') || m.includes('incomplete'))
+    return 'Der Download war unvollständig oder beschädigt (Prüfsumme stimmt nicht). Es wurde nichts installiert.';
+  if (m.includes('busy')) return 'Ein Update läuft schon.';
+  if (m.includes('disk')) return 'Das Update konnte nicht gespeichert werden. Ist genug Speicherplatz frei?';
+  if (m.includes('network') || m.includes('connect') || m.includes('dns') || m.includes('timed out'))
+    return 'Keine Verbindung zu GitHub. Später nochmals versuchen.';
+  return 'Das Update hat nicht geklappt. Die bisherige Version läuft weiter.';
+}
+
+/**
+ * The Windows installer of a GitHub release, as update_install (lib.rs) takes
+ * it: address, size and SHA-256 (GitHub lists it as "sha256:…").
+ */
+export function pickUpdateAsset(release) {
+  const asset = (release?.assets || []).find((a) => /_x64-setup\.exe$/i.test(a.name || '') && a.browser_download_url);
+  if (!asset) return null;
+  const digest = String(asset.digest || '');
+  return {
+    url: asset.browser_download_url,
+    size: Number(asset.size) || null,
+    sha256: digest.startsWith('sha256:') ? digest.slice(7) : null,
+  };
 }
 
 /** "1.2.0" > "1.1.9"; tags may start with "companion-v". */

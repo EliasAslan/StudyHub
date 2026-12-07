@@ -157,7 +157,7 @@ export function step(state, event, env = {}) {
 
     case 'reveal': {
       // From the tray or a second start: show it, wherever it was.
-      const mode = event.target === 'panel' || event.target === 'settings' ? 'panel' : 'expanded';
+      const mode = event.target === 'panel' || event.target === 'settings' || event.target === 'update' ? 'panel' : 'expanded';
       next = to(state, mode, now, { hidden: false, away: false });
       effects.focus = true;
       break;

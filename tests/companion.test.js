@@ -13,6 +13,11 @@ import {
   islandContent,
   dueReminders,
   isNewerVersion,
+  updateProgress,
+  formatBytes as formatUpdateBytes,
+  formatTimeLeft,
+  describeUpdateError,
+  pickUpdateAsset,
 } from '../desktop/companion/src/logic.js';
 import { createFileAdapter } from '../desktop/companion/src/fileStorage.js';
 import { pickCompanionRelease, formatBytes } from '../src/lib/services/companionRelease.js';
@@ -309,5 +314,70 @@ describe('pickCompanionRelease', () => {
   it('formats sizes', () => {
     expect(formatBytes(4_200_000)).toBe('4,0 MB');
     expect(formatBytes(900)).toBe('1 KB');
+  });
+});
+
+describe('in-app update progress', () => {
+  it('works out speed over the last seconds and the time left', () => {
+    let p = updateProgress(null, { downloaded: 0, total: 10_000_000, elapsedMs: 0 });
+    expect(p).toMatchObject({ downloaded: 0, total: 10_000_000, fraction: 0, speed: 0, secondsLeft: null });
+    p = updateProgress(p, { downloaded: 1_000_000, total: 10_000_000, elapsedMs: 500 });
+    p = updateProgress(p, { downloaded: 2_000_000, total: 10_000_000, elapsedMs: 1000 });
+    expect(p.speed).toBeCloseTo(2_000_000);
+    expect(p.fraction).toBeCloseTo(0.2);
+    expect(p.secondsLeft).toBeCloseTo(4);
+    // Old samples drop out: the speed follows a slower line quickly.
+    for (let t = 1500; t <= 6000; t += 500) p = updateProgress(p, { downloaded: 2_000_000 + (t - 1000) * 500, total: 10_000_000, elapsedMs: t });
+    expect(p.speed).toBeCloseTo(500_000, -3);
+    expect(p.samples.length).toBeLessThanOrEqual(8);
+  });
+
+  it('picks the Windows installer with size and checksum from a GitHub release', () => {
+    const release = {
+      assets: [
+        { name: 'latest.json', browser_download_url: 'https://x/latest.json' },
+        { name: 'Study.Hub_1.3.0_x64-setup.exe', size: 2196068, digest: 'sha256:abc123', browser_download_url: 'https://github.com/EliasAslan/StudyHub/releases/download/companion-v1.3.0/Study.Hub_1.3.0_x64-setup.exe' },
+      ],
+    };
+    expect(pickUpdateAsset(release)).toEqual({
+      url: 'https://github.com/EliasAslan/StudyHub/releases/download/companion-v1.3.0/Study.Hub_1.3.0_x64-setup.exe',
+      size: 2196068,
+      sha256: 'abc123',
+    });
+    expect(pickUpdateAsset({ assets: [{ name: 'notes.txt', browser_download_url: 'x' }] })).toBeNull();
+    expect(pickUpdateAsset({ assets: [{ name: 'a_x64-setup.exe', browser_download_url: 'u' }] }).sha256).toBeNull();
+  });
+
+  it('keeps what is on disk next to what was downloaded', () => {
+    const p = updateProgress(null, { downloaded: 1000, written: 900, total: 2000, elapsedMs: 100 });
+    expect(p.written).toBe(900);
+    expect(updateProgress(p, { downloaded: 2000, total: 2000, elapsedMs: 200 }).written).toBe(2000);
+  });
+
+  it('copes with an unknown size', () => {
+    const p = updateProgress(updateProgress(null, { downloaded: 0, elapsedMs: 0 }), { downloaded: 300_000, total: null, elapsedMs: 1000 });
+    expect(p).toMatchObject({ total: null, fraction: null, secondsLeft: null });
+    expect(p.speed).toBeCloseTo(300_000);
+  });
+
+  it('formats sizes, speeds and time left in German', () => {
+    expect(formatUpdateBytes(512)).toBe('512 B');
+    expect(formatUpdateBytes(2_400_000)).toBe('2,4 MB');
+    expect(formatUpdateBytes(24_000_000)).toBe('24 MB');
+    expect(formatUpdateBytes(1_500_000_000)).toBe('1,5 GB');
+    expect(formatTimeLeft(0.4)).toBe('gleich fertig');
+    expect(formatTimeLeft(12.2)).toBe('noch 13 s');
+    expect(formatTimeLeft(150)).toBe('noch 3 min');
+    expect(formatTimeLeft(null)).toBe('');
+  });
+
+  it('explains failures and keeps auto-check on by default', () => {
+    expect(describeUpdateError('checksum mismatch')).toMatch(/Prüfsumme/);
+    expect(describeUpdateError('incomplete: 10 of 20 bytes')).toMatch(/unvollständig/);
+    expect(describeUpdateError('network: error sending request')).toMatch(/Verbindung/);
+    expect(describeUpdateError('disk: Zugriff verweigert')).toMatch(/Speicherplatz/);
+    expect(describeUpdateError('something else')).toMatch(/bisherige Version/);
+    expect(normalizePrefs({}).autoUpdate).toBe(true);
+    expect(normalizePrefs({ autoUpdate: false }).autoUpdate).toBe(false);
   });
 });

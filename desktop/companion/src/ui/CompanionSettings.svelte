@@ -1,7 +1,7 @@
 <script>
   /**
    * Companion settings in categories: Verhalten, Position, Aussehen,
-   * Animation, Inhalt, then account, data and version. The simple choices
+   * Animation, Inhalt, Updates, then account and data. The simple choices
    * come first; sizes, colours and the outline sit under "Mehr".
    */
   import { onMount } from 'svelte';
@@ -21,8 +21,10 @@
     PREFS_DEFAULTS,
     CONTENT_DEFAULTS,
     idleSize,
-    isNewerVersion,
+    formatBytes,
+    formatTimeLeft,
   } from '../logic.js';
+  import { update, checkForUpdates, installUpdate, updateBusy } from '../updates.js';
 
   export let prefs;
   export let updatePrefs;
@@ -35,7 +37,6 @@
   /** Quits through the companion, which saves first. */
   export let onQuit = () => invoke('app_quit');
 
-  const RELEASES = 'https://api.github.com/repos/EliasAslan/StudyHub/releases?per_page=20';
   const DOWNLOAD_PAGE = 'https://em-vs-study-hub.vercel.app/#/desktop';
   const CATEGORIES = [
     { id: 'behaviour', label: 'Verhalten' },
@@ -43,6 +44,7 @@
     { id: 'look', label: 'Aussehen' },
     { id: 'motion', label: 'Animation' },
     { id: 'content', label: 'Inhalt' },
+    { id: 'updates', label: 'Updates' },
     { id: 'more', label: 'Konto & App' },
   ];
   const HOVER_LABELS = { quick: 'Sofort', normal: 'Normal', deliberate: 'Bewusst' };
@@ -71,13 +73,13 @@
     expressive: 'Etwas mehr Bewegung, die Form federt leicht nach.',
   };
 
-  let category = 'behaviour';
+  /** The page shown; the tray's update entry opens 'updates'. */
+  export let category = 'behaviour';
   let autostart = false;
   let autostartBusy = false;
   let location = '';
   let monitors = [];
   let advanced = false;
-  let update = { state: 'idle', version: '', url: '' };
 
   onMount(async () => {
     autostart = await invoke('autostart_get').catch(() => false);
@@ -138,40 +140,29 @@
     });
   }
 
-  async function checkUpdates() {
-    update = { state: 'checking', version: '', url: '' };
-    try {
-      if (info.updater) {
-        const version = await invoke('update_check');
-        update = version ? { state: 'ready', version, url: '' } : { state: 'current', version: '', url: '' };
-        return;
-      }
-      const response = await fetch(RELEASES, { headers: { Accept: 'application/vnd.github+json' } });
-      if (!response.ok) throw new Error(String(response.status));
-      const releases = await response.json();
-      const latest = releases.find((r) => !r.draft && !r.prerelease && String(r.tag_name).startsWith('companion-v'));
-      if (latest && isNewerVersion(latest.tag_name, info.version)) {
-        update = { state: 'download', version: latest.tag_name.replace('companion-v', ''), url: latest.html_url };
-      } else update = { state: 'current', version: '', url: '' };
-    } catch {
-      update = { state: 'error', version: '', url: '' };
-    }
-  }
+  const PHASES = {
+    downloading: 'Wird heruntergeladen',
+    verifying: 'Prüfsumme wird geprüft',
+    installing: 'Wird installiert',
+    restarting: 'Study Hub startet neu …',
+  };
+  const releaseDate = new Intl.DateTimeFormat('de-CH', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  async function install() {
-    update = { ...update, state: 'installing' };
-    try {
-      await invoke('update_install');
-    } catch {
-      update = { ...update, state: 'error' };
-    }
-  }
+  $: busy = updateBusy($update);
+  $: p = $update.progress;
+  $: hasUpdate = $update.state === 'available' || $update.state === 'manual' || (!!$update.version && ($update.state === 'error' || busy));
+  /** Release notes as lines; GitHub's markdown bullets become plain lines. */
+  $: noteLines = String($update.notes || '')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*[-*]\s+/, '• ').replace(/^#+\s*/, '').trim())
+    .filter(Boolean)
+    .slice(0, 12);
 </script>
 
 <div class="settings">
   <nav class="cats" aria-label="Kategorien">
     {#each CATEGORIES as c (c.id)}
-      <button type="button" class:on={category === c.id} aria-current={category === c.id ? 'page' : undefined} on:click={() => (category = c.id)}>{c.label}</button>
+      <button type="button" class:on={category === c.id} aria-current={category === c.id ? 'page' : undefined} on:click={() => (category = c.id)}>{c.label}{#if c.id === 'updates' && ($update.state === 'available' || $update.state === 'manual')}<i class="dot" aria-label="Update verfügbar"></i>{/if}</button>
     {/each}
   </nav>
 
@@ -357,6 +348,74 @@
           <div class="buttons"><button class="btn btn-sm btn-ghost" type="button" on:click={() => set({ content: CONTENT_DEFAULTS })}>Alles zeigen</button></div>
         {/if}
       </section>
+    {:else if category === 'updates'}
+      <section class="updates">
+        <h3>Updates</h3>
+        <p class="note">Installiert: Version {info.version || '…'}</p>
+
+        {#if hasUpdate}
+          <div class="release" class:busy>
+            <p class="release-title">Version {$update.version}{#if $update.date}<span> · {releaseDate.format(new Date($update.date))}</span>{/if}</p>
+            {#if noteLines.length && !busy}
+              <ul class="release-notes">{#each noteLines as line, i (i)}<li>{line}</li>{/each}</ul>
+            {/if}
+
+            {#if busy}
+              <div class="progress" role="group" aria-label="Fortschritt des Updates">
+                <p class="phase" aria-live="polite">{PHASES[$update.state]}</p>
+                <div
+                  class="bar"
+                  class:indeterminate={$update.state !== 'downloading' || !p?.total}
+                  role="progressbar"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow={p?.fraction != null ? Math.round(p.fraction * 100) : undefined}
+                  aria-label={PHASES[$update.state]}
+                >
+                  <span style:width={p?.fraction != null ? `${Math.round(p.fraction * 100)}%` : null}></span>
+                </div>
+                <dl class="stats">
+                  {#if p}
+                    <div><dt>Geladen</dt><dd>{formatBytes(p.downloaded)}{#if p.total}{` von ${formatBytes(p.total)}`}{/if}</dd></div>
+                    <div><dt>Auf Festplatte</dt><dd>{formatBytes(p.written)}</dd></div>
+                    {#if $update.state === 'downloading'}
+                      <div><dt>Download</dt><dd>{p.speed ? `${formatBytes(p.speed)}/s` : '…'}</dd></div>
+                      <div><dt>Restzeit</dt><dd>{formatTimeLeft(p.secondsLeft) || '…'}</dd></div>
+                    {/if}
+                    {#if p.fraction != null}<div><dt>Fortschritt</dt><dd>{Math.round(p.fraction * 100)} %</dd></div>{/if}
+                  {:else}
+                    <div><dt>Status</dt><dd>Verbindung zu GitHub …</dd></div>
+                  {/if}
+                </dl>
+                <p class="note">Deine Daten sind gespeichert. Nach der Installation startet Study Hub von selbst neu.</p>
+              </div>
+            {/if}
+          </div>
+        {/if}
+
+        <div class="buttons">
+          {#if $update.state === 'available' || ($update.state === 'error' && $update.asset)}
+            <button class="btn btn-sm btn-primary" type="button" on:click={installUpdate}>
+              {$update.state === 'error' ? 'Erneut versuchen' : 'Jetzt aktualisieren'}
+            </button>
+          {:else if $update.state === 'manual'}
+            <button class="btn btn-sm btn-primary" type="button" on:click={() => invoke('open_external', { url: $update.url })}>Version {$update.version} herunterladen</button>
+          {/if}
+          {#if !busy}
+            <button class="btn btn-sm" type="button" on:click={() => checkForUpdates()} disabled={$update.state === 'checking'}>
+              {$update.state === 'checking' ? 'Suche …' : 'Nach Updates suchen'}
+            </button>
+          {/if}
+        </div>
+        {#if $update.state === 'current'}<p class="note">Du hast die neuste Version.</p>{/if}
+        {#if $update.state === 'manual'}<p class="note">Zu diesem Release gibt es keinen Windows-Installer zum direkten Einspielen. Die Download-Seite hat ihn.</p>{/if}
+        {#if $update.state === 'error'}<p class="note warn">{$update.error}</p>{/if}
+      </section>
+      <section>
+        <label class="row switch"><span>Automatisch nach Updates suchen</span><input type="checkbox" checked={prefs.autoUpdate} on:change={(e) => set({ autoUpdate: e.currentTarget.checked })} /></label>
+        <p class="note">Beim Start und alle sechs Stunden. Installiert wird nur, wenn du es bestätigst. Updates kommen von den GitHub-Releases von Study Hub; ein unvollständiger oder beschädigter Download wird nicht installiert.</p>
+        <div class="buttons"><button class="btn btn-sm btn-ghost" type="button" on:click={() => invoke('open_external', { url: DOWNLOAD_PAGE })}>Download-Seite</button></div>
+      </section>
     {:else}
       <section>
         <h3>Konto</h3>
@@ -383,20 +442,7 @@
       </section>
       <section>
         <h3>Version {info.version || ''}</h3>
-        <div class="buttons">
-          {#if update.state === 'ready'}
-            <button class="btn btn-sm btn-primary" type="button" on:click={install}>Version {update.version} installieren</button>
-          {:else if update.state === 'download'}
-            <button class="btn btn-sm btn-primary" type="button" on:click={() => invoke('open_external', { url: update.url })}>Version {update.version} herunterladen</button>
-          {:else}
-            <button class="btn btn-sm" type="button" on:click={checkUpdates} disabled={update.state === 'checking' || update.state === 'installing'}>
-              {update.state === 'checking' ? 'Suche …' : update.state === 'installing' ? 'Wird installiert …' : 'Nach Updates suchen'}
-            </button>
-          {/if}
-          <button class="btn btn-sm btn-ghost" type="button" on:click={() => invoke('open_external', { url: DOWNLOAD_PAGE })}>Download-Seite</button>
-        </div>
-        {#if update.state === 'current'}<p class="note">Du hast die neuste Version.</p>{/if}
-        {#if update.state === 'error'}<p class="note warn">Keine Verbindung zu GitHub.</p>{/if}
+        <div class="buttons"><button class="btn btn-sm" type="button" on:click={() => (category = 'updates')}>Updates …</button></div>
       </section>
       <section>
         <div class="buttons"><button class="btn btn-sm btn-ghost danger" type="button" on:click={onQuit}>Study Hub beenden</button></div>
@@ -416,6 +462,105 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+  .dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    vertical-align: middle;
+  }
+  .release {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--c-fill, var(--surface-2));
+  }
+  .release-title {
+    font-weight: 650;
+  }
+  .release-title span {
+    color: var(--ink-3);
+    font-weight: 400;
+  }
+  .release-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 150px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    list-style: none;
+  }
+  .progress {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .phase {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .bar {
+    position: relative;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--c-track, var(--rule));
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 120ms linear;
+  }
+  .bar.indeterminate span {
+    width: 35% !important;
+    animation: slide 1.1s ease-in-out infinite;
+  }
+  @keyframes slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 6px 12px;
+    margin: 0;
+  }
+  .stats div {
+    display: flex;
+    flex-direction: column;
+  }
+  .stats dt {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .stats dd {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar.indeterminate span {
+      animation: none;
+      width: 100% !important;
+      opacity: 0.5;
+    }
   }
   .cats button {
     min-height: 34px;

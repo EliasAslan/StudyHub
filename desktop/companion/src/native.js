@@ -76,12 +76,31 @@ const preview = {
     previewLog.opened.push(url);
   },
   app_info() {
-    return { version: '1.0.0', updater: false, autostarted: false, preview: true };
+    return { version: '1.0.0', updater: true, autostarted: false, preview: true };
   },
-  update_check() {
-    return null;
+  // Preview: with "?update" in the address updates.js pretends a 24 MB
+  // release; this plays its download (about 2 MB/s) for the progress view.
+  async update_install({ asset }) {
+    previewLog.updateAsset = asset;
+    const total = asset?.size || 24_000_000;
+    const step = 100;
+    previewEmit('companion://update', { phase: 'check' });
+    for (let t = step; ; t += step) {
+      await new Promise((r) => setTimeout(r, step));
+      const downloaded = Math.min(total, Math.round((t / 1000) * 2_000_000 * (0.8 + Math.random() * 0.4)));
+      previewEmit('companion://update', { phase: 'download', downloaded, written: downloaded, total, elapsedMs: t });
+      if (downloaded >= total) break;
+    }
+    previewEmit('companion://update', { phase: 'verify' });
+    await new Promise((r) => setTimeout(r, 600));
+    previewEmit('companion://update', { phase: 'install' });
+    await new Promise((r) => setTimeout(r, 1200));
+    previewEmit('companion://update', { phase: 'restart' });
+    previewLog.updated = true;
   },
-  update_install() {},
+  tray_update({ version }) {
+    previewLog.trayUpdate = version || null;
+  },
   app_quit() {},
 };
 
@@ -92,9 +111,21 @@ export async function invoke(command, args = {}) {
   return fn(args);
 }
 
+/** Preview only: events the stand-in shell sends (see update_install). */
+const previewListeners = new Map();
+function previewEmit(event, payload) {
+  for (const handler of previewListeners.get(event) || []) handler(payload);
+}
+
 /** Listen to an event from the shell; returns an unlisten function (async). */
 export async function listen(event, handler) {
-  if (!isNative || !tauri.event?.listen) return () => {};
+  if (!isNative) {
+    const list = previewListeners.get(event) || new Set();
+    list.add(handler);
+    previewListeners.set(event, list);
+    return () => list.delete(handler);
+  }
+  if (!tauri.event?.listen) return () => {};
   return tauri.event.listen(event, (e) => handler(e.payload));
 }
 
