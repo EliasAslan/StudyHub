@@ -541,8 +541,19 @@ export function applyAccent(accent) {
   document.documentElement.dataset.accent = ACCENTS.includes(accent) ? accent : 'ink';
 }
 
+/**
+ * The desktop app keeps its own look: while an override is set, the synced
+ * account theme (from the website) no longer changes this window.
+ */
+let themeOverride = null;
+export function setThemeOverride(theme) {
+  themeOverride = theme || null;
+  applyTheme(themeOverride);
+}
+
 export function applyTheme(theme) {
   if (typeof document === 'undefined') return;
+  if (themeOverride) theme = themeOverride;
   const resolved =
     theme === 'system'
       ? window.matchMedia?.('(prefers-color-scheme: dark)').matches

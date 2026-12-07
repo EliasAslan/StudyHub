@@ -35,7 +35,7 @@
     EAR,
   } from './logic.js';
   import { initialState, step, idleDelay, idleRunning, SETTLE_MS } from './interaction.js';
-  import { appState, getState, applyTheme, applyAccent, flush, logFocusMinutes } from '../../../src/lib/stores/app.js';
+  import { appState, getState, setThemeOverride, applyAccent, flush, logFocusMinutes } from '../../../src/lib/stores/app.js';
   import { initPomodoro, setFocusLogHandler, setNotifier, subscribePomodoro, STATUS } from '../../../src/lib/services/pomodoroEngine.js';
   import { progressPct } from '../../../src/lib/services/pomodoro.js';
   import { getLastSyncedUid } from '../../../src/lib/services/cloudSync.js';
@@ -75,7 +75,7 @@
 
   $: mode = ui.mode;
   $: linked = !!cloudState.session || (!!cloudState.accountUid && !prefs.signedOut);
-  $: applyTheme(prefs.theme === 'light' ? 'light' : 'dark');
+  $: setThemeOverride(prefs.theme === 'light' ? 'light' : 'dark');
   $: applyAccent(prefs.accent === 'app' ? $appState.settings.accent : prefs.accent);
   $: applyLook(prefs);
   $: checkReminders($clockNow);
