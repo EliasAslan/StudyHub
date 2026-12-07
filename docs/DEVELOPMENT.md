@@ -579,11 +579,12 @@ only does what a page cannot: files, tray, autostart, notifications, updates.
   (artifact) and publishes a GitHub release for a tag `companion-vX.Y.Z` (versions in
   `tauri.conf.json` and `Cargo.toml` must match). The download page reads the newest release
   from the GitHub API.
-- **Updates**: the app checks GitHub releases and links to the new installer. For one-click
-  in-app updates, create a signing key (`npx tauri signer generate`), store the private key
-  and password as secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
-  and the public key as repository variable `TAURI_UPDATER_PUBKEY`; releases then include
-  `latest.json` and the app installs updates itself.
+- **Updates**: one click in the app (Einstellungen → Updates, also the tray). The public key
+  is in `tauri.conf.json`; the private key and password are the secrets
+  `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, so releases include the
+  signed installer and `latest.json`. The shell reports download progress
+  (`companion://update`); `desktop/companion/src/updates.js` turns it into the view. Without
+  the secrets, or in versions before 1.3.0, the app links to the new installer instead.
 - **Sign-in needs one Neon setting**: Neon Auth only accepts known origins. Add
   `https://tauri.localhost` to the allowed domains of the Neon Auth project, otherwise the app
   explains that sign-in from the desktop app is not enabled yet.

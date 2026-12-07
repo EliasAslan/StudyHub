@@ -41,14 +41,6 @@ const OPEN_PREFIXES: &[&str] = &[
 
 const WEB_APP_URL: &str = "https://em-vs-study-hub.vercel.app/";
 
-/// Set at build time by the release workflow; without it the app checks
-/// GitHub for new versions and links to the download page instead.
-const UPDATER_PUBKEY: Option<&str> = option_env!("STUDYHUB_UPDATER_PUBKEY");
-
-fn updater_key() -> Option<&'static str> {
-    UPDATER_PUBKEY.filter(|key| !key.trim().is_empty())
-}
-
 fn err<E: std::fmt::Display>(error: E) -> String {
     error.to_string()
 }
@@ -541,30 +533,97 @@ fn open_external(app: AppHandle, url: String) -> Result<(), String> {
 fn app_info(app: AppHandle) -> serde_json::Value {
     serde_json::json!({
         "version": app.package_info().version.to_string(),
-        "updater": updater_key().is_some(),
+        "updater": true,
         "autostarted": std::env::args().any(|arg| arg == "--autostart"),
     })
 }
 
+/// In-app updates (tauri-plugin-updater): the release's latest.json names the
+/// installer and its signature; the public key is in tauri.conf.json. Without a
+/// signed release the check fails and the page falls back to a download link.
 #[tauri::command]
-async fn update_check(app: AppHandle) -> Result<Option<String>, String> {
-    if updater_key().is_none() {
-        return Ok(None);
-    }
+async fn update_check(app: AppHandle) -> Result<Option<serde_json::Value>, String> {
     let update = app.updater().map_err(err)?.check().await.map_err(err)?;
-    Ok(update.map(|found| found.version))
+    Ok(update.map(|found| {
+        serde_json::json!({
+            "version": found.version,
+            "notes": found.body,
+            "date": found.date.map(|d| d.unix_timestamp()),
+        })
+    }))
 }
 
+/// One update at a time (a second click, or the tray while it runs).
+static UPDATING: AtomicBool = AtomicBool::new(false);
+
+/// Download with progress ("companion://update" events, at most ten a second),
+/// then verify the signature and run the installer, which replaces the app and
+/// starts it again. The page saves its data before it calls this.
 #[tauri::command]
 async fn update_install(app: AppHandle) -> Result<(), String> {
-    if updater_key().is_none() {
-        return Err("updates are not set up".into());
+    if UPDATING.swap(true, Ordering::SeqCst) {
+        return Err("busy".into());
     }
-    let Some(update) = app.updater().map_err(err)?.check().await.map_err(err)? else {
-        return Ok(());
+    let result = download_and_install(&app).await;
+    UPDATING.store(false, Ordering::SeqCst);
+    match result {
+        Err(error) => Err(error),
+        Ok(false) => Ok(()),
+        Ok(true) => app.restart(),
+    }
+}
+
+async fn download_and_install(app: &AppHandle) -> Result<bool, String> {
+    let emit = |payload: serde_json::Value| {
+        let _ = app.emit("companion://update", payload);
     };
-    update.download_and_install(|_, _| {}, || {}).await.map_err(err)?;
-    app.restart();
+    emit(serde_json::json!({ "phase": "check" }));
+    let Some(update) = app.updater().map_err(err)?.check().await.map_err(err)? else {
+        return Ok(false);
+    };
+    let started = Instant::now();
+    let mut downloaded: u64 = 0;
+    let mut last_sent: Option<Instant> = None;
+    let bytes = update
+        .download(
+            |chunk, total| {
+                downloaded += chunk as u64;
+                let done = total.is_some_and(|t| downloaded >= t);
+                if done || last_sent.map_or(true, |at| at.elapsed() >= Duration::from_millis(100)) {
+                    last_sent = Some(Instant::now());
+                    emit(serde_json::json!({
+                        "phase": "download",
+                        "downloaded": downloaded,
+                        "total": total,
+                        "elapsedMs": started.elapsed().as_millis() as u64,
+                    }));
+                }
+            },
+            || emit(serde_json::json!({ "phase": "verify" })),
+        )
+        .await
+        .map_err(err)?;
+    let size = bytes.len() as u64;
+    // install() checks the signature first; on Windows it then hands over to
+    // the installer, which closes this app and starts the new version.
+    emit(serde_json::json!({ "phase": "install", "downloaded": size, "total": size }));
+    update.install(bytes).map_err(err)?;
+    emit(serde_json::json!({ "phase": "restart" }));
+    Ok(true)
+}
+
+/// The tray entry for updates: "Nach Updates suchen", or the version found.
+struct UpdateItem(MenuItem<tauri::Wry>);
+
+#[tauri::command]
+fn tray_update(app: AppHandle, version: Option<String>) {
+    if let Some(item) = app.try_state::<UpdateItem>() {
+        let label = match version {
+            Some(v) if !v.is_empty() => format!("Update auf {v} installieren …"),
+            _ => "Nach Updates suchen …".to_string(),
+        };
+        let _ = item.0.set_text(label);
+    }
 }
 
 #[tauri::command]
@@ -632,12 +691,14 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let panel = MenuItem::with_id(app, "panel", "Panel öffnen", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Einstellungen …", true, None::<&str>)?;
     let web = MenuItem::with_id(app, "web", "Study Hub im Browser", true, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", "Nach Updates suchen …", true, None::<&str>)?;
     let hide = MenuItem::with_id(app, "hide", "Ausblenden", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let separator2 = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Beenden", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &panel, &settings, &web, &separator, &hide, &separator2, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &panel, &settings, &web, &update, &separator, &hide, &separator2, &quit])?;
     app.manage(HideItem(hide.clone()));
+    app.manage(UpdateItem(update.clone()));
 
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Study Hub")
@@ -647,6 +708,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             "open" => reveal(app, "expanded"),
             "panel" => reveal(app, "panel"),
             "settings" => reveal(app, "settings"),
+            "update" => reveal(app, "update"),
             "web" => {
                 let _ = app.opener().open_url(WEB_APP_URL, None::<&str>);
             }
@@ -706,9 +768,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .manage(StageState(Mutex::new(Stage::default())));
-    if let Some(key) = updater_key() {
-        builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(key).build());
-    }
+    builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .invoke_handler(tauri::generate_handler![
             store_read_all,
@@ -731,6 +791,7 @@ pub fn run() {
             app_ready,
             update_check,
             update_install,
+            tray_update,
             app_quit
         ])
         .setup(|app| {

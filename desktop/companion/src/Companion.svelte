@@ -35,6 +35,7 @@
     EAR,
   } from './logic.js';
   import { initialState, step, idleDelay, idleRunning, SETTLE_MS } from './interaction.js';
+  import { update, initUpdates, setCurrentVersion, checkForUpdates, CHECK_EVERY_MS } from './updates.js';
   import { appState, getState, setThemeOverride, applyAccent, flush, logFocusMinutes } from '../../../src/lib/stores/app.js';
   import { initPomodoro, setFocusLogHandler, setNotifier, subscribePomodoro, STATUS } from '../../../src/lib/services/pomodoroEngine.js';
   import { progressPct } from '../../../src/lib/services/pomodoro.js';
@@ -55,6 +56,9 @@
 
   let ui = initialState();
   let panelView = 'main';
+  let settingsCategory = 'behaviour';
+  /** Versions already announced with a toast in this run. */
+  const announced = new Set();
   let prefs = normalizePrefs(readPrefs());
   let cloud = null;
   let cloudState = { configured: true, ready: false, session: null, email: null, syncing: false, online: true, lastError: null, lastSynced: '', accountUid: getLastSyncedUid() };
@@ -285,6 +289,24 @@
     send({ type: 'peek' });
   }
 
+  /* ---------- updates ---------- */
+
+  /** The settings' Updates page in the panel (tray entry, toast). */
+  function openUpdates() {
+    panelView = 'settings';
+    settingsCategory = 'updates';
+    send({ type: 'reveal', target: 'update' });
+  }
+
+  async function autoCheck() {
+    if (!prefs.autoUpdate) return;
+    const found = await checkForUpdates({ quiet: true });
+    if ((found.state === 'available' || found.state === 'manual') && !announced.has(found.version)) {
+      announced.add(found.version);
+      toast(`Version ${found.version} von Study Hub ist da`, { duration: 10000, action: { label: 'Ansehen', fn: openUpdates } });
+    }
+  }
+
   async function quit() {
     try {
       flush();
@@ -314,7 +336,22 @@
       if (message) toast(`Speichern fehlgeschlagen: ${message}`);
     });
 
-    invoke('app_info').then((value) => (info = value || info)).catch(() => {});
+    initUpdates({
+      // The installer replaces the app: everything typed so far is on disk first.
+      save: async () => {
+        flush();
+        await adapter.flush();
+      },
+    });
+    invoke('app_info')
+      .then((value) => {
+        info = value || info;
+        setCurrentVersion(info.version);
+      })
+      .catch(() => {});
+    // First look a little after start (the network may still be waking), then every few hours.
+    const firstCheck = setTimeout(autoCheck, 15_000);
+    const checkTimer = setInterval(autoCheck, CHECK_EVERY_MS);
     (async () => {
       try {
         // Placed and sized while still hidden, then shown without the focus:
@@ -348,6 +385,11 @@
       syncNow();
     });
     on('companion://reveal', (target) => {
+      if (target === 'update') {
+        openUpdates();
+        if (!['available', 'manual'].includes($update.state)) checkForUpdates();
+        return;
+      }
       send({ type: 'reveal', target: target || 'expanded' });
       if (target === 'settings') panelView = 'settings';
     });
@@ -381,6 +423,8 @@
       stopTimer();
       stopError();
       clearInterval(syncTimer);
+      clearTimeout(firstCheck);
+      clearInterval(checkTimer);
       clearTimeout(idleTimer);
       clearTimeout(dwellTimer);
       clearTimeout(settleTimer);
@@ -465,6 +509,7 @@
   <div class="window" in:fade={{ duration: ms(120) }}>
     <Panel
       bind:view={panelView}
+      bind:settingsCategory
       {linked}
       {cloud}
       {cloudState}

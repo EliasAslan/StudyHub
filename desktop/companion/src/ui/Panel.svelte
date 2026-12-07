@@ -4,6 +4,7 @@
   import { now as clockNow } from '../../../../src/lib/stores/clock.js';
   import { dayContext } from '../../../../src/lib/data/today.js';
   import { openWeb } from '../native.js';
+  import { update } from '../updates.js';
   import NowCard from '../../../../src/lib/components/NowCard.svelte';
   import DayTimeline from '../../../../src/lib/components/DayTimeline.svelte';
   import LookAhead from '../../../../src/lib/components/LookAhead.svelte';
@@ -19,6 +20,8 @@
   import { checklistForDay } from '../../../../src/lib/data/checklist.js';
 
   export let view = 'main';
+  /** Which settings page opens (the tray's update entry asks for 'updates'). */
+  export let settingsCategory = 'behaviour';
   export let linked = false;
   export let cloud = null;
   export let cloudState = {};
@@ -57,7 +60,7 @@
     <span class="sync {syncTone}" title={cloudState.lastError?.title || ''}><i aria-hidden="true"></i>{syncLabel}</span>
     <span class="spacer" data-tauri-drag-region></span>
     <button class="tool" class:on={view === 'settings'} type="button" aria-pressed={view === 'settings'} on:click={() => (view = view === 'settings' ? 'main' : 'settings')}>
-      <Icon name="settings" size={15} /> Einstellungen
+      <Icon name="settings" size={15} /> Einstellungen{#if $update.state === 'available' || $update.state === 'manual'}<i class="upd-dot" aria-label="Update verfügbar"></i>{/if}
     </button>
     <button class="tool" type="button" on:click={() => openWeb()}><Icon name="website" size={15} /> Im Browser</button>
     <button class="icon" type="button" on:click={onOverview} aria-label="Übersicht" title="Übersicht"><Icon name="compress" size={16} /></button>
@@ -66,7 +69,7 @@
 
   {#if view === 'settings'}
     <div class="settings-wrap">
-      <CompanionSettings {prefs} {updatePrefs} {info} {cloudState} {linked} {syncNow} {onSignOut} {onPlace} {onQuit} />
+      <CompanionSettings bind:category={settingsCategory} {prefs} {updatePrefs} {info} {cloudState} {linked} {syncNow} {onSignOut} {onPlace} {onQuit} />
     </div>
   {:else if !linked}
     <div class="sign-in-wrap"><SignIn {cloud} {cloudState} {onSignedIn} /></div>
@@ -200,6 +203,12 @@
     font: inherit;
     font-size: var(--text-sm);
     cursor: pointer;
+  }
+  .upd-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
   }
   .tool:hover,
   .tool.on {

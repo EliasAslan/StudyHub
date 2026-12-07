@@ -178,6 +178,7 @@ describe('Windows: fullscreen, sleep, tray', () => {
     expect(shown.state).toMatchObject({ mode: 'expanded', hidden: false });
     expect(shown.effects.focus).toBe(true);
     expect(run([{ type: 'reveal', target: 'settings' }]).state.mode).toBe('panel');
+    expect(run([{ type: 'reveal', target: 'update' }]).state.mode).toBe('panel');
   });
 });
 
