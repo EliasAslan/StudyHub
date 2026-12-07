@@ -94,7 +94,8 @@ jobs:
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#companion-v}"
-          section=$(awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' desktop/companion/CHANGELOG.md)
+          # The version's section; wrapped lines joined (GitHub shows each newline as a break).
+          section=$(awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' desktop/companion/CHANGELOG.md | tr -d '\r' | awk 'NR>1 && /^  +/{sub(/^ +/," ");printf "%s",$0;next} {if(NR>1)print "";printf "%s",$0} END{print ""}')
           {
             echo 'body<<NOTES_END'
             if [ -n "$(echo "$section" | tr -d '[:space:]')" ]; then

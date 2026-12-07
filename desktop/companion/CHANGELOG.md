@@ -4,6 +4,14 @@ Jede Version hat einen Abschnitt `## X.Y.Z`. Der Release-Workflow
 (`.github/workflows/companion.yml`) setzt den Abschnitt der getaggten Version als Text des
 GitHub-Releases ein.
 
+## 1.3.2
+
+- **Fokuszeit direkt beenden:** Die Pill hat neben Pause/Weiter einen Stop-Knopf.
+- In der ausgeklappten Ansicht steht neben „Pausieren“ jetzt „Beenden“; die Fokusminuten bis dahin
+  zählen trotzdem, und eine kurze Meldung sagt, wie viele es waren.
+- „Fokus öffnen“ in der ausgeklappten Ansicht hat nichts gemacht; der Knopf heisst jetzt „Panel“
+  und öffnet das grosse Panel.
+
 ## 1.3.1
 
 - **Besserer Fokus-Timer:** Eine Runde endet pünktlich, auch wenn das Fenster versteckt ist.
