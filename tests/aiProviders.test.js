@@ -164,6 +164,57 @@ describe('OpenAI-compatible adapter', () => {
       code: 'unreachable-local',
     });
   });
+
+  describe('tells blocked requests apart (page on https)', () => {
+    const remote = { ...freellm, baseUrl: 'https://llm.example.org/v1' };
+    const page = (protocol) => vi.stubGlobal('location', { origin: `${protocol}//hub.example`, protocol });
+
+    it('names mixed content for a plain-http server on another machine', async () => {
+      page('https:');
+      try {
+        const fetchFn = vi.fn(async () => {
+          throw new TypeError('Failed to fetch');
+        });
+        const lan = { ...freellm, baseUrl: 'http://192.168.1.50:3001/v1' };
+        await expect(openAiAdapter(lan, { fetchFn }).chat({ key: 'k', model: 'auto', messages: [] })).rejects.toMatchObject({
+          code: 'mixed-content',
+        });
+        expect(fetchFn).toHaveBeenCalledTimes(1);
+        expect(describeAiError('mixed-content', 'FreeLLMAPI')).toMatch(/https.*http/);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('names CORS when the server answers a no-cors probe', async () => {
+      page('https:');
+      try {
+        const fetchFn = vi.fn(async (url, init) => {
+          if (init?.mode === 'no-cors') return { ok: false, status: 0, type: 'opaque' };
+          throw new TypeError('Failed to fetch');
+        });
+        await expect(openAiAdapter(remote, { fetchFn }).chat({ key: 'k', model: 'auto', messages: [] })).rejects.toMatchObject({
+          code: 'cors',
+        });
+        expect(fetchFn.mock.calls[1][0]).toBe('https://llm.example.org/v1/models');
+        expect(describeAiError('cors', 'FreeLLMAPI')).toMatch(/DASHBOARD_ORIGINS=https:\/\/hub\.example/);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('stays "unreachable" when nothing answers', async () => {
+      page('https:');
+      try {
+        const fetchFn = async () => {
+          throw new TypeError('Failed to fetch');
+        };
+        await expect(openAiAdapter(remote, { fetchFn }).listModels({ key: 'k' })).rejects.toMatchObject({ code: 'unreachable' });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
 });
 
 describe('Ollama adapter', () => {

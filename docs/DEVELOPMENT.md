@@ -400,7 +400,13 @@ the provider directly; only the provider's own address ever receives it.
 
 - **"… nicht erreichbar" / CORS** — start Ollama with `OLLAMA_ORIGINS` (FreeLLMAPI with
   `DASHBOARD_ORIGINS`) set to the exact origin shown in the browser (scheme, host and port),
-  then reload.
+  then reload. When a request fails without an answer, the adapter (`providers.js`) sends a
+  `no-cors` probe to `/models`: if that gets through, the server runs and only CORS blocks the
+  page (`cors`), otherwise it is `unreachable`.
+- **"blockiert … https / http" (mixed content)** — the website runs on https, so a plain
+  `http://` server on another machine (LAN IP, VPS) is blocked by the browser before the
+  request leaves. Only `localhost` may be http. Put the server behind https (reverse proxy
+  or tunnel) and enter that address.
 - **Rate limit / Kontingent** — free tiers are limited; the message says when to retry. Choose
   another model (with FreeLLMAPI, `auto` fails over by itself).
 - **Model not found** — check the model name in Settings and run `ollama pull <model>`.

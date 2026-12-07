@@ -121,6 +121,43 @@ function networkError(error, base, signal) {
   });
 }
 
+/** The page's origin and scheme, or null outside a browser (tests, workers). */
+function pageLocation() {
+  return typeof location !== 'undefined' && location?.origin ? location : null;
+}
+
+/**
+ * An https page may not call a plain-http server unless it runs on this
+ * device: the browser blocks it before it leaves (mixed content). Exported
+ * for tests.
+ */
+export function isMixedContent(base, page = pageLocation()) {
+  return page?.protocol === 'https:' && /^http:/i.test(base) && !isLoopbackUrl(base);
+}
+
+/**
+ * The browser hides why a request failed ("Failed to fetch"). Tell the
+ * common causes apart: mixed content, a server that answers but refuses this
+ * page (CORS: a no-cors request still gets through), or no answer at all.
+ */
+async function diagnoseNetworkError(error, base, signal, fetchFn) {
+  const plain = networkError(error, base, signal);
+  if (plain.code !== 'unreachable' && plain.code !== 'unreachable-local') return plain;
+  const detail = plain.detail;
+  if (isMixedContent(base)) return new AiError('mixed-content', { detail });
+  if (!pageLocation() || !fetchFn) return plain;
+  const probe = new AbortController();
+  const timer = setTimeout(() => probe.abort(), 5000);
+  try {
+    await fetchFn(`${base}/models`, { method: 'GET', mode: 'no-cors', cache: 'no-store', signal: probe.signal });
+    return new AiError(isLoopbackUrl(base) ? 'unreachable-local' : 'cors', { detail });
+  } catch {
+    return plain;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function parseArgs(raw) {
   if (raw && typeof raw === 'object') return raw;
   const text = String(raw ?? '').trim();
@@ -233,7 +270,7 @@ export function openAiAdapter(provider, deps = {}) {
       }
       return response;
     } catch (error) {
-      throw networkError(error, base, timed.signal);
+      throw await diagnoseNetworkError(error, base, timed.signal, fetchFn);
     } finally {
       timed.done();
     }
@@ -344,7 +381,7 @@ export function ollamaAdapter(provider, deps = {}) {
       }
       return response;
     } catch (error) {
-      throw networkError(error, base, timed.signal);
+      throw await diagnoseNetworkError(error, base, timed.signal, fetchFn);
     } finally {
       timed.done();
     }
@@ -482,8 +519,12 @@ export function describeAiError(error, providerLabel = 'Der Anbieter') {
       return 'Abgebrochen.';
     case 'unreachable-local':
       return `${providerLabel} ist nicht erreichbar. Läuft der Dienst? Falls ja, blockiert der Browser die Verbindung (CORS): erlaube die Adresse ${origin} beim Dienst (Ollama: OLLAMA_ORIGINS, FreeLLMAPI: DASHBOARD_ORIGINS).`;
+    case 'mixed-content':
+      return `Der Browser blockiert ${providerLabel}: Study Hub läuft über https, die Anbieter-Adresse über http. Das geht nur mit einem Server auf diesem Gerät (localhost). Gib dem Server eine https-Adresse (z. B. über einen Reverse-Proxy oder Tunnel) und trag sie unter Einstellungen → KI ein.`;
+    case 'cors':
+      return `${providerLabel} antwortet, erlaubt aber Study Hub keinen Zugriff (CORS). Trag beim Dienst die Adresse ${origin} ein (FreeLLMAPI: DASHBOARD_ORIGINS=${origin} in der .env, danach neu starten).`;
     case 'unreachable':
-      return `${providerLabel} ist nicht erreichbar. Prüfe die Internetverbindung und die Adresse.`;
+      return `${providerLabel} ist nicht erreichbar. Prüfe die Internetverbindung und die Adresse.${typeof location !== 'undefined' ? ` Läuft der Dienst, kann auch CORS schuld sein: Erlaube beim Dienst die Adresse ${origin} (FreeLLMAPI: DASHBOARD_ORIGINS).` : ''}`;
     case 'bad-request':
       return `${providerLabel} hat die Anfrage abgelehnt.${typeof error === 'object' && error?.detail ? ` (${error.detail})` : ''}`;
     case 'bad-response':
