@@ -1,0 +1,78 @@
+# Study Hub für Windows: Änderungen
+
+Jede Version hat einen Abschnitt `## X.Y.Z`. Der Release-Workflow
+(`.github/workflows/companion.yml`) setzt den Abschnitt der getaggten Version als Text des
+GitHub-Releases ein.
+
+## 1.3.1
+
+- **Besserer Fokus-Timer:** Eine Runde endet pünktlich, auch wenn das Fenster versteckt ist.
+- **Ruhezustand zählt nicht als Fokus:** Geht der PC schlafen, hält der Timer an genau diesem
+  Moment an und sagt es dir.
+- **Passende Pause zuerst:** Nach jeder vierten Runde wird die lange Pause vorgeschlagen; beide
+  Pausen zeigen ihre Minuten, dazu „Ohne Pause weiter“.
+- Klare Anzeige (Runde geschafft, Pause vorbei, pausiert), Countdown mit „Nicht starten“ vor
+  einem automatischen Start und die Zahl der geschafften Runden.
+
+## 1.3.0
+
+- **Updates direkt in der App:** Einstellungen → Updates zeigt neue Versionen mit Beschreibung.
+  Ein Klick lädt, prüft und installiert das Update; die App startet danach neu.
+- Anzeige wie bei Steam: Grösse, geladen, auf Festplatte geschrieben, Download-Geschwindigkeit,
+  Restzeit und Fortschritt.
+- Der Download wird mit der Prüfsumme von GitHub verglichen; ein beschädigtes Update wird nicht
+  installiert.
+- Die App sucht beim Start und alle sechs Stunden nach Updates (abschaltbar).
+- Wichtig: Von 1.2.4 oder älter einmal von Hand installieren, danach geht es mit dem Knopf.
+
+## 1.2.4
+
+- Die Rechtsklick-Menüs teilt sich die App jetzt mit der Webseite, die dieselben Menüs und
+  Hover-Aktionen bekommen hat.
+- Kleine Korrekturen an den Mausaktionen in der Aufgabenliste.
+
+## 1.2.3
+
+- **Mehr mit der Maus:** Beim Darüberfahren zeigt eine Aufgabe schnelle Knöpfe (morgen,
+  wichtig, mehr).
+- Rechtsklick öffnet ein Menü: erledigen, verschieben, planen, im Browser öffnen oder löschen
+  (mit Rückgängig).
+- Doppelklick öffnet die Aufgabe auf der Webseite; Tooltips zeigen den ganzen Titel.
+
+## 1.2.2
+
+- Die Desktop-App behält ihr eigenes Farbschema. Das Design der Webseite überschreibt es nicht
+  mehr.
+
+## 1.2.1
+
+- Heller Modus mit sichtbarem Rand, damit die App auch auf hellen Hintergründen klar abgesetzt
+  ist.
+- Prüfungen: die nächste Prüfung zuerst, ein einfacheres Formular mit Notizen zur Vorbereitung.
+
+## 1.2.0
+
+- **Notch oder Insel:** zwei Formen in mehreren Grössen, mit Rand, Hintergrund und Akzentfarbe;
+  dunkel, OLED-Schwarz oder hell.
+- Animationen Minimal, Sanft und Lebendig.
+- Neue Einstellungen nach Kategorien (Verhalten, Position, Aussehen, Animation, Inhalt, Konto &
+  App) mit Live-Vorschau; wählbar, was in Notch, Pill und ausgeklappter Ansicht steht.
+- Mehrere Bildschirme, Position links, Mitte oder rechts; nach Ruhezustand oder Bildschirmwechsel
+  wieder richtig platziert.
+- Tray-Menü (öffnen, Panel, Einstellungen, Browser, ausblenden, beenden); startet, ohne den Fokus
+  zu stehlen; ein zweiter Start öffnet die laufende App.
+
+## 1.1.1
+
+- Die Notch sitzt immer oben, frei von den Fenster-Knöpfen.
+- Fokus-Timer überarbeitet; Heute passt auf grosse Monitore.
+
+## 1.1.0
+
+- **Notch am oberen Bildschirmrand** mit Pill, ausgeklappter Ansicht und grossem Panel.
+- Blendet sich über Vollbild-Apps aus; die Notch bleibt auf dunklen Fenstern sichtbar.
+
+## 1.0.0
+
+- Erste Version der Study-Hub-App für Windows: Heute auf einen Blick mit nächstem Schritt,
+  Tagesablauf und den kommenden Tagen, mit demselben Konto wie die Webseite.
