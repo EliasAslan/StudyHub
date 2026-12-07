@@ -10,6 +10,7 @@
   import { downloadIcs } from '../services/calendarExport.js';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
+  import { rowMenu } from '../stores/contextMenu.js';
   import DatePicker from '../components/DatePicker.svelte';
   import WeekPlanner from '../components/WeekPlanner.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
@@ -196,6 +197,20 @@
     weekAnchor = todayKey();
   }
 
+  /** Right-click on a day of the month: open it or add something on that day. */
+  function dayMenu(key) {
+    return {
+      label: formatDate(key, 'long'),
+      items: () => [
+        { label: 'Tag öffnen', icon: 'calendar', run: () => openDay(key) },
+        { separator: true },
+        { label: 'Lernzeit planen', icon: 'plan', run: () => openAdd('session', key) },
+        { label: 'Hausaufgabe hier', icon: 'homework', run: () => ((selected = key), openAdd('homework', key)) },
+        { label: 'Prüfung hier', icon: 'exams', run: () => ((selected = key), openAdd('exam', key)) },
+      ],
+    };
+  }
+
   function openAdd(kind = 'homework', date = null) {
     menuOpen = false;
     if (kind === 'session') {
@@ -346,6 +361,7 @@
               aria-pressed={selected === day.key}
               on:click={() => (selected = day.key)}
               on:dblclick={() => openDay(day.key)}
+              use:rowMenu={dayMenu(day.key)}
             >
               <span class="sr-only">
                 {`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}${day.homework.length ? `, ${day.homework.length} Hausaufgaben` : ''}${day.exams.length ? `, ${day.exams.length} Prüfungen` : ''}${day.sessions.length ? `, ${day.sessions.length} Lernzeiten` : ''}`}

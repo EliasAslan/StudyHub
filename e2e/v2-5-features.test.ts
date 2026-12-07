@@ -173,3 +173,29 @@ test.describe('Homework', () => {
     await expect.poll(async () => (await stored(page)).homework.filter((h: { done: boolean }) => h.done).length).toBe(0);
   });
 });
+
+test.describe('Mouse', () => {
+  test('right-click opens the actions of homework and exams', async ({ page }) => {
+    await seed(page);
+    await page.goto(`${BASE_URL}/#/homework`);
+    const row = page.locator('[data-item-id="hw-soon"]');
+    await row.hover();
+    await expect(row.getByRole('button', { name: 'Aufgaben S. 84 als wichtig markieren' })).toBeVisible();
+    await row.getByText('Aufgaben S. 84').click({ button: 'right' });
+    const menu = page.getByRole('menu', { name: 'Aktionen für Aufgaben S. 84' });
+    await expect(menu.getByRole('menuitem', { name: 'Erledigt' })).toBeVisible();
+    await menu.getByRole('menuitem', { name: 'Erledigt' }).click();
+    await expect(menu).toHaveCount(0);
+    await expect.poll(async () => (await stored(page)).homework.find((h: { id: string }) => h.id === 'hw-soon').done).toBe(true);
+
+    await page.goto(`${BASE_URL}/#/exams`);
+    await page.locator('[data-item-id="ex-1"]').first().click({ button: 'right' });
+    await expect(page.getByRole('menu', { name: 'Aktionen für Funktionen' }).getByRole('menuitem', { name: 'Lernzeit einplanen' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    // Shift+right-click keeps the browser's own menu.
+    await page.locator('[data-item-id="ex-1"]').first().click({ button: 'right', modifiers: ['Shift'] });
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  });
+});

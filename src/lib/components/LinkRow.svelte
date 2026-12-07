@@ -3,9 +3,14 @@
   import { appState, moduleTitle } from '../stores/app.js';
   import { defaultLinkColor } from '../data/entities.js';
   import Icon from './Icon.svelte';
+  import { rowMenu, copyText } from '../stores/contextMenu.js';
+  import { toast } from '../stores/toast.js';
 
   export let link;
   export let showModule = true;
+  /** Optional: the right-click menu then also offers Bearbeiten / Löschen. */
+  export let onEdit = null;
+  export let onRemove = null;
   const dispatch = createEventDispatcher();
 
   const icons = {
@@ -25,10 +30,20 @@
   })();
   $: module = link.moduleId ? moduleTitle($appState, link.moduleId) : '';
   $: linkColor = link.color || defaultLinkColor(link.kind);
+
+  function menuItems() {
+    return [
+      { label: 'Öffnen', icon: 'website', run: () => window.open(link.url, '_blank', 'noopener,noreferrer') },
+      { label: 'Adresse kopieren', icon: 'links', run: async () => toast((await copyText(link.url)) ? 'Adresse kopiert' : 'Kopieren nicht möglich') },
+      ...(onEdit || onRemove ? [{ separator: true }] : []),
+      ...(onEdit ? [{ label: 'Bearbeiten', icon: 'edit', run: () => onEdit(link) }] : []),
+      ...(onRemove ? [{ label: 'Löschen', icon: 'trash', danger: true, run: () => onRemove(link) }] : []),
+    ];
+  }
 </script>
 
-<div class="link-row">
-  <a class="main" href={link.url} target="_blank" rel="noopener noreferrer">
+<div class="link-row" use:rowMenu={{ items: menuItems, label: `Aktionen für ${link.label}` }}>
+  <a class="main" href={link.url} target="_blank" rel="noopener noreferrer" title={link.url}>
     <span class="icon" style={`--link-color: ${linkColor}`}><Icon name={icons[link.kind] || 'links'} size={16} /></span>
     <span class="text">
       <span class="label">{link.label}</span>

@@ -1,6 +1,8 @@
 <script>
   import { appState, moduleTitle } from '../stores/app.js';
-  import { notePath } from '../router.js';
+  import { notePath, navigate } from '../router.js';
+  import { rowMenu, copyText } from '../stores/contextMenu.js';
+  import { toast } from '../stores/toast.js';
   import { formatDate, dateKey } from '../data/dates.js';
 
   export let note;
@@ -22,9 +24,18 @@
     .trim()
     .slice(0, 120);
   $: date = formatDate(dateKey(new Date(note.updatedAt || note.createdAt)), 'short');
+
+  function menuItems() {
+    const href = `${location.origin}${location.pathname}#${notePath(note.id)}`;
+    return [
+      { label: 'Öffnen', icon: 'notes', run: () => navigate(notePath(note.id)) },
+      { label: 'In neuem Tab öffnen', icon: 'website', run: () => window.open(href, '_blank', 'noopener') },
+      { label: 'Link kopieren', icon: 'links', run: async () => toast((await copyText(href)) ? 'Link kopiert' : 'Kopieren nicht möglich') },
+    ];
+  }
 </script>
 
-<a class="row" class:active href="#{notePath(note.id)}" aria-current={active ? 'page' : undefined}>
+<a class="row" class:active href="#{notePath(note.id)}" use:rowMenu={{ items: menuItems, label: `Aktionen für ${note.title || 'Notiz'}` }} aria-current={active ? 'page' : undefined}>
   <span class="row-top">
     <span class="row-type">{label}</span>
     {#if module}<span class="module">{module}</span>{/if}

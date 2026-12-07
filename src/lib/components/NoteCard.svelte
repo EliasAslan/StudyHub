@@ -1,6 +1,8 @@
 <script>
   import { appState, moduleTitle } from '../stores/app.js';
-  import { notePath } from '../router.js';
+  import { notePath, navigate } from '../router.js';
+  import { rowMenu, copyText } from '../stores/contextMenu.js';
+  import { toast } from '../stores/toast.js';
   import { formatDate, dateKey } from '../data/dates.js';
   import Icon from './Icon.svelte';
 
@@ -38,9 +40,18 @@
     if (!type) return 'Notiz';
     return TYPE_LABELS[type] || type.charAt(0).toUpperCase() + type.slice(1);
   }
+
+  function menuItems() {
+    const href = `${location.origin}${location.pathname}#${notePath(note.id)}`;
+    return [
+      { label: 'Öffnen', icon: 'notes', run: () => navigate(notePath(note.id)) },
+      { label: 'In neuem Tab öffnen', icon: 'website', run: () => window.open(href, '_blank', 'noopener') },
+      { label: 'Link kopieren', icon: 'links', run: async () => toast((await copyText(href)) ? 'Link kopiert' : 'Kopieren nicht möglich') },
+    ];
+  }
 </script>
 
-<a class="note-card" href="#{notePath(note.id)}">
+<a class="note-card" href="#{notePath(note.id)}" use:rowMenu={{ items: menuItems, label: `Aktionen für ${note.title || 'Notiz'}` }}>
   <div class="note-top">
     <span class="type">{typeLabel(note.type)}</span>
     {#if showModule && module}<span class="module" title={moduleFull}>{module}</span>{/if}

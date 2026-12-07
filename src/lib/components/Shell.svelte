@@ -10,6 +10,7 @@
   import QuickCapture from './QuickCapture.svelte';
   import Modal from './Modal.svelte';
   import Toast from './Toast.svelte';
+  import ContextMenuHost from './ContextMenuHost.svelte';
   import Icon from './Icon.svelte';
   import { toast } from '../stores/toast.js';
   import { paletteOpen, openPalette, togglePalette, closePalette, rememberRoute, captureMenuRequest, syncProblem } from '../stores/ui.js';
@@ -584,6 +585,7 @@
 </Modal>
 
 <Toast />
+<ContextMenuHost />
 
 <style>
   .app {

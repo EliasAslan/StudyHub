@@ -10,7 +10,9 @@
   import Icon from '../components/Icon.svelte';
   import DatePicker from '../components/DatePicker.svelte';
   import NumberStepper from '../components/NumberStepper.svelte';
-  import { route, replacePath } from '../router.js';
+  import { route, replacePath, navigate } from '../router.js';
+  import { rowMenu } from '../stores/contextMenu.js';
+  import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import { revealItem } from '../actions/reveal.js';
   import { focusPath } from '../stores/viewPrefs.js';
 
@@ -135,6 +137,29 @@
     toast(editing ? 'Prüfung gespeichert' : 'Prüfung erfasst');
   }
 
+  let planExam = null;
+
+  /** Right-click on an exam: everything the page offers for it in one menu. */
+  function examMenu(exam) {
+    const upcoming = exam.date >= todayKey(dayNow);
+    return {
+      label: `Aktionen für ${exam.title}`,
+      items: () => [
+        { label: 'Bearbeiten', icon: 'edit', run: () => openEdit(exam) },
+        { label: 'Vorbereitung notieren', icon: 'notes', run: () => openEdit(exam, 'notes') },
+        ...(upcoming
+          ? [
+              { separator: true },
+              { label: 'Lernen mit Fokus', icon: 'focus', run: () => navigate(focusPath('exam', exam.id)) },
+              { label: 'Lernzeit einplanen', icon: 'plan', run: () => (planExam = exam.id) },
+            ]
+          : [{ label: typeof exam.grade === 'number' ? 'Note ändern' : 'Note eintragen', icon: 'exams', run: () => openEdit(exam, 'grade') }]),
+        { separator: true },
+        { label: 'Löschen', icon: 'trash', danger: true, run: () => remove(exam) },
+      ],
+    };
+  }
+
   function remove(exam) {
     const snapshot = { ...exam };
     deleteExam(exam.id);
@@ -184,7 +209,7 @@
     {#if next}
       {@const cd = countdown(next)}
       {@const hw = next.moduleId ? openByModule[next.moduleId] : 0}
-      <article class="next" class:soon={daysUntil(next.date, dayNow) <= 1} data-item-id={next.id}>
+      <article class="next" class:soon={daysUntil(next.date, dayNow) <= 1} data-item-id={next.id} use:rowMenu={examMenu(next)}>
         <button class="next-open" type="button" on:click={() => openEdit(next)}>
           <span class="countdown" aria-hidden="true">
             {#if cd.num}<span class="cd-num mono">{cd.num}</span>{/if}
@@ -222,7 +247,7 @@
           {#each later as exam (exam.id)}
             {@const dm = formatDayMonth(exam.date)}
             {@const hw = exam.moduleId ? openByModule[exam.moduleId] : 0}
-            <div class="exam-row" data-item-id={exam.id}>
+            <div class="exam-row" data-item-id={exam.id} use:rowMenu={examMenu(exam)}>
               <button class="exam-open" type="button" on:click={() => openEdit(exam)} use:hint={{ text: 'Bearbeiten' }}>
                 <span class="date-block" aria-hidden="true">
                   <span class="day mono">{dm.day}</span>
@@ -270,7 +295,7 @@
       <div class="card list">
         {#each past as exam (exam.id)}
           {@const dm = formatDayMonth(exam.date)}
-          <div class="exam-row past" data-item-id={exam.id}>
+          <div class="exam-row past" data-item-id={exam.id} use:rowMenu={examMenu(exam)}>
             <button class="exam-open" type="button" on:click={() => openEdit(exam)} use:hint={{ text: 'Bearbeiten' }}>
               <span class="date-block" aria-hidden="true">
                 <span class="day mono">{dm.day}</span>
@@ -299,6 +324,8 @@
     </section>
   {/if}
 </div>
+
+{#if planExam}<PlanSessionDialog open examId={planExam} on:close={() => (planExam = null)} on:saved={() => (planExam = null)} />{/if}
 
 <Modal open={open} title={editing ? 'Prüfung bearbeiten' : 'Neue Prüfung'} on:close={() => (open = false)}>
   <form class="exam-form" id="exam-form" on:submit|preventDefault={save}>
