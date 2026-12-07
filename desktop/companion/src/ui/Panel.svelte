@@ -3,7 +3,7 @@
   import { planningState } from '../../../../src/lib/stores/planning.js';
   import { now as clockNow } from '../../../../src/lib/stores/clock.js';
   import { dayContext } from '../../../../src/lib/data/today.js';
-  import { invoke } from '../native.js';
+  import { openWeb } from '../native.js';
   import NowCard from '../../../../src/lib/components/NowCard.svelte';
   import DayTimeline from '../../../../src/lib/components/DayTimeline.svelte';
   import LookAhead from '../../../../src/lib/components/LookAhead.svelte';
@@ -33,7 +33,6 @@
   export let onPlace = () => {};
   export let onQuit = undefined;
 
-  const WEB = 'https://em-vs-study-hub.vercel.app/';
   let plan = null;
   const dayFmt = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -50,13 +49,9 @@
           ? 'Offline'
           : 'Synchronisiert';
   $: syncTone = !linked || cloudState.lastError ? 'warn' : cloudState.online === false || !cloudState.session ? 'quiet' : 'ok';
-
-  function openWeb(path = '') {
-    invoke('open_external', { url: `${WEB}${path}` }).catch(() => {});
-  }
 </script>
 
-<div class="surface">
+<div class="surface" data-menu-bounds>
   <header class="head" data-tauri-drag-region>
     <span class="brand" data-tauri-drag-region><span class="mark" aria-hidden="true">S</span>Study Hub</span>
     <span class="sync {syncTone}" title={cloudState.lastError?.title || ''}><i aria-hidden="true"></i>{syncLabel}</span>
@@ -106,7 +101,7 @@
       </section>
       <section class="col tasks">
         <h2>Aufgaben</h2>
-        <div class="task-scroll"><TaskList days={7} limit={14} /></div>
+        <div class="task-scroll"><TaskList days={7} limit={14} onPlan={(p) => (plan = p)} /></div>
         <QuickAdd />
       </section>
     </div>

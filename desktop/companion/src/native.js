@@ -98,3 +98,11 @@ export async function listen(event, handler) {
   return tauri.event.listen(event, (e) => handler(e.payload));
 }
 
+
+/** The Study Hub website; `path` is a route such as '#/homework?id=…'. */
+export const WEB_URL = 'https://em-vs-study-hub.vercel.app/';
+
+/** Open a page of the website in the default browser. */
+export function openWeb(path = '') {
+  return invoke('open_external', { url: `${WEB_URL}${path}` }).catch(() => {});
+}

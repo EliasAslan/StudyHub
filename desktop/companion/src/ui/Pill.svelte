@@ -41,7 +41,9 @@
 </script>
 
 <div class="island pill tone-{content.tone}" class:paused={content.paused}>
-  <button class="main" type="button" on:click={onExpand} aria-label={`${content.title}, ${content.detail}. Öffnen`}>
+  <button class="main" type="button" on:click={onExpand} aria-label={`${content.title}, ${content.detail}. Öffnen`} title={`${content.title}
+${content.detail}${content.value ? ` · ${content.value}` : ""}
+Klicken zum Öffnen`}>
     <span class="lead" aria-hidden="true">
       {#if content.kind === 'timer'}
         <svg viewBox="0 0 28 28" width="26" height="26">
@@ -65,7 +67,7 @@
     {#if content.value}<span class="value">{content.value}</span>{/if}
   </button>
   {#if content.kind === 'timer' || content.kind === 'timer-done'}
-    <button class="action" type="button" on:click|stopPropagation={timerButton} aria-label={timer?.status === STATUS.running ? 'Pausieren' : 'Weiter'}>
+    <button class="action" type="button" on:click|stopPropagation={timerButton} aria-label={timer?.status === STATUS.running ? 'Pausieren' : 'Weiter'} title={timer?.status === STATUS.running ? 'Pausieren' : 'Weiter'}>
       <Icon name={timer?.status === STATUS.running ? 'pause' : 'play'} size={14} />
     </button>
   {/if}
