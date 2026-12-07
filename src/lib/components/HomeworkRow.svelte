@@ -1,5 +1,5 @@
 <script>
-  import { createEventDispatcher, tick } from 'svelte';
+  import { createEventDispatcher } from 'svelte';
   import { appState, moduleTitle, updateHomework, toggleSubtask } from '../stores/app.js';
   import { formatDate, relativeDayLabel, daysUntil, addDays, todayKey } from '../data/dates.js';
   import { swipe } from '../actions/swipe.js';
@@ -11,6 +11,7 @@
   import { describeRecurrence } from '../data/recurrence.js';
   import { hint } from '../actions/hint.js';
   import { focusPath } from '../stores/viewPrefs.js';
+  import { contextMenu, openContextMenu, rowMenu } from '../stores/contextMenu.js';
   import Icon from './Icon.svelte';
   import PlanSessionDialog from './PlanSessionDialog.svelte';
   import RescheduleDialog from './RescheduleDialog.svelte';
@@ -51,61 +52,45 @@
 
   function sheetAction(fn) {
     actionsOpen = false;
-    menuOpen = false;
     fn();
   }
 
-  /* ---- ⋯ menu: a sheet in phone mode, a small menu next to the button otherwise ---- */
-  let menuOpen = false;
+  /* ---- Actions: a sheet in phone mode; elsewhere one menu for ⋯ and right-click ---- */
   let menuBtn;
-  let menuEl;
-  let menuPos = { top: 0, left: 0 };
+  let wrap;
 
-  async function openMenu() {
-    if ($mobileMode) {
-      actionsOpen = true;
-      return;
+  function toggleImportant() {
+    updateHomework(hw.id, { important: !hw.important });
+  }
+
+  function menuItems() {
+    const items = [{ label: hw.done ? 'Wieder öffnen' : 'Erledigt', icon: 'check', run: () => dispatch('toggle', hw) }];
+    if (!hw.done) {
+      items.push(
+        { label: 'Fokus starten', icon: 'focus', run: () => navigate(focusPath('homework', hw.id)) },
+        { label: 'Lernzeit einplanen', icon: 'plan', run: () => (planOpen = true) },
+        { separator: true },
+        { label: 'Auf morgen', icon: 'move', disabled: hw.dueDate === addDays(todayKey(now), 1), run: postpone },
+        { label: 'Verschieben…', icon: 'calendar', run: () => (moveOpen = true) },
+        { label: hw.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren', icon: 'star', run: toggleImportant },
+      );
     }
-    const r = menuBtn.getBoundingClientRect();
-    const width = 220;
-    const below = window.innerHeight - r.bottom;
-    menuPos = {
-      left: Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)),
-      top: below > 300 ? r.bottom + 4 : null,
-      bottom: below > 300 ? null : window.innerHeight - r.top + 4,
-    };
-    menuOpen = true;
-    await tick();
-    menuEl?.querySelector('[role="menuitem"]')?.focus();
+    items.push(
+      { separator: true },
+      { label: 'Bearbeiten', icon: 'edit', run: () => dispatch('edit', hw) },
+      { label: 'Löschen', icon: 'trash', danger: true, run: () => dispatch('delete', hw) },
+    );
+    return items;
   }
 
-  function closeMenu(restore = true) {
-    if (!menuOpen) return;
-    menuOpen = false;
-    if (restore) menuBtn?.focus();
+  function openMenu(event) {
+    if ($mobileMode) actionsOpen = true;
+    else openContextMenu(event, menuItems, { label: `Aktionen für ${hw.title}` });
   }
 
-  function onWindowPointer(event) {
-    if (menuOpen && !menuEl?.contains(event.target) && !menuBtn?.contains(event.target)) closeMenu(false);
-  }
 
-  function menuKey(event) {
-    const items = [...(menuEl?.querySelectorAll('[role="menuitem"]') || [])];
-    const index = items.indexOf(document.activeElement);
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      closeMenu();
-    } else if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      items[(index + 1) % items.length]?.focus();
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      items[(index - 1 + items.length) % items.length]?.focus();
-    } else if (event.key === 'Tab') {
-      closeMenu(false);
-    }
-  }
+  $: menuHere = !!$contextMenu && !!wrap && wrap.contains($contextMenu.from);
+
   /** Keep only the rows' own space: subtasks open below the row. */
   $: stepsId = `hw-steps-${hw.id}`;
 
@@ -115,10 +100,8 @@
   }
 </script>
 
-<svelte:window on:pointerdown={onWindowPointer} on:resize={() => closeMenu(false)} />
-
-<div class="hw-wrap" class:done={hw.done} data-item-id={hw.id} use:swipe={selecting ? { enabled: false } : swipeOptions}>
-<div class="hw-row" class:done={hw.done} class:overdue class:selecting class:selected>
+<div class="hw-wrap" class:done={hw.done} data-item-id={hw.id} use:swipe={selecting ? { enabled: false } : swipeOptions} bind:this={wrap} use:rowMenu={{ items: menuItems, label: `Aktionen für ${hw.title}`, enabled: !selecting }}>
+<div class="hw-row" class:done={hw.done} class:overdue class:selecting class:selected class:menu-open={menuHere}>
   {#if selecting}
     <button
       class="check select"
@@ -180,8 +163,18 @@
   {/if}
 
   {#if !selecting}
-    <!-- One action stays visible: start working on it. Everything else is in ⋯. -->
+    <!-- One action stays visible: start working on it. Hovering adds two quick ones; the rest is in ⋯ or a right-click. -->
     {#if !hw.done}
+      <span class="quick">
+        {#if hw.dueDate !== addDays(todayKey(now), 1)}
+          <button class="quick-btn" type="button" on:click={postpone} aria-label={`${hw.title} auf morgen verschieben`} use:hint={{ text: 'Auf morgen' }}>
+            <Icon name="move" size={15} />
+          </button>
+        {/if}
+        <button class="quick-btn" class:on={hw.important} type="button" on:click={toggleImportant} aria-pressed={!!hw.important} aria-label={hw.important ? `${hw.title} nicht mehr wichtig` : `${hw.title} als wichtig markieren`} use:hint={{ text: hw.important ? 'Nicht mehr wichtig' : 'Wichtig' }}>
+          <Icon name="star" size={15} />
+        </button>
+      </span>
       <a
         class="focus-btn"
         href={`#${focusPath('homework', hw.id)}`}
@@ -198,8 +191,8 @@
       bind:this={menuBtn}
       aria-label={`Aktionen für ${hw.title}`}
       aria-haspopup={$mobileMode ? 'dialog' : 'menu'}
-      aria-expanded={menuOpen || actionsOpen}
-      on:click={() => (menuOpen ? closeMenu() : openMenu())}
+      aria-expanded={menuHere || actionsOpen}
+      on:click={openMenu}
     >
       <Icon name="more" size={18} />
     </button>
@@ -218,29 +211,6 @@
   </ul>
 {/if}
 </div>
-{#if menuOpen}
-  <!-- svelte-ignore a11y-interactive-supports-focus -->
-  <div
-    class="row-menu"
-    role="menu"
-    aria-label={`Aktionen für ${hw.title}`}
-    bind:this={menuEl}
-    style:left={`${menuPos.left}px`}
-    style:top={menuPos.top != null ? `${menuPos.top}px` : null}
-    style:bottom={menuPos.bottom != null ? `${menuPos.bottom}px` : null}
-    on:keydown={menuKey}
-  >
-    {#if !hw.done}
-      <button role="menuitem" type="button" on:click={() => sheetAction(() => (planOpen = true))}><Icon name="plan" size={16} />Lernzeit einplanen</button>
-      <button role="menuitem" type="button" on:click={() => sheetAction(postpone)}><Icon name="move" size={16} />Auf morgen</button>
-      <button role="menuitem" type="button" on:click={() => sheetAction(() => (moveOpen = true))}><Icon name="calendar" size={16} />Verschieben…</button>
-      <button role="menuitem" type="button" on:click={() => sheetAction(() => updateHomework(hw.id, { important: !hw.important }))}><Icon name="star" size={16} />{hw.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren'}</button>
-      <span class="menu-sep" role="separator"></span>
-    {/if}
-    <button role="menuitem" type="button" on:click={() => sheetAction(() => dispatch('edit', hw))}><Icon name="edit" size={16} />Bearbeiten</button>
-    <button role="menuitem" type="button" class="danger" on:click={() => sheetAction(() => dispatch('delete', hw))}><Icon name="trash" size={16} />Löschen</button>
-  </div>
-{/if}
 {#if planOpen}<PlanSessionDialog open homeworkId={hw.id} on:close={() => (planOpen = false)} />{/if}
 {#if moveOpen}<RescheduleDialog open {hw} on:close={() => (moveOpen = false)} />{/if}
 {#if actionsOpen}
@@ -323,55 +293,42 @@
     width: 40px;
     height: 44px;
   }
-  .row-menu {
-    position: fixed;
-    z-index: 95;
-    display: flex;
-    flex-direction: column;
-    width: 220px;
-    padding: 4px;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: var(--shadow-3);
-    animation: menu-in 120ms var(--ease-out);
-  }
-  .row-menu button {
-    display: flex;
+  /* Quick actions: shown while the pointer is on the row (never in phone mode). */
+  .quick {
+    display: none;
+    flex: none;
     align-items: center;
-    gap: 10px;
-    min-height: 36px;
-    padding: 0 10px;
+    gap: 2px;
+  }
+  .hw-row:hover .quick,
+  .hw-row:focus-within .quick,
+  .hw-row.menu-open .quick {
+    display: flex;
+  }
+  :global(:root[data-phone]) .quick {
+    display: none;
+  }
+  .quick-btn {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
     border: 0;
     border-radius: 8px;
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--text-sm);
-    text-align: left;
-  }
-  .row-menu button :global(svg) {
+    background: none;
     color: var(--ink-3);
+    transition: background-color 120ms ease, color 120ms ease;
   }
-  .row-menu button:hover,
-  .row-menu button:focus-visible {
-    outline: none;
+  .quick-btn:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .quick-btn.on {
+    color: var(--warn);
+  }
+  .hw-row.menu-open {
     background: var(--surface-2);
-  }
-  .row-menu .danger,
-  .row-menu .danger :global(svg) {
-    color: var(--danger);
-  }
-  .menu-sep {
-    height: 1px;
-    margin: 4px 6px;
-    background: var(--rule);
-  }
-  @keyframes menu-in {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
-    }
   }
   /* Selection mode */
   .box.round {
@@ -383,11 +340,6 @@
   }
   .hw-row.selected {
     background: color-mix(in srgb, var(--accent) 7%, transparent);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .row-menu {
-      animation: none;
-    }
   }
   :global(:root[data-phone]) .hw-wrap {
     position: relative;

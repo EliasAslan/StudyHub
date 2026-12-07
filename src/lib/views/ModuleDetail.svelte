@@ -591,7 +591,7 @@
         {#if links.length}
           <div class="card list">
             {#each links as link (link.id)}
-              <LinkRow {link} showModule={false}>
+              <LinkRow {link} showModule={false} onEdit={openLinkEdit} onRemove={removeLink}>
                 <svelte:fragment slot="actions">
                   <button class="icon-btn sm" type="button" aria-label={`${link.label} bearbeiten`} on:click={() => openLinkEdit(link)}><Icon name="edit" size={14} /></button>
                   <button class="icon-btn sm" type="button" aria-label={`${link.label} löschen`} on:click={() => removeLink(link)}><Icon name="trash" size={14} /></button>

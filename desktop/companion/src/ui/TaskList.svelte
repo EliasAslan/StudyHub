@@ -14,7 +14,7 @@
   import { toast } from '../../../../src/lib/stores/toast.js';
   import { openWeb } from '../native.js';
   import Icon from '../../../../src/lib/components/Icon.svelte';
-  import ContextMenu from './ContextMenu.svelte';
+  import ContextMenu from '../../../../src/lib/components/ContextMenu.svelte';
 
   export let days = 7;
   export let limit = 8;
@@ -22,6 +22,13 @@
   export let onPlan = null;
 
   let menu = null;
+  /** A press on the open menu's own ⋯ button closes it; the click after must not reopen it. */
+  let lastClosed = { from: null, at: 0 };
+
+  function closeMenu({ byTrigger = false } = {}) {
+    lastClosed = byTrigger ? { from: menu?.from || null, at: Date.now() } : { from: null, at: 0 };
+    menu = null;
+  }
 
   $: today = todayKey(new Date($clockNow));
   $: until = addDays(today, days);
@@ -118,6 +125,7 @@
   }
 
   function moreButton(event, h) {
+    if (lastClosed.from === event.currentTarget && Date.now() - lastClosed.at < 400) return;
     const r = event.currentTarget.getBoundingClientRect();
     openMenu(h, r.left, r.bottom + 2, event.currentTarget);
   }
@@ -172,7 +180,7 @@
 
 {#if menu}
   {#key menu}
-    <ContextMenu x={menu.x} y={menu.y} items={itemsFor(menu.h)} label={`Aktionen für ${menu.h.title}`} returnFocus={menu.from} onClose={() => (menu = null)} />
+    <ContextMenu x={menu.x} y={menu.y} items={itemsFor(menu.h)} label={`Aktionen für ${menu.h.title}`} returnFocus={menu.from} onClose={closeMenu} />
   {/key}
 {/if}
 

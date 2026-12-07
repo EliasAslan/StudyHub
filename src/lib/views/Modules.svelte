@@ -14,6 +14,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import AiButton from '../components/AiButton.svelte';
+  import { rowMenu } from '../stores/contextMenu.js';
 
   let modalOpen = false;
   let editing = null;
@@ -57,6 +58,21 @@
       navigate(modulePath(mod.id));
     }
     modalOpen = false;
+  }
+
+  function moduleMenu(mod) {
+    const open = (tab) => navigate(modulePath(mod.id, tab || undefined));
+    return {
+      label: `Aktionen für ${mod.title || mod.code}`,
+      items: () => [
+        { label: 'Öffnen', icon: 'modules', run: () => open('') },
+        { label: 'Notizen', icon: 'notes', run: () => open('notes') },
+        { label: 'Hausaufgaben', icon: 'homework', run: () => open('homework') },
+        { separator: true },
+        { label: 'Bearbeiten', icon: 'edit', run: () => openEdit(mod) },
+        { label: 'Löschen …', icon: 'trash', danger: true, run: () => remove(mod) },
+      ],
+    };
   }
 
   function remove(mod) {
@@ -116,7 +132,7 @@
           <div class="module-grid">
             {#each mods as mod (mod.id)}
               {@const c = counts(mod)}
-              <article class="module-card" style:--mod={mod.accent}>
+              <article class="module-card" style:--mod={mod.accent} use:rowMenu={moduleMenu(mod)}>
                 <a class="module-link" href="#{modulePath(mod.id)}">
                   <span class="mod-code"><i aria-hidden="true"></i>{mod.code || '—'}</span>
                   <h3>{mod.title || 'Ohne Titel'}</h3>

@@ -1,6 +1,7 @@
 <script>
   /**
-   * A right-click menu at the pointer. It is moved to <body> so no scrolling
+   * A right-click menu at the pointer (website: ContextMenuHost + stores/contextMenu.js;
+ * desktop app: TaskList). It is moved to <body> so no scrolling
    * list clips it, and kept inside the companion's shape (`data-menu-bounds`):
    * outside the shape the window lets clicks through, so a menu there could
    * not be clicked. Arrow keys, Home/End, Enter and Esc work as in Windows.
@@ -8,7 +9,7 @@
    * items: [{ label, icon?, run, danger?, disabled? } | { separator: true }]
    */
   import { onDestroy, onMount, tick } from 'svelte';
-  import Icon from '../../../../src/lib/components/Icon.svelte';
+  import Icon from './Icon.svelte';
 
   export let x = 0;
   export let y = 0;
@@ -32,10 +33,11 @@
     return menu ? [...menu.querySelectorAll('button:not([disabled])')] : [];
   }
 
-  function close(restore = true) {
+  /** byTrigger: closed by a press on the button that opened it (that click must not reopen it). */
+  function close(restore = true, byTrigger = false) {
     // Read before onClose(): props are live, and the parent clears them.
     const target = returnFocus;
-    onClose();
+    onClose({ byTrigger });
     if (restore) target?.focus?.({ preventScroll: true });
   }
 
@@ -67,7 +69,7 @@
 
   /** Any press outside the menu, a scroll or leaving the window closes it. */
   function outside(event) {
-    if (menu && !menu.contains(event.target)) close(false);
+    if (menu && !menu.contains(event.target)) close(false, !!returnFocus?.contains?.(event.target));
   }
 
   onMount(async () => {
@@ -148,7 +150,8 @@
     padding: 4px;
     border-radius: 10px;
     background: var(--c-surface, var(--surface));
-    box-shadow: 0 0 0 1px var(--rule-strong), 0 10px 30px rgb(0 0 0 / 0.28);
+    border: 1px solid var(--rule-strong);
+    box-shadow: var(--shadow-3, 0 10px 30px rgb(0 0 0 / 0.28));
     color: var(--ink);
     font-size: var(--text-sm);
     animation: pop 110ms ease-out;
@@ -170,7 +173,7 @@
   button:hover,
   button:focus-visible {
     outline: none;
-    background: var(--c-fill-hover, var(--chrome-hover));
+    background: var(--c-fill-hover, var(--surface-2));
   }
   button:disabled {
     opacity: 0.45;
