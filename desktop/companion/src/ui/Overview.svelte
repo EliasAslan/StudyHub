@@ -64,7 +64,7 @@
       </section>{/if}
       {#if show.expandedDue !== false}<section>
         <h2>Fällig in drei Tagen</h2>
-        <TaskList days={3} limit={6} />
+        <TaskList days={3} limit={6} onPlan={(p) => (plan = p)} />
       </section>{/if}
     {/if}
   </div>
@@ -77,7 +77,7 @@
 </div>
 
 {#if plan}
-  <PlanSessionDialog open session={plan.session || null} examId={plan.examId || null} start={plan.start || ''} on:close={() => (plan = null)} on:saved={() => (plan = null)} />
+  <PlanSessionDialog open session={plan.session || null} homeworkId={plan.homeworkId || null} examId={plan.examId || null} start={plan.start || ''} on:close={() => (plan = null)} on:saved={() => (plan = null)} />
 {/if}
 
 <style>

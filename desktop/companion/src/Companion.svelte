@@ -420,6 +420,7 @@
   >
     <div
       class="shape"
+      data-menu-bounds
       style:left={`${layout.rect.x}px`}
       style:top={`${layout.rect.y}px`}
       style:width={`${layout.rect.width}px`}
