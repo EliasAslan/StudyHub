@@ -21,12 +21,13 @@
     resumePomodoro,
     startNextRound,
     chooseBreak,
+    dismissPomodoro,
     recommendedBreakType,
     STATUS,
     PHASE,
     remainingMs,
   } from '../services/pomodoroEngine.js';
-  import { formatClock } from '../services/pomodoro.js';
+  import { formatClock, focusedMinutes } from '../services/pomodoro.js';
   import Icon from './Icon.svelte';
 
   /** Compact: smaller type, no alternatives panel (command centre). */
@@ -38,6 +39,8 @@
   export let showTimer = true;
   /** Where "start" leads: the Focus page in the app; the companion stays put. */
   export let onOpenFocus = () => navigate('/focus');
+  /** Text of the button that leads there. */
+  export let openFocusLabel = 'Fokus öffnen';
 
   let timer = null;
   let tick = Date.now();
@@ -123,6 +126,16 @@
     else if (timer.status === STATUS.breakDone) startNextRound();
   }
 
+  /** End the round or break; focus minutes so far still count. */
+  function stopTimer() {
+    if (!timer) return;
+    const minutes = timer.phase === PHASE.work && (timer.status === STATUS.running || timer.status === STATUS.paused)
+      ? focusedMinutes(timer, Date.now())
+      : 0;
+    dismissPomodoro();
+    toast(minutes ? `Fokus beendet · ${minutes} Min gezählt` : 'Timer beendet');
+  }
+
   $: timerHeadline = !timer
     ? ''
     : timer.status === STATUS.paused
@@ -165,8 +178,11 @@
       </button>
       <a class="row-copy" href="#/focus" on:click|preventDefault={() => { onDone(); onOpenFocus(); }}>
         <span class="row-title"><span class="row-clock">{clock}</span> {timerTitle || timerHeadline}</span>
-        <span class="row-why">{timerHeadline} · Fokus öffnen</span>
+        <span class="row-why">{timerHeadline} · {openFocusLabel}</span>
       </a>
+      <button class="row-done" type="button" on:click={stopTimer} aria-label="Timer beenden" title="Timer beenden">
+        <Icon name="stop" size={16} />
+      </button>
     {:else if primary}
       <button class="play" type="button" on:click={start} aria-label={`${primary.title}: Fokus starten`}>
         <Icon name="play" size={18} />
@@ -203,7 +219,10 @@
         <button class="btn btn-primary" type="button" on:click={timerMain}>
           <Icon name={timer.status === STATUS.running ? 'pause' : 'play'} size={15} /> {timerAction}
         </button>
-        <a class="btn" href="#/focus" on:click|preventDefault={() => { onDone(); onOpenFocus(); }}>Fokus öffnen</a>
+        <button class="btn" type="button" on:click={stopTimer} title="Runde beenden; die Fokuszeit bis jetzt zählt">
+          <Icon name="stop" size={15} /> Beenden
+        </button>
+        <a class="btn btn-ghost" href="#/focus" on:click|preventDefault={() => { onDone(); onOpenFocus(); }}>{openFocusLabel}</a>
       </div>
     </div>
   {:else if primary}

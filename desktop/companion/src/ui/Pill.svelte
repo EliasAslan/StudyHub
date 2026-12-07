@@ -14,6 +14,7 @@
     resumePomodoro,
     chooseBreak,
     startNextRound,
+    dismissPomodoro,
     recommendedBreakType,
     STATUS,
   } from '../../../../src/lib/services/pomodoroEngine.js';
@@ -69,6 +70,9 @@ Klicken zum Öffnen`}>
   {#if content.kind === 'timer' || content.kind === 'timer-done'}
     <button class="action" type="button" on:click|stopPropagation={timerButton} aria-label={timer?.status === STATUS.running ? 'Pausieren' : 'Weiter'} title={timer?.status === STATUS.running ? 'Pausieren' : 'Weiter'}>
       <Icon name={timer?.status === STATUS.running ? 'pause' : 'play'} size={14} />
+    </button>
+    <button class="action stop" type="button" on:click|stopPropagation={dismissPomodoro} aria-label="Timer beenden" title="Timer beenden">
+      <Icon name="stop" size={13} />
     </button>
   {/if}
 </div>
@@ -193,6 +197,17 @@ Klicken zum Öffnen`}>
   }
   .action:hover {
     background: var(--c-fill-hover);
+  }
+  .action.stop {
+    width: 28px;
+    height: 28px;
+    margin-left: -2px;
+    background: transparent;
+    color: var(--ink-2);
+  }
+  .action.stop:hover {
+    background: var(--c-fill-hover);
+    color: var(--ink);
   }
   @media (prefers-reduced-motion: reduce) {
     .arc {

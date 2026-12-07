@@ -57,7 +57,7 @@
       <SignIn {cloud} {cloudState} {onSignedIn} />
     {:else}
       <p class="context">{context.line}</p>
-      {#if show.expandedNext !== false}<NowCard onOpenFocus={() => {}} onPlan={(c) => (plan = c?.kind === 'exam' ? { examId: c.id } : {})} />{/if}
+      {#if show.expandedNext !== false}<NowCard onOpenFocus={onPanel} openFocusLabel="Panel" onPlan={(c) => (plan = c?.kind === 'exam' ? { examId: c.id } : {})} />{/if}
       {#if show.expandedDay !== false}<section>
         <h2>Tagesablauf</h2>
         <DayTimeline compact onStarted={() => {}} onOpenItem={() => {}} onPlan={(session, start) => (plan = session ? { session } : { start })} />
