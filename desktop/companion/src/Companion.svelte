@@ -37,7 +37,7 @@
   import { initialState, step, idleDelay, idleRunning, SETTLE_MS } from './interaction.js';
   import { update, initUpdates, setCurrentVersion, checkForUpdates, CHECK_EVERY_MS } from './updates.js';
   import { appState, getState, setThemeOverride, applyAccent, flush, logFocusMinutes } from '../../../src/lib/stores/app.js';
-  import { initPomodoro, setFocusLogHandler, setNotifier, subscribePomodoro, STATUS } from '../../../src/lib/services/pomodoroEngine.js';
+  import { initPomodoro, setFocusLogHandler, setNotifier, setSleepGuard, subscribePomodoro, STATUS } from '../../../src/lib/services/pomodoroEngine.js';
   import { progressPct } from '../../../src/lib/services/pomodoro.js';
   import { getLastSyncedUid } from '../../../src/lib/services/cloudSync.js';
   import { now as clockNow } from '../../../src/lib/stores/clock.js';
@@ -322,8 +322,12 @@
     setNotifier((title, body) => {
       if (prefs.notifyTimer) invoke('notify', { title, body }).catch(() => {});
     });
+    // A sleeping PC is not focus time: the engine pauses the round at the
+    // moment it fell asleep. Longer than a hidden window's slowest tick (1 min).
+    setSleepGuard(150_000);
     initPomodoro();
-    const stopTimer = subscribePomodoro(({ state }) => {
+    const stopTimer = subscribePomodoro(({ state, reason }) => {
+      if (reason === 'sleep-pause') toast('Timer angehalten: Der PC war im Ruhezustand. Weiter, wenn du bereit bist.', { duration: 8000 });
       timer = state;
       timerTick = Date.now();
       // A round or a break just ended: show it briefly in the pill.

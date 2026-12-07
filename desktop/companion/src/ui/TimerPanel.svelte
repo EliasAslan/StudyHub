@@ -14,6 +14,8 @@
     startNextRound,
     dismissPomodoro,
     setPomodoroLink,
+    cancelAutoContinue,
+    recommendedBreakType,
     STATUS,
     PHASE,
     remainingMs,
@@ -24,19 +26,44 @@
   let timer = null;
   let prefs = {};
   let tick = Date.now();
+  let auto = null;
+  let sleptPause = false;
 
-  onMount(() =>
-    subscribePomodoro(({ state, prefs: p }) => {
+  onMount(() => {
+    const stop = subscribePomodoro(({ state, prefs: p, auto: next, reason }) => {
       timer = state;
       prefs = p || {};
+      auto = next || null;
       tick = Date.now();
-    }),
-  );
+      if (reason === 'sleep-pause') sleptPause = true;
+      else if (reason !== 'tick') sleptPause = false;
+    });
+    // The countdown to an automatic start runs between engine ticks (none while done).
+    const clock = setInterval(() => {
+      if (auto) tick = Date.now();
+    }, 500);
+    return () => {
+      stop();
+      clearInterval(clock);
+    };
+  });
 
   $: cycle = normalizeCycle(prefs);
   $: clock = timer ? formatClock(remainingMs(timer, tick)) : formatClock(cycle.workMinutes * 60_000);
   $: pct = timer ? progressPct(timer, tick) : 0;
-  $: phase = !timer ? 'Bereit' : timer.phase === PHASE.work ? 'Fokus' : timer.phase === 'longBreak' ? 'Lange Pause' : 'Pause';
+  $: phase = !timer
+    ? 'Bereit'
+    : timer.status === STATUS.workDone
+      ? 'Runde geschafft'
+      : timer.status === STATUS.breakDone
+        ? 'Pause vorbei'
+        : timer.phase === PHASE.work
+          ? timer.status === STATUS.paused ? 'Fokus · pausiert' : 'Fokus'
+          : timer.phase === PHASE.longBreak ? 'Lange Pause' : 'Kurze Pause';
+  // After a round: the break the rhythm asks for (long after every n rounds) comes first.
+  $: suggested = timer?.status === STATUS.workDone ? recommendedBreakType(timer, cycle) : 'short';
+  $: autoSeconds = auto ? Math.max(0, Math.ceil((auto.at - tick) / 1000)) : 0;
+  $: doneRounds = timer?.completedRounds || 0;
   $: today = todayKey(new Date(tick));
   $: options = [
     ...($appState.sessions || [])
@@ -77,8 +104,12 @@
     {:else if timer.status === STATUS.paused}
       <button class="btn btn-primary" type="button" on:click={resumePomodoro}><Icon name="play" size={15} /> Weiter</button>
     {:else if timer.status === STATUS.workDone}
-      <button class="btn btn-primary" type="button" on:click={() => chooseBreak('short')}>Kurze Pause · {cycle.shortBreakMinutes} Min</button>
-      <button class="btn" type="button" on:click={() => chooseBreak('long')}>Lange Pause</button>
+      {#each suggested === 'long' ? ['long', 'short'] : ['short', 'long'] as kind, i (kind)}
+        <button class="btn" class:btn-primary={i === 0} type="button" on:click={() => chooseBreak(kind)}>
+          {kind === 'long' ? 'Lange Pause' : 'Kurze Pause'} · {kind === 'long' ? cycle.longBreakMinutes : cycle.shortBreakMinutes} Min
+        </button>
+      {/each}
+      <button class="btn" type="button" on:click={startNextRound}>Ohne Pause weiter</button>
     {:else}
       <button class="btn btn-primary" type="button" on:click={startNextRound}><Icon name="play" size={15} /> Nächste Runde</button>
     {/if}
@@ -86,6 +117,16 @@
       <button class="btn btn-ghost" type="button" on:click={dismissPomodoro}>Beenden</button>
     {/if}
   </div>
+  {#if auto}
+    <p class="auto" role="status">
+      {auto.action === 'break' ? 'Pause' : 'Nächste Runde'} startet in {autoSeconds} s
+      <button class="link" type="button" on:click={cancelAutoContinue}>Nicht starten</button>
+    </p>
+  {/if}
+  {#if sleptPause && timer?.status === STATUS.paused}
+    <p class="auto" role="status">Angehalten, als der PC in den Ruhezustand ging. Die Zeit im Ruhezustand zählt nicht.</p>
+  {/if}
+  {#if doneRounds}<p class="hint">{doneRounds} {doneRounds === 1 ? 'Runde' : 'Runden'} geschafft in dieser Sitzung.</p>{/if}
   <p class="hint">Läuft auch in Study Hub im Browser weiter, wenn du angemeldet bist.</p>
 </section>
 
@@ -156,6 +197,26 @@
     flex-wrap: wrap;
     gap: 6px;
     margin-top: 4px;
+  }
+  .auto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-strong);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
   }
   .hint {
     margin-top: 2px;
