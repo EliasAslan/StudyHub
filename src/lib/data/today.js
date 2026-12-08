@@ -90,7 +90,7 @@ export function currentGap(state, now = new Date()) {
   if (until <= minute) return null;
   let label = '';
   if (next?.kind === 'lesson') {
-    const lesson = (state?.lessons || []).find((l) => l.id === next.id);
+    const lesson = lessonsOnDate(state, key).find((l) => l.id === next.id);
     label = lesson ? lessonLabel(state, lesson) : 'Unterricht';
   } else if (next?.kind === 'exam') label = 'Prüfung';
   else if (next?.kind === 'session') label = 'Lernzeit';

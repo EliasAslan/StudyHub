@@ -226,11 +226,19 @@ describe('calendar', () => {
         { id: 'h3', title: 'Anderer Monat', dueDate: '2026-12-04', done: false },
       ],
       exams: [{ id: 'e1', title: 'Ex', date: '2026-11-04' }],
+      timetablePeriods: [{
+        id: 'p1',
+        name: 'Autumn',
+        startDate: '2026-11-01',
+        endDate: '2026-11-30',
+        lessons: [{ id: 'l1', dayOfWeek: 3, start: '08:00', end: '09:00', moduleId: 'm1' }],
+      }],
     });
     const weeks = monthModel(2026, 10, state, NOW);
     const day = weeks.flat().find((d) => d.key === '2026-11-04');
     expect(day.homework.map((h) => h.id)).toEqual(['h1']);
     expect(day.exams.map((e) => e.id)).toEqual(['e1']);
+    expect(day.lessons.map((lesson) => lesson.id)).toEqual(['l1']);
     expect(day.isToday).toBe(true);
     const edge = weeks.flat().find((d) => d.key === '2026-12-04');
     expect(edge.inMonth).toBe(false);

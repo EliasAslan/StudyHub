@@ -5,6 +5,7 @@
  */
 
 import { addDays, dateKey, parseDateKey, todayKey, daysBetween, weekdayShort } from './dates.js';
+import { lessonsForDate } from './timetable.js';
 
 export function toMinutes(value) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(value || ''));
@@ -43,7 +44,7 @@ export function freeDayFor(settings, key) {
 export function lessonsOnDate(state, key) {
   if (isFreeDay(state?.settings, key)) return [];
   const dow = isoWeekday(key);
-  return (state?.lessons || [])
+  return lessonsForDate(state, key)
     .filter((l) => Number(l.dayOfWeek) === dow)
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
 }
@@ -215,12 +216,39 @@ export function nextSchoolDay(state, key) {
 /** Next date after `key` with a lesson of this module, or null. */
 export function nextLessonDateForModule(state, moduleId, key) {
   if (!moduleId) return null;
-  const days = new Set((state?.lessons || []).filter((l) => l.moduleId === moduleId).map((l) => Number(l.dayOfWeek)));
-  if (!days.size) return null;
   let next = addDays(key, 1);
   for (let i = 0; i < 90; i++) {
-    if (days.has(isoWeekday(next)) && !isFreeDay(state?.settings, next)) return next;
+    const weekday = isoWeekday(next);
+    if (
+      !isFreeDay(state?.settings, next) &&
+      lessonsForDate(state, next).some(
+        (lesson) => Number(lesson.dayOfWeek) === weekday && lesson.moduleId === moduleId,
+      )
+    ) return next;
     next = addDays(next, 1);
+  }
+  return null;
+}
+
+/**
+ * Find the next scheduled lesson for a module on or after `fromKey`.
+ * Vacation dates, uncovered timetable dates, and already-past lessons today
+ * are skipped. The returned lesson can supply a date/time entry suggestion.
+ */
+export function nextModuleLesson(state, moduleId, fromKey = todayKey(), now = new Date()) {
+  if (!moduleId) return null;
+  const today = todayKey(now);
+  const requestedStart = parseDateKey(fromKey) ? fromKey : today;
+  const start = requestedStart < today ? today : requestedStart;
+  for (let offset = 0; offset < 120; offset += 1) {
+    const key = addDays(start, offset);
+    if (isFreeDay(state?.settings, key)) continue;
+    const weekday = isoWeekday(key);
+    const lesson = lessonsForDate(state, key)
+      .filter((entry) => Number(entry.dayOfWeek) === weekday && entry.moduleId === moduleId)
+      .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))
+      .find((entry) => key !== today || entry.start > fromMinutes(now.getHours() * 60 + now.getMinutes()));
+    if (lesson) return { date: key, lesson };
   }
   return null;
 }

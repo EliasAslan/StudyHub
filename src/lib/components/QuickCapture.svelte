@@ -3,6 +3,7 @@
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import DatePicker from './DatePicker.svelte';
+  import ScheduleSuggestion from './ScheduleSuggestion.svelte';
   import {
     appState,
     createNote,
@@ -38,6 +39,7 @@
   let body = '';
   let dueDate = todayKey();
   let examDate = todayKey();
+  let examTime = '';
   let recurrence = 'none';
   let code = '';
   let url = '';
@@ -56,6 +58,7 @@
   let dateTouched = false;
   $: words = mode === 'homework' || mode === 'exam' ? parseCapture(title, $appState) : null;
   $: wordHints = words ? hintsFor(words) : [];
+  $: suggestionModuleId = moduleId || words?.moduleId || '';
 
   function hintsFor(w) {
     const out = [];
@@ -83,6 +86,7 @@
     body = '';
     dueDate = todayKey();
     examDate = todayKey();
+    examTime = '';
     recurrence = 'none';
     dateTouched = false;
     code = '';
@@ -122,6 +126,16 @@
     dispatch('close');
   }
 
+  function useScheduleSuggestion(event) {
+    if (mode === 'exam') {
+      examDate = event.detail.date;
+      examTime = event.detail.lesson.start;
+    } else {
+      dueDate = event.detail.date;
+    }
+    dateTouched = true;
+  }
+
   function normaliseUrl(value) {
     const raw = String(value || '').trim();
     if (!raw) return '';
@@ -159,6 +173,7 @@
         title: w.title || title,
         date: (!dateTouched && w.dueDate) || examDate || todayKey(),
         moduleId: moduleId || w.moduleId || null,
+        time: examTime,
       });
       toast('Prüfung erfasst');
       close();
@@ -393,6 +408,10 @@
         <span>Datum</span>
         <DatePicker bind:value={examDate} on:change={() => (dateTouched = true)} />
       </label>
+      <label class="field">
+        <span>Uhrzeit <em>optional</em></span>
+        <input class="input mono" type="time" bind:value={examTime} />
+      </label>
     {:else if mode === 'module'}
       <label class="field">
         <span>Titel</span>
@@ -433,6 +452,9 @@
               <Icon name="file" /> PDF
               <input class="sr-only" type="file" accept="application/pdf" on:change={onFile} />
             </label>
+          {/if}
+          {#if mode === 'homework' || mode === 'exam'}
+            <ScheduleSuggestion state={$appState} moduleId={suggestionModuleId} fromDate={todayKey()} includeTime={mode === 'exam'} on:choose={useScheduleSuggestion} />
           {/if}
           {#if file}
             <span class="muted file-meta">{file.name} · {formatBytes(file.size)}</span>

@@ -7,6 +7,7 @@
  */
 
 import { normalizeRecurrence } from '../data/recurrence.js';
+import { normalizeTimetablePeriods } from '../data/timetable.js';
 
 export const COLLECTIONS = Object.freeze([
   'programs',
@@ -17,6 +18,7 @@ export const COLLECTIONS = Object.freeze([
   'exams',
   'links',
   'lessons',
+  'timetablePeriods',
   'sessions',
   'checklistItems',
   'settings',
@@ -34,6 +36,7 @@ export const TABLE_FOR_COLLECTION = Object.freeze({
   exams: 'exams',
   links: 'links',
   lessons: 'lessons',
+  timetablePeriods: 'timetable_periods',
   sessions: 'study_sessions',
   checklistItems: 'checklist_items',
   settings: 'user_settings',
@@ -46,12 +49,12 @@ export const COLLECTION_FOR_TABLE = Object.freeze(
 const ENTITY_COLLECTIONS = COLLECTIONS.filter((c) => c !== 'settings');
 
 /**
- * Cloud schema levels. Level 2 (migration 20261201) adds the study_sessions
- * table and the columns below. Against a level-1 cloud these are left out of
- * every row, and rows read back without them keep the local values.
+ * Cloud schema levels. Level 2 adds planning data; level 3 adds timetable
+ * periods. Optional collections remain local until their migration is applied.
  */
-export const CLOUD_LEVEL = 2;
+export const CLOUD_LEVEL = 3;
 export const LEVEL_2_TABLES = Object.freeze(['study_sessions']);
+export const LEVEL_3_TABLES = Object.freeze(['timetable_periods']);
 export const LEVEL_2_COLUMNS = Object.freeze({
   homework: ['important', 'estimate_minutes', 'subtasks'],
   exams: ['start_time', 'duration_minutes'],
@@ -257,6 +260,20 @@ function lessonToRow(l) {
   };
 }
 
+function timetablePeriodToRow(period) {
+  const [normalized] = normalizeTimetablePeriods([period]);
+  return {
+    id: str(normalized?.id),
+    name: str(normalized?.name),
+    start_date: normalized?.startDate || null,
+    end_date: normalized?.endDate || null,
+    lessons: normalized?.lessons || [],
+    created_at: num(normalized?.createdAt),
+    updated_at: num(normalized?.updatedAt),
+    deleted_at: null,
+  };
+}
+
 function sessionToRow(s) {
   return {
     id: str(s?.id),
@@ -313,6 +330,7 @@ const TO_ROW = {
   exams: examToRow,
   links: linkToRow,
   lessons: lessonToRow,
+  timetablePeriods: timetablePeriodToRow,
   sessions: sessionToRow,
   checklistItems: checklistItemToRow,
   settings: settingsToRow,
@@ -391,6 +409,8 @@ export function tombstoneToRow(collection, tombstone) {
         label: '',
         room: '',
       };
+    case 'timetablePeriods':
+      return { ...base, name: '', start_date: '1970-01-01', end_date: '1970-01-01', lessons: [] };
     case 'checklistItems':
       return { ...base, text: '', kind: 'custom', sort_order: 0 };
     case 'sessions':
@@ -575,6 +595,24 @@ function rowToLesson(r) {
   };
 }
 
+function rowToTimetablePeriod(r) {
+  if (r?.deleted_at != null) {
+    return { _tombstone: true, id: str(r?.id), deletedAt: num(r?.deleted_at) };
+  }
+  const [period] = normalizeTimetablePeriods([
+    {
+      id: r?.id,
+      name: r?.name,
+      startDate: r?.start_date,
+      endDate: r?.end_date,
+      lessons: arr(r?.lessons),
+      createdAt: r?.created_at,
+      updatedAt: r?.updated_at,
+    },
+  ]);
+  return period || { id: str(r?.id), name: '', startDate: '', endDate: '', lessons: [], createdAt: 0, updatedAt: 0 };
+}
+
 function rowToChecklistItem(r) {
   if (r?.deleted_at != null) {
     return { _tombstone: true, id: str(r?.id), deletedAt: num(r?.deleted_at) };
@@ -615,6 +653,7 @@ const FROM_ROW = {
   exams: rowToExam,
   links: rowToLink,
   lessons: rowToLesson,
+  timetablePeriods: rowToTimetablePeriod,
   sessions: rowToSession,
   checklistItems: rowToChecklistItem,
   settings: rowToSettings,
@@ -661,6 +700,7 @@ export function fromCloudDataset(tables) {
     exams: [],
     links: [],
     lessons: [],
+    timetablePeriods: [],
     sessions: [],
     checklistItems: [],
     tombstones: [],
@@ -695,6 +735,7 @@ const CONTENT_COLLECTIONS = Object.freeze([
   'exams',
   'links',
   'lessons',
+  'timetablePeriods',
   'sessions',
 ]);
 

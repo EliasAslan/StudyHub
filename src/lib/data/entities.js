@@ -4,6 +4,7 @@
  */
 
 import { normalizeRecurrence } from './recurrence.js';
+import { normalizeTimetablePeriods } from './timetable.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -77,6 +78,7 @@ export function defaultState() {
     exams: [],
     links: [],
     lessons: [],
+    timetablePeriods: [],
     sessions: [],
     checklistItems: [
       { id: STUDIED_ID, text: 'studiert heute', kind: 'studied', order: 0, createdAt: now, updatedAt: now },
@@ -250,6 +252,7 @@ export function ensureLesson(l, now = Date.now()) {
   l.end = str(l.end, '09:00');
   l.moduleId = l.moduleId || null;
   l.label = str(l.label);
+  l.teacher = str(l.teacher);
   l.room = str(l.room);
   l.createdAt = num(l.createdAt, now);
   l.updatedAt = num(l.updatedAt, l.createdAt);
@@ -310,6 +313,7 @@ export function normalizeState(input = {}) {
     exams: arr(input.exams),
     links: arr(input.links),
     lessons: arr(input.lessons),
+    timetablePeriods: normalizeTimetablePeriods(input.timetablePeriods),
     sessions: arr(input.sessions),
     checklistItems: arr(input.checklistItems),
     tombstones: arr(input.tombstones),

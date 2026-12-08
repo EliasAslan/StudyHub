@@ -142,7 +142,27 @@ export function deleteModule(id) {
   const noteIds = (state.notes || []).filter((n) => n.moduleId === id).map((n) => n.id);
   deleteAttachmentsForOwner(id).catch(() => {});
   noteIds.forEach((noteId) => deleteAttachmentsForOwner(noteId).catch(() => {}));
-  return commit((s) => store.deleteWithTombstone(s, 'modules', id), { immediate: true });
+  return commit((s) => {
+    const module = (s.modules || []).find((entry) => entry.id === id);
+    if (module) {
+      const label = module.title || module.code || 'Unterricht';
+      for (const period of s.timetablePeriods || []) {
+        let changed = false;
+        period.lessons = (period.lessons || []).map((lesson) => {
+          if (lesson.moduleId !== id) return lesson;
+          changed = true;
+          return {
+            ...lesson,
+            moduleId: null,
+            label: lesson.label || label,
+            updatedAt: Date.now(),
+          };
+        });
+        if (changed) period.updatedAt = Date.now();
+      }
+    }
+    return store.deleteWithTombstone(s, 'modules', id);
+  }, { immediate: true });
 }
 
 /** Create (or return) the module's single overview note. */
@@ -432,9 +452,22 @@ export function createLesson(data = {}) {
       end: data.end || '09:00',
       moduleId: data.moduleId || null,
       label: String(data.label || '').trim(),
+      teacher: String(data.teacher || '').trim(),
       room: String(data.room || '').trim(),
     }),
   );
+}
+
+export function createTimetablePeriod(data = {}) {
+  return commit((s) => store.addEntity(s, 'timetablePeriods', data));
+}
+
+export function updateTimetablePeriod(id, patch) {
+  return commit((s) => store.updateEntity(s, 'timetablePeriods', id, patch));
+}
+
+export function deleteTimetablePeriod(id) {
+  return commit((s) => store.deleteWithTombstone(s, 'timetablePeriods', id));
 }
 
 /* ------------------------------------------------------------------ */

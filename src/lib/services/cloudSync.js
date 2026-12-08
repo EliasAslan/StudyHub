@@ -17,13 +17,16 @@ import {
   countDataset,
   CLOUD_LEVEL,
   LEVEL_2_TABLES,
+  LEVEL_3_TABLES,
   rowForLevel,
 } from './cloudMap.js';
 
 export const CLOUD_UID_KEY = 'studyhub_cloud_uid_v1';
 export const EXPECTED_TABLES = Object.freeze(Object.values(TABLE_FOR_COLLECTION));
 /** Tables every cloud has; the level-2 ones may be missing on an older schema. */
-export const REQUIRED_TABLES = Object.freeze(EXPECTED_TABLES.filter((t) => !LEVEL_2_TABLES.includes(t)));
+export const REQUIRED_TABLES = Object.freeze(
+  EXPECTED_TABLES.filter((t) => !LEVEL_2_TABLES.includes(t) && !LEVEL_3_TABLES.includes(t)),
+);
 
 /** True when the Data API says the table does not exist (older schema). */
 export function isMissingTableError(error) {
@@ -41,7 +44,9 @@ export function isMissingTableError(error) {
 
 /** Schema level of a fetched dataset: 2 when every level-2 table answered. */
 export function cloudLevelOf(tables) {
-  return LEVEL_2_TABLES.every((t) => Array.isArray(tables?.[t])) ? CLOUD_LEVEL : 1;
+  if ([...LEVEL_2_TABLES, ...LEVEL_3_TABLES].every((t) => Array.isArray(tables?.[t]))) return CLOUD_LEVEL;
+  if (LEVEL_2_TABLES.every((t) => Array.isArray(tables?.[t]))) return 2;
+  return 1;
 }
 
 const ENTITY_COLLECTIONS = UPLOAD_ORDER.filter((c) => c !== 'settings');
@@ -137,8 +142,8 @@ export async function fetchCloudDataset(client, uid = null, tableNames = EXPECTE
       try {
         return [table, await listUserRows(client, table, userId)];
       } catch (error) {
-        // A level-2 table on an older cloud: sync the rest, keep these local.
-        if (LEVEL_2_TABLES.includes(table) && isMissingTableError(error)) return [table, null];
+        // Optional schema-level tables stay local until their migration is applied.
+        if ([...LEVEL_2_TABLES, ...LEVEL_3_TABLES].includes(table) && isMissingTableError(error)) return [table, null];
         throw error;
       }
     }),
@@ -151,7 +156,7 @@ export async function fetchCloudDataset(client, uid = null, tableNames = EXPECTE
 export function validateCloudDatasetShape(tables) {
   if (!tables || typeof tables !== 'object') throw new Error('Cloud-Daten sind ungültig.');
   for (const table of EXPECTED_TABLES) {
-    if (LEVEL_2_TABLES.includes(table) && tables[table] === null) continue;
+    if ([...LEVEL_2_TABLES, ...LEVEL_3_TABLES].includes(table) && tables[table] === null) continue;
     if (!Array.isArray(tables[table])) {
       throw new Error(`Cloud-Daten sind unvollständig (Tabelle fehlt: ${table}).`);
     }
@@ -377,6 +382,7 @@ export async function syncState(client, localState) {
   const cloudState = fromCloudDataset(cloudTables);
   // A level-1 cloud has no sessions table: keep local sessions untouched.
   if (cloudLevel < 2) cloudState.sessions = [...(localState.sessions || [])];
+  if (cloudLevel < 3) cloudState.timetablePeriods = [...(localState.timetablePeriods || [])];
   const result = mergeStates(localState, cloudState);
   return { ...result, uid, cloudState, cloudTables, cloudLevel };
 }
@@ -424,7 +430,7 @@ export async function uploadMergedData(client, mergedState, { cloudTables = null
   const full = toCloudDataset(mergedState);
   const dataset = {};
   for (const [table, rows] of Object.entries(full)) {
-    if (level < 2 && LEVEL_2_TABLES.includes(table)) continue;
+    if ((level < 2 && LEVEL_2_TABLES.includes(table)) || (level < 3 && LEVEL_3_TABLES.includes(table))) continue;
     dataset[table] = rows.map((row) => rowForLevel(table, row, level));
   }
   const sent = {};

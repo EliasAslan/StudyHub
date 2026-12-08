@@ -45,7 +45,7 @@
   $: ownItems = checklistForDay($appState, dayNow).items.filter((item) => item.kind !== 'homework');
   $: ownRemaining = ownItems.filter((item) => !item.checked).length;
   $: pendingChanges = Number($appState.settings.changeCount) || 0;
-  $: isFresh = !($appState.modules || []).length && !($appState.homework || []).length && !($appState.exams || []).length && !($appState.lessons || []).length;
+  $: isFresh = !($appState.modules || []).length && !($appState.homework || []).length && !($appState.exams || []).length && !($appState.lessons || []).length && !($appState.timetablePeriods || []).length;
   $: programModules = ($appState.modules || []).filter((m) => m.programId === $appState.settings.currentProgramId);
   $: shortcuts = ($appState.links || [])
     .filter((link) => !link.moduleId || programModules.some((m) => m.id === link.moduleId))

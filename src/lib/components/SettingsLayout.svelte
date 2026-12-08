@@ -201,17 +201,25 @@
   .settings-phone {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--space-4);
     width: 100%;
+  }
+  .phone-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 2px 2px 4px;
   }
   .phone-head h1 {
     font-size: 1.75rem;
     letter-spacing: -0.015em;
+    line-height: 1.15;
   }
   .phone-head p {
-    margin-top: 2px;
+    margin: 0;
     color: var(--ink-3);
     font-size: var(--text-sm);
+    line-height: 1.45;
   }
   a.phone-back {
     display: inline-flex;

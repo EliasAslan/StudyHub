@@ -15,6 +15,7 @@ const TABLES = Object.freeze({
   exams: 'user_id,id',
   links: 'user_id,id',
   lessons: 'user_id,id',
+  timetable_periods: 'user_id,id',
   checklist_items: 'user_id,id',
   user_settings: 'user_id',
   study_sessions: 'user_id,id',

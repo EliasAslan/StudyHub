@@ -174,6 +174,37 @@ describe('cloudMap row round-trips', () => {
     });
   });
 
+  it('round-trips timetable periods and their lesson details', () => {
+    const period = {
+      id: 'tp1',
+      name: 'Herbstsemester',
+      startDate: '2026-08-01',
+      endDate: '2026-10-31',
+      lessons: [
+        {
+          id: 'lesson1',
+          dayOfWeek: 2,
+          start: '08:15',
+          end: '09:45',
+          moduleId: 'm1',
+          teacher: 'Frau Meier',
+          room: 'A1',
+        },
+      ],
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    const row = toRow('timetablePeriods', period);
+
+    expect(row).toMatchObject({
+      id: 'tp1',
+      start_date: '2026-08-01',
+      end_date: '2026-10-31',
+    });
+    expect(row.lessons[0]).toMatchObject({ teacher: 'Frau Meier', room: 'A1', start: '08:15' });
+    expect(fromRow('timetablePeriods', row)).toMatchObject(period);
+  });
+
   it('maps settings with a stable updatedAt', () => {
     const row = toRow('settings', {
       theme: 'dark',
@@ -217,6 +248,7 @@ describe('cloudMap datasets', () => {
     state.tombstones.push(
       { collection: 'modules', id: 'm1', deletedAt: NOW },
       { collection: 'notes', id: 'gone', deletedAt: NOW },
+      { collection: 'timetablePeriods', id: 'old-period', deletedAt: NOW },
     );
 
     const dataset = toCloudDataset(state);
@@ -225,6 +257,8 @@ describe('cloudMap datasets', () => {
     expect(dataset.notes).toHaveLength(1);
     expect(dataset.notes[0].deleted_at).toBe(NOW);
     expect(dataset.user_settings).toHaveLength(1);
+    expect(dataset.timetable_periods).toHaveLength(1);
+    expect(dataset.timetable_periods[0]).toMatchObject({ id: 'old-period', deleted_at: NOW });
   });
 
   it('splits tombstones back out of a cloud dataset', () => {

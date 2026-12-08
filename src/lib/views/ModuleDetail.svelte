@@ -45,6 +45,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import DatePicker from '../components/DatePicker.svelte';
+  import ScheduleSuggestion from '../components/ScheduleSuggestion.svelte';
   import NumberStepper from '../components/NumberStepper.svelte';
   import ColorPicker from '../components/ColorPicker.svelte';
 
@@ -80,6 +81,7 @@
   let examOpen = false;
   let examTitle = '';
   let examDate = todayKey();
+  let examTime = '';
   let examEditing = null;
   let examEdit = {};
 
@@ -219,7 +221,17 @@
     examEditing = null;
     examTitle = '';
     examDate = todayKey();
+    examTime = '';
     examOpen = true;
+  }
+
+  function useHomeworkSuggestion(event) {
+    hwDue = event.detail.date;
+  }
+
+  function useExamSuggestion(event) {
+    examDate = event.detail.date;
+    examTime = event.detail.lesson.start;
   }
 
   function openExamEdit(exam) {
@@ -233,6 +245,7 @@
       updateExam(examEditing.id, {
         title: examEdit.title?.trim() || examEditing.title,
         date: examEdit.date || '',
+        time: examEdit.time || '',
         notes: examEdit.notes || '',
         grade: examEdit.grade === '' || examEdit.grade === null ? null : Number(examEdit.grade),
         gradeNote: examEdit.gradeNote || '',
@@ -240,7 +253,7 @@
       toast('Prüfung gespeichert');
     } else {
       if (!examTitle.trim()) return;
-      createExam({ moduleId: mod.id, title: examTitle, date: examDate });
+      createExam({ moduleId: mod.id, title: examTitle, date: examDate, time: examTime });
       toast('Prüfung erfasst');
     }
     examOpen = false;
@@ -535,6 +548,7 @@
         <form class="inline-add card" on:submit|preventDefault={addHomework}>
           <input class="input" bind:value={hwTitle} placeholder="Neue Hausaufgabe" aria-label="Titel" />
           <DatePicker bind:value={hwDue} ariaLabel="Fällig" />
+          <ScheduleSuggestion state={$appState} moduleId={mod.id} on:choose={useHomeworkSuggestion} />
           <select class="select" bind:value={hwRecurrence} aria-label="Wiederholen">
             {#each RECURRENCE_OPTIONS as option (option.value)}
               <option value={option.value}>{option.label}</option>
@@ -689,6 +703,8 @@
     {#if examEditing}
       <label class="field"><span>Titel</span><input class="input" bind:value={examEdit.title} data-autofocus /></label>
       <label class="field"><span>Datum</span><DatePicker bind:value={examEdit.date} /></label>
+      <label class="field"><span>Uhrzeit (optional)</span><input class="input mono" type="time" bind:value={examEdit.time} /></label>
+      <ScheduleSuggestion state={$appState} moduleId={mod.id} fromDate={todayKey()} includeTime on:choose={(event) => (examEdit = { ...examEdit, date: event.detail.date, time: event.detail.lesson.start })} />
       <label class="field"><span>Notizen</span><textarea class="textarea" bind:value={examEdit.notes} rows="3"></textarea></label>
       <div class="two">
         <label class="field"><span>Note (1–6)</span><NumberStepper bind:value={examEdit.grade} min={1} max={6} step={0.5} label="Note (1–6)" /></label>
@@ -697,6 +713,8 @@
     {:else}
       <label class="field"><span>Titel</span><input class="input" bind:value={examTitle} data-autofocus /></label>
       <label class="field"><span>Datum</span><DatePicker bind:value={examDate} /></label>
+      <label class="field"><span>Uhrzeit (optional)</span><input class="input mono" type="time" bind:value={examTime} /></label>
+      <ScheduleSuggestion state={$appState} moduleId={mod.id} fromDate={todayKey()} includeTime on:choose={useExamSuggestion} />
     {/if}
   </div>
   <svelte:fragment slot="footer">

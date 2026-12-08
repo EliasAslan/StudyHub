@@ -9,7 +9,7 @@ export const SETTINGS_CATEGORIES = [
   { id: 'overview', label: 'Übersicht', icon: 'overview', hint: 'Status auf einen Blick', sections: ['settings-overview'] },
   { id: 'appearance', label: 'Darstellung', icon: 'palette', hint: 'Thema, Farbe, Layout', sections: ['settings-theme'] },
   { id: 'study', label: 'Lernen', icon: 'focus', hint: 'Programme, Fokus, Pomodoro', sections: ['settings-programs', 'settings-focus'] },
-  { id: 'schedule', label: 'Stundenplan & Kalender', icon: 'calendar', hint: 'Lektionen, Ferien, andere Kalender', sections: ['settings-schedule', 'settings-planning', 'settings-freedays', 'settings-calendars'] },
+  { id: 'schedule', label: 'Schulplan & Kalender', icon: 'calendar', hint: 'Zeiträume, Ferien, Kalender', sections: ['settings-schedule', 'settings-planning', 'settings-freedays', 'settings-calendars'] },
   { id: 'notifications', label: 'Benachrichtigungen', icon: 'bell', hint: 'Erinnerungen per E-Mail', sections: ['settings-email'] },
   { id: 'widget', label: 'Desktop-App', icon: 'monitor', hint: 'Download für Windows', sections: ['settings-desktop-widgets'], href: '#/desktop' },
   { id: 'ai', label: 'KI-Assistent', icon: 'sparkle', hint: 'Anbieter, Modell, Schlüssel', sections: ['settings-ai'] },

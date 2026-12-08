@@ -221,10 +221,18 @@ describe('import and export', () => {
     const state = defaultState();
     store.addEntity(state, 'modules', { id: 'm1', programId: 'program-emvs', code: 'M294', title: 'DB' });
     store.addEntity(state, 'notes', { id: 'n1', moduleId: 'm1', title: 'Notiz', body: 'Text' });
+    store.addEntity(state, 'timetablePeriods', {
+      id: 'tp1',
+      name: 'Herbst',
+      startDate: '2026-08-01',
+      endDate: '2026-10-31',
+      lessons: [{ id: 'pl1', dayOfWeek: 2, start: '08:00', end: '09:00', moduleId: 'm1', teacher: 'Frau Meier' }],
+    });
     const result = store.importData(store.serializeData(state));
     expect(result.success).toBe(true);
     expect(result.data.modules[0].title).toBe('DB');
     expect(result.data.notes[0].body).toBe('Text');
+    expect(result.data.timetablePeriods[0].lessons[0]).toMatchObject({ teacher: 'Frau Meier', moduleId: 'm1' });
   });
 
   it('rejects invalid JSON and non-objects', () => {

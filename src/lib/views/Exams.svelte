@@ -9,6 +9,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import DatePicker from '../components/DatePicker.svelte';
+  import ScheduleSuggestion from '../components/ScheduleSuggestion.svelte';
   import NumberStepper from '../components/NumberStepper.svelte';
   import { route, replacePath, navigate } from '../router.js';
   import { rowMenu } from '../stores/contextMenu.js';
@@ -113,6 +114,10 @@
     }
   }
 
+  function useExamSuggestion(event) {
+    form = { ...form, date: event.detail.date, time: event.detail.lesson.start };
+  }
+
   function save() {
     const gradeNumber = !showResult || form.grade === '' ? null : Number(form.grade);
     if (gradeNumber !== null && (Number.isNaN(gradeNumber) || gradeNumber < 1 || gradeNumber > 6)) {
@@ -120,6 +125,7 @@
       gradeInput?.focus();
       return;
     }
+
     gradeError = '';
     const mod = form.moduleId ? modules.find((m) => m.id === form.moduleId) : null;
     const payload = {
@@ -350,6 +356,7 @@
         <input class="input mono" type="time" bind:value={form.time} />
       </label>
     </div>
+    <ScheduleSuggestion state={$appState} moduleId={form.moduleId} fromDate={today} includeTime on:choose={useExamSuggestion} />
     <label class="field">
       <span>Vorbereitung <em>optional</em></span>
       <textarea

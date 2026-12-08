@@ -4,42 +4,36 @@
 
 import { dateKey, daysBetween, todayKey } from './dates.js';
 import { isFreeDay } from './planning.js';
+import { lessonsForDate } from './timetable.js';
 
-export function lessonsForDay(state, dayOfWeek) {
-  return (state.lessons || [])
+export function lessonsForDay(state, dayOfWeek, key = todayKey()) {
+  return lessonsForDate(state, key)
     .filter((l) => l.dayOfWeek === dayOfWeek)
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
 }
 
-export function sortedLessons(state) {
-  return [...(state.lessons || [])].sort(
+export function sortedLessons(state, key = todayKey()) {
+  return [...lessonsForDate(state, key)].sort(
     (a, b) => a.dayOfWeek - b.dayOfWeek || (a.start < b.start ? -1 : a.start > b.start ? 1 : 0),
   );
-}
-
-function nextOccurrence(lesson, now, settings = null) {
-  const [hours, minutes] = String(lesson.start || '08:00')
-    .split(':')
-    .map(Number);
-  // Look further than a week so holidays (free days) are skipped.
-  for (let offset = 0; offset <= 120; offset++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, hours || 0, minutes || 0, 0, 0);
-    const jsDay = d.getDay() === 0 ? 7 : d.getDay();
-    if (jsDay !== lesson.dayOfWeek) continue;
-    if (d.getTime() <= now.getTime()) continue;
-    if (settings && isFreeDay(settings, dateKey(d))) continue;
-    return d;
-  }
-  return null;
 }
 
 /** Next scheduled lesson from now, across the week boundary. */
 export function nextLesson(state, now = new Date()) {
   let best = null;
-  for (const lesson of state.lessons || []) {
-    const at = nextOccurrence(lesson, now, state.settings);
-    if (!at) continue;
-    if (!best || at < best.at) best = { lesson, at, date: dateKey(at) };
+  for (let offset = 0; offset <= 120; offset++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const key = dateKey(day);
+    if (state?.settings && isFreeDay(state.settings, key)) continue;
+    const dayOfWeek = day.getDay() === 0 ? 7 : day.getDay();
+    for (const lesson of lessonsForDate(state, key)) {
+      if (Number(lesson.dayOfWeek) !== dayOfWeek) continue;
+      const [hours, minutes] = String(lesson.start || '08:00').split(':').map(Number);
+      const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours || 0, minutes || 0, 0, 0);
+      if (at.getTime() <= now.getTime()) continue;
+      if (!best || at < best.at) best = { lesson, at, date: key };
+    }
+    if (best) break;
   }
   return best;
 }

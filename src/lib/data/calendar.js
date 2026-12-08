@@ -3,6 +3,7 @@
  */
 
 import { monthGrid, todayKey } from './dates.js';
+import { lessonsOnDate } from './planning.js';
 
 export function monthModel(year, monthIndex, state, now = new Date()) {
   const weeks = monthGrid(year, monthIndex).map((week) =>
@@ -15,6 +16,7 @@ export function monthModel(year, monthIndex, state, now = new Date()) {
         homework: [],
         exams: [],
         sessions: [],
+        lessons: [],
       };
     }),
   );
@@ -25,6 +27,10 @@ export function monthModel(year, monthIndex, state, now = new Date()) {
   const flat = weeks.flat();
   const from = flat[0].key;
   const to = flat[flat.length - 1].key;
+
+  for (const day of flat) {
+    day.lessons = lessonsOnDate(state, day.key);
+  }
 
   for (const h of state.homework || []) {
     if (!h.dueDate || h.done) continue;

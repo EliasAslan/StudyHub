@@ -67,8 +67,9 @@ function memoryStorage() {
   };
 }
 
-function fakeClient({ user = UID, tables = {} } = {}) {
+function fakeClient({ user = UID, tables = {}, missingTables = [] } = {}) {
   const store = {};
+  const unavailable = new Set(missingTables);
   for (const [table, rows] of Object.entries(tables)) {
     store[table] = rows.map((row) => ({ user_id: UID, ...row }));
   }
@@ -86,6 +87,7 @@ function fakeClient({ user = UID, tables = {} } = {}) {
         select() {
           return {
             async eq(column, value) {
+              if (unavailable.has(table)) return { data: null, error: { code: 'PGRST205' } };
               const rows = (store[table] || []).filter((row) => row[column] === value);
               return { data: rows.map((row) => ({ ...row })), error: null };
             },
@@ -353,6 +355,25 @@ describe('syncState and upload', () => {
     expect(result.uid).toBe(UID);
     expect(result.mergedState.notes[0].title).toBe('lokal');
     expect(result.cloudState.notes[0].title).toBe('cloud');
+  });
+
+  it('keeps timetable periods local when the level-3 cloud migration is missing', async () => {
+    const localPeriod = {
+      id: 'tp1',
+      name: 'Herbst',
+      startDate: '2026-08-01',
+      endDate: '2026-10-31',
+      lessons: [],
+      createdAt: T1,
+      updatedAt: T1,
+    };
+    const cloudTables = toCloudDataset(stateWith());
+    delete cloudTables.timetable_periods;
+    const client = fakeClient({ tables: cloudTables, missingTables: ['timetable_periods'] });
+    const result = await syncState(client, stateWith({ timetablePeriods: [localPeriod] }));
+
+    expect(result.cloudLevel).toBe(2);
+    expect(result.mergedState.timetablePeriods).toEqual([localPeriod]);
   });
 
   it('refuses to sync into another account', async () => {

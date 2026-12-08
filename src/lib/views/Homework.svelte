@@ -23,6 +23,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import DatePicker from '../components/DatePicker.svelte';
+  import ScheduleSuggestion from '../components/ScheduleSuggestion.svelte';
   import AiButton from '../components/AiButton.svelte';
   import { route, replacePath } from '../router.js';
   import { formatMinutes } from '../data/planning.js';
@@ -235,6 +236,10 @@
     toast('Hausaufgabe erfasst');
   }
 
+  function useHomeworkSuggestion(event) {
+    dueDate = event.detail.date;
+  }
+
   function toggle(hw) {
     toggleHomework(hw.id);
   }
@@ -333,6 +338,7 @@
         </select>
       </label>
     </div>
+    <ScheduleSuggestion state={$appState} {moduleId} on:choose={useHomeworkSuggestion} />
     <div class="add-foot">
       <label class="check-row">
         <input type="checkbox" checked={!dueDate} on:change={toggleNoDueDate} />
@@ -504,6 +510,7 @@
       <span>Fällig</span>
       <DatePicker bind:value={editDue} />
     </label>
+    <ScheduleSuggestion state={$appState} moduleId={editModule} fromDate={todayKey()} on:choose={(event) => (editDue = event.detail.date)} />
     <label class="field">
       <span>Modul</span>
       <select class="select" bind:value={editModule}>

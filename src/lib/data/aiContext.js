@@ -309,9 +309,10 @@ function calendarText(state, now) {
   for (const entry of deadlines) lines.push(`- ${dueLabel(entry.date, now)}: ${entry.item.title} (${entry.kind})`);
 
   lines.push('', '## Stundenplan');
-  if (!(state.lessons || []).length) lines.push('Keine Lektionen.');
-  for (const lesson of sortedLessons(state)) {
-    lines.push(`- Wochentag ${lesson.dayOfWeek}: ${lesson.start}–${lesson.end} ${line(lessonLabel(state, lesson), lesson.room)}`);
+  const lessons = sortedLessons(state);
+  if (!lessons.length) lines.push('Keine Lektionen.');
+  for (const lesson of lessons) {
+    lines.push(`- Wochentag ${lesson.dayOfWeek}: ${lesson.start}–${lesson.end} ${line(lessonLabel(state, lesson), [lesson.teacher, lesson.room].filter(Boolean).join(' · '))}`);
   }
   return lines.join('\n');
 }

@@ -419,9 +419,31 @@ export function importData(jsonString) {
       end: /^\d{2}:\d{2}$/.test(l?.end) ? l.end : '09:00',
       moduleId: moduleIds.has(l?.moduleId) ? l.moduleId : null,
       label: cleanText(l?.label, 120),
+      teacher: cleanText(l?.teacher, 100),
       room: cleanText(l?.room, 60),
       createdAt: cleanTimestamp(l?.createdAt, now),
       updatedAt: cleanTimestamp(l?.updatedAt, now),
+    }));
+
+    state.timetablePeriods = (Array.isArray(parsed.timetablePeriods) ? parsed.timetablePeriods : []).map((period, i) => ({
+      id: cleanId(period?.id, `timetable-period-import-${i}`),
+      name: cleanText(period?.name, 80),
+      startDate: cleanDate(period?.startDate),
+      endDate: cleanDate(period?.endDate),
+      lessons: (Array.isArray(period?.lessons) ? period.lessons : []).map((lesson, lessonIndex) => ({
+        id: cleanId(lesson?.id, `period-lesson-import-${i}-${lessonIndex}`),
+        dayOfWeek: Math.min(7, Math.max(1, Number(lesson?.dayOfWeek) || 1)),
+        start: /^\d{2}:\d{2}$/.test(lesson?.start) ? lesson.start : '',
+        end: /^\d{2}:\d{2}$/.test(lesson?.end) ? lesson.end : '',
+        moduleId: moduleIds.has(lesson?.moduleId) ? lesson.moduleId : null,
+        label: cleanText(lesson?.label, 100),
+        teacher: cleanText(lesson?.teacher, 100),
+        room: cleanText(lesson?.room, 80),
+        createdAt: cleanTimestamp(lesson?.createdAt, now),
+        updatedAt: cleanTimestamp(lesson?.updatedAt, now),
+      })),
+      createdAt: cleanTimestamp(period?.createdAt, now),
+      updatedAt: cleanTimestamp(period?.updatedAt, now),
     }));
 
     const homeworkIds = new Set(state.homework.map((h) => h.id));

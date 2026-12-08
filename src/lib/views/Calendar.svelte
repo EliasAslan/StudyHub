@@ -3,7 +3,8 @@
   import { monthModel } from '../data/calendar.js';
   import { formatMonth, formatDate, todayKey, weekdayShort, relativeDayLabel, addDays, parseDateKey } from '../data/dates.js';
   import { upcomingDeadlines } from '../data/deadlines.js';
-  import { weekKeys, agendaModel, formatMinutes } from '../data/planning.js';
+  import { weekKeys, agendaModel, formatMinutes, lessonsOnDate } from '../data/planning.js';
+  import { lessonLabel } from '../data/schedule.js';
   import { toast } from '../stores/toast.js';
   import { calendarPrefs } from '../stores/viewPrefs.js';
   import { route, replacePath } from '../router.js';
@@ -12,6 +13,7 @@
   import Icon from '../components/Icon.svelte';
   import { rowMenu } from '../stores/contextMenu.js';
   import DatePicker from '../components/DatePicker.svelte';
+  import ScheduleSuggestion from '../components/ScheduleSuggestion.svelte';
   import WeekPlanner from '../components/WeekPlanner.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import { mobileMode } from '../stores/mobile.js';
@@ -51,6 +53,7 @@
   $: selectedHomework = ($appState.homework || []).filter((h) => h.dueDate === selected);
   $: selectedExams = ($appState.exams || []).filter((e) => e.date === selected);
   $: selectedSessions = ($appState.sessions || []).filter((s) => s.date === selected);
+  $: selectedLessons = lessonsOnDate($appState, selected);
   $: deadlines = upcomingDeadlines($appState, { limit: 6 });
   $: monthName = new Intl.DateTimeFormat('de-CH', { month: 'long' }).format(new Date(year, month, 1));
   $: weekdayLabels = weeks[0].map((d) => weekdayShort(new Date(d.key + 'T00:00:00')));
@@ -61,6 +64,7 @@
       (acc, day) => ({ homework: acc.homework + day.homework.length, exams: acc.exams + day.exams.length, sessions: acc.sessions + day.sessions.length }),
       { homework: 0, exams: 0, sessions: 0 },
     );
+  $: monthLessonDays = weeks.flat().filter((day) => isInMonth(day.key) && day.lessons.length).length;
   $: weekDays = weekKeys(weekAnchor);
   $: weekTitle = weekRangeLabel(weekDays);
   $: weekNumber = isoWeekNumber(weekDays[0]);
@@ -128,6 +132,7 @@
   /** Flexible marks — new item kinds only need one entry here. */
   function marksFor(day) {
     const out = [];
+    if (day.lessons?.length) out.push({ kind: 'lesson', icon: 'modules', label: `${day.lessons.length} Lektionen`, count: day.lessons.length });
     if (day.homework?.length) out.push({ kind: 'hw', icon: 'homework', label: `${day.homework.length} Hausaufgaben`, count: day.homework.length });
     if (day.exams?.length) out.push({ kind: 'exam', icon: 'exams', label: `${day.exams.length} Prüfungen`, count: day.exams.length });
     if (day.sessions?.length) out.push({ kind: 'session', icon: 'plan', label: `${day.sessions.length} Lernzeiten`, count: day.sessions.length });
@@ -243,6 +248,11 @@
       createHomework(payload);
       toast('Hausaufgabe erfasst');
     }
+
+    function useEntrySuggestion(event) {
+      addDate = event.detail.date;
+      if (addKind === 'exam') addTime = event.detail.lesson.start;
+    }
     addOpen = false;
   }
 
@@ -275,8 +285,10 @@
   <header class="page-head">
     <div>
       <h1>Kalender</h1>
+      <p class="page-sub">Unterricht, Prüfungen, Fälligkeiten und Lernzeiten.</p>
     </div>
     <div class="head-actions">
+      <a class="btn btn-ghost" href="#/notes"><Icon name="notes" size={15} /> Notizen</a>
       <div class="add-menu">
         <button class="btn btn-primary" type="button" aria-haspopup="menu" aria-expanded={menuOpen} on:click={() => (menuOpen = !menuOpen)}>
           <Icon name="plus" size={16} /> Eintrag erfassen
@@ -343,7 +355,7 @@
       <WeekPlanner anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
     {:else if view === 'month'}
       <p class="overview">
-        Im {monthName}: {monthEntries.homework} {monthEntries.homework === 1 ? 'offene Hausaufgabe' : 'offene Hausaufgaben'},
+        Im {monthName}: {monthLessonDays ? `Unterricht an ${monthLessonDays} ${monthLessonDays === 1 ? 'Tag' : 'Tagen'}` : 'kein Unterricht eingetragen'}, {monthEntries.homework} {monthEntries.homework === 1 ? 'offene Hausaufgabe' : 'offene Hausaufgaben'},
         {monthEntries.exams} {monthEntries.exams === 1 ? 'Prüfung' : 'Prüfungen'}{#if monthEntries.sessions}, {monthEntries.sessions} {monthEntries.sessions === 1 ? 'Lernzeit' : 'Lernzeiten'}{/if}
       </p>
       <div class="weekdays" aria-hidden="true">
@@ -364,7 +376,7 @@
               use:rowMenu={dayMenu(day.key)}
             >
               <span class="sr-only">
-                {`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}${day.homework.length ? `, ${day.homework.length} Hausaufgaben` : ''}${day.exams.length ? `, ${day.exams.length} Prüfungen` : ''}${day.sessions.length ? `, ${day.sessions.length} Lernzeiten` : ''}`}
+                {`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}${day.lessons.length ? `, ${day.lessons.length} Lektionen` : ''}${day.homework.length ? `, ${day.homework.length} Hausaufgaben` : ''}${day.exams.length ? `, ${day.exams.length} Prüfungen` : ''}${day.sessions.length ? `, ${day.sessions.length} Lernzeiten` : ''}`}
               </span>
               <span class="num mono" aria-hidden="true">{Number(day.key.slice(8, 10))}</span>
               <span class="entries" aria-hidden="true">
@@ -411,7 +423,7 @@
                 <li><a class="item" href={`#/homework?id=${hw.id}`}><span class="kind hw"><Icon name="homework" size={15} /></span><span class="item-title">{hw.title}</span><span class="when small">fällig</span></a></li>
               {/each}
               {#if !day.exams.length && !day.sessions.length && !day.due.length}
-                <li class="muted small ag-empty">{day.lessons.length ? `${day.lessons.length} Lektionen, sonst nichts geplant.` : 'Nichts geplant.'}</li>
+                <li class="muted small ag-empty">{day.lessons.length ? `${day.lessons.length} Lektionen im Stundenplan.` : 'Nichts geplant.'}</li>
               {/if}
             </ul>
           </li>
@@ -433,8 +445,17 @@
           </div>
         </div>
       </div>
-      {#if selectedHomework.length || selectedExams.length || selectedSessions.length}
+      {#if selectedHomework.length || selectedExams.length || selectedSessions.length || selectedLessons.length}
         <div class="card list" class:grid={$calendarPrefs.agenda === 'grid'}>
+          {#each selectedLessons as lesson (lesson.id)}
+            <div class="item lesson-item">
+              <span class="kind lesson" title="Unterricht"><Icon name="modules" size={15} /><span class="sr-only">Unterricht:</span></span>
+              <span class="item-title">{lessonLabel($appState, lesson)}</span>
+              {#if lesson.teacher}<span class="muted small">{lesson.teacher}</span>{/if}
+              {#if lesson.room}<span class="muted small">Raum {lesson.room}</span>{/if}
+              <span class="when small mono">{lesson.start}–{lesson.end}</span>
+            </div>
+          {/each}
           {#each selectedExams as exam (exam.id)}
             <a class="item" href={`#/exams?id=${exam.id}`}>
               <span class="kind exam" title="Prüfung"><Icon name="exams" size={15} /><span class="sr-only">Prüfung:</span></span>
@@ -520,6 +541,7 @@
         {#each $appState.modules || [] as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
       </select>
     </label>
+    <ScheduleSuggestion state={$appState} moduleId={addModule} fromDate={addDate} includeTime={addKind === 'exam'} on:choose={useEntrySuggestion} />
   </div>
   <svelte:fragment slot="footer">
     <button class="btn btn-ghost" type="button" on:click={() => (addOpen = false)}>Abbrechen</button>
@@ -617,6 +639,13 @@
   }
   .mark.session :global(svg) {
     color: var(--ev-session);
+  }
+  .mark.lesson {
+    background: var(--ev-lesson-bg);
+    color: var(--ink-2);
+  }
+  .mark.lesson :global(svg) {
+    color: var(--ink-2);
   }
   .agenda {
     list-style: none;
@@ -805,6 +834,24 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-4);
+  }
+  .page-sub {
+    margin: 4px 0 0;
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+  .head-actions {
+    align-items: center;
+  }
+  @media (max-width: 640px) {
+    .page-head {
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .head-actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
   }
   h1 {
   }
@@ -1064,6 +1111,9 @@
   .item:hover {
     background: var(--surface-2);
   }
+  .lesson-item {
+    cursor: default;
+  }
   .item.done .item-title {
     color: var(--ink-3);
     text-decoration: line-through;
@@ -1079,6 +1129,9 @@
   }
   .kind.exam {
     color: var(--ev-exam);
+  }
+  .kind.lesson {
+    color: var(--ink-2);
   }
   .when {
     display: flex;

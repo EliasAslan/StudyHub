@@ -176,6 +176,7 @@ describe('cloud schema levels', () => {
 
   it('detects the level and missing-table errors', () => {
     expect(cloudLevelOf({ study_sessions: [] })).toBe(2);
+    expect(cloudLevelOf({ study_sessions: [], timetable_periods: [] })).toBe(3);
     expect(cloudLevelOf({ study_sessions: null })).toBe(1);
     expect(isMissingTableError({ code: 'PGRST205' })).toBe(true);
     expect(isMissingTableError({ message: 'relation "public.study_sessions" does not exist' })).toBe(true);
@@ -183,7 +184,7 @@ describe('cloud schema levels', () => {
     const tables = Object.fromEntries(
       ['programs', 'modules', 'topics', 'notes', 'homework', 'exams', 'links', 'lessons', 'checklist_items', 'user_settings'].map((t) => [t, []]),
     );
-    expect(validateCloudDatasetShape({ ...tables, study_sessions: null })).toBe(true);
+    expect(validateCloudDatasetShape({ ...tables, study_sessions: null, timetable_periods: null })).toBe(true);
   });
 
   it('keeps fields an older cloud does not store when the cloud row wins', () => {

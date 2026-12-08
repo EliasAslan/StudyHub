@@ -39,7 +39,7 @@
     Hausaufgaben: ($appState.homework || []).length,
     Prüfungen: ($appState.exams || []).length,
     Lernzeiten: ($appState.sessions || []).length,
-    Lektionen: ($appState.lessons || []).length,
+    Lektionen: ($appState.lessons || []).length + ($appState.timetablePeriods || []).reduce((sum, period) => sum + (period.lessons || []).length, 0),
   };
   $: filesBytes = files.reduce((s, f) => s + (f.size || 0), 0);
   $: unused = files.filter((f) => !f.owner);
@@ -235,7 +235,7 @@
               {fmtTime(cloudState.lastMerge.at)}{cloudState.lastMerge.overwritten ? ` · ${cloudState.lastMerge.overwritten} Einträge kamen neuer aus der Cloud` : ''}
             </dd>
             <dt>Cloud-Schema</dt>
-            <dd>{cloudState.lastMerge.level >= 2 ? 'aktuell' : 'älter: Lernzeiten, neue Felder und der Live-Timer bleiben auf diesem Gerät, bis die Migration eingespielt ist'}</dd>
+            <dd>{cloudState.lastMerge.level >= 3 ? 'aktuell' : cloudState.lastMerge.level >= 2 ? 'Planungsdaten synchronisiert; Stundenplan-Zeiträume bleiben auf diesem Gerät, bis die Migration eingespielt ist' : 'älter: Lernzeiten, neue Felder, der Live-Timer und Stundenplan-Zeiträume bleiben auf diesem Gerät, bis die Migrationen eingespielt sind'}</dd>
           {/if}
           {#if cloudState.lastError}<dt>Fehler</dt><dd class="warn">{cloudState.lastError.message}{cloudState.lastError.action ? ` ${cloudState.lastError.action}` : ''}</dd>{/if}
         </dl>
