@@ -13,7 +13,7 @@
       <slot name="icon" />
     </div>
   {/if}
-  {#if title}<h3>{title}</h3>{/if}
+  {#if title}<h2>{title}</h2>{/if}
   {#if text}<p class="muted">{text}</p>{/if}
   <div class="row">
     {#if actionLabel && action}
@@ -36,7 +36,7 @@
     color: var(--accent-strong);
     font-size: 20px;
   }
-  .empty h3 {
+  .empty h2 {
     font-size: var(--text-base);
     font-weight: 650;
   }

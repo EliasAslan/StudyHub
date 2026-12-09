@@ -131,10 +131,15 @@
     return `${fromMinutes(b.start)}–${fromMinutes(b.end)}`;
   }
 
-  function sessionTitle(se) {
+  function sessionMetaText(se) {
     const problems = conflictText(sessionConflicts($planningState, se));
-    const status = se.status === 'done' ? ' · erledigt' : se.status === 'skipped' ? ' · ausgelassen' : '';
-    return `${se.title || 'Lernzeit'}${se.start ? `, ${se.start}` : ''}, ${formatMinutes(se.minutes)}${status}${problems ? ` · ${problems}` : ''}`;
+    const status = se.status === 'done' ? 'erledigt' : se.status === 'skipped' ? 'ausgelassen' : '';
+    return [formatMinutes(se.minutes), status, problems].filter(Boolean).join(', ');
+  }
+
+  function sessionTitle(se) {
+    const extra = sessionMetaText(se);
+    return `${se.title || 'Lernzeit'}${se.start ? `, ${se.start}` : ''}${extra ? ` · ${extra}` : ''}`;
   }
 
   /* ---------- drag ---------- */
@@ -267,7 +272,8 @@
               class="tag session"
               class:done={se.status !== 'planned'}
               type="button"
-              title={`${sessionTitle(se)} · ziehen, um eine Uhrzeit zu wählen`}
+              title={se.status === 'planned' ? `${sessionTitle(se)} · ziehen, um eine Uhrzeit zu wählen` : sessionTitle(se)}
+              on:click={() => se.status !== 'planned' && dispatch('open', se)}
               on:pointerdown={(e) => startDrag(e, se)}
               on:pointermove={moveDrag}
               on:pointerup={endDrag}
@@ -275,6 +281,7 @@
               on:keydown={(e) => keyMove(e, se)}
             >
               <Icon name="plan" size={12} /><span class="t">{se.title || 'Lernzeit'}</span>
+              <span class="sr-only">, {sessionMetaText(se)}</span>
             </button>
           {/each}
         </div>
@@ -329,8 +336,9 @@
               class:conflict={sessionConflicts($planningState, b.item).length > 0}
               type="button"
               style={blockStyle(b, PX)}
-              aria-label={sessionTitle(b.item)}
+              title={sessionTitle(b.item)}
               aria-describedby="planner-keys"
+              on:click={() => b.item.status !== 'planned' && dispatch('open', b.item)}
               on:pointerdown={(e) => startDrag(e, b.item)}
               on:pointermove={moveDrag}
               on:pointerup={endDrag}
@@ -339,6 +347,7 @@
             >
               <span class="b-title"><Icon name="plan" size={12} /><span class="bt">{b.title}</span></span>
               <span class="b-time mono">{timeRange(b)}</span>
+              <span class="sr-only">, {sessionMetaText(b.item)}</span>
             </button>
           {/if}
         {/each}
@@ -445,9 +454,8 @@
   }
   .wd {
     font-size: var(--text-xs);
+    font-weight: 500;
     color: var(--ink-3);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
   .num {
     font-size: var(--text-lg);
@@ -538,8 +546,18 @@
   }
   .tag.done,
   .block.done {
-    opacity: 0.55;
+    background: var(--surface-2);
+    border-color: var(--rule);
+    box-shadow: inset 3px 0 0 var(--rule-strong);
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .tag.done .t,
+  .block.done .bt {
     text-decoration: line-through;
+  }
+  .block.done .b-time {
+    color: var(--ink-2);
   }
   .body {
     position: relative;
@@ -670,7 +688,7 @@
   }
   .b-time {
     font-size: 0.66rem;
-    color: var(--ink-3);
+    color: var(--ink-2);
   }
   .now {
     position: absolute;
@@ -765,8 +783,7 @@
       display: none;
     }
   }
-  .link-btn,
-  .link-like {
+  .link-btn {
     background: none;
     border: 0;
     padding: 0;
@@ -805,11 +822,9 @@
     font: inherit;
   }
   .wl-wd {
-    color: var(--ink-3);
+    color: var(--ink-2);
     font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
   .wl-num {
     font-size: var(--text-lg);
@@ -828,8 +843,8 @@
   .wl-add {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     margin-left: auto;
     border: 1px solid var(--rule);
     border-radius: 10px;
@@ -839,28 +854,39 @@
   .wl-day ul {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
   .wl-item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 36px;
-    padding: 6px 10px;
+    min-height: 44px;
+    padding: 8px 12px 8px 14px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 10px;
     color: var(--ink);
     font: inherit;
     font-size: var(--text-sm);
     text-align: left;
     text-decoration: none;
   }
+  .wl-item::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    bottom: 7px;
+    left: 5px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--wl-bar, transparent);
+  }
   .wl-item .mono {
-    width: 52px;
+    width: 50px;
     flex: none;
     color: var(--ink-3);
     font-size: var(--text-xs);
@@ -878,15 +904,15 @@
     font-size: var(--text-xs);
   }
   .wl-item.lesson {
-    min-height: 30px;
-    padding: 3px 10px;
+    min-height: 36px;
+    padding: 5px 12px 5px 14px;
     background: var(--ev-lesson-bg);
-    box-shadow: inset 2px 0 0 var(--c);
+    --wl-bar: var(--c);
     color: var(--ink-2);
   }
   .wl-item.exam {
     background: var(--ev-exam-bg);
-    box-shadow: inset 3px 0 0 var(--ev-exam);
+    --wl-bar: var(--ev-exam);
     font-weight: 600;
   }
   .wl-item.exam .wl-k {
@@ -894,7 +920,7 @@
   }
   .wl-item.due {
     background: var(--ev-homework-bg);
-    box-shadow: inset 3px 0 0 var(--ev-homework);
+    --wl-bar: var(--ev-homework);
   }
   .wl-item.due .mono,
   .wl-item.due .wl-k {
@@ -902,12 +928,16 @@
   }
   .wl-item.session {
     background: var(--ev-session-bg);
-    box-shadow: inset 3px 0 0 var(--ev-session);
+    --wl-bar: var(--ev-session);
     font-weight: 600;
     cursor: pointer;
   }
   .wl-item.done {
-    opacity: 0.55;
+    background: var(--surface-2);
+    --wl-bar: var(--rule-strong);
+    color: var(--ink-2);
+  }
+  .wl-item.done .wl-t {
     text-decoration: line-through;
   }
   .wl-empty {

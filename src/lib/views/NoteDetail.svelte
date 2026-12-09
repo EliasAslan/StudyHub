@@ -22,6 +22,7 @@
   import { noteLinkIndex } from '../stores/notes.js';
   import { formatDate, dateKey } from '../data/dates.js';
   import { toast } from '../stores/toast.js';
+  import { aiReady } from '../stores/ai.js';
   import AttachmentList from '../components/AttachmentList.svelte';
   import AiButton from '../components/AiButton.svelte';
   import MarkdownBody from '../components/MarkdownBody.svelte';
@@ -30,6 +31,7 @@
 
   /** Optional: lets the Notes pane drive which note is open. */
   export let noteId = null;
+  export let standalone = false;
 
   let loadedId = null;
   let createdId = null;
@@ -275,6 +277,13 @@
     clearTimeout(saveTimer);
     commitTitle();
     save(true);
+  }
+
+  function enterReadMode() {
+    clearTimeout(saveTimer);
+    commitTitle();
+    save(true);
+    mode = 'read';
   }
 
   function onModuleChange() {
@@ -538,18 +547,12 @@
   /* Keyboard + lifecycle                                              */
   /* ---------------------------------------------------------------- */
 
-  function isNarrow() {
-    return typeof window !== 'undefined' && window.matchMedia('(max-width: 1199px)').matches;
-  }
-
   function onKeydown(event) {
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === 'e') {
       event.preventDefault();
       if (mode === 'edit') {
-        commitTitle();
-        save(true);
-        mode = 'read';
+        enterReadMode();
       } else {
         mode = 'edit';
         tick().then(() => bodyEl?.focus());
@@ -566,7 +569,7 @@
         suggestOpen = false;
         return;
       }
-      if (isNarrow()) {
+      if (standalone || !noteId) {
         event.preventDefault();
         saveNow();
         navigate('/notes');
@@ -648,7 +651,7 @@
         {/if}
       </div>
       <div class="head-actions">
-        {#if note}
+        {#if note && $aiReady}
           <AiButton label="KI fragen" kind="note" id={note.id} />
           <details class="more-actions">
             <summary class="icon-btn" aria-label="Weitere KI-Aktionen" title="Weitere KI-Aktionen">
@@ -661,7 +664,7 @@
         {/if}
         <div class="segmented" role="group" aria-label="Ansicht" style:--seg-index={mode === 'edit' ? 0 : 1}>
           <button class="seg" class:active={mode === 'edit'} type="button" aria-pressed={mode === 'edit'} on:click={() => (mode = 'edit')}>Schreiben</button>
-          <button class="seg" class:active={mode === 'read'} type="button" aria-pressed={mode === 'read'} on:click={() => (mode = 'read')}>Lesen</button>
+          <button class="seg" class:active={mode === 'read'} type="button" aria-pressed={mode === 'read'} on:click={enterReadMode}>Lesen</button>
         </div>
         <button class="icon-btn danger" type="button" aria-label="Notiz löschen" on:click={remove}><Icon name="trash" size={16} /></button>
       </div>

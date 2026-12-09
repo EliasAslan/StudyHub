@@ -16,8 +16,10 @@
     startNextRound,
     dismissPomodoro,
     recommendedBreakType,
+    getPomodoroPrefs,
     STATUS,
   } from '../../../../src/lib/services/pomodoroEngine.js';
+  import { normalizeCycle } from '../../../../src/lib/services/pomodoro.js';
   import Icon from '../../../../src/lib/components/Icon.svelte';
 
   export let linked = true;
@@ -36,7 +38,7 @@
     if (!timer) return;
     if (timer.status === STATUS.running) pausePomodoro();
     else if (timer.status === STATUS.paused) resumePomodoro();
-    else if (timer.status === STATUS.workDone) chooseBreak(recommendedBreakType(timer));
+    else if (timer.status === STATUS.workDone) chooseBreak(recommendedBreakType(timer, normalizeCycle(getPomodoroPrefs())));
     else if (timer.status === STATUS.breakDone) startNextRound();
   }
 </script>

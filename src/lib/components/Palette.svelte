@@ -377,7 +377,7 @@
       <footer class="palette-foot" hidden={$mobileMode}>
         <span><kbd>↑</kbd><kbd>↓</kbd> wählen</span>
         <span><kbd>↵</kbd> öffnen</span>
-        <span><kbd>1–9</kbd> direkt</span>
+        <span><kbd>Ctrl/⌘</kbd><kbd>1–9</kbd> direkt</span>
         <span><kbd>Esc</kbd> schliessen</span>
         <span class="muted count">{q ? `${notesOnly ? results.notes.length : totalResults(results) + settingItems.length} Treffer` : notesOnly ? 'Zuletzt bearbeitet' : 'Für dich'}</span>
       </footer>

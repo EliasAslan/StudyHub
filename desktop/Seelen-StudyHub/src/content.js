@@ -210,7 +210,7 @@ export function widgetActionsPath(changes) {
  *
  * @returns {{tone: string, text: string, side: string, short: string}}
  */
-export function pillContent({ snapshot, timer, pin = "auto", now = new Date() }) {
+export function pillContent({ snapshot, timer, pin = "auto", now = new Date(), pending = {} }) {
   const app = appFocus(snapshot, now.getTime());
   if (app || timer?.running) {
     const seconds = app ? app.remaining : timer.remaining;
@@ -222,10 +222,14 @@ export function pillContent({ snapshot, timer, pin = "auto", now = new Date() })
 
   const exam = snapshot.nextExam;
   const examDays = exam ? daysFrom(exam, now) : null;
-  const due = dueToday(snapshot, now);
+  const rows = checklistRows(snapshot, pending);
+  const doneIds = new Set((rows || []).filter((r) => r.checked).map((r) => r.id));
+  const due = dueToday(snapshot, now).filter((e) => !(e.id && (doneIds.has(e.id) || doneIds.has("hw:" + e.id))));
   const overdue = due.filter((e) => (daysFrom(e, now) ?? 0) < 0);
   const cl = snapshot.checklist;
-  const left = cl && cl.total ? cl.total - cl.done : due.length;
+  const doneCount = rows ? rows.filter((r) => r.checked).length : cl?.done || 0;
+  const totalCount = rows ? rows.length : cl?.total || 0;
+  const left = totalCount ? Math.max(0, totalCount - doneCount) : due.length;
 
   if (pin === "focus") {
     const idle = timer || { mode: "focus", remaining: durationsFor(snapshot).focus };
@@ -239,7 +243,7 @@ export function pillContent({ snapshot, timer, pin = "auto", now = new Date() })
   }
   if (pin === "tasks") {
     if (overdue.length) return { tone: "warn", text: snapshot.openHomeworkCount + " offen", side: overdue.length + " überfällig", short: String(snapshot.openHomeworkCount) };
-    return { tone: left ? "calm" : "done", text: snapshot.openHomeworkCount + " offen", side: cl && cl.total ? cl.done + "/" + cl.total + " heute" : "", short: String(snapshot.openHomeworkCount) };
+    return { tone: left ? "calm" : "done", text: snapshot.openHomeworkCount + " offen", side: totalCount ? doneCount + "/" + totalCount + " heute" : "", short: String(snapshot.openHomeworkCount) };
   }
 
   if (overdue.length) {

@@ -9,7 +9,7 @@
   import { listRestorePoints, loadRestorePoint, deleteRestorePoint, RESTORE_REASONS } from '../services/restorePoints.js';
   import { readMirror, localDataBytes, LOCAL_LIMIT_BYTES } from '../services/mirror.js';
   import { attachmentOverview } from '../services/backup.js';
-  import { deleteAttachment, getAttachment, formatBytes } from '../services/attachments.js';
+  import { deleteAttachment, getAttachment, formatBytes, isSafeInlineAttachmentType } from '../services/attachments.js';
   import { getSyncStatus, describeSyncStatus } from '../services/syncStatus.js';
   import { notePath, modulePath } from '../router.js';
   import { toast } from '../stores/toast.js';
@@ -98,8 +98,18 @@
   async function openFile(f) {
     const record = await getAttachment(f.id);
     if (!record?.blob) return toast('Datei nicht gefunden.');
+    const type = record.type || record.blob.type || '';
     const url = URL.createObjectURL(record.blob);
-    window.open(url, '_blank', 'noopener');
+    if (isSafeInlineAttachmentType(type)) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } else {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = record.name || f.name || 'datei';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 

@@ -647,12 +647,17 @@ async fn download_update(app: &AppHandle, asset: &UpdateAsset) -> Result<PathBuf
             return fail(format!("incomplete: {downloaded} of {expected} bytes"));
         }
     }
-    if let Some(expected) = asset.sha256.as_deref() {
-        let expected = expected.trim().trim_start_matches("sha256:").to_ascii_lowercase();
-        let actual = format!("{:x}", hasher.finalize());
-        if !expected.is_empty() && expected != actual {
-            return fail("checksum mismatch".into());
-        }
+    let expected = asset
+        .sha256
+        .as_deref()
+        .map(|s| s.trim().trim_start_matches("sha256:").to_ascii_lowercase())
+        .unwrap_or_default();
+    if expected.len() != 64 || !expected.chars().all(|c| c.is_ascii_hexdigit()) {
+        return fail("checksum missing".into());
+    }
+    let actual = format!("{:x}", hasher.finalize());
+    if expected != actual {
+        return fail("checksum mismatch".into());
     }
     Ok(path)
 }

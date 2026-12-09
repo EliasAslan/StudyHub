@@ -141,7 +141,9 @@
       {#if module}<span class="module">{module}</span>{/if}
       {#if hw.dueDate}
         <span class="due mono">{formatDate(hw.dueDate, 'short')}</span>
-        <span class="rel" class:overdue-text={overdue}>{hw.done ? '' : relativeDayLabel(hw.dueDate, now)}</span>
+        {#if !hw.done && relativeDayLabel(hw.dueDate, now)}
+          <span class="rel" class:overdue-text={overdue}>{relativeDayLabel(hw.dueDate, now)}</span>
+        {/if}
       {:else}
         <span class="rel">ohne Datum</span>
       {/if}
@@ -237,9 +239,9 @@
     align-items: center;
     gap: 6px;
     height: 32px;
-    padding: 0 12px 0 10px;
+    padding: 0 10px;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ink-3);
     font-size: var(--text-xs);
@@ -476,9 +478,15 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-2);
+    gap: 2px 8px;
     font-size: var(--text-xs);
     color: var(--ink-3);
+  }
+  .meta > span + span::before {
+    content: '·';
+    margin-right: 8px;
+    color: var(--ink-3);
+    font-weight: 400;
   }
   .module {
     color: var(--ink-2);
@@ -509,7 +517,7 @@
     height: 28px;
     padding: 0 8px;
     border: 1px solid var(--rule);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-1);
     background: var(--surface);
     color: var(--ink-2);
     font-size: var(--text-xs);

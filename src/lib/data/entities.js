@@ -230,11 +230,25 @@ export function ensureExam(e, now = Date.now()) {
   return e;
 }
 
+const SAFE_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
+
+/** Only allow http(s) and mailto URLs so imported or synced links cannot execute javascript: or data:. */
+export function safeExternalUrl(raw) {
+  const value = str(raw).trim();
+  if (!value) return '';
+  try {
+    const parsed = new URL(value);
+    return SAFE_LINK_PROTOCOLS.has(parsed.protocol) ? value : '';
+  } catch {
+    return '';
+  }
+}
+
 export function ensureLink(l, now = Date.now()) {
   if (!l) return l;
   l.moduleId = l.moduleId || null;
   l.label = str(l.label);
-  l.url = str(l.url);
+  l.url = safeExternalUrl(l.url);
   l.kind = LINK_KINDS.includes(l.kind) ? l.kind : 'custom';
   l.color = str(l.color) || defaultLinkColor(l.kind);
   l.order = num(l.order, 0);

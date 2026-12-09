@@ -72,26 +72,126 @@ async function f(e, t, n) {
 		payload: n
 	});
 }
-// node_modules/@seelen-ui/lib/esm/src/handlers/events.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/handlers/commands.js
 var p;
 (function(e) {
-	e.VirtualDesktopsChanged = "virtual-desktops::changed", e.GlobalFocusChanged = "global-focus-changed", e.GlobalMouseMove = "global-mouse-move", e.SystemMonitorsChanged = "system::monitors-changed", e.SystemLanguagesChanged = "system::languages-changed", e.SystemImeStateChanged = "system::ime-state-changed", e.SystemMonitorsBrightnessChanged = "system::monitors-brightness-changed", e.UserChanged = "user-changed", e.UserFolderChanged = "user::known-folder-changed", e.UserAppWindowsChanged = "user::windows-changed", e.UserAppWindowsPreviewsChanged = "user::windows-previews-changed", e.UserAppWindowsColorsChanged = "user::windows-colors-changed", e.MediaSessions = "media-sessions", e.MediaDevices = "media::devices", e.MediaInputs = "media-inputs", e.MediaOutputs = "media-outputs", e.MediaWaveform = "media::waveform", e.NetworkDefaultLocalIp = "network-default-local-ip", e.NetworkAdapters = "network-adapters", e.NetworkInternetConnection = "network-internet-connection", e.NetworkWlanScanned = "wlan-scanned", e.PowerStatus = "power-status", e.PowerMode = "power-mode", e.BatteriesStatus = "batteries-status", e.ColorsChanged = "colors-changed", e.SystemFontsChanged = "system::fonts-changed", e.WMSetReservation = "wm::set-reservation", e.WMForceRetiling = "wm::force-retiling", e.WMTreeChanged = "wm::tree-changed", e.StateSettingsChanged = "settings-changed", e.StateThemesChanged = "themes", e.StateIconPacksChanged = "icon-packs", e.StatePluginsChanged = "plugins-changed", e.StateWidgetsChanged = "widgets-changed", e.StateWallpapersChanged = "UserResources::wallpapers-changed", e.SystemTrayChanged = "system-tray::changed", e.StatePerformanceModeChanged = "state::performance-mode-changed", e.WidgetTriggered = "widget::triggered", e.RadiosChanged = "radio::changed", e.SystemDisksChanged = "system::disks-changed", e.SystemNetworkChanged = "system::network-changed", e.SystemMemoryChanged = "system::memory-changed", e.SystemCoresChanged = "system::cores-changed", e.BluetoothDevicesChanged = "bluetooth-devices-changed", e.StartMenuItemsChanged = "start-menu::items-changed", e.WegAddItem = "weg::add-item", e.WegItemsChanged = "weg::items-changed", e.TrashBinChanged = "trash-bin::changed", e.SeelenSessionChanged = "session::changed", e.SeelenBackupStatusChanged = "backup::status-changed", e.ClipboardDataChanged = "clipboard::data-changed", e.FocusAssistChanged = "focus-assist::changed", e.NotificationsModeChanged = "notifications::mode-changed", e.Notifications = "notifications", e.PluginEnabled = "plugin::enabled", e.ShortcutsPaused = "shortcuts::paused", e.WidgetDebugInfoChanged = "widget::debug-info-changed";
+	e.StateGetVirtualDesktops = "get_virtual_desktops", e.SwitchWorkspace = "switch_workspace", e.CreateWorkspace = "create_workspace", e.CreateWorkspaceRow = "create_workspace_row", e.DestroyWorkspace = "destroy_workspace", e.RenameWorkspace = "rename_workspace", e.MoveWindowToWorkspace = "move_window_to_workspace", e.WallpaperNext = "wallpaper_next", e.WallpaperPrev = "wallpaper_prev", e.WallpaperSaveThumbnail = "wallpaper_save_thumbnail", e.SetAsWallpaper = "set_as_wallpaper", e.LogFromWebview = "log_from_webview", e.OpenFile = "open_file", e.SelectFileOnExplorer = "select_file_on_explorer", e.Run = "run", e.AppExit = "app_exit", e.AppRestart = "app_restart", e.IsDevMode = "is_dev_mode", e.IsAppxPackage = "is_appx_package", e.HasFixedRuntime = "has_fixed_runtime", e.GetFocusedApp = "get_focused_app", e.GetMousePosition = "get_mouse_position", e.GetKeyState = "get_key_state", e.GetUserEnvs = "get_user_envs", e.ShowStartMenu = "show_start_menu", e.GetIcon = "get_icon", e.ShowDesktop = "show_desktop", e.RequestToUserInputShortcut = "request_to_user_input_shortcut", e.CheckForUpdates = "check_for_updates", e.InstallLastAvailableUpdate = "install_last_available_update", e.SystemGetMonitors = "get_connected_monitors", e.SetMonitorHdr = "set_monitor_hdr", e.SetMonitorBrightness = "set_monitor_brightness", e.SystemGetColors = "get_system_colors", e.SystemSetAccentColor = "set_system_accent_color", e.SystemGetDarkMode = "get_system_dark_mode", e.SystemSetDarkMode = "set_system_dark_mode", e.SystemEnumSettings = "enum_system_settings", e.SystemGetNightLightSettings = "get_system_night_light_settings", e.SystemGetNightLightEnabled = "get_system_night_light_enabled", e.SystemSetNightLightEnabled = "set_system_night_light_enabled", e.SystemSetNightLightColorTemperature = "set_system_night_light_color_temperature", e.SystemGetLanguages = "get_system_languages", e.SystemSetKeyboardLayout = "set_system_keyboard_layout", e.SystemGetImeState = "get_ime_state", e.RegisterAppBar = "register_app_bar", e.UnregisterAppBar = "unregister_app_bar", e.StateGetDefaultSettings = "state_get_default_settings", e.StateGetDefaultMonitorSettings = "state_get_default_monitor_settings", e.StateGetDefaultWallpaperSettings = "state_get_default_wallpaper_settings", e.SetAutoStart = "set_auto_start", e.GetAutoStartStatus = "get_auto_start_status", e.RemoveResource = "remove_resource", e.StateGetWegItems = "state_get_weg_items", e.StateWriteWegItems = "state_write_weg_items", e.StateGetToolbarItems = "state_get_toolbar_items", e.StateWriteToolbarItems = "state_write_toolbar_items", e.StateGetSettings = "state_get_settings", e.StateWriteSettings = "state_write_settings", e.StateGetSettingsByApp = "state_get_settings_by_app", e.StateGetThemes = "state_get_themes", e.StateGetPlugins = "state_get_plugins", e.StateGetWidgets = "state_get_widgets", e.StateGetIconPacks = "state_get_icon_packs", e.StateGetWallpapers = "state_get_wallpapers", e.StateGetSystemShortcuts = "state_get_system_shortcuts", e.StateSetCustomIconPack = "state_add_icon_to_custom_icon_pack", e.StateDeleteCachedIcons = "state_delete_cached_icons", e.RegisterUserCustomAppIcon = "register_user_custom_app_icon", e.DeleteUserCustomAppIcon = "delete_user_custom_app_icon", e.StateRequestWallpaperAddition = "state_request_wallpaper_addition", e.StateGetPerformanceMode = "state_get_performance_mode", e.DebugGetWidgetsStatuses = "debug_get_widgets_statuses", e.DebugOpenDevTools = "debug_open_dev_tools", e.TriggerWidget = "trigger_widget", e.TriggerContextMenu = "trigger_context_menu", e.TriggerDialog = "trigger_dialog", e.SetCurrentWidgetStatus = "set_current_widget_status", e.GetSelfWindowId = "get_self_window_handle", e.NormalizeSelfDevicePixelRatio = "normalize_self_device_pixel_ratio", e.SetSelfPosition = "set_self_position", e.SetSelfZOrder = "set_self_z_order", e.RequestFocus = "request_focus", e.WriteFile = "write_data_file", e.ReadFile = "read_data_file", e.GetWidgetPermissions = "get_widget_permissions", e.SetWidgetPermissions = "set_widget_permissions", e.GetUser = "get_user", e.GetUserFolderContent = "get_user_folder_content", e.GetUserAppWindows = "get_user_app_windows", e.GetUserAppWindowsPreviews = "get_user_app_windows_previews", e.GetUserAppWindowsColors = "get_user_app_windows_colors", e.UpdateWindowPreviews = "update_window_previews", e.ClearWindowPreviews = "clear_window_previews", e.GetMediaDevices = "get_media_devices", e.GetMediaSessions = "get_media_sessions", e.MediaPrev = "media_prev", e.MediaTogglePlayPause = "media_toggle_play_pause", e.MediaNext = "media_next", e.MediaSeek = "media_seek", e.SetVolumeLevel = "set_volume_level", e.MediaToggleMute = "media_toggle_mute", e.MediaSetDefaultDevice = "media_set_default_device", e.GetMediaWaveform = "get_media_waveform", e.GetSelfToken = "get_self_token", e.GetPowerStatus = "get_power_status", e.GetPowerMode = "get_power_mode", e.GetBatteries = "get_batteries", e.LogOut = "log_out", e.Suspend = "suspend", e.Hibernate = "hibernate", e.HasPendingOsUpdates = "has_pending_os_updates", e.Restart = "restart", e.Shutdown = "shutdown", e.Lock = "lock", e.WegCloseApp = "weg_close_app", e.WegKillApp = "weg_kill_app", e.WegToggleWindowState = "weg_toggle_window_state", e.WegPinItem = "weg_pin_item", e.WegImportPinnedTaskbarItems = "weg_import_pinned_taskbar_items", e.WmGetRenderTree = "wm_get_render_tree", e.SetAppWindowsPositions = "set_app_windows_positions", e.WmSetStackActiveWindow = "wm_set_stack_active_window", e.WlanScan = "wlan_scan", e.WlanConnect = "wlan_connect", e.WlanDisconnect = "wlan_disconnect", e.WlanForget = "wlan_forget", e.GetNetworkAdapters = "get_network_adapters", e.GetNetworkInternetConnection = "get_network_internet_connection", e.GetNetworkHotspot = "get_network_hotspot", e.SetNetworkHotspotState = "set_network_hotspot_state", e.GetSystemTrayIcons = "get_system_tray_icons", e.SendSystemTrayIconAction = "send_system_tray_icon_action", e.SetSystemTrayIconPromoted = "set_system_tray_icon_promoted", e.SetSystemTrayIconsOrder = "set_system_tray_icons_order", e.GetNotifications = "get_notifications", e.NotificationsClose = "notifications_close", e.NotificationsCloseAll = "notifications_close_all", e.ActivateNotification = "activate_notification", e.GetRadios = "get_radios", e.SetRadioState = "set_radios_state", e.GetSystemDisks = "get_system_disks", e.GetSystemNetwork = "get_system_network", e.GetSystemMemory = "get_system_memory", e.GetSystemCores = "get_system_cores", e.GetSystemGpus = "get_system_gpus", e.GetBluetoothDevices = "get_bluetooth_devices", e.StartBluetoothScanning = "start_bluetooth_scanning", e.StopBluetoothScanning = "stop_bluetooth_scanning", e.RequestPairBluetoothDevice = "request_pair_bluetooth_device", e.ConfirmBluetoothDevicePairing = "confirm_bluetooth_device_pairing", e.DisconnectBluetoothDevice = "disconnect_bluetooth_device", e.ConnectBluetoothDevice = "connect_bluetooth_device", e.ForgetBluetoothDevice = "forget_bluetooth_device", e.GetStartMenuItems = "get_start_menu_items", e.GetNativeStartMenu = "get_native_start_menu", e.GetTrashBinInfo = "get_trash_bin_info", e.TrashBinEmpty = "trash_bin_empty", e.GetSeelenSession = "get_seelen_session", e.SeelenLogin = "seelen_login", e.SeelenLogout = "seelen_logout", e.GetBackupStatus = "get_backup_status", e.ClipboardGetData = "clipboard_get_data", e.ClipboardDeleteEntry = "clipboard_delete_entry", e.ClipboardClearHistory = "clipboard_clear_history", e.ClipboardSetContent = "clipboard_set_content", e.ClipboardPaste = "clipboard_paste", e.ClipboardPinEntry = "clipboard_pin_entry", e.ClipboardUnpinEntry = "clipboard_unpin_entry", e.GetFonts = "get_fonts", e.GetFocusAssist = "get_focus_assist", e.SetFocusAssist = "set_focus_assist", e.GetNotificationsMode = "get_notifications_mode", e.SetNotificationsMode = "set_notifications_mode";
 })(p ||= {});
-// node_modules/@seelen-ui/lib/esm/src/handlers/commands.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/handlers/events.js
 var m;
 (function(e) {
-	e.StateGetVirtualDesktops = "get_virtual_desktops", e.SwitchWorkspace = "switch_workspace", e.CreateWorkspace = "create_workspace", e.CreateWorkspaceRow = "create_workspace_row", e.DestroyWorkspace = "destroy_workspace", e.RenameWorkspace = "rename_workspace", e.MoveWindowToWorkspace = "move_window_to_workspace", e.WallpaperNext = "wallpaper_next", e.WallpaperPrev = "wallpaper_prev", e.WallpaperSaveThumbnail = "wallpaper_save_thumbnail", e.SetAsWallpaper = "set_as_wallpaper", e.LogFromWebview = "log_from_webview", e.OpenFile = "open_file", e.SelectFileOnExplorer = "select_file_on_explorer", e.Run = "run", e.SimulatePerm = "simulate_perm", e.IsDevMode = "is_dev_mode", e.IsAppxPackage = "is_appx_package", e.HasFixedRuntime = "has_fixed_runtime", e.GetFocusedApp = "get_focused_app", e.GetMousePosition = "get_mouse_position", e.GetKeyState = "get_key_state", e.GetUserEnvs = "get_user_envs", e.ShowStartMenu = "show_start_menu", e.GetIcon = "get_icon", e.ShowDesktop = "show_desktop", e.RequestToUserInputShortcut = "request_to_user_input_shortcut", e.CheckForUpdates = "check_for_updates", e.InstallLastAvailableUpdate = "install_last_available_update", e.SystemGetForegroundWindowColor = "get_foreground_window_color", e.SystemGetMonitors = "get_connected_monitors", e.SystemGetColors = "get_system_colors", e.SystemSetAccentColor = "set_system_accent_color", e.SystemGetLanguages = "get_system_languages", e.SystemSetKeyboardLayout = "set_system_keyboard_layout", e.SystemGetImeState = "get_ime_state", e.RegisterAppBar = "register_app_bar", e.UnregisterAppBar = "unregister_app_bar", e.StateGetDefaultSettings = "state_get_default_settings", e.StateGetDefaultMonitorSettings = "state_get_default_monitor_settings", e.StateGetDefaultWallpaperSettings = "state_get_default_wallpaper_settings", e.SetAutoStart = "set_auto_start", e.GetAutoStartStatus = "get_auto_start_status", e.RemoveResource = "remove_resource", e.StateGetThemes = "state_get_themes", e.StateGetWegItems = "state_get_weg_items", e.StateWriteWegItems = "state_write_weg_items", e.StateGetToolbarItems = "state_get_toolbar_items", e.StateWriteToolbarItems = "state_write_toolbar_items", e.StateGetSettings = "state_get_settings", e.StateWriteSettings = "state_write_settings", e.StateGetSettingsByApp = "state_get_settings_by_app", e.StateGetPlugins = "state_get_plugins", e.StateGetWidgets = "state_get_widgets", e.StateGetSystemShortcuts = "state_get_system_shortcuts", e.StateGetIconPacks = "state_get_icon_packs", e.StateGetWallpapers = "state_get_wallpapers", e.StateSetCustomIconPack = "state_add_icon_to_custom_icon_pack", e.StateDeleteCachedIcons = "state_delete_cached_icons", e.RegisterUserCustomAppIcon = "register_user_custom_app_icon", e.DeleteUserCustomAppIcon = "delete_user_custom_app_icon", e.StateRequestWallpaperAddition = "state_request_wallpaper_addition", e.StateGetPerformanceMode = "state_get_performance_mode", e.DebugGetWidgetsStatuses = "debug_get_widgets_statuses", e.DebugOpenDevTools = "debug_open_dev_tools", e.TriggerWidget = "trigger_widget", e.TriggerContextMenu = "trigger_context_menu", e.TriggerDialog = "trigger_dialog", e.SetCurrentWidgetStatus = "set_current_widget_status", e.GetSelfWindowId = "get_self_window_handle", e.SetSelfPosition = "set_self_position", e.SetSelfZOrder = "set_self_z_order", e.WriteFile = "write_data_file", e.ReadFile = "read_data_file", e.GetNativeShellWallpaper = "get_native_shell_wallpaper", e.SetNativeShellWallpaper = "set_native_shell_wallpaper", e.GetUser = "get_user", e.GetUserFolderContent = "get_user_folder_content", e.GetUserAppWindows = "get_user_app_windows", e.GetUserAppWindowsPreviews = "get_user_app_windows_previews", e.GetUserAppWindowsColors = "get_user_app_windows_colors", e.GetMediaDevices = "get_media_devices", e.GetMediaSessions = "get_media_sessions", e.MediaPrev = "media_prev", e.MediaTogglePlayPause = "media_toggle_play_pause", e.MediaNext = "media_next", e.MediaSeek = "media_seek", e.SetVolumeLevel = "set_volume_level", e.MediaToggleMute = "media_toggle_mute", e.MediaSetDefaultDevice = "media_set_default_device", e.GetMediaWaveform = "get_media_waveform", e.GetAllMonitorsBrightness = "get_all_monitors_brightness", e.SetMonitorBrightness = "set_monitor_brightness", e.GetPowerStatus = "get_power_status", e.GetPowerMode = "get_power_mode", e.GetBatteries = "get_batteries", e.LogOut = "log_out", e.Suspend = "suspend", e.Hibernate = "hibernate", e.Restart = "restart", e.Shutdown = "shutdown", e.Lock = "lock", e.WegCloseApp = "weg_close_app", e.WegKillApp = "weg_kill_app", e.WegToggleWindowState = "weg_toggle_window_state", e.WegPinItem = "weg_pin_item", e.WegImportPinnedTaskbarItems = "weg_import_pinned_taskbar_items", e.WmGetRenderTree = "wm_get_render_tree", e.SetAppWindowsPositions = "set_app_windows_positions", e.RequestFocus = "request_focus", e.WmSetStackActiveWindow = "wm_set_stack_active_window", e.WlanScan = "wlan_scan", e.WlanConnect = "wlan_connect", e.WlanDisconnect = "wlan_disconnect", e.WlanForget = "wlan_forget", e.GetNetworkDefaultLocalIp = "get_network_default_local_ip", e.GetNetworkAdapters = "get_network_adapters", e.GetNetworkInternetConnection = "get_network_internet_connection", e.GetSystemTrayIcons = "get_system_tray_icons", e.SendSystemTrayIconAction = "send_system_tray_icon_action", e.GetNotifications = "get_notifications", e.NotificationsClose = "notifications_close", e.NotificationsCloseAll = "notifications_close_all", e.ActivateNotification = "activate_notification", e.GetRadios = "get_radios", e.SetRadioState = "set_radios_state", e.GetSystemDisks = "get_system_disks", e.GetSystemNetwork = "get_system_network", e.GetSystemMemory = "get_system_memory", e.GetSystemCores = "get_system_cores", e.GetBluetoothDevices = "get_bluetooth_devices", e.StartBluetoothScanning = "start_bluetooth_scanning", e.StopBluetoothScanning = "stop_bluetooth_scanning", e.RequestPairBluetoothDevice = "request_pair_bluetooth_device", e.ConfirmBluetoothDevicePairing = "confirm_bluetooth_device_pairing", e.DisconnectBluetoothDevice = "disconnect_bluetooth_device", e.ConnectBluetoothDevice = "connect_bluetooth_device", e.ForgetBluetoothDevice = "forget_bluetooth_device", e.GetStartMenuItems = "get_start_menu_items", e.GetNativeStartMenu = "get_native_start_menu", e.GetTrashBinInfo = "get_trash_bin_info", e.TrashBinEmpty = "trash_bin_empty", e.GetSeelenSession = "get_seelen_session", e.SeelenLogin = "seelen_login", e.SeelenLogout = "seelen_logout", e.GetBackupStatus = "get_backup_status", e.ClipboardGetData = "clipboard_get_data", e.ClipboardDeleteEntry = "clipboard_delete_entry", e.ClipboardClearHistory = "clipboard_clear_history", e.ClipboardSetContent = "clipboard_set_content", e.ClipboardPaste = "clipboard_paste", e.ClipboardPinEntry = "clipboard_pin_entry", e.ClipboardUnpinEntry = "clipboard_unpin_entry", e.GetFonts = "get_fonts", e.GetFocusAssist = "get_focus_assist", e.SetFocusAssist = "set_focus_assist", e.GetNotificationsMode = "get_notifications_mode", e.SetNotificationsMode = "set_notifications_mode";
+	e.VirtualDesktopsChanged = "virtual-desktops::changed", e.GlobalFocusChanged = "global-focus-changed", e.GlobalMouseMove = "global-mouse-move", e.SystemMonitorsChanged = "system::monitors-changed", e.SystemLanguagesChanged = "system::languages-changed", e.SystemImeStateChanged = "system::ime-state-changed", e.UserChanged = "user-changed", e.UserFolderChanged = "user::known-folder-changed", e.UserAppWindowsChanged = "user::windows-changed", e.UserAppWindowsPreviewsChanged = "user::windows-previews-changed", e.UserAppWindowsColorsChanged = "user::windows-colors-changed", e.MediaSessions = "media-sessions", e.MediaDevices = "media::devices", e.MediaInputs = "media-inputs", e.MediaOutputs = "media-outputs", e.MediaWaveform = "media::waveform", e.NetworkAdapters = "network-adapters", e.NetworkInternetConnection = "network-internet-connection", e.NetworkWlanScanned = "wlan-scanned", e.NetworkHotspotChanged = "network-hotspot-changed", e.PowerStatus = "power-status", e.PowerMode = "power-mode", e.BatteriesStatus = "batteries-status", e.ColorsChanged = "colors-changed", e.DarkModeChanged = "dark-mode-changed", e.SystemFontsChanged = "system::fonts-changed", e.WMSetReservation = "wm::set-reservation", e.WMForceRetiling = "wm::force-retiling", e.WMTreeChanged = "wm::tree-changed", e.StateSettingsChanged = "settings-changed", e.StateThemesChanged = "themes", e.StateIconPacksChanged = "icon-packs", e.StatePluginsChanged = "plugins-changed", e.StateWidgetsChanged = "widgets-changed", e.WidgetPermissionsChanged = "widget::permissions-changed", e.StateWallpapersChanged = "UserResources::wallpapers-changed", e.SystemTrayChanged = "system-tray::changed", e.StatePerformanceModeChanged = "state::performance-mode-changed", e.WidgetTriggered = "widget::triggered", e.RadiosChanged = "radio::changed", e.SystemDisksChanged = "system::disks-changed", e.SystemNetworkChanged = "system::network-changed", e.SystemMemoryChanged = "system::memory-changed", e.SystemCoresChanged = "system::cores-changed", e.SystemGpusChanged = "system::gpus-changed", e.BluetoothDevicesChanged = "bluetooth-devices-changed", e.StartMenuItemsChanged = "start-menu::items-changed", e.WegAddItem = "weg::add-item", e.WegItemsChanged = "weg::items-changed", e.TrashBinChanged = "trash-bin::changed", e.SeelenSessionChanged = "session::changed", e.SeelenBackupStatusChanged = "backup::status-changed", e.ClipboardDataChanged = "clipboard::data-changed", e.FocusAssistChanged = "focus-assist::changed", e.NotificationsModeChanged = "notifications::mode-changed", e.Notifications = "notifications", e.PluginEnabled = "plugin::enabled", e.ShortcutsPaused = "shortcuts::paused", e.WidgetDebugInfoChanged = "widget::debug-info-changed";
 })(m ||= {});
-// node_modules/@seelen-ui/lib/esm/src/handlers/mod.js
-function h(...e) {
-	let [t, n, r] = e;
-	return a(t, n, r);
+// node_modules/@seelen-ui/lib/dist/esm/src/handlers/events_channel.js
+var h = 250, ee = 5e3, te = Symbol.for("@seelen-ui/lib/events-channel"), ne = class {
+	#e = null;
+	#t = !1;
+	#n = null;
+	#r = h;
+	#i = null;
+	#a = 1;
+	#o = /* @__PURE__ */ new Map();
+	#s = /* @__PURE__ */ new Map();
+	#c = /* @__PURE__ */ new Map();
+	async subscribe(e, t) {
+		let n = this.#o.get(e);
+		n || (n = /* @__PURE__ */ new Map(), this.#o.set(e, n));
+		let r = this.#a++;
+		n.set(r, t);
+		let i = this.#s.get(e);
+		return i || (i = re(), this.#s.set(e, i), this.#u(e, i), this.#f()), await i.ready, () => this.#l(e, r);
+	}
+	#l(e, t) {
+		let n = this.#o.get(e);
+		!n?.delete(t) || n.size > 0 || (this.#o.delete(e), this.#s.delete(e), this.#d({
+			type: "unsubscribe",
+			event: e
+		}));
+	}
+	#u(e, t) {
+		if (this.#d({
+			type: "subscribe",
+			event: e
+		})) {
+			let n = this.#c.get(e);
+			n || (n = [], this.#c.set(e, n)), n.push(t.resolve);
+		}
+	}
+	#d(e) {
+		return this.#e?.readyState === WebSocket.OPEN && (this.#e.send(JSON.stringify(e)), !0);
+	}
+	async #f() {
+		if (!(this.#e || this.#t)) {
+			this.#t = !0;
+			try {
+				this.#n ??= a(p.GetSelfToken);
+				let { token: e, endpoint: t } = await this.#n, n = new WebSocket(`${t}?token=${encodeURIComponent(e)}`);
+				n.onopen = () => this.#p(), n.onmessage = (e) => this.#m(e.data), n.onclose = () => this.#h(n), this.#e = n;
+			} catch (e) {
+				console.error("Failed to connect to the events channel:", e), this.#n = null, this.#g();
+			} finally {
+				this.#t = !1;
+			}
+		}
+	}
+	#p() {
+		this.#r = h;
+		for (let [e, t] of this.#s) this.#u(e, t);
+	}
+	#m(e) {
+		let t;
+		try {
+			t = JSON.parse(e);
+		} catch {
+			return;
+		}
+		if (t.type === "ack") {
+			this.#c.get(t.event)?.shift()?.();
+			return;
+		}
+		let n = this.#o.get(t.event);
+		if (n) for (let [e, r] of n) try {
+			r({
+				event: t.event,
+				id: e,
+				payload: t.payload
+			});
+		} catch (e) {
+			console.error(`Error on listener of ${t.event}:`, e);
+		}
+	}
+	#h(e) {
+		this.#e === e && (this.#e = null, this.#g());
+	}
+	#g() {
+		this.#c.clear();
+		for (let e of this.#s.values()) e.resolve();
+		this.#o.size === 0 || this.#i || (this.#i = setTimeout(() => {
+			this.#i = null, this.#f();
+		}, this.#r), this.#r = Math.min(this.#r * 2, ee));
+	}
+};
+function re() {
+	let e;
+	return {
+		ready: new Promise((t) => e = t),
+		resolve: e
+	};
 }
-function ee(e, t, n) {
-	return l(e, t, n);
+function ie() {
+	let e = globalThis;
+	return e[te] ??= new ne();
 }
-// node_modules/@seelen-ui/lib/esm/src/utils/List.js
-var te = class {
+// node_modules/@seelen-ui/lib/dist/esm/src/handlers/mod.js
+function g(...e) {
+	let [t, n] = e;
+	return a(t, n);
+}
+function _(e, t) {
+	return ie().subscribe(e, t);
+}
+// node_modules/@seelen-ui/lib/dist/esm/src/utils/List.js
+var ae = class {
 	inner;
 	constructor(e) {
 		if (this.inner = e, !e) throw Error("The inner array cannot be null or undefined.");
@@ -110,388 +210,327 @@ var te = class {
 		return [...this.inner];
 	}
 };
-// node_modules/@seelen-ui/lib/esm/src/utils/State.js
-async function ne(e, t, n) {
+// node_modules/@seelen-ui/lib/dist/esm/src/utils/State.js
+async function oe(e, t, n) {
 	return new e(await a(t, n));
 }
-function re(e, t, n, r) {
+function se(e, t, n, r) {
 	return l(n, (n) => {
 		e(new t(n.payload));
 	}, r);
 }
-var ie = ae(globalThis, {});
-function ae(e, t) {
-	return new Proxy(e, {
-		get(n, r, i) {
-			return r in t ? t[r] : e[r];
-		},
-		set(n, r, i) {
-			return r in t && delete t[r], e[r] = i, !0;
-		},
-		deleteProperty(n, r) {
-			let i = !1;
-			return r in t && (delete t[r], i = !0), r in e && (delete e[r], i = !0), i;
-		},
-		ownKeys(n) {
-			let r = Reflect.ownKeys(e), i = Reflect.ownKeys(t), a = new Set(i);
-			return [...r.filter((e) => !a.has(e)), ...i];
-		},
-		defineProperty(n, r, i) {
-			return r in t && delete t[r], Reflect.defineProperty(e, r, i), !0;
-		},
-		getOwnPropertyDescriptor(n, r) {
-			return r in t ? Reflect.getOwnPropertyDescriptor(t, r) : Reflect.getOwnPropertyDescriptor(e, r);
-		},
-		has(n, r) {
-			return r in t || r in e;
-		}
-	});
-}
-// node_modules/@seelen-ui/lib/esm/gen/types/UpdateChannel.js
-var oe;
-(function(e) {
-	e.Release = "Release", e.Beta = "Beta", e.Nightly = "Nightly";
-})(oe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/SeelenWegMode.js
-var se;
-(function(e) {
-	e.FullWidth = "FullWidth", e.MinContent = "MinContent";
-})(se ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/FancyToolbarSide.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/AdapterStatus.js
 var ce;
 (function(e) {
-	e.Top = "Top", e.Bottom = "Bottom";
+	e.up = "up", e.down = "down";
 })(ce ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ResourceAttribute.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/Alignment.js
+var v;
+(function(e) {
+	e.Start = "Start", e.Center = "Center", e.End = "End";
+})(v ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/AppBarEdge.js
 var le;
 (function(e) {
-	e.NotWorking = "NotWorking", e.StaffLiked = "StaffLiked", e.Promoted = "Promoted";
+	e.Top = "Top", e.Left = "Left", e.Bottom = "Bottom", e.Right = "Right";
 })(le ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ToastTemplateType.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/AppExtraFlag.js
 var ue;
 (function(e) {
-	e.ToastImageAndText01 = "ToastImageAndText01", e.ToastImageAndText02 = "ToastImageAndText02", e.ToastImageAndText03 = "ToastImageAndText03", e.ToastImageAndText04 = "ToastImageAndText04", e.ToastText01 = "ToastText01", e.ToastText02 = "ToastText02", e.ToastText03 = "ToastText03", e.ToastText04 = "ToastText04", e.ToastGeneric = "ToastGeneric", e.Unknown = "Unknown";
+	e.NoInteractive = "NoInteractive", e.WmFloat = "WmFloat", e.WmForce = "WmForce", e.WmUnmanage = "WmUnmanage", e.VdPinned = "VdPinned", e.Unknown = "Unknown";
 })(ue ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/AppBarEdge.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/AppIdentifierType.js
 var de;
 (function(e) {
-	e.Top = "Top", e.Left = "Left", e.Bottom = "Bottom", e.Right = "Right";
+	e.Exe = "Exe", e.Class = "Class", e.Title = "Title", e.Path = "Path";
 })(de ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WegMiddleClickAction.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/BadgeGlyph.js
 var fe;
 (function(e) {
-	e.CloseApp = "CloseApp", e.OpenNewInstance = "OpenNewInstance";
+	e.None = "None", e.Activity = "Activity", e.Alarm = "Alarm", e.Alert = "Alert", e.Attention = "Attention", e.Available = "Available", e.Away = "Away", e.Busy = "Busy", e.Error = "Error", e.NewMessage = "NewMessage", e.Paused = "Paused", e.Playing = "Playing", e.Unavailable = "Unavailable", e.Unknown = "Unknown";
 })(fe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ResourceStatus.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/CanvasSize.js
 var pe;
 (function(e) {
-	e.Draft = "Draft", e.Reviewing = "Reviewing", e.Rejected = "Rejected", e.Published = "Published", e.Deleted = "Deleted";
+	e.Small = "Small", e.Medium = "Medium", e.Large = "Large";
 })(pe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/MatchingStrategy.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/Comparator.js
 var me;
 (function(e) {
-	e.Equals = "Equals", e.StartsWith = "StartsWith", e.EndsWith = "EndsWith", e.Contains = "Contains", e.Regex = "Regex";
+	e.eq = "eq", e.ne = "ne", e.lt = "lt", e.le = "le", e.gt = "gt", e.ge = "ge";
 })(me ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ToastImageCropType.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/FancyToolbarSide.js
 var he;
 (function(e) {
-	e.Circle = "Circle", e.Unknown = "Unknown";
+	e.Top = "Top", e.Bottom = "Bottom";
 })(he ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ToastActionAfterActivationBehavior.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/FolderType.js
 var ge;
 (function(e) {
-	e.Default = "Default", e.PendingUpdate = "PendingUpdate", e.Unknown = "Unknown";
+	e.Recent = "Recent", e.Desktop = "Desktop", e.Downloads = "Downloads", e.Documents = "Documents", e.Music = "Music", e.Pictures = "Pictures", e.Videos = "Videos";
 })(ge ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WidgetInstanceMode.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/HideMode.js
 var _e;
 (function(e) {
-	e.Single = "Single", e.Multiple = "Multiple", e.ReplicaByMonitor = "ReplicaByMonitor";
+	e.Never = "Never", e.Always = "Always", e.OnOverlap = "OnOverlap";
 })(_e ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/TwmNodeKind.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/HotspotState.js
 var ve;
 (function(e) {
-	e.Leaf = "Leaf", e.Stack = "Stack", e.Vertical = "Vertical", e.Horizontal = "Horizontal";
+	e.unknown = "unknown", e.on = "on", e.off = "off", e.inTransition = "inTransition";
 })(ve ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/AppExtraFlag.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/MatchingStrategy.js
 var ye;
 (function(e) {
-	e.NoInteractive = "NoInteractive", e.WmFloat = "WmFloat", e.WmForce = "WmForce", e.WmUnmanage = "WmUnmanage", e.VdPinned = "VdPinned", e.Unknown = "Unknown";
+	e.Equals = "Equals", e.StartsWith = "StartsWith", e.EndsWith = "EndsWith", e.Contains = "Contains", e.Regex = "Regex";
 })(ye ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/PlaybackSpeed.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/MediaDeviceType.js
 var be;
 (function(e) {
-	e.xDot25 = "xDot25", e.xDot5 = "xDot5", e.xDot75 = "xDot75", e.x1 = "x1", e.x1Dot25 = "x1Dot25", e.x1Dot5 = "x1Dot5", e.x1Dot75 = "x1Dot75", e.x2 = "x2";
+	e.input = "input", e.output = "output";
 })(be ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/MixBlendMode.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/MixBlendMode.js
 var xe;
 (function(e) {
 	e.normal = "normal", e.multiply = "multiply", e.screen = "screen", e.overlay = "overlay", e.darken = "darken", e.lighten = "lighten", e["color-dodge"] = "color-dodge", e["color-burn"] = "color-burn", e["hard-light"] = "hard-light", e["soft-light"] = "soft-light", e.difference = "difference", e.exclusion = "exclusion", e.hue = "hue", e.saturation = "saturation", e.color = "color", e.luminosity = "luminosity", e["plus-darker"] = "plus-darker", e["plus-lighter"] = "plus-lighter";
 })(xe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ZOrder.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/MultimonitorBehaviour.js
 var Se;
 (function(e) {
-	e.TopMost = "TopMost", e.NoTopMost = "NoTopMost", e.Top = "Top", e.Bottom = "Bottom";
+	e.PerMonitor = "PerMonitor", e.Extend = "Extend";
 })(Se ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/Alignment.js
-var g;
-(function(e) {
-	e.Start = "Start", e.Center = "Center", e.End = "End";
-})(g ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WidgetLoader.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/NotificationsMode.js
 var Ce;
 (function(e) {
-	e.Legacy = "Legacy", e.InternalReact = "InternalReact", e.Internal = "Internal", e.ThirdParty = "ThirdParty";
+	e.All = "All", e.PriorityOnly = "PriorityOnly", e.AlarmsOnly = "AlarmsOnly";
 })(Ce ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/CanvasSize.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ObjectFit.js
 var we;
 (function(e) {
-	e.Small = "Small", e.Medium = "Medium", e.Large = "Large";
+	e.fill = "fill", e.contain = "contain", e.cover = "cover";
 })(we ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/TwmReservation.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ObjectPosition.js
 var Te;
 (function(e) {
-	e.Left = "Left", e.Right = "Right", e.Top = "Top", e.Bottom = "Bottom", e.Stack = "Stack", e.Float = "Float";
+	e.top = "top", e.center = "center", e.bottom = "bottom", e.left = "left", e.right = "right";
 })(Te ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WidgetPreset.js
-var _;
-(function(e) {
-	e.None = "None", e.Desktop = "Desktop", e.Overlay = "Overlay", e.Popup = "Popup";
-})(_ ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WmDragBehavior.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/OldWegItemSubtype.js
 var Ee;
 (function(e) {
-	e.Sort = "Sort", e.Swap = "Swap";
+	e.File = "File", e.Folder = "Folder", e.App = "App", e.UnknownV2_1_6 = "UnknownV2_1_6";
 })(Ee ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/HideMode.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/Operand.js
 var De;
 (function(e) {
-	e.Never = "Never", e.Always = "Always", e.OnOverlap = "OnOverlap";
+	e["tiling-windows"] = "tiling-windows", e["is-reindexing"] = "is-reindexing";
 })(De ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WallpaperKind.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/PerformanceMode.js
 var Oe;
 (function(e) {
-	e.Image = "Image", e.Video = "Video", e.Layered = "Layered", e.MediaPlayer = "MediaPlayer", e.Unsupported = "Unsupported";
+	e.Disabled = "Disabled", e.Minimal = "Minimal", e.Extreme = "Extreme";
 })(Oe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/OldWegItemSubtype.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/PlaybackSpeed.js
 var ke;
 (function(e) {
-	e.File = "File", e.Folder = "Folder", e.App = "App", e.UnknownV2_1_6 = "UnknownV2_1_6";
+	e.xDot25 = "xDot25", e.xDot5 = "xDot5", e.xDot75 = "xDot75", e.x1 = "x1", e.x1Dot25 = "x1Dot25", e.x1Dot5 = "x1Dot5", e.x1Dot75 = "x1Dot75", e.x2 = "x2";
 })(ke ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WegPinnedItemsVisibility.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/PowerMode.js
 var Ae;
 (function(e) {
-	e.Always = "Always", e.WhenPrimary = "WhenPrimary";
+	e.BatterySaver = "BatterySaver", e.BetterBattery = "BetterBattery", e.Balanced = "Balanced", e.HighPerformance = "HighPerformance", e.MaxPerformance = "MaxPerformance", e.GameMode = "GameMode", e.MixedReality = "MixedReality", e.Unknown = "Unknown";
 })(Ae ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ToastDuration.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/RadioDeviceKind.js
 var je;
 (function(e) {
-	e.Short = "Short", e.Long = "Long", e.Unknown = "Unknown";
+	e.Other = "Other", e.WiFi = "WiFi", e.MobileBroadband = "MobileBroadband", e.Bluetooth = "Bluetooth", e.FM = "FM";
 })(je ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/NotificationsMode.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ResourceAttribute.js
 var Me;
 (function(e) {
-	e.All = "All", e.PriorityOnly = "PriorityOnly", e.AlarmsOnly = "AlarmsOnly";
+	e.NotWorking = "NotWorking", e.StaffLiked = "StaffLiked", e.Promoted = "Promoted";
 })(Me ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/FolderType.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ResourceKind.js
 var Ne;
 (function(e) {
-	e.Recent = "Recent", e.Desktop = "Desktop", e.Downloads = "Downloads", e.Documents = "Documents", e.Music = "Music", e.Pictures = "Pictures", e.Videos = "Videos";
+	e.Theme = "Theme", e.IconPack = "IconPack", e.Widget = "Widget", e.Plugin = "Plugin", e.Wallpaper = "Wallpaper", e.SoundPack = "SoundPack";
 })(Ne ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/TwmStackPolicy.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ResourceStatus.js
 var Pe;
 (function(e) {
-	e.Manual = "Manual", e.AutoWhenOverflow = "AutoWhenOverflow", e.Auto = "Auto";
+	e.Draft = "Draft", e.Reviewing = "Reviewing", e.Rejected = "Rejected", e.Published = "Published", e.Deleted = "Deleted";
 })(Pe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/PowerMode.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/SeelenWegMode.js
 var Fe;
 (function(e) {
-	e.BatterySaver = "BatterySaver", e.BetterBattery = "BetterBattery", e.Balanced = "Balanced", e.HighPerformance = "HighPerformance", e.MaxPerformance = "MaxPerformance", e.GameMode = "GameMode", e.MixedReality = "MixedReality", e.Unknown = "Unknown";
+	e.FullWidth = "FullWidth", e.MinContent = "MinContent";
 })(Fe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ToastInputType.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/SeelenWegSide.js
 var Ie;
 (function(e) {
-	e.Text = "Text", e.Selection = "Selection", e.Unknown = "Unknown";
+	e.Left = "Left", e.Right = "Right", e.Top = "Top", e.Bottom = "Bottom";
 })(Ie ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/MediaDeviceType.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/StartOfWeek.js
 var Le;
 (function(e) {
-	e.input = "input", e.output = "output";
+	e.Monday = "Monday", e.Sunday = "Sunday", e.Saturday = "Saturday";
 })(Le ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/RadioDeviceKind.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/SystemSettingKind.js
 var Re;
 (function(e) {
-	e.Other = "Other", e.WiFi = "WiFi", e.MobileBroadband = "MobileBroadband", e.Bluetooth = "Bluetooth", e.FM = "FM";
+	e.Settings = "Settings", e.ControlPanel = "ControlPanel";
 })(Re ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/Operand.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/SystrayIconAction.js
 var ze;
 (function(e) {
-	e["tiling-windows"] = "tiling-windows", e["is-reindexing"] = "is-reindexing";
+	e.HoverEnter = "HoverEnter", e.HoverLeave = "HoverLeave", e.HoverMove = "HoverMove", e.LeftClick = "LeftClick", e.RightClick = "RightClick", e.MiddleClick = "MiddleClick", e.LeftDoubleClick = "LeftDoubleClick";
 })(ze ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ToastActionActivationType.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ToastActionActivationType.js
 var Be;
 (function(e) {
 	e.Foreground = "Foreground", e.Background = "Background", e.Protocol = "Protocol", e.System = "System", e.Unknown = "Unknown";
 })(Be ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WidgetSelectSubtype.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ToastActionAfterActivationBehavior.js
 var Ve;
 (function(e) {
-	e.List = "List", e.Inline = "Inline";
+	e.Default = "Default", e.PendingUpdate = "PendingUpdate", e.Unknown = "Unknown";
 })(Ve ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/SystrayIconAction.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ToastActionButtonStyle.js
 var He;
 (function(e) {
-	e.HoverEnter = "HoverEnter", e.HoverLeave = "HoverLeave", e.HoverMove = "HoverMove", e.LeftClick = "LeftClick", e.RightClick = "RightClick", e.MiddleClick = "MiddleClick", e.LeftDoubleClick = "LeftDoubleClick";
+	e.Sucess = "Sucess", e.Critical = "Critical", e.Unknown = "Unknown";
 })(He ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ObjectPosition.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ToastActionPlacement.js
 var Ue;
 (function(e) {
-	e.top = "top", e.center = "center", e.bottom = "bottom", e.left = "left", e.right = "right";
+	e.ContextMenu = "ContextMenu", e.Unknown = "Unknown";
 })(Ue ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/StartOfWeek.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ToastDuration.js
 var We;
 (function(e) {
-	e.Monday = "Monday", e.Sunday = "Sunday", e.Saturday = "Saturday";
+	e.Short = "Short", e.Long = "Long", e.Unknown = "Unknown";
 })(We ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/TwmNodeLifetime.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ToastImageCropType.js
 var Ge;
 (function(e) {
-	e.Temporal = "Temporal", e.Permanent = "Permanent";
+	e.Circle = "Circle", e.Unknown = "Unknown";
 })(Ge ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WmStackBarVisibility.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ToastInputType.js
 var Ke;
 (function(e) {
-	e.Always = "Always", e.AsNeeded = "AsNeeded";
+	e.Text = "Text", e.Selection = "Selection", e.Unknown = "Unknown";
 })(Ke ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ToastActionPlacement.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ToastTemplateType.js
 var qe;
 (function(e) {
-	e.ContextMenu = "ContextMenu", e.Unknown = "Unknown";
+	e.ToastImageAndText01 = "ToastImageAndText01", e.ToastImageAndText02 = "ToastImageAndText02", e.ToastImageAndText03 = "ToastImageAndText03", e.ToastImageAndText04 = "ToastImageAndText04", e.ToastText01 = "ToastText01", e.ToastText02 = "ToastText02", e.ToastText03 = "ToastText03", e.ToastText04 = "ToastText04", e.ToastGeneric = "ToastGeneric", e.Unknown = "Unknown";
 })(qe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ToastActionButtonStyle.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/TriggerSource.js
 var Je;
 (function(e) {
-	e.Sucess = "Sucess", e.Critical = "Critical", e.Unknown = "Unknown";
+	e.Click = "Click", e.Hover = "Hover";
 })(Je ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WidgetStatus.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/TwmNodeKind.js
 var Ye;
 (function(e) {
-	e.Pending = "Pending", e.Creating = "Creating", e.Mounting = "Mounting", e.Ready = "Ready", e.CrashedOnCreation = "CrashedOnCreation", e.Restarting = "Restarting";
+	e.Leaf = "Leaf", e.Stack = "Stack", e.Vertical = "Vertical", e.Horizontal = "Horizontal";
 })(Ye ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/AdapterStatus.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/TwmNodeLifetime.js
 var Xe;
 (function(e) {
-	e.up = "up", e.down = "down";
+	e.Temporal = "Temporal", e.Permanent = "Permanent";
 })(Xe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/PerformanceMode.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/TwmReservation.js
 var Ze;
 (function(e) {
-	e.Disabled = "Disabled", e.Minimal = "Minimal", e.Extreme = "Extreme";
+	e.Left = "Left", e.Right = "Right", e.Top = "Top", e.Bottom = "Bottom", e.Stack = "Stack", e.Float = "Float";
 })(Ze ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/MultimonitorBehaviour.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/TwmStackPolicy.js
 var Qe;
 (function(e) {
-	e.PerMonitor = "PerMonitor", e.Extend = "Extend";
+	e.Manual = "Manual", e.AutoWhenOverflow = "AutoWhenOverflow", e.Auto = "Auto";
 })(Qe ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/SeelenWegSide.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/UpdateChannel.js
 var $e;
 (function(e) {
-	e.Left = "Left", e.Right = "Right", e.Top = "Top", e.Bottom = "Bottom";
+	e.Release = "Release", e.Beta = "Beta", e.Nightly = "Nightly";
 })($e ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/Comparator.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WallpaperKind.js
 var et;
 (function(e) {
-	e.eq = "eq", e.ne = "ne", e.lt = "lt", e.le = "le", e.gt = "gt", e.ge = "ge";
+	e.Image = "Image", e.Video = "Video", e.Layered = "Layered", e.MediaPlayer = "MediaPlayer", e.Unsupported = "Unsupported";
 })(et ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ResourceKind.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WegAttentionReveal.js
 var tt;
 (function(e) {
-	e.Theme = "Theme", e.IconPack = "IconPack", e.Widget = "Widget", e.Plugin = "Plugin", e.Wallpaper = "Wallpaper", e.SoundPack = "SoundPack";
+	e.Never = "Never", e.WhileFlashing = "WhileFlashing", e.UntilActivated = "UntilActivated";
 })(tt ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/WegTemporalItemsVisibility.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WegMiddleClickAction.js
 var nt;
 (function(e) {
-	e.All = "All", e.OnMonitor = "OnMonitor";
+	e.CloseApp = "CloseApp", e.OpenNewInstance = "OpenNewInstance";
 })(nt ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/AppIdentifierType.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WegPinnedItemsVisibility.js
 var rt;
 (function(e) {
-	e.Exe = "Exe", e.Class = "Class", e.Title = "Title", e.Path = "Path";
+	e.Always = "Always", e.WhenPrimary = "WhenPrimary";
 })(rt ||= {});
-// node_modules/@seelen-ui/lib/esm/gen/types/ObjectFit.js
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WegTemporalItemsVisibility.js
 var it;
 (function(e) {
-	e.fill = "fill", e.contain = "contain", e.cover = "cover";
-})(it ||= {}), new TextEncoder();
-var at = {
-	base32: new TextEncoder().encode("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"),
-	base32hex: new TextEncoder().encode("0123456789ABCDEFGHIJKLMNOPQRSTUV"),
-	base32crockford: new TextEncoder().encode("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
-}, ot = {
-	base32: (/* @__PURE__ */ new Uint8Array(128)).fill(32),
-	base32hex: (/* @__PURE__ */ new Uint8Array(128)).fill(32),
-	base32crockford: (/* @__PURE__ */ new Uint8Array(128)).fill(32)
-};
-at.base32.forEach((e, t) => ot.base32[e] = t), at.base32hex.forEach((e, t) => ot.base32hex[e] = t), at.base32crockford.forEach((e, t) => ot.base32crockford[e] = t);
-var st = new TextEncoder().encode("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"), ct = (/* @__PURE__ */ new Uint8Array(128)).fill(32);
-st.forEach((e, t) => ct[e] = t), "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".split("");
-var lt = {
-	base64: new TextEncoder().encode("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"),
-	base64url: new TextEncoder().encode("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
-}, ut = {
-	base64: (/* @__PURE__ */ new Uint8Array(128)).fill(64),
-	base64url: (/* @__PURE__ */ new Uint8Array(128)).fill(64)
-};
-lt.base64.forEach((e, t) => ut.base64[e] = t), lt.base64url.forEach((e, t) => ut.base64url[e] = t);
-function dt(e, t, n, r, i) {
-	for (let t = e.length - 2; t < e.length; ++t) if (e[t] === i) {
-		for (let n = t + 1; n < e.length; ++n) if (e[n] !== i) throw TypeError(`Cannot decode input as base64: Invalid character (${String.fromCharCode(e[n])})`);
-		e = e.subarray(0, t);
-		break;
-	}
-	if ((e.length - n) % 4 == 1) throw RangeError(`Cannot decode input as base64: Length (${e.length - n}), excluding padding, must not have a remainder of 1 when divided by 4`);
-	for (t += 3; t < e.length; t += 4) {
-		let i = v(e[t - 3], r) << 18 | v(e[t - 2], r) << 12 | v(e[t - 1], r) << 6 | v(e[t], r);
-		e[n++] = i >> 16, e[n++] = i >> 8 & 255, e[n++] = i & 255;
-	}
-	switch (t) {
-		case e.length + 1: {
-			let i = v(e[t - 3], r) << 18 | v(e[t - 2], r) << 12;
-			e[n++] = i >> 16;
-			break;
-		}
-		case e.length: {
-			let i = v(e[t - 3], r) << 18 | v(e[t - 2], r) << 12 | v(e[t - 1], r) << 6;
-			e[n++] = i >> 16, e[n++] = i >> 8 & 255;
-			break;
-		}
-	}
-	return n;
-}
-function v(e, t) {
-	let n = t[e] ?? 64;
-	if (n === 64) throw TypeError(`Cannot decode input as base64: Invalid character (${String.fromCharCode(e)})`);
-	return n;
-}
-var ft = new TextEncoder().encode("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"), pt = (/* @__PURE__ */ new Uint8Array(128)).fill(64);
-ft.forEach((e, t) => pt[e] = t);
-// node_modules/@seelen-ui/lib/esm/deps/jsr.io/@std/encoding/1.0.11/base64url.js
-var mt = 61, ht = new TextEncoder().encode("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"), gt = (/* @__PURE__ */ new Uint8Array(128)).fill(64);
-ht.forEach((e, t) => gt[e] = t);
-function _t(e) {
-	let t = new TextEncoder().encode(e);
-	return new Uint8Array(t.buffer.transfer(dt(t, 0, 0, gt, mt)));
-}
-// node_modules/@seelen-ui/lib/esm/deps/jsr.io/@std/encoding/1.0.11/_common16.js
-var vt = new TextEncoder().encode("0123456789abcdef"), yt = (/* @__PURE__ */ new Uint8Array(128)).fill(16);
-vt.forEach((e, t) => yt[e] = t), new TextEncoder().encode("ABCDEF").forEach((e, t) => yt[e] = t + 10);
-// node_modules/@seelen-ui/lib/esm/deps/jsr.io/@std/encoding/1.0.11/hex.js
-var bt = new TextEncoder().encode("0123456789abcdef"), xt = (/* @__PURE__ */ new Uint8Array(128)).fill(16);
-bt.forEach((e, t) => xt[e] = t), new TextEncoder().encode("ABCDEF").forEach((e, t) => xt[e] = t + 10);
-// node_modules/@seelen-ui/lib/esm/deps/jsr.io/@std/encoding/1.0.11/varint.js
-var St = /* @__PURE__ */ new ArrayBuffer(8);
-new Uint32Array(St), new BigUint64Array(St);
-// node_modules/@seelen-ui/lib/esm/src/utils/async.js
-function Ct(e, t) {
+	e.All = "All", e.OnMonitor = "OnMonitor", e.OnWorkspace = "OnWorkspace";
+})(it ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WidgetInstanceMode.js
+var at;
+(function(e) {
+	e.Single = "Single", e.Multiple = "Multiple", e.ReplicaByMonitor = "ReplicaByMonitor";
+})(at ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WidgetLoader.js
+var ot;
+(function(e) {
+	e.Legacy = "Legacy", e.InternalReact = "InternalReact", e.Internal = "Internal", e.ThirdParty = "ThirdParty";
+})(ot ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WidgetPreset.js
+var y;
+(function(e) {
+	e.None = "None", e.Desktop = "Desktop", e.Overlay = "Overlay", e.Popup = "Popup";
+})(y ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WidgetSelectSource.js
+var st;
+(function(e) {
+	e.Plugins = "Plugins", e.Wallpapers = "Wallpapers";
+})(st ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WidgetSelectSubtype.js
+var ct;
+(function(e) {
+	e.List = "List", e.Inline = "Inline";
+})(ct ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WidgetStatus.js
+var lt;
+(function(e) {
+	e.Pending = "Pending", e.Creating = "Creating", e.Mounting = "Mounting", e.Ready = "Ready", e.CrashedOnCreation = "CrashedOnCreation", e.Restarting = "Restarting";
+})(lt ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WindowAttention.js
+var ut;
+(function(e) {
+	e.None = "None", e.Flashing = "Flashing", e.Highlighted = "Highlighted";
+})(ut ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WmDragBehavior.js
+var dt;
+(function(e) {
+	e.Sort = "Sort", e.Swap = "Swap";
+})(dt ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/WmStackBarVisibility.js
+var ft;
+(function(e) {
+	e.Always = "Always", e.AsNeeded = "AsNeeded";
+})(ft ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/gen/types/ZOrder.js
+var pt;
+(function(e) {
+	e.TopMost = "TopMost", e.NoTopMost = "NoTopMost", e.Top = "Top", e.Bottom = "Bottom";
+})(pt ||= {});
+// node_modules/@seelen-ui/lib/dist/esm/src/utils/async.js
+function mt(e, t) {
 	let n = null, r = null, i = (...i) => {
 		r = i, n && clearTimeout(n), n = setTimeout(() => {
 			r &&= (e(...r), null), n = null;
@@ -503,7 +542,7 @@ function Ct(e, t) {
 		n &&= (clearTimeout(n), null), r &&= (e(...r), null);
 	}, i.pending = () => n !== null, i;
 }
-var wt = class {
+var ht = class {
 	_rawValue;
 	constructor(e) {
 		this._rawValue = e;
@@ -518,7 +557,7 @@ var wt = class {
 			__promise: n,
 			__resolve: e,
 			__reject: t
-		}, new Tt(this._rawValue, () => {
+		}, new gt(this._rawValue, () => {
 			this.lock = null, e();
 		});
 	}
@@ -530,27 +569,27 @@ var wt = class {
 			t.release();
 		}
 	}
-}, Tt = class {
+}, gt = class {
 	value;
 	release;
 	constructor(e, t) {
 		this.value = e, this.release = t;
 	}
-}, Et = { value: [] };
-async function Dt() {
-	Et.value = await h(m.SystemGetMonitors), ee(p.SystemMonitorsChanged, ({ payload: e }) => {
-		Et.value = e;
+}, _t = { value: [] };
+async function vt() {
+	_t.value = await g(p.SystemGetMonitors), _(m.SystemMonitorsChanged, ({ payload: e }) => {
+		_t.value = e;
 	});
 }
-function Ot(e, t) {
-	return Et.value.find((n) => n.rect.left <= e && e < n.rect.right && n.rect.top <= t && t < n.rect.bottom);
+function yt(e, t) {
+	return _t.value.find((n) => n.rect.left <= e && e < n.rect.right && n.rect.top <= t && t < n.rect.bottom);
 }
-function kt() {
-	return Et.value.find((e) => e.isPrimary);
+function bt() {
+	return _t.value.find((e) => e.isPrimary);
 }
-function At({ frame: { x: e, y: t, width: n, height: r }, originX: i, originY: a }) {
-	i === g.Center ? e -= n / 2 : i === g.End && (e -= n), a === g.Center ? t -= r / 2 : a === g.End && (t -= r);
-	let o = jt({
+function xt({ frame: { x: e, y: t, width: n, height: r }, originX: i, originY: a }) {
+	i === v.Center ? e -= n / 2 : i === v.End && (e -= n), a === v.Center ? t -= r / 2 : a === v.End && (t -= r);
+	let o = St({
 		x: e,
 		y: t,
 		width: n,
@@ -563,8 +602,8 @@ function At({ frame: { x: e, y: t, width: n, height: r }, originX: i, originY: a
 		height: Math.round(o.height)
 	};
 }
-function jt({ x: e, y: t, width: n, height: r }) {
-	let i = Ot(Math.round(e), Math.round(t)) || kt();
+function St({ x: e, y: t, width: n, height: r }) {
+	let i = yt(Math.round(e), Math.round(t)) || bt();
 	if (i) {
 		n = Math.min(n, i.rect.right - i.rect.left), r = Math.min(r, i.rect.bottom - i.rect.top);
 		let a = e + n, o = t + r;
@@ -577,66 +616,8 @@ function jt({ x: e, y: t, width: n, height: r }) {
 		height: r
 	};
 }
-var y = new wt(new class {
-	x = 0;
-	y = 0;
-	width = 0;
-	height = 0;
-	async init(e) {
-		let { width: t, height: n } = await e.window.outerSize(), { x: r, y: i } = await e.window.outerPosition();
-		this.width = t, this.height = n, this.x = r, this.y = i, e.window.onResized((e) => {
-			y.runExclusive((t) => {
-				t.width = e.payload.width, t.height = e.payload.height;
-			});
-		}), e.window.onMoved((e) => {
-			y.runExclusive((t) => {
-				t.x = e.payload.x, t.y = e.payload.y;
-			});
-		});
-	}
-}()), Mt = class {
-	widget;
-	element;
-	fitOnScreen;
-	originX;
-	originY;
-	constructor(e, t, n) {
-		this.widget = e, this.element = t, this.fitOnScreen = n, this.execute = this.execute.bind(this), this.setup();
-	}
-	setup() {
-		this.widget.window.setResizable(!1), this.widget.onTrigger(({ alignX: e, alignY: t }) => {
-			y.runExclusive(() => {
-				this.originX = e, this.originY = t;
-			});
-		});
-		let e = new ResizeObserver(this.execute);
-		return e.observe(this.element, { box: "border-box" }), () => {
-			e.disconnect();
-		};
-	}
-	async execute() {
-		let e = await y.acquire(), { x: t, y: n, width: r, height: i } = e.value, a = {
-			x: t,
-			y: n,
-			width: Math.ceil(this.element.scrollWidth * globalThis.window.devicePixelRatio),
-			height: Math.ceil(this.element.scrollHeight * globalThis.window.devicePixelRatio)
-		}, o = a.width - r, s = a.height - i;
-		if (o === 0 && s === 0) e.release();
-		else {
-			this.originX === g.Center ? a.x -= o / 2 : this.originX === g.End && (a.x -= o), this.originY === g.Center ? a.y -= s / 2 : this.originY === g.End && (a.y -= s), this.fitOnScreen && (a = jt(a));
-			try {
-				await this.widget.__unsafe_setPosition({
-					left: a.x,
-					top: a.y,
-					right: a.x + a.width,
-					bottom: a.y + a.height
-				}, e.value);
-			} finally {
-				e.release();
-			}
-		}
-	}
-}, Nt = class {
+// node_modules/@seelen-ui/lib/dist/esm/src/utils/DOM.js
+var Ct = class {
 	#e;
 	#t = [];
 	#n = [];
@@ -657,26 +638,26 @@ var y = new wt(new class {
 		let e = this.#t.map(([e, t]) => `${e}: ${t};`).join("\n");
 		this.#e.textContent = `:root {\n${e}\n}\n\n`, this.#e.textContent += this.#n.join("\n\n/* -=-=-=-=-=-=-=-=- */\n\n");
 	}
-}, Pt = class {
+}, wt = class {
 	inner;
 	constructor(e) {
 		this.inner = e;
 	}
 	static getAsync() {
-		return ne(this, m.SystemGetColors);
+		return oe(this, p.SystemGetColors);
 	}
 	static onChange(e) {
-		return re(e, this, p.ColorsChanged);
+		return se(e, this, m.ColorsChanged);
 	}
 	setAsCssVariables() {
-		let e = new Nt("@deprecated/system-colors"), t = new Nt("@runtime/system-colors");
+		let e = new Ct("@deprecated/system-colors"), t = new Ct("@runtime/system-colors");
 		for (let [n, r] of Object.entries(this.inner)) {
-			let i = new Ft(r), { r: a, g: o, b: s } = r, c = n.replace("_", "-");
+			let i = new Tt(r), { r: a, g: o, b: s } = r, c = n.replace("_", "-");
 			e.addVariable(`--config-${c}-color`, i.toHexString()), e.addVariable(`--config-${c}-color-rgb`, `${a}, ${o}, ${s}`), c.startsWith("accent") && t.addVariable(`--system-${c}-color`, i.toHexString());
 		}
 		e.applyToDocument(), t.applyToDocument();
 	}
-}, Ft = class e {
+}, Tt = class e {
 	constructor(e) {
 		this.r = e.r, this.g = e.g, this.b = e.b, this.a = e.a;
 	}
@@ -733,25 +714,25 @@ var y = new wt(new class {
 			a: this.a
 		});
 	}
-}, It = class {
+}, Et = class {
 	inner;
 	constructor(e) {
 		this.inner = e, Object.assign(this, this.inner);
 	}
 	static default() {
-		return ne(this, m.StateGetDefaultSettings);
+		return oe(this, p.StateGetDefaultSettings);
 	}
 	static getAsync() {
-		return ne(this, m.StateGetSettings);
+		return oe(this, p.StateGetSettings);
 	}
 	static onChange(e) {
-		return re(e, this, p.StateSettingsChanged);
+		return se(e, this, m.StateSettingsChanged);
 	}
 	static loadCustom(e) {
-		return ne(this, m.StateGetSettings, { path: e });
+		return oe(this, p.StateGetSettings, { path: e });
 	}
 	getCurrentWidgetConfig() {
-		let e = dn.getCurrent(), t = e.id, { monitorId: n, instanceId: r } = e.decoded, i = this.inner.byWidget[t], a = r ? i?.$instances?.[r] : void 0, o = n ? this.inner.monitorsV3[n]?.byWidget[t] : void 0;
+		let e = bn.getCurrent(), t = e.id, { monitorId: n, instanceId: r } = e.decoded, i = this.inner.byWidget[t], a = r ? i?.$instances?.[r] : void 0, o = n ? this.inner.monitorsV3[n]?.byWidget[t] : void 0;
 		return {
 			...e.getDefaultConfig(),
 			...i || {},
@@ -760,47 +741,64 @@ var y = new wt(new class {
 		};
 	}
 	save() {
-		return h(m.StateWriteSettings, { settings: this.inner });
+		return g(p.StateWriteSettings, { settings: this.inner });
 	}
 };
-// node_modules/@seelen-ui/lib/esm/src/state/theme/theming.js
-async function Lt() {
-	let e = await It.getAsync(), t = await gn.getAsync();
-	await gn.onChange((n) => {
-		t = n, t.applyToDocument(e.activeThemes, e.byTheme);
-	}), await It.onChange((n) => {
-		e = n, t.applyToDocument(e.activeThemes, e.byTheme);
-	}), zt(), Bt(), (await Pt.getAsync()).setAsCssVariables(), await Pt.onChange((e) => e.setAsCssVariables()), t.applyToDocument(e.activeThemes, e.byTheme);
-}
-var Rt = "\nhtml[data-animations-off] *,\nhtml[data-animations-off] *::before,\nhtml[data-animations-off] *::after {\n  animation-duration: 0.001ms !important;\n  animation-iteration-count: 1 !important;\n  animation-delay: 0s !important;\n\n  transition-duration: 0.001ms !important;\n  transition-delay: 0s !important;\n\n  scroll-behavior: auto !important;\n}";
-function zt() {
-	let e = new Nt("@static/performance");
-	e.addStyle(Rt), e.applyToDocument();
-}
-function Bt() {
-	Vt(), setInterval(Vt, 6e4);
-}
-function Vt() {
-	let e = /* @__PURE__ */ new Date(), t = navigator.language, n = e.getHours(), r = e.getMinutes(), i = new Intl.DateTimeFormat(t, { weekday: "long" }).format(e), a = new Intl.DateTimeFormat(t, { month: "long" }).format(e), o = e.getDate(), s = e.getMonth() + 1, c = e.getFullYear(), l = new Nt("@runtime/date-variables");
-	l.addVariable("--date-hour", String(n)), l.addVariable("--date-minute", String(r)), l.addVariable("--date-day-name", i), l.addVariable("--date-month-name", a), l.addVariable("--date-day", String(o)), l.addVariable("--date-month", String(s)), l.addVariable("--date-year", String(c)), l.applyToDocument();
-}
-// node_modules/@seelen-ui/lib/esm/src/state/widget/performance.js
-async function Ht() {
-	Ut(await h(m.StateGetPerformanceMode)), ee(p.StatePerformanceModeChanged, (e) => {
-		Ut(e.payload);
+// node_modules/@seelen-ui/lib/dist/esm/src/state/widget/performance.js
+async function Dt() {
+	Ot(await g(p.StateGetPerformanceMode)), _(m.StatePerformanceModeChanged, (e) => {
+		Ot(e.payload);
 	});
 }
-function Ut(e) {
-	let t = document.documentElement;
-	e === Ze.Extreme ? t.setAttribute("data-animations-off", "") : t.removeAttribute("data-animations-off");
+function Ot(e) {
+	document.documentElement.dataset.performanceMode = e;
+}
+var kt = (e) => `${e}, ${e} *, ${e} *::before, ${e} *::after`, At = "\n  animation-duration: 0.001ms !important;\n  animation-iteration-count: 1 !important;\n  animation-delay: 0s !important;\n\n  transition-duration: 0.001ms !important;\n  transition-delay: 0s !important;\n\n  scroll-behavior: auto !important;\n", jt = `
+${kt("html:not([data-widget-ready])")} {
+  ${At}
+}
+
+${kt("html[data-performance-mode=\"Extreme\"]")} {
+  ${At}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ${At}
+}
+`;
+function Mt() {
+	let e = new Ct("@static/performance");
+	e.addStyle(jt), e.applyToDocument();
+}
+// node_modules/@seelen-ui/lib/dist/esm/src/state/theme/theming.js
+async function Nt() {
+	let e = await Et.getAsync(), t = await Tn.getAsync();
+	await Tn.onChange((n) => {
+		t = n, t.applyToDocument(e.activeThemes, e.byTheme);
+	}), await Et.onChange((n) => {
+		e = n, t.applyToDocument(e.activeThemes, e.byTheme);
+	}), Mt(), Pt(), (await wt.getAsync()).setAsCssVariables(), await wt.onChange((e) => e.setAsCssVariables()), t.applyToDocument(e.activeThemes, e.byTheme);
+}
+function Pt() {
+	Ft(), setInterval(Ft, 6e4);
+}
+function Ft() {
+	let e = /* @__PURE__ */ new Date(), t = navigator.language, n = e.getHours(), r = e.getMinutes(), i = new Intl.DateTimeFormat(t, { weekday: "long" }).format(e), a = new Intl.DateTimeFormat(t, { month: "long" }).format(e), o = e.getDate(), s = e.getMonth() + 1, c = e.getFullYear(), l = new Ct("@runtime/date-variables");
+	l.addVariable("--date-hour", String(n)), l.addVariable("--date-minute", String(r)), l.addVariable("--date-day-name", i), l.addVariable("--date-month-name", a), l.addVariable("--date-day", String(o)), l.addVariable("--date-month", String(s)), l.addVariable("--date-year", String(c)), l.applyToDocument();
 }
 // node_modules/@tauri-apps/api/dpi.js
-var Wt = class {
+function b(e) {
+	return e < 0 ? -Math.round(-e) : Math.round(e);
+}
+var It = class e {
 	constructor(...e) {
 		this.type = "Logical", e.length === 1 ? "Logical" in e[0] ? (this.width = e[0].Logical.width, this.height = e[0].Logical.height) : (this.width = e[0].width, this.height = e[0].height) : (this.width = e[0], this.height = e[1]);
 	}
 	toPhysical(e) {
-		return new b(this.width * e, this.height * e);
+		return new Lt(this.width * e, this.height * e);
+	}
+	round() {
+		return new e(b(this.width), b(this.height));
 	}
 	[r]() {
 		return {
@@ -811,12 +809,15 @@ var Wt = class {
 	toJSON() {
 		return this[r]();
 	}
-}, b = class {
+}, Lt = class e {
 	constructor(...e) {
 		this.type = "Physical", e.length === 1 ? "Physical" in e[0] ? (this.width = e[0].Physical.width, this.height = e[0].Physical.height) : (this.width = e[0].width, this.height = e[0].height) : (this.width = e[0], this.height = e[1]);
 	}
 	toLogical(e) {
-		return new Wt(this.width / e, this.height / e);
+		return new It(this.width / e, this.height / e);
+	}
+	round() {
+		return new e(b(this.width), b(this.height));
 	}
 	[r]() {
 		return {
@@ -832,10 +833,10 @@ var Wt = class {
 		this.size = e;
 	}
 	toLogical(e) {
-		return this.size instanceof Wt ? this.size : this.size.toLogical(e);
+		return this.size instanceof It ? this.size : this.size.toLogical(e);
 	}
 	toPhysical(e) {
-		return this.size instanceof b ? this.size : this.size.toPhysical(e);
+		return this.size instanceof Lt ? this.size : this.size.toPhysical(e);
 	}
 	[r]() {
 		return { [`${this.size.type}`]: {
@@ -846,13 +847,16 @@ var Wt = class {
 	toJSON() {
 		return this[r]();
 	}
-}, Gt = class {
+}, Rt = class e {
 	constructor(...e) {
 		this.type = "Logical", e.length === 1 ? "Logical" in e[0] ? (this.x = e[0].Logical.x, this.y = e[0].Logical.y) : (this.x = e[0].x, this.y = e[0].y) : (this.x = e[0], this.y = e[1]);
 	}
 	toPhysical(e) {
 		return new S(this.x * e, this.y * e);
 	}
+	round() {
+		return new e(b(this.x), b(this.y));
+	}
 	[r]() {
 		return {
 			x: this.x,
@@ -862,12 +866,15 @@ var Wt = class {
 	toJSON() {
 		return this[r]();
 	}
-}, S = class {
+}, S = class e {
 	constructor(...e) {
 		this.type = "Physical", e.length === 1 ? "Physical" in e[0] ? (this.x = e[0].Physical.x, this.y = e[0].Physical.y) : (this.x = e[0].x, this.y = e[0].y) : (this.x = e[0], this.y = e[1]);
 	}
 	toLogical(e) {
-		return new Gt(this.x / e, this.y / e);
+		return new Rt(this.x / e, this.y / e);
+	}
+	round() {
+		return new e(b(this.x), b(this.y));
 	}
 	[r]() {
 		return {
@@ -878,12 +885,12 @@ var Wt = class {
 	toJSON() {
 		return this[r]();
 	}
-}, Kt = class {
+}, zt = class {
 	constructor(e) {
 		this.position = e;
 	}
 	toLogical(e) {
-		return this.position instanceof Gt ? this.position : this.position.toLogical(e);
+		return this.position instanceof Rt ? this.position : this.position.toLogical(e);
 	}
 	toPhysical(e) {
 		return this.position instanceof S ? this.position : this.position.toPhysical(e);
@@ -897,7 +904,7 @@ var Wt = class {
 	toJSON() {
 		return this[r]();
 	}
-}, qt = class e extends o {
+}, Bt = class e extends o {
 	constructor(e) {
 		super(e);
 	}
@@ -921,15 +928,15 @@ var Wt = class {
 		return a("plugin:image|size", { rid: this.rid });
 	}
 };
-function Jt(e) {
-	return e == null ? null : typeof e == "string" ? e : e instanceof qt ? e.rid : e;
+function Vt(e) {
+	return e == null ? null : typeof e == "string" ? e : e instanceof Bt ? e.rid : e;
 }
 // node_modules/@tauri-apps/api/window.js
-var Yt;
+var Ht;
 (function(e) {
 	e[e.Critical = 1] = "Critical", e[e.Informational = 2] = "Informational";
-})(Yt ||= {});
-var Xt = class {
+})(Ht ||= {});
+var Ut = class {
 	constructor(e) {
 		this._preventDefault = !1, this.event = e.event, this.id = e.id;
 	}
@@ -939,17 +946,17 @@ var Xt = class {
 	isPreventDefault() {
 		return this._preventDefault;
 	}
-}, Zt;
+}, Wt;
 (function(e) {
 	e.None = "none", e.Normal = "normal", e.Indeterminate = "indeterminate", e.Paused = "paused", e.Error = "error";
-})(Zt ||= {});
-function Qt() {
-	return new tn(window.__TAURI_INTERNALS__.metadata.currentWindow.label, { skip: !0 });
+})(Wt ||= {});
+function C() {
+	return new qt(window.__TAURI_INTERNALS__.metadata.currentWindow.label, { skip: !0 });
 }
-async function $t() {
-	return a("plugin:window|get_all_windows").then((e) => e.map((e) => new tn(e, { skip: !0 })));
+async function Gt() {
+	return a("plugin:window|get_all_windows").then((e) => e.map((e) => new qt(e, { skip: !0 })));
 }
-var en = ["tauri://created", "tauri://error"], tn = class {
+var Kt = ["tauri://created", "tauri://error"], qt = class {
 	constructor(e, t = {}) {
 		this.label = e, this.listeners = Object.create(null), t?.skip || a("plugin:window|create", { options: {
 			...t,
@@ -958,16 +965,16 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 		} }).then(async () => this.emit("tauri://created")).catch(async (e) => this.emit("tauri://error", e));
 	}
 	static async getByLabel(e) {
-		return (await $t()).find((t) => t.label === e) ?? null;
+		return (await Gt()).find((t) => t.label === e) ?? null;
 	}
 	static getCurrent() {
-		return Qt();
+		return C();
 	}
 	static async getAll() {
-		return $t();
+		return Gt();
 	}
 	static async getFocusedWindow() {
-		for (let e of await $t()) if (await e.isFocused()) return e;
+		for (let e of await Gt()) if (await e.isFocused()) return e;
 		return null;
 	}
 	async listen(e, t) {
@@ -989,7 +996,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 		} });
 	}
 	async emit(e, t) {
-		if (en.includes(e)) for (let n of this.listeners[e] || []) n({
+		if (Kt.includes(e)) for (let n of this.listeners[e] || []) n({
 			event: e,
 			id: -1,
 			payload: t
@@ -997,7 +1004,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 		else return d(e, t);
 	}
 	async emitTo(e, t, n) {
-		if (en.includes(t)) for (let e of this.listeners[t] || []) e({
+		if (Kt.includes(t)) for (let e of this.listeners[t] || []) e({
 			event: t,
 			id: -1,
 			payload: n
@@ -1005,7 +1012,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 		else return f(e, t, n);
 	}
 	_handleTauriEvent(e, t) {
-		return en.includes(e) ? (e in this.listeners ? this.listeners[e].push(t) : this.listeners[e] = [t], !0) : !1;
+		return Kt.includes(e) ? (e in this.listeners ? this.listeners[e].push(t) : this.listeners[e] = [t], !0) : !1;
 	}
 	async scaleFactor() {
 		return a("plugin:window|scale_factor", { label: this.label });
@@ -1017,10 +1024,10 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 		return a("plugin:window|outer_position", { label: this.label }).then((e) => new S(e));
 	}
 	async innerSize() {
-		return a("plugin:window|inner_size", { label: this.label }).then((e) => new b(e));
+		return a("plugin:window|inner_size", { label: this.label }).then((e) => new Lt(e));
 	}
 	async outerSize() {
-		return a("plugin:window|outer_size", { label: this.label }).then((e) => new b(e));
+		return a("plugin:window|outer_size", { label: this.label }).then((e) => new Lt(e));
 	}
 	async isFullscreen() {
 		return a("plugin:window|is_fullscreen", { label: this.label });
@@ -1072,7 +1079,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 	}
 	async requestUserAttention(e) {
 		let t = null;
-		return e && (t = e === Yt.Critical ? { type: "Critical" } : { type: "Informational" }), a("plugin:window|request_user_attention", {
+		return e && (t = e === Ht.Critical ? { type: "Critical" } : { type: "Informational" }), a("plugin:window|request_user_attention", {
 			label: this.label,
 			value: t
 		});
@@ -1220,7 +1227,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 	async setPosition(e) {
 		return a("plugin:window|set_position", {
 			label: this.label,
-			value: e instanceof Kt ? e : new Kt(e)
+			value: e instanceof zt ? e : new zt(e)
 		});
 	}
 	async setFullscreen(e) {
@@ -1253,7 +1260,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 	async setIcon(e) {
 		return a("plugin:window|set_icon", {
 			label: this.label,
-			value: Jt(e)
+			value: Vt(e)
 		});
 	}
 	async setSkipTaskbar(e) {
@@ -1289,7 +1296,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 	async setCursorPosition(e) {
 		return a("plugin:window|set_cursor_position", {
 			label: this.label,
-			value: e instanceof Kt ? e : new Kt(e)
+			value: e instanceof zt ? e : new zt(e)
 		});
 	}
 	async setIgnoreCursorEvents(e) {
@@ -1322,7 +1329,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 	async setOverlayIcon(e) {
 		return a("plugin:window|set_overlay_icon", {
 			label: this.label,
-			value: e ? Jt(e) : void 0
+			value: e ? Vt(e) : void 0
 		});
 	}
 	async setProgressBar(e) {
@@ -1351,7 +1358,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 	}
 	async onResized(e) {
 		return this.listen(s.WINDOW_RESIZED, (t) => {
-			t.payload = new b(t.payload), e(t);
+			t.payload = new Lt(t.payload), e(t);
 		});
 	}
 	async onMoved(e) {
@@ -1361,7 +1368,7 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 	}
 	async onCloseRequested(e) {
 		return this.listen(s.WINDOW_CLOSE_REQUESTED, async (t) => {
-			let n = new Xt(t);
+			let n = new Ut(t);
 			await e(n), n.isPreventDefault() || await this.destroy();
 		});
 	}
@@ -1425,53 +1432,54 @@ var en = ["tauri://created", "tauri://error"], tn = class {
 	}
 	async onScaleChanged(e) {
 		return this.listen(s.WINDOW_SCALE_FACTOR_CHANGED, (t) => {
-			t.payload.size = new b(t.payload.size), e(t);
+			t.payload.size = new Lt(t.payload.size), e(t);
 		});
 	}
 	async onThemeChanged(e) {
 		return this.listen(s.WINDOW_THEME_CHANGED, e);
 	}
-}, nn;
+}, Jt;
 (function(e) {
 	e.Disabled = "disabled", e.Throttle = "throttle", e.Suspend = "suspend";
-})(nn ||= {});
-var rn;
+})(Jt ||= {});
+var Yt;
 (function(e) {
 	e.Default = "default", e.FluentOverlay = "fluentOverlay";
-})(rn ||= {});
-var an;
+})(Yt ||= {});
+var Xt;
 (function(e) {
 	e.AppearanceBased = "appearanceBased", e.Light = "light", e.Dark = "dark", e.MediumLight = "mediumLight", e.UltraDark = "ultraDark", e.Titlebar = "titlebar", e.Selection = "selection", e.Menu = "menu", e.Popover = "popover", e.Sidebar = "sidebar", e.HeaderView = "headerView", e.Sheet = "sheet", e.WindowBackground = "windowBackground", e.HudWindow = "hudWindow", e.FullScreenUI = "fullScreenUI", e.Tooltip = "tooltip", e.ContentBackground = "contentBackground", e.UnderWindowBackground = "underWindowBackground", e.UnderPageBackground = "underPageBackground", e.LiquidGlassRegular = "liquidGlassRegular", e.LiquidGlassClear = "liquidGlassClear", e.Mica = "mica", e.Blur = "blur", e.Acrylic = "acrylic", e.Tabbed = "tabbed", e.TabbedDark = "tabbedDark", e.TabbedLight = "tabbedLight";
-})(an ||= {});
-var on;
+})(Xt ||= {});
+var Zt;
 (function(e) {
 	e.FollowsWindowActiveState = "followsWindowActiveState", e.Active = "active", e.Inactive = "inactive";
-})(on ||= {});
+})(Zt ||= {});
 // node_modules/@tauri-apps/api/webview.js
-function sn() {
-	return new un(Qt(), window.__TAURI_INTERNALS__.metadata.currentWebview.label, { skip: !0 });
+function Qt() {
+	return new tn(C(), window.__TAURI_INTERNALS__.metadata.currentWebview.label, { skip: !0 });
 }
-async function cn() {
-	return a("plugin:webview|get_all_webviews").then((e) => e.map((e) => new un(new tn(e.windowLabel, { skip: !0 }), e.label, { skip: !0 })));
+async function $t() {
+	return a("plugin:webview|get_all_webviews").then((e) => e.map((e) => new tn(new qt(e.windowLabel, { skip: !0 }), e.label, { skip: !0 })));
 }
-var ln = ["tauri://created", "tauri://error"], un = class {
+var en = ["tauri://created", "tauri://error"], tn = class {
 	constructor(e, t, n) {
 		this.window = e, this.label = t, this.listeners = Object.create(null), n?.skip || a("plugin:webview|create_webview", {
 			windowLabel: e.label,
 			options: {
 				...n,
-				label: t
+				label: t,
+				onNewWindow: typeof n?.onNewWindow == "string" ? { action: n.onNewWindow } : n?.onNewWindow
 			}
 		}).then(async () => this.emit("tauri://created")).catch(async (e) => this.emit("tauri://error", e));
 	}
 	static async getByLabel(e) {
-		return (await cn()).find((t) => t.label === e) ?? null;
+		return (await $t()).find((t) => t.label === e) ?? null;
 	}
 	static getCurrent() {
-		return sn();
+		return Qt();
 	}
 	static async getAll() {
-		return cn();
+		return $t();
 	}
 	async listen(e, t) {
 		return this._handleTauriEvent(e, t) ? () => {
@@ -1492,7 +1500,7 @@ var ln = ["tauri://created", "tauri://error"], un = class {
 		} });
 	}
 	async emit(e, t) {
-		if (ln.includes(e)) for (let n of this.listeners[e] || []) n({
+		if (en.includes(e)) for (let n of this.listeners[e] || []) n({
 			event: e,
 			id: -1,
 			payload: t
@@ -1500,7 +1508,7 @@ var ln = ["tauri://created", "tauri://error"], un = class {
 		else return d(e, t);
 	}
 	async emitTo(e, t, n) {
-		if (ln.includes(t)) for (let e of this.listeners[t] || []) e({
+		if (en.includes(t)) for (let e of this.listeners[t] || []) e({
 			event: t,
 			id: -1,
 			payload: n
@@ -1508,13 +1516,13 @@ var ln = ["tauri://created", "tauri://error"], un = class {
 		else return f(e, t, n);
 	}
 	_handleTauriEvent(e, t) {
-		return ln.includes(e) ? (e in this.listeners ? this.listeners[e].push(t) : this.listeners[e] = [t], !0) : !1;
+		return en.includes(e) ? (e in this.listeners ? this.listeners[e].push(t) : this.listeners[e] = [t], !0) : !1;
 	}
 	async position() {
 		return a("plugin:webview|webview_position", { label: this.label }).then((e) => new S(e));
 	}
 	async size() {
-		return a("plugin:webview|webview_size", { label: this.label }).then((e) => new b(e));
+		return a("plugin:webview|webview_size", { label: this.label }).then((e) => new Lt(e));
 	}
 	async close() {
 		return a("plugin:webview|webview_close", { label: this.label });
@@ -1528,7 +1536,7 @@ var ln = ["tauri://created", "tauri://error"], un = class {
 	async setPosition(e) {
 		return a("plugin:webview|set_webview_position", {
 			label: this.label,
-			value: e instanceof Kt ? e : new Kt(e)
+			value: e instanceof zt ? e : new zt(e)
 		});
 	}
 	async setFocus() {
@@ -1609,9 +1617,235 @@ var ln = ["tauri://created", "tauri://error"], un = class {
 			]);
 		};
 	}
-}, dn = class e {
+}, nn = class {
+	_windowId = "";
+	webview = Qt();
+	window = C();
+	get windowId() {
+		return this._windowId;
+	}
+	async prepare() {
+		this._windowId = await g(p.GetSelfWindowId);
+	}
+}, rn;
+function an(e) {
+	return rn || (rn = /* @__PURE__ */ new Set(), C().onResized(({ payload: e }) => {
+		rn.forEach((t) => t(e));
+	})), rn.add(e), () => {
+		rn.delete(e);
+	};
+}
+var on;
+function sn(e) {
+	return on || (on = /* @__PURE__ */ new Set(), C().onMoved(({ payload: e }) => {
+		on.forEach((t) => t(e));
+	})), on.add(e), () => {
+		on.delete(e);
+	};
+}
+var cn = class extends nn {
+	_size = {
+		width: 0,
+		height: 0
+	};
+	_position = {
+		x: 0,
+		y: 0
+	};
+	async prepare() {
+		await super.prepare();
+		let e = C();
+		an((e) => this._size = e), sn((e) => this._position = e), this._size = await e.outerSize(), this._position = await e.outerPosition();
+	}
+	get size() {
+		return { ...this._size };
+	}
+	get position() {
+		return { ...this._position };
+	}
+	get frame() {
+		return {
+			...this._position,
+			...this._size
+		};
+	}
+	get rect() {
+		return {
+			left: this._position.x,
+			top: this._position.y,
+			right: this._position.x + this._size.width,
+			bottom: this._position.y + this._size.height
+		};
+	}
+	onResized(e) {
+		return an(e);
+	}
+	onMoved(e) {
+		return sn(e);
+	}
+	onFrameChange(e) {
+		let t = an((t) => e({
+			...t,
+			...this._position
+		})), n = sn((t) => e({
+			...t,
+			...this._size
+		}));
+		return () => {
+			t(), n();
+		};
+	}
+	onRectChange(e) {
+		return this.onFrameChange((t) => e({
+			left: t.x,
+			top: t.y,
+			right: t.x + t.width,
+			bottom: t.y + t.height
+		}));
+	}
+	async __unsafe_setSelfPosition(e, t) {
+		await g(p.SetSelfPosition, { rect: {
+			left: Math.round(e.left),
+			top: Math.round(e.top),
+			right: Math.round(e.right),
+			bottom: Math.round(e.bottom)
+		} }), t.x = e.left, t.y = e.top, t.width = e.right - e.left, t.height = e.bottom - e.top;
+	}
+}, ln;
+function un(e) {
+	return ln || (ln = /* @__PURE__ */ new Set(), Qt().listen(m.WidgetTriggered, ({ payload: e }) => {
+		ln.forEach((t) => t(e));
+	})), ln.add(e), () => {
+		ln.delete(e);
+	};
+}
+var dn = class extends cn {
+	onTrigger(e) {
+		return un(e);
+	}
+}, w = new ht(new class {
+	x = 0;
+	y = 0;
+	width = 0;
+	height = 0;
+	init(e) {
+		let { x: t, y: n, width: r, height: i } = e.frame;
+		this.width = r, this.height = i, this.x = t, this.y = n, e.onResized((e) => {
+			w.runExclusive((t) => {
+				t.width = e.width, t.height = e.height;
+			});
+		}), e.onMoved((e) => {
+			w.runExclusive((t) => {
+				t.x = e.x, t.y = e.y;
+			});
+		});
+	}
+}()), fn = class extends dn {
+	autoSize = {
+		enabled: !1,
+		element: document.body,
+		fitOnScreen: !0
+	};
+	constructor() {
+		super(), this.executeAutoSize = this.executeAutoSize.bind(this);
+	}
+	setupAutoSizer(e, t) {
+		this.autoSize = {
+			...this.autoSize,
+			element: e,
+			fitOnScreen: t,
+			enabled: !0
+		}, this.window.setResizable(!1), this.onTrigger(({ alignX: e, alignY: t }) => {
+			w.runExclusive(() => {
+				this.autoSize.originX = e, this.autoSize.originY = t;
+			});
+		}), new ResizeObserver(this.executeAutoSize).observe(e, { box: "border-box" });
+	}
+	async executeAutoSize() {
+		let e = await w.acquire(), { x: t, y: n, width: r, height: i } = e.value, a = {
+			x: t,
+			y: n,
+			width: Math.ceil(this.autoSize.element.scrollWidth * globalThis.window.devicePixelRatio),
+			height: Math.ceil(this.autoSize.element.scrollHeight * globalThis.window.devicePixelRatio)
+		}, o = a.width - r, s = a.height - i;
+		if (o === 0 && s === 0) e.release();
+		else {
+			this.autoSize.originX === v.Center ? a.x -= o / 2 : this.autoSize.originX === v.End && (a.x -= o), this.autoSize.originY === v.Center ? a.y -= s / 2 : this.autoSize.originY === v.End && (a.y -= s), this.autoSize.fitOnScreen && (a = St(a));
+			try {
+				await this.__unsafe_setSelfPosition({
+					left: a.x,
+					top: a.y,
+					right: a.x + a.width,
+					bottom: a.y + a.height
+				}, e.value);
+			} finally {
+				e.release();
+			}
+		}
+	}
+}, pn = 200, mn = mt(async () => {
+	let e = C();
+	await e.isVisible() || await e.close();
+}, 3e4), hn = class extends fn {
+	_destroyOnHide = !1;
+	_visibilityToken = 0;
+	_visible = !1;
+	get visible() {
+		return this._visible;
+	}
+	_visibilitySubs = /* @__PURE__ */ new Set();
+	onVisibilityChange(e) {
+		return this._visibilitySubs.add(e), () => {
+			this._visibilitySubs.delete(e);
+		};
+	}
+	setVisible(e) {
+		this._visible !== e && (this._visible = e, this._visibilitySubs.forEach((t) => t(e)));
+	}
+	async show() {
+		let e = ++this._visibilityToken;
+		this.setVisible(!0), mn.cancel(), await this.window.show(), e === this._visibilityToken && delete globalThis.document.documentElement.dataset.widgetHidden;
+	}
+	async hide() {
+		let e = ++this._visibilityToken;
+		globalThis.document.documentElement.dataset.widgetHidden = "", this.setVisible(!1), await this.waitHideAnimations(), e === this._visibilityToken && (await this.window.hide(), this._destroyOnHide && e === this._visibilityToken && mn());
+	}
+	async waitHideAnimations() {
+		let e = globalThis.document.getAnimations().filter((e) => e.effect?.getComputedTiming().iterations !== 1e400);
+		if (e.length === 0) return;
+		let t;
+		await Promise.race([Promise.allSettled(e.map((e) => e.finished)), new Promise((e) => t = setTimeout(e, pn))]), clearTimeout(t);
+	}
+}, gn = class extends hn {}, _n = 150, vn = class {
+	popupRect;
+	hide;
+	anchor = null;
+	unlisten = null;
+	hideDelayed;
+	constructor(e, t) {
+		this.popupRect = e, this.hide = t, this.hideDelayed = mt(() => {
+			this.stop(), this.hide().catch(console.error);
+		}, _n);
+	}
+	start(e) {
+		this.anchor = e, this.hideDelayed.cancel(), this.unlisten ||= _(m.GlobalMouseMove, ({ payload: [e, t] }) => {
+			yn(e, t, this.popupRect(), this.anchor) ? this.hideDelayed.cancel() : this.hideDelayed();
+		});
+	}
+	stop() {
+		this.hideDelayed.cancel();
+		let e = this.unlisten;
+		this.unlisten = null, e?.then((e) => e()).catch(console.error);
+	}
+};
+function yn(e, t, n, r) {
+	let i = r ? Math.min(n.left, r.left) : n.left, a = r ? Math.min(n.top, r.top) : n.top, o = r ? Math.max(n.right, r.right) : n.right, s = r ? Math.max(n.bottom, r.bottom) : n.bottom;
+	return e >= i && e <= o && t >= a && t <= s;
+}
+// node_modules/@seelen-ui/lib/dist/esm/src/state/widget/mod.js
+var bn = class e extends gn {
 	static getCurrent() {
-		let t = ie;
+		let t = globalThis;
 		if (!t.__SLU_WIDGET) throw Error("The library is being used on a non Seelen UI environment");
 		return t.__SLU_WIDGET_INSTANCE ||= new e(t.__SLU_WIDGET);
 	}
@@ -1621,19 +1855,13 @@ var ln = ["tauri://created", "tauri://error"], un = class {
 	id;
 	def;
 	decoded;
-	webview;
-	window;
-	autoSizer;
-	destroyOnHide = !1;
 	runtimeState = {
-		hwnd: 0,
 		initialized: !1,
-		ready: !1,
-		firstFocus: !0
+		ready: !1
 	};
 	constructor(e) {
-		this.def = e, this.webview = sn(), this.window = Qt();
-		let [t, n] = mn(), r = new URLSearchParams(n), i = Object.freeze(Object.fromEntries(r));
+		super(), this.def = e;
+		let [t, n] = Sn(), r = new URLSearchParams(n), i = Object.freeze(Object.fromEntries(r));
 		this.id = t, this.decoded = Object.freeze({
 			label: `${t}${n ? `?${n}` : ""}`,
 			monitorId: i.monitorId || null,
@@ -1641,45 +1869,46 @@ var ln = ["tauri://created", "tauri://error"], un = class {
 			params: Object.freeze(Object.fromEntries(r))
 		});
 	}
-	get windowId() {
-		return this.runtimeState.hwnd;
-	}
 	get isReady() {
 		return this.runtimeState.ready;
 	}
 	getDefaultConfig() {
 		let e = { enabled: !0 };
-		for (let t of this.def.settings) Object.assign(e, hn(t));
+		for (let t of this.def.settings) Object.assign(e, Cn(t));
 		return e;
 	}
 	applyDesktopPreset() {}
 	applyOverlayPreset() {}
-	applyPopupPreset() {
-		this.onTrigger(async ({ desiredPosition: e, alignX: t, alignY: n }) => {
-			e && await this.adjustAndSetPosition(e.x, e.y, t, n), await this.show(), await this.focus(), await this.autoSizer?.execute();
+	applyPopupPreset(e) {
+		let t = new vn(() => this.rect, () => this.hide()), n = !0;
+		this.onVisibilityChange((e) => {
+			e || t.stop();
+		}), this.onTrigger(async ({ desiredPosition: r, alignX: i, alignY: a, source: o, anchorRect: s }) => {
+			let c = o === Je.Hover;
+			e && !c && this.visible ? await this.hide() : (r && await this.adjustAndSetPosition(r.x, r.y, i, a), n === c && (n = !c, await this.window.setFocusable(n)), await this.show(), c ? t.start(s ?? null) : (t.stop(), await this.focus()), this.autoSize.enabled && await this.executeAutoSize());
 		});
 	}
 	hideOnFocusLoss() {
-		let e = !1, t = Ct(() => {
+		let e = !1, t = mt(() => {
 			this.hide();
 		}, 100);
-		ee(p.GlobalFocusChanged, ({ payload: n }) => {
-			n.hwnd !== this.runtimeState.hwnd && n.ownerHwnd !== this.runtimeState.hwnd ? (e && t(), e = !1) : (e = !0, t.cancel());
+		_(m.GlobalFocusChanged, ({ payload: n }) => {
+			n.id !== this.windowId && n.ownerId !== this.windowId ? (e && t(), e = !1) : (e = !0, t.cancel());
 		});
 	}
 	async persistPositionAndSize() {
-		let e = globalThis.window.localStorage, t = !!this.autoSizer, [n, r, i, a] = [
+		let e = globalThis.window.localStorage, [t, n, r, i] = [
 			"x",
 			"y",
 			"width",
 			"height"
 		].map((t) => e.getItem(`${t}`));
-		if (n && r) {
-			let e = jt(await y.runExclusive((e) => ({
-				x: Number(n),
-				y: Number(r),
-				width: t ? e.width : Number(i),
-				height: t ? e.height : Number(a)
+		if (t && n) {
+			let e = St(await w.runExclusive((e) => ({
+				x: Number(t),
+				y: Number(n),
+				width: this.autoSize.enabled ? e.width : Number(r),
+				height: this.autoSize.enabled ? e.height : Number(i)
 			})));
 			await this.setPosition({
 				left: e.x,
@@ -1688,59 +1917,62 @@ var ln = ["tauri://created", "tauri://error"], un = class {
 				bottom: e.y + e.height
 			});
 		}
-		this.window.onMoved(Ct((t) => {
+		this.onMoved(mt((t) => {
 			let { x: n, y: r } = t.payload;
 			e.setItem("x", n.toString()), e.setItem("y", r.toString()), console.info(`Widget position saved: ${n} ${r}`);
-		}, 500)), t || this.window.onResized(Ct((t) => {
+		}, 500)), this.autoSize.enabled || this.onResized(mt((t) => {
 			let { width: n, height: r } = t.payload;
 			e.setItem("width", n.toString()), e.setItem("height", r.toString()), console.info(`Widget size saved: ${n} ${r}`);
 		}, 500));
 	}
 	async normalizeDevicePixelRatio() {
-		let e = globalThis.devicePixelRatio;
-		await this.webview.setZoom(1 / e), this.window.onScaleChanged(() => {
-			globalThis.devicePixelRatio !== 1 && (e *= globalThis.devicePixelRatio, this.webview.setZoom(1 / e));
-		});
+		await g(p.NormalizeSelfDevicePixelRatio);
 	}
 	async init(e = {}) {
 		if (this.runtimeState.initialized) console.warn("Widget already initialized");
 		else {
-			switch (this.runtimeState.initialized = !0, this.runtimeState.hwnd = await h(m.GetSelfWindowId), this.destroyOnHide = e.closeOnHide ?? this.def.lazy, e.normalizeDevicePixelRatio && await this.normalizeDevicePixelRatio(), await Dt(), await y.runExclusive(async (e) => {
-				await e.init(this);
-			}), e.autoSizeByContent && (this.autoSizer = new Mt(this, e.autoSizeByContent, e.autoSizeFitOnScreen ?? !0)), (e.saveAndRestoreLastRect ?? this.def.preset === _.Desktop) && await this.persistPositionAndSize(), (e.hideOnFocusLoss ?? this.def.preset === _.Popup) && this.hideOnFocusLoss(), this.def.preset) {
-				case _.None: break;
-				case _.Desktop:
+			switch (this.runtimeState.initialized = !0, await this.prepare(), this._destroyOnHide = e.closeOnHide ?? this.def.lazy, e.normalizeDevicePixelRatio && await this.normalizeDevicePixelRatio(), await vt(), await w.runExclusive((e) => {
+				e.init(this);
+			}), e.autoSizeByContent && this.setupAutoSizer(e.autoSizeByContent, e.autoSizeFitOnScreen ?? !0), (e.saveAndRestoreLastRect ?? this.def.preset === y.Desktop) && await this.persistPositionAndSize(), (e.hideOnFocusLoss ?? this.def.preset === y.Popup) && this.hideOnFocusLoss(), this.def.preset) {
+				case y.None: break;
+				case y.Desktop:
 					this.applyDesktopPreset();
 					break;
-				case _.Overlay:
+				case y.Overlay:
 					this.applyOverlayPreset();
 					break;
-				case _.Popup: this.applyPopupPreset();
+				case y.Popup: this.applyPopupPreset(e.toggleOnTrigger ?? !0);
 			}
-			(e.useThemes ?? !0) && await Lt(), e.disableCssAnimations ?? !0 ? await Ht() : console.trace("Animations won't be disabled because widget configuration");
+			(e.useThemes ?? !0) && await Nt(), e.disableCssAnimations ?? !0 ? await Dt() : console.trace("Animations won't be disabled because widget configuration");
 		}
 	}
+	preReadyTasks = [];
 	async ready(e = {}) {
-		let { show: t = !this.def.lazy } = e;
 		if (!this.runtimeState.initialized) throw Error("Widget was not initialized before ready");
-		this.runtimeState.ready ? console.warn("Widget is already ready") : (this.runtimeState.ready = !0, await this.autoSizer?.execute(), t && !await this.window.isVisible() && await this.show(), await h(m.SetCurrentWidgetStatus, { status: Ye.Ready }));
+		if (this.runtimeState.ready) {
+			console.warn("Widget is already ready");
+			return;
+		}
+		this.runtimeState.ready = !0;
+		let { show: t = !this.def.lazy } = e, n = await this.window.isVisible();
+		this._visible = n, globalThis.document.documentElement.toggleAttribute("data-widget-hidden", !n), globalThis.getComputedStyle(globalThis.document.documentElement).opacity, this.autoSize.enabled && await this.executeAutoSize();
+		for (let e of this.preReadyTasks) await e;
+		globalThis.document.documentElement.dataset.widgetReady = "", await g(p.SetCurrentWidgetStatus, { status: lt.Ready }), t && !n && await this.show();
 	}
-	onTrigger(e) {
-		this.webview.listen(p.WidgetTriggered, ({ payload: t }) => {
-			e(t);
-		});
+	_attach = { enabled: !1 };
+	attachPosition() {
+		this._attach.enabled || this.autoSize.enabled || (this._attach.enabled = !0, this._attach.unsub = this.onRectChange((e) => {
+			if (!this._attach.rect) return;
+			let t = this._attach.rect;
+			(t.left !== e.left || t.top !== e.top || t.right !== e.right || t.bottom !== e.bottom) && this.setPosition(t);
+		}));
 	}
-	async __unsafe_setPosition(e, t) {
-		await h(m.SetSelfPosition, { rect: {
-			left: Math.round(e.left),
-			top: Math.round(e.top),
-			right: Math.round(e.right),
-			bottom: Math.round(e.bottom)
-		} }), t.x = e.left, t.y = e.top, t.width = e.right - e.left, t.height = e.bottom - e.top;
+	unattachPosition() {
+		this._attach.enabled = !1, this._attach.unsub?.(), this._attach.unsub = void 0;
 	}
 	async adjustAndSetPosition(t, n, r, i) {
-		await y.runExclusive(async (a) => {
-			let o = At({
+		await w.runExclusive(async (a) => {
+			let o = xt({
 				frame: {
 					x: t,
 					y: n,
@@ -1749,81 +1981,79 @@ var ln = ["tauri://created", "tauri://error"], un = class {
 				},
 				originX: r,
 				originY: i
-			});
-			await e.self.__unsafe_setPosition({
+			}), s = {
 				left: o.x,
 				top: o.y,
 				right: o.x + o.width,
 				bottom: o.y + o.height
-			}, a);
+			};
+			this._attach.enabled && (this._attach.rect = { ...s }), await e.self.__unsafe_setSelfPosition(s, a);
 		});
 	}
 	async setPosition(e) {
-		await y.runExclusive(async (t) => {
-			await this.__unsafe_setPosition(e, t);
+		this._attach.enabled && (this._attach.rect = { ...e }), await w.runExclusive(async (t) => {
+			await this.__unsafe_setSelfPosition(e, t);
 		});
 	}
-	async show() {
-		fn.cancel(), await this.window.show();
-	}
 	async focus() {
-		this.runtimeState.firstFocus && (await sn().setFocus(), this.runtimeState.firstFocus = !1), await h(m.RequestFocus, { hwnd: this.runtimeState.hwnd }).catch(() => {});
+		await g(p.RequestFocus).catch(() => {});
 	}
-	hide() {
-		this.window.hide(), this.destroyOnHide && fn();
-	}
-}, fn = Ct(() => {
-	dn.self.window.close();
-}, 3e4), pn = "@seelen/settings";
-function mn() {
-	let e = sn().label, [t, n] = new TextDecoder().decode(_t(e)).split("?");
+}, xn = "@seelen/settings";
+function Sn() {
+	let e = Qt().label, [t, n] = new TextDecoder().decode(wn(e)).split("?");
 	if (!t) throw Error("Missing widget id on webview label");
 	return [t, n];
 }
-function hn(e) {
+function Cn(e) {
 	let t = {};
-	if ("group" in e) for (let n of e.group.items) Object.assign(t, hn(n));
+	if ("group" in e) for (let n of e.group.items) Object.assign(t, Cn(n));
 	else {
 		let n = e;
 		"key" in n && "defaultValue" in n && (t[n.key] = n.defaultValue);
 	}
 	return t;
 }
-// node_modules/@seelen-ui/lib/esm/src/state/theme/mod.js
-var gn = class extends te {
+function wn(e) {
+	let t = atob(e.replaceAll("-", "+").replaceAll("_", "/"));
+	return Uint8Array.from(t, (e) => e.charCodeAt(0));
+}
+// node_modules/@seelen-ui/lib/dist/esm/src/state/theme/mod.js
+var Tn = class extends ae {
 	static getAsync() {
-		return ne(this, m.StateGetThemes);
+		return oe(this, p.StateGetThemes);
 	}
 	static onChange(e) {
-		return re(e, this, p.StateThemesChanged);
+		return se(e, this, m.StateThemesChanged);
 	}
 	applyToDocument(e, t) {
 		let n = [];
-		for (let t of this.asArray()) e.includes(t.id) && n.push(new _n(t));
-		n.sort((t, n) => e.indexOf(t.id) - e.indexOf(n.id)), bn();
+		for (let t of this.asArray()) e.includes(t.id) && n.push(new En(t));
+		n.sort((t, n) => e.indexOf(t.id) - e.indexOf(n.id)), kn();
 		for (let e of n) e.applyToDocument(t[e.id]);
 	}
-}, _n = class {
+}, En = class {
 	constructor(e) {
 		Object.assign(this, e);
 	}
 	forEachVariableDefinition(e) {
-		yn(this.settings, e);
+		On(this.settings, e);
 	}
 	applyToDocument(e = {}) {
-		let t = dn.self.id, n = "";
+		let t = bn.self.id, n = "";
 		this.forEachVariableDefinition((e) => {
-			vn(e.name) && (n += `
+			if (!Dn(e.name)) return;
+			let t = e.syntax === "<boolean>" ? "<number>" : e.syntax, r = e.syntax === "<boolean>" ? e.initialValue ? "1" : "0" : `${e.initialValue}${"initialValueUnit" in e ? e.initialValueUnit : ""}`;
+			n += `
         @property ${e.name} {
-          syntax: "${e.syntax}";
+          syntax: "${t}";
           inherits: true;
-          initial-value: ${e.initialValue}${"initialValueUnit" in e ? e.initialValueUnit : ""};
+          initial-value: ${r};
         }
-      `);
+      `;
 		});
 		let r = "theme-" + this.id.toLowerCase().replaceAll("@", "").replaceAll(/[^a-zA-Z0-9\-\_]/g, "_");
 		n += `@layer ${r}-shared {\n${this.sharedStyles}\n}\n`;
-		let i = Object.entries(e).filter(([e, t]) => vn(e)).map(([e, t]) => `${e}: ${t || ""};`).join("\n");
+		let i = Object.entries(e).filter(([e, t]) => Dn(e)).map(([e, t]) => `${e}: ${t || ""};`).join("\n");
 		n += `@layer ${r} {\n:root {${i}}\n${this.styles[t] ?? ""}\n}\n`, this.removeFromDocument();
 		let a = document.createElement("style");
 		a.id = this.id, a.textContent = n, a.setAttribute("data-source", "theme"), document.head.appendChild(a);
@@ -1832,40 +2062,40 @@ var gn = class extends te {
 		document.getElementById(this.id)?.remove();
 	}
 };
-function vn(e) {
+function Dn(e) {
 	return /^--[\w\d-]*$/.test(e);
 }
-function yn(e, t) {
-	for (let n of e) "group" in n ? yn(n.group.items, t) : t(n);
+function On(e, t) {
+	for (let n of e) "group" in n ? On(n.group.items, t) : t(n);
 }
-function bn() {
+function kn() {
 	let e = document.querySelectorAll("style[data-source=\"theme\"]");
 	for (let t of e) t instanceof HTMLStyleElement && t.remove();
 }
-// node_modules/@seelen-ui/lib/esm/src/system_state/monitors.js
-var xn = class extends te {
+// node_modules/@seelen-ui/lib/dist/esm/src/system_state/monitors.js
+var An = class extends ae {
 	static getAsync() {
-		return ne(this, m.SystemGetMonitors);
+		return oe(this, p.SystemGetMonitors);
 	}
 	static onChange(e) {
-		return re(e, this, p.SystemMonitorsChanged);
+		return se(e, this, m.SystemMonitorsChanged);
 	}
-}, Sn = [
+}, jn = [
 	"docked",
 	"compact",
 	"preview",
 	"expanded"
-], Cn = [
+], Mn = [
 	"compact",
 	"preview",
 	"expanded"
-], wn = /* @__PURE__ */ new Set([
+], Nn = /* @__PURE__ */ new Set([
 	"hover-open",
 	"hover-close",
 	"wake",
 	"idle"
 ]);
-function Tn(e) {
+function Pn(e) {
 	let t = e?.pinned === !0, n = t && e?.state === "expanded" ? "expanded" : "compact";
 	return {
 		state: n,
@@ -1873,13 +2103,13 @@ function Tn(e) {
 		pinned: t
 	};
 }
-function En(e) {
+function Fn(e) {
 	return {
 		pinned: e.pinned,
 		state: e.pinned && e.state === "expanded" ? "expanded" : "compact"
 	};
 }
-function C(e, t, n = "user", r = {}) {
+function T(e, t, n = "user", r = {}) {
 	let i = {
 		...e,
 		...r,
@@ -1888,68 +2118,68 @@ function C(e, t, n = "user", r = {}) {
 	};
 	return i.state === e.state && i.source === e.source && i.pinned === e.pinned ? e : i;
 }
-function Dn(e, t, n = {}) {
+function In(e, t, n = {}) {
 	let { state: r, source: i, pinned: a } = e;
 	switch (t) {
-		case "hover-open": return r === "compact" && n.hoverPeek !== !1 ? C(e, "preview", "hover") : e;
-		case "hover-close": return r === "preview" && i !== "user" ? C(e, "compact") : e;
-		case "pill": return r === "expanded" || r === "docked" ? C(e, "compact") : C(e, "expanded", "user");
-		case "open": return C(e, "expanded", "user");
-		case "outside": return r === "expanded" && a ? e : r === "expanded" || r === "preview" ? C(e, "compact") : e;
-		case "escape": return r === "expanded" || r === "preview" ? C(e, "compact") : r === "compact" ? C(e, "docked", null, { pinned: !1 }) : e;
-		case "hotkey": return r === "expanded" ? C(e, "compact") : C(e, "expanded", "user");
-		case "dock": return C(e, "docked", null, { pinned: !1 });
-		case "idle": return r === "compact" && !a ? C(e, "docked") : e;
-		case "wake": return r === "docked" ? C(e, "compact") : e;
-		case "announce": return r === "compact" || r === "docked" ? C(e, "preview", "announce") : e;
-		case "announce-end": return r === "preview" && i === "announce" ? C(e, "compact") : e;
-		case "watched": return r === "preview" && i === "announce" ? C(e, "preview", "hover") : e;
+		case "hover-open": return r === "compact" && n.hoverPeek !== !1 ? T(e, "preview", "hover") : e;
+		case "hover-close": return r === "preview" && i !== "user" ? T(e, "compact") : e;
+		case "pill": return r === "expanded" || r === "docked" ? T(e, "compact") : T(e, "expanded", "user");
+		case "open": return T(e, "expanded", "user");
+		case "outside": return r === "expanded" && a ? e : r === "expanded" || r === "preview" ? T(e, "compact") : e;
+		case "escape": return r === "expanded" || r === "preview" ? T(e, "compact") : r === "compact" ? T(e, "docked", null, { pinned: !1 }) : e;
+		case "hotkey": return r === "expanded" ? T(e, "compact") : T(e, "expanded", "user");
+		case "dock": return T(e, "docked", null, { pinned: !1 });
+		case "idle": return r === "compact" && !a ? T(e, "docked") : e;
+		case "wake": return r === "docked" ? T(e, "compact") : e;
+		case "announce": return r === "compact" || r === "docked" ? T(e, "preview", "announce") : e;
+		case "announce-end": return r === "preview" && i === "announce" ? T(e, "compact") : e;
+		case "watched": return r === "preview" && i === "announce" ? T(e, "preview", "hover") : e;
 		case "pin": return a ? {
 			...e,
 			pinned: !1
-		} : C(e, "expanded", "user", { pinned: !0 });
+		} : T(e, "expanded", "user", { pinned: !0 });
 		case "step-up":
 		case "step-down": {
-			if (r === "docked") return t === "step-down" ? C(e, "compact") : e;
-			let n = Cn.indexOf(r) + (t === "step-down" ? 1 : -1);
-			return n < 0 || n >= Cn.length ? e : C(e, Cn[n], "user");
+			if (r === "docked") return t === "step-down" ? T(e, "compact") : e;
+			let n = Mn.indexOf(r) + (t === "step-down" ? 1 : -1);
+			return n < 0 || n >= Mn.length ? e : T(e, Mn[n], "user");
 		}
 		default: return e;
 	}
 }
-function On(e) {
-	return Sn.indexOf(e) - 1;
+function Ln(e) {
+	return jn.indexOf(e) - 1;
 }
-function kn({ ui: e, delayMs: t, pointerInside: n, timerRunning: r, stayWhileTimer: i }) {
+function Rn({ ui: e, delayMs: t, pointerInside: n, timerRunning: r, stayWhileTimer: i }) {
 	return !(!Number.isFinite(t) || t <= 0 || e.state !== "compact" || e.pinned || n || r && i);
 }
 // src/placement.js
-var An = [
+var zn = [
 	"top",
 	"bottom",
 	"left",
 	"right",
 	"free"
-], jn = Object.freeze({
+], Bn = Object.freeze({
 	edge: "top",
 	offset: .5,
 	gap: 12,
 	monitorId: null,
 	anchorX: .5,
 	anchorY: .12
-}), Mn = (e, t, n) => Math.min(n, Math.max(t, e)), Nn = (e, t) => Number.isFinite(e) ? Mn(e, 0, 1) : t;
-function Pn(e) {
+}), Vn = (e, t, n) => Math.min(n, Math.max(t, e)), Hn = (e, t) => Number.isFinite(e) ? Vn(e, 0, 1) : t;
+function Un(e) {
 	let t = e && typeof e == "object" ? e : {}, n = Number(t.gap);
 	return {
-		edge: An.includes(t.edge) ? t.edge : jn.edge,
-		offset: Nn(Number(t.offset), jn.offset),
-		gap: Number.isFinite(n) ? Mn(Math.round(n), 0, 200) : jn.gap,
+		edge: zn.includes(t.edge) ? t.edge : Bn.edge,
+		offset: Hn(Number(t.offset), Bn.offset),
+		gap: Number.isFinite(n) ? Vn(Math.round(n), 0, 200) : Bn.gap,
 		monitorId: typeof t.monitorId == "string" && t.monitorId ? t.monitorId : null,
-		anchorX: Nn(Number(t.anchorX), jn.anchorX),
-		anchorY: Nn(Number(t.anchorY), jn.anchorY)
+		anchorX: Hn(Number(t.anchorX), Bn.anchorX),
+		anchorY: Hn(Number(t.anchorY), Bn.anchorY)
 	};
 }
-function Fn(e) {
+function Wn(e) {
 	let t = e?.rect;
 	return t && [
 		t.left,
@@ -1958,15 +2188,15 @@ function Fn(e) {
 		t.bottom
 	].every(Number.isFinite) && t.right > t.left && t.bottom > t.top;
 }
-function In(e, t) {
-	let n = (Array.isArray(e) ? e : []).filter(Fn);
+function Gn(e, t) {
+	let n = (Array.isArray(e) ? e : []).filter(Wn);
 	return n.find((e) => t && e.id === t) || n.find((e) => e.isPrimary) || n[0] || null;
 }
-function Ln(e, t) {
-	let n = (Array.isArray(e) ? e : []).filter(Fn);
+function Kn(e, t) {
+	let n = (Array.isArray(e) ? e : []).filter(Wn);
 	return n.length < 2 ? null : n[(n.findIndex((e) => e.id === t) + 1) % n.length];
 }
-function Rn(e) {
+function qn(e) {
 	return e.edge === "free" ? e.anchorY > .55 ? "up" : "down" : {
 		top: "down",
 		bottom: "up",
@@ -1974,8 +2204,8 @@ function Rn(e) {
 		right: "left"
 	}[e.edge];
 }
-function zn(e, t, n, r = n) {
-	let i = Pn(e), a = t.rect, o = Number.isFinite(t.scaleFactor) && t.scaleFactor > 0 ? t.scaleFactor : 1, s = a.right - a.left, c = a.bottom - a.top, l = Math.min(Math.round(n.width * o), s), u = Math.min(Math.round(n.height * o), c), d = i.gap * o, f, p;
+function Jn(e, t, n, r = n) {
+	let i = Un(e), a = t.rect, o = Number.isFinite(t.scaleFactor) && t.scaleFactor > 0 ? t.scaleFactor : 1, s = a.right - a.left, c = a.bottom - a.top, l = Math.min(Math.round(n.width * o), s), u = Math.min(Math.round(n.height * o), c), d = i.gap * o, f, p;
 	switch (i.edge) {
 		case "top":
 			f = a.left + i.offset * s - l / 2, p = a.top + d;
@@ -1991,27 +2221,27 @@ function zn(e, t, n, r = n) {
 			break;
 		default: {
 			let e = Math.round(r.height * o), t = a.top + i.anchorY * c - e / 2;
-			f = a.left + i.anchorX * s - l / 2, p = Rn(i) === "up" ? t + e - u : t;
+			f = a.left + i.anchorX * s - l / 2, p = qn(i) === "up" ? t + e - u : t;
 		}
 	}
-	return f = Math.round(Mn(f, a.left, a.right - l)), p = Math.round(Mn(p, a.top, a.bottom - u)), {
+	return f = Math.round(Vn(f, a.left, a.right - l)), p = Math.round(Vn(p, a.top, a.bottom - u)), {
 		left: f,
 		top: p,
 		right: f + l,
 		bottom: p + u
 	};
 }
-function Bn(e, t, n) {
-	return (Array.isArray(e) ? e : []).filter(Fn).find((e) => t >= e.rect.left && t < e.rect.right && n >= e.rect.top && n < e.rect.bottom) || null;
+function Yn(e, t, n) {
+	return (Array.isArray(e) ? e : []).filter(Wn).find((e) => t >= e.rect.left && t < e.rect.right && n >= e.rect.top && n < e.rect.bottom) || null;
 }
-function Vn(e, t, n, r, i = r) {
-	let a = Math.min(i.height, r.height), o = Rn(Pn({
+function Xn(e, t, n, r, i = r) {
+	let a = Math.min(i.height, r.height), o = qn(Un({
 		...e,
 		edge: "free"
-	})) === "up", s = n.x + r.width / 2, c = o ? n.y + r.height - a / 2 : n.y + a / 2, l = Bn(t, s, c) || In(t, e.monitorId);
-	if (!l) return Pn(e);
+	})) === "up", s = n.x + r.width / 2, c = o ? n.y + r.height - a / 2 : n.y + a / 2, l = Yn(t, s, c) || Gn(t, e.monitorId);
+	if (!l) return Un(e);
 	let u = l.rect;
-	return Pn({
+	return Un({
 		...e,
 		edge: "free",
 		monitorId: l.id,
@@ -2019,10 +2249,10 @@ function Vn(e, t, n, r, i = r) {
 		anchorY: (c - u.top) / (u.bottom - u.top)
 	});
 }
-function Hn(e, t) {
+function Zn(e, t) {
 	return !!(e && t) && e.left === t.left && e.top === t.top && e.right === t.right && e.bottom === t.bottom;
 }
-function Un(e, t = "down") {
+function Qn(e, t = "down") {
 	switch (e) {
 		case "top": return {
 			top: 6,
@@ -2061,20 +2291,20 @@ function Un(e, t = "down") {
 		};
 	}
 }
-function Wn(e, t, n = 0) {
+function $n(e, t, n = 0) {
 	return !e || !t ? !1 : t.x >= e.left - n && t.x < e.right + n && t.y >= e.top - n && t.y < e.bottom + n;
 }
 // src/foreground.js
-function Gn(e, t) {
+function er(e, t) {
 	return e === "top" || e !== "desktop" && !t;
 }
-var Kn = Object.freeze({
+var tr = Object.freeze({
 	hwnd: null,
 	fullscreenHere: !1,
 	maximized: !1
 });
-function qn(e, t, { ownHwnd: n = 0, monitorId: r = null } = {}) {
-	let i = e && typeof e == "object" ? e : Kn, a = {
+function nr(e, t, { ownHwnd: n = 0, monitorId: r = null } = {}) {
+	let i = e && typeof e == "object" ? e : tr, a = {
 		hwnd: i.hwnd,
 		fullscreenHere: !!i.fullscreenHere,
 		maximized: !!i.maximized,
@@ -2103,21 +2333,21 @@ function qn(e, t, { ownHwnd: n = 0, monitorId: r = null } = {}) {
 	};
 }
 // src/content.js
-var Jn = {
+var rr = {
 	focus: 1500,
 	break: 300
-}, Yn = [
+}, ir = [
 	"today",
 	"deadlines",
 	"checklist",
 	"focus",
 	"exam"
-], Xn = [
+], ar = [
 	"auto",
 	"focus",
 	"exam",
 	"tasks"
-], w = Object.freeze({
+], E = Object.freeze({
 	sections: Object.freeze({
 		today: !0,
 		deadlines: !0,
@@ -2132,49 +2362,49 @@ var Jn = {
 	hoverPeek: !0,
 	autoPeek: !0,
 	pillPin: "auto"
-}), Zn = (e, t = 120) => typeof e == "string" ? e.slice(0, t) : "", T = (e) => Number.isFinite(e) ? e : null, Qn = (e) => typeof e == "string" && e.length <= 120 ? e : null;
-function $n(e) {
+}), or = (e, t = 120) => typeof e == "string" ? e.slice(0, t) : "", D = (e) => Number.isFinite(e) ? e : null, sr = (e) => typeof e == "string" && e.length <= 120 ? e : null;
+function cr(e) {
 	return !e || typeof e != "object" ? null : {
-		id: Qn(e.id),
+		id: sr(e.id),
 		kind: e.kind === "exam" ? "exam" : "homework",
-		title: Zn(e.title) || "Ohne Titel",
+		title: or(e.title) || "Ohne Titel",
 		date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") ? e.date : null,
-		days: T(e.days),
+		days: D(e.days),
 		overdue: e.overdue === !0
 	};
 }
-function er(e) {
-	return !e || typeof e != "object" || !Qn(e.id) ? null : {
+function lr(e) {
+	return !e || typeof e != "object" || !sr(e.id) ? null : {
 		id: e.id,
-		text: Zn(e.text) || "Ohne Titel",
+		text: or(e.text) || "Ohne Titel",
 		checked: e.checked === !0,
 		kind: e.kind === "homework" ? "homework" : "custom"
 	};
 }
-function tr(e) {
+function ur(e) {
 	let t = e && typeof e == "object" ? e : {}, n = {};
-	for (let e of Yn) n[e] = typeof t.sections?.[e] == "boolean" ? t.sections[e] : w.sections[e];
+	for (let e of ir) n[e] = typeof t.sections?.[e] == "boolean" ? t.sections[e] : E.sections[e];
 	return {
 		sections: n,
-		accent: /^#[0-9a-f]{6}$/i.test(t.accent || "") ? t.accent : w.accent,
-		theme: ["light", "dark"].includes(t.theme) ? t.theme : w.theme,
+		accent: /^#[0-9a-f]{6}$/i.test(t.accent || "") ? t.accent : E.accent,
+		theme: ["light", "dark"].includes(t.theme) ? t.theme : E.theme,
 		refreshMinutes: [
 			1,
 			5,
 			15
-		].includes(t.refreshMinutes) ? t.refreshMinutes : w.refreshMinutes,
+		].includes(t.refreshMinutes) ? t.refreshMinutes : E.refreshMinutes,
 		staleHours: [
 			6,
 			12,
 			24,
 			48
-		].includes(t.staleHours) ? t.staleHours : w.staleHours,
-		hoverPeek: typeof t.hoverPeek == "boolean" ? t.hoverPeek : w.hoverPeek,
-		autoPeek: typeof t.autoPeek == "boolean" ? t.autoPeek : w.autoPeek,
-		pillPin: Xn.includes(t.pillPin) ? t.pillPin : w.pillPin
+		].includes(t.staleHours) ? t.staleHours : E.staleHours,
+		hoverPeek: typeof t.hoverPeek == "boolean" ? t.hoverPeek : E.hoverPeek,
+		autoPeek: typeof t.autoPeek == "boolean" ? t.autoPeek : E.autoPeek,
+		pillPin: ar.includes(t.pillPin) ? t.pillPin : E.pillPin
 	};
 }
-function nr(e) {
+function dr(e) {
 	return !e || typeof e != "object" ? null : {
 		phase: e.phase === "work" ? "work" : e.phase ? "break" : null,
 		status: [
@@ -2183,69 +2413,69 @@ function nr(e) {
 			"workDone",
 			"breakDone"
 		].includes(e.status) ? e.status : "idle",
-		endsAt: T(e.endsAt),
-		remainingMs: T(e.remainingMs),
-		durationMs: T(e.durationMs),
-		minutesToday: Math.max(0, Math.round(T(e.minutesToday) || 0)),
-		task: Zn(e.task) || null,
-		workMinutes: rr(e.workMinutes, 5, 120),
-		breakMinutes: rr(e.breakMinutes, 1, 60)
+		endsAt: D(e.endsAt),
+		remainingMs: D(e.remainingMs),
+		durationMs: D(e.durationMs),
+		minutesToday: Math.max(0, Math.round(D(e.minutesToday) || 0)),
+		task: or(e.task) || null,
+		workMinutes: fr(e.workMinutes, 5, 120),
+		breakMinutes: fr(e.breakMinutes, 1, 60)
 	};
 }
-function rr(e, t, n) {
+function fr(e, t, n) {
 	return Number.isFinite(e) && e >= t && e <= n ? Math.round(e) : null;
 }
-function ir(e) {
+function pr(e) {
 	let t = e?.focus;
 	return {
-		focus: (t?.workMinutes || Jn.focus / 60) * 60,
-		break: (t?.breakMinutes || Jn.break / 60) * 60
+		focus: (t?.workMinutes || rr.focus / 60) * 60,
+		break: (t?.breakMinutes || rr.break / 60) * 60
 	};
 }
-var ar = "Das sind keine Study-Hub-Daten. In Study Hub auf «Daten kopieren» klicken.";
-function or(e) {
+var mr = "Das sind keine Study-Hub-Daten. In Study Hub auf «Daten kopieren» klicken.";
+function hr(e) {
 	let t = Date.parse(e?.generatedAt);
-	if (!e || e.version !== 1 || !Number.isFinite(t) || !Array.isArray(e.deadlines) || !Number.isFinite(e.openHomeworkCount)) throw Error(ar);
+	if (!e || e.version !== 1 || !Number.isFinite(t) || !Array.isArray(e.deadlines) || !Number.isFinite(e.openHomeworkCount)) throw Error(mr);
 	let n = e.checklist && typeof e.checklist == "object" ? e.checklist : null, r = n ? {
-		done: Math.max(0, Math.floor(T(n.done) || 0)),
-		total: Math.max(0, Math.floor(T(n.total) || 0)),
-		items: Array.isArray(n.items) ? n.items.slice(0, 8).map(er).filter(Boolean) : null
+		done: Math.max(0, Math.floor(D(n.done) || 0)),
+		total: Math.max(0, Math.floor(D(n.total) || 0)),
+		items: Array.isArray(n.items) ? n.items.slice(0, 8).map(lr).filter(Boolean) : null
 	} : null;
 	return {
 		version: 1,
 		generatedAt: new Date(t).toISOString(),
-		startHere: $n(e.startHere),
-		nextExam: $n(e.nextExam),
+		startHere: cr(e.startHere),
+		nextExam: cr(e.nextExam),
 		openHomeworkCount: Math.max(0, Math.floor(e.openHomeworkCount)),
-		deadlines: e.deadlines.slice(0, 3).map($n).filter(Boolean),
-		today: Array.isArray(e.today) ? e.today.slice(0, 5).map($n).filter(Boolean) : null,
+		deadlines: e.deadlines.slice(0, 3).map(cr).filter(Boolean),
+		today: Array.isArray(e.today) ? e.today.slice(0, 5).map(cr).filter(Boolean) : null,
 		checklist: r,
-		focus: nr(e.focus),
-		display: tr(e.display)
+		focus: dr(e.focus),
+		display: ur(e.display)
 	};
 }
-function sr(e = /* @__PURE__ */ new Date()) {
+function gr(e = /* @__PURE__ */ new Date()) {
 	let t = (e) => String(e).padStart(2, "0");
 	return e.getFullYear() + "-" + t(e.getMonth() + 1) + "-" + t(e.getDate());
 }
-function E(e, t = /* @__PURE__ */ new Date()) {
+function O(e, t = /* @__PURE__ */ new Date()) {
 	if (e?.date) {
 		let [n, r, i] = e.date.split("-").map(Number), a = new Date(n, r - 1, i), o = new Date(t.getFullYear(), t.getMonth(), t.getDate());
 		return Math.round((a - o) / 864e5);
 	}
 	return e?.days ?? null;
 }
-function cr(e) {
+function _r(e) {
 	return e == null ? "ohne Datum" : e < -1 ? Math.abs(e) + " Tage überfällig" : e === -1 ? "seit gestern" : e === 0 ? "heute" : e === 1 ? "morgen" : "in " + e + " Tagen";
 }
-function lr(e) {
+function vr(e) {
 	return e == null ? "" : e < 0 ? "!" : e === 0 ? "heute" : e + "T";
 }
-function ur(e) {
+function yr(e) {
 	let t = Math.max(0, Math.floor(e));
 	return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
 }
-function D(e, t = Date.now()) {
+function k(e, t = Date.now()) {
 	let n = e?.focus;
 	if (!n || n.status !== "running" || !n.endsAt) return null;
 	let r = Math.ceil((n.endsAt - t) / 1e3);
@@ -2254,10 +2484,10 @@ function D(e, t = Date.now()) {
 		remaining: r
 	} : null;
 }
-function dr(e, t = /* @__PURE__ */ new Date()) {
-	return e?.today ?? (e?.deadlines || []).filter((e) => e.kind === "homework" && (E(e, t) ?? 1) <= 0);
+function br(e, t = /* @__PURE__ */ new Date()) {
+	return e?.today ?? (e?.deadlines || []).filter((e) => e.kind === "homework" && (O(e, t) ?? 1) <= 0);
 }
-function fr(e, t = {}) {
+function xr(e, t = {}) {
 	let n = e?.checklist?.items;
 	return n ? n.map((e) => {
 		let n = Object.hasOwn(t, e.id) ? t[e.id] : e.checked;
@@ -2268,25 +2498,25 @@ function fr(e, t = {}) {
 		};
 	}) : null;
 }
-function pr(e, t = {}) {
+function Sr(e, t = {}) {
 	return (e?.checklist?.items || []).filter((e) => Object.hasOwn(t, e.id) && t[e.id] !== e.checked).map((e) => ({
 		id: e.id,
 		checked: t[e.id]
 	}));
 }
-function mr(e) {
+function Cr(e) {
 	let t = e.map((e) => encodeURIComponent(e.id) + "~" + +!!e.checked).join(",");
 	return "/?widget-check=" + encodeURIComponent(t);
 }
-function hr({ snapshot: e, timer: t, pin: n = "auto", now: r = /* @__PURE__ */ new Date() }) {
-	let i = D(e, r.getTime());
-	if (i || t?.running) {
-		let n = i ? i.remaining : t.remaining, r = i ? i.phase !== "work" : t.mode === "break", a = i?.task || e?.focus?.task;
+function wr({ snapshot: e, timer: t, pin: n = "auto", now: r = /* @__PURE__ */ new Date(), pending: i = {} }) {
+	let a = k(e, r.getTime());
+	if (a || t?.running) {
+		let n = a ? a.remaining : t.remaining, r = a ? a.phase !== "work" : t.mode === "break", i = a?.task || e?.focus?.task;
 		return {
 			tone: "live",
-			text: r ? "Pause" : a || "Fokus",
-			side: ur(n),
-			short: ur(n)
+			text: r ? "Pause" : i || "Fokus",
+			side: yr(n),
+			short: yr(n)
 		};
 	}
 	if (!e) return {
@@ -2295,59 +2525,59 @@ function hr({ snapshot: e, timer: t, pin: n = "auto", now: r = /* @__PURE__ */ n
 		side: "Strg+V",
 		short: "SH"
 	};
-	let a = e.nextExam, o = a ? E(a, r) : null, s = dr(e, r), c = s.filter((e) => (E(e, r) ?? 0) < 0), l = e.checklist, u = l && l.total ? l.total - l.done : s.length;
+	let o = e.nextExam, s = o ? O(o, r) : null, c = xr(e, i), l = new Set((c || []).filter((e) => e.checked).map((e) => e.id)), u = br(e, r).filter((e) => !(e.id && (l.has(e.id) || l.has("hw:" + e.id)))), d = u.filter((e) => (O(e, r) ?? 0) < 0), f = e.checklist, p = c ? c.filter((e) => e.checked).length : f?.done || 0, m = c ? c.length : f?.total || 0, h = m ? Math.max(0, m - p) : u.length;
 	if (n === "focus") {
 		let n = t || {
 			mode: "focus",
-			remaining: ir(e).focus
+			remaining: pr(e).focus
 		};
 		return {
 			tone: "calm",
 			text: n.mode === "break" ? "Pause bereit" : "Fokus bereit",
-			side: ur(n.remaining),
-			short: ur(n.remaining)
+			side: yr(n.remaining),
+			short: yr(n.remaining)
 		};
 	}
-	return n === "exam" ? a && o !== null && o >= 0 ? {
-		tone: o <= 3 ? "soon" : "calm",
-		text: a.title,
-		side: o === 0 ? "heute" : cr(o),
-		short: lr(o)
+	return n === "exam" ? o && s !== null && s >= 0 ? {
+		tone: s <= 3 ? "soon" : "calm",
+		text: o.title,
+		side: s === 0 ? "heute" : _r(s),
+		short: vr(s)
 	} : {
 		tone: "done",
 		text: "Keine Prüfung geplant",
 		side: "",
 		short: "–"
-	} : n === "tasks" ? c.length ? {
+	} : n === "tasks" ? d.length ? {
 		tone: "warn",
 		text: e.openHomeworkCount + " offen",
-		side: c.length + " überfällig",
+		side: d.length + " überfällig",
 		short: String(e.openHomeworkCount)
 	} : {
-		tone: u ? "calm" : "done",
+		tone: h ? "calm" : "done",
 		text: e.openHomeworkCount + " offen",
-		side: l && l.total ? l.done + "/" + l.total + " heute" : "",
+		side: m ? p + "/" + m + " heute" : "",
 		short: String(e.openHomeworkCount)
-	} : c.length ? {
+	} : d.length ? {
 		tone: "warn",
-		text: c.length > 1 ? c.length + " überfällig" : c[0].title,
-		side: c.length > 1 ? "" : "überfällig",
-		short: "!" + c.length
-	} : a && o !== null && o >= 0 && o <= 3 ? {
+		text: d.length > 1 ? d.length + " überfällig" : d[0].title,
+		side: d.length > 1 ? "" : "überfällig",
+		short: "!" + d.length
+	} : o && s !== null && s >= 0 && s <= 3 ? {
 		tone: "soon",
-		text: a.title,
-		side: o === 0 ? "Prüfung heute" : "Prüfung " + cr(o),
-		short: lr(o)
-	} : s.length ? {
+		text: o.title,
+		side: s === 0 ? "Prüfung heute" : "Prüfung " + _r(s),
+		short: vr(s)
+	} : u.length ? {
 		tone: "soon",
-		text: s.length > 1 ? s.length + " heute fällig" : s[0].title,
-		side: s.length > 1 ? "" : "heute",
-		short: String(s.length)
-	} : u > 0 ? {
+		text: u.length > 1 ? u.length + " heute fällig" : u[0].title,
+		side: u.length > 1 ? "" : "heute",
+		short: String(u.length)
+	} : h > 0 ? {
 		tone: "calm",
-		text: u === 1 ? "1 Punkt offen" : u + " Punkte offen",
+		text: h === 1 ? "1 Punkt offen" : h + " Punkte offen",
 		side: "heute",
-		short: String(u)
+		short: String(h)
 	} : {
 		tone: "idle",
 		text: "Study Hub",
@@ -2356,19 +2586,19 @@ function hr({ snapshot: e, timer: t, pin: n = "auto", now: r = /* @__PURE__ */ n
 	};
 }
 // src/link.js
-var gr = "/widget-bridge.html";
-function _r(e) {
+var Tr = "/widget-bridge.html";
+function Er(e) {
 	try {
 		let t = new URL(String(e));
 		return ["https:", "http:"].includes(t.protocol) ? {
-			url: t.origin + gr,
+			url: t.origin + Tr,
 			origin: t.origin
 		} : null;
 	} catch {
 		return null;
 	}
 }
-function vr(e, t) {
+function Dr(e, t) {
 	switch (e) {
 		case "ready": return t === "cloud" ? "Live" : "Live (Browser)";
 		case "connecting": return "Verbinde …";
@@ -2379,7 +2609,7 @@ function vr(e, t) {
 		default: return "";
 	}
 }
-function yr(e, t = Date.now()) {
+function Or(e, t = Date.now()) {
 	let n = e?.focus;
 	if (!n || ![
 		"running",
@@ -2399,7 +2629,7 @@ function yr(e, t = Date.now()) {
 		durationMs: r
 	};
 }
-function br(e) {
+function kr(e) {
 	return e ? e.status === "running" ? {
 		action: "pause",
 		icon: "pause",
@@ -2422,23 +2652,23 @@ function br(e) {
 		label: "Fokus starten"
 	};
 }
-function xr(e) {
+function Ar(e) {
 	if (!e) return "";
 	let t = e.phase === "work" ? "Fokus" : "Pause";
 	return e.status === "running" ? t + " läuft" : e.status === "paused" ? t + " pausiert" : e.status === "workDone" ? "Runde geschafft" : "Pause vorbei";
 }
-var Sr = 18e4;
-function Cr(e) {
+var jr = 18e4;
+function Mr(e) {
 	return Math.min(3e5, 15e3 * 2 ** Math.min(Number.isFinite(e) && e > 0 ? Math.floor(e) : 0, 10));
 }
-function wr({ lastHeardAt: e, now: t = Date.now(), silenceMs: n = Sr }) {
+function Nr({ lastHeardAt: e, now: t = Date.now(), silenceMs: n = jr }) {
 	return e > 0 && t - e > n;
 }
-function Tr(e) {
+function Pr(e) {
 	return e === "error" || e === "offline";
 }
-function Er({ appUrl: e, container: t, onMessage: n, onTimeout: r, timeoutMs: i = 15e3 }) {
-	let a = _r(e);
+function Fr({ appUrl: e, container: t, onMessage: n, onTimeout: r, timeoutMs: i = 15e3 }) {
+	let a = Er(e);
 	if (!a || typeof document > "u") return null;
 	let o = document.createElement("iframe");
 	o.className = "bridge-frame", o.title = "Verbindung zu Study Hub", o.src = a.url, o.setAttribute("aria-hidden", "true"), o.tabIndex = -1;
@@ -2470,19 +2700,19 @@ function Er({ appUrl: e, container: t, onMessage: n, onTimeout: r, timeoutMs: i 
 	};
 }
 // index.js
-var Dr = "3.2.1", O = (e) => document.getElementById(e), Or = "https://em-vs-study-hub.vercel.app", kr = "studyhub-seelen-snapshot-v1", Ar = "studyhub-seelen-timer-v1", jr = "studyhub-seelen-ui-state-v3", Mr = "studyhub-seelen-announced-v1", Nr = "studyhub-seelen-place-v1", Pr = "studyhub-seelen-pending-v1", Fr = 340, Ir = 40, Lr = 168, Rr = 300, zr = 44, Br = 104, Vr = 36, Hr = 5, Ur = 220, Wr = 450, Gr = 150, Kr = 6e3, qr = 120, Jr = 24, Yr = 4, k = null;
+var Ir = "3.2.1", A = (e) => document.getElementById(e), Lr = "https://em-vs-study-hub.vercel.app", Rr = "studyhub-seelen-snapshot-v1", zr = "studyhub-seelen-timer-v1", Br = "studyhub-seelen-ui-state-v3", Vr = "studyhub-seelen-announced-v1", Hr = "studyhub-seelen-place-v1", Ur = "studyhub-seelen-pending-v1", Wr = 340, Gr = 40, Kr = 168, qr = 300, Jr = 44, Yr = 104, Xr = 36, Zr = 5, Qr = 220, $r = 450, ei = 150, ti = 6e3, ni = 120, ri = 24, ii = 4, j = null;
 try {
-	k = dn.self;
+	j = bn.self;
 } catch {
-	k = null;
+	j = null;
 }
-var A = !!k, j = {
-	appUrl: Or,
+var M = !!j, N = {
+	appUrl: Lr,
 	edge: "top",
 	offset: .5,
 	gap: 12,
 	monitorMode: "last",
-	collapseMs: A ? 3e3 : 0,
+	collapseMs: M ? 3e3 : 0,
 	hoverPeek: !0,
 	stayWhileTimer: !0,
 	layer: "auto",
@@ -2490,7 +2720,7 @@ var A = !!k, j = {
 	shadow: "soft",
 	motion: "system",
 	liveLink: !0
-}, M = {
+}, P = {
 	channel: null,
 	state: "off",
 	mode: null,
@@ -2499,8 +2729,8 @@ var A = !!k, j = {
 	attempts: 0,
 	retry: 0,
 	refreshedAt: 0
-}, N = null, P = null, F = {}, Xr = null, Zr = null, Qr = null, $r = !1, ei = !1, ti = null, ni = !1;
-function I(e, t) {
+}, F = null, I = null, L = {}, ai = null, oi = null, si = null, ci = null, li = !1, ui = !1, di = null, fi = !1;
+function R(e, t) {
 	try {
 		let n = localStorage.getItem(e);
 		return n ? JSON.parse(n) : t;
@@ -2508,31 +2738,31 @@ function I(e, t) {
 		return t;
 	}
 }
-function L(e, t) {
-	if (A || e === kr) try {
+function z(e, t) {
+	if (M || e === Rr) try {
 		localStorage.setItem(e, JSON.stringify(t));
 	} catch (t) {
 		console.warn("[StudyHub] could not save", e, t);
 	}
 }
-function ri() {
+function pi() {
 	try {
-		let e = I(kr, null);
-		return e ? or(e) : null;
+		let e = R(Rr, null);
+		return e ? hr(e) : null;
 	} catch {
 		return null;
 	}
 }
-function R() {
-	return ir(N);
+function B() {
+	return pr(F);
 }
-function ii() {
-	let e = R(), t = {
+function mi() {
+	let e = B(), t = {
 		mode: "focus",
 		remaining: e.focus,
 		running: !1,
 		endsAt: null
-	}, n = I(Ar, null);
+	}, n = R(zr, null);
 	if (!n || !["focus", "break"].includes(n.mode)) return t;
 	let r = Number(n.endsAt);
 	if (n.running === !0 && Number.isFinite(r)) {
@@ -2559,328 +2789,328 @@ function ii() {
 		endsAt: null
 	};
 }
-function ai() {
-	let e = I(Pr, null);
+function hi() {
+	let e = R(Ur, null);
 	return !e || typeof e != "object" ? {} : Object.fromEntries(Object.entries(e).filter(([, e]) => typeof e == "boolean"));
 }
-function oi() {
-	let e = N?.checklist?.items || [], t = {};
-	for (let [n, r] of Object.entries(F)) {
+function gi() {
+	let e = F?.checklist?.items || [], t = {};
+	for (let [n, r] of Object.entries(L)) {
 		let i = e.find((e) => e.id === n);
 		i && i.checked !== r && (t[n] = r);
 	}
-	F = t, L(Pr, F);
+	L = t, z(Ur, L);
 }
-function si() {
-	let e = R();
-	!P.running && P.remaining === P.full && (P.remaining = e[P.mode]), P.full = e[P.mode];
+function _i() {
+	let e = B();
+	!I.running && I.remaining === I.full && (I.remaining = e[I.mode]), I.full = e[I.mode];
 }
-function ci(e, t, { keepDisplay: n = !1 } = {}) {
-	let r = typeof e == "string" ? JSON.parse(e) : e, i = N?.display;
-	return N = or(r), n && i && (N = {
-		...N,
+function vi(e, t, { keepDisplay: n = !1 } = {}) {
+	let r = typeof e == "string" ? JSON.parse(e) : e, i = F?.display;
+	return F = hr(r), n && i && (F = {
+		...F,
 		display: i
-	}), ti = null, L(kr, N), oi(), si(), Ca(), Ia(), (D(N) || z()) && Aa(), t && Ai("Daten übernommen (Stand " + yi(N.generatedAt) + ")."), N;
+	}), di = null, z(Rr, F), gi(), _i(), Pa(), Ja(), (k(F) || V()) && Ha(), t && Bi("Daten übernommen (Stand " + ki(F.generatedAt) + ")."), F;
 }
-function z() {
-	return M.state === "ready" && !!M.channel;
+function V() {
+	return P.state === "ready" && !!P.channel;
 }
-function li(e) {
-	if (M.state = [
+function yi(e) {
+	if (P.state = [
 		"ready",
 		"needs-login",
 		"needs-consent",
 		"error"
-	].includes(e.status) ? e.status : "error", M.attempts = 0, clearTimeout(M.retry), M.mode = e.mode || null, M.email = e.email || null, e.status === "ready" && e.snapshot) {
+	].includes(e.status) ? e.status : "error", P.attempts = 0, clearTimeout(P.retry), P.mode = e.mode || null, P.email = e.email || null, e.status === "ready" && e.snapshot) {
 		try {
-			ci(e.snapshot, null, { keepDisplay: !!e.keepDisplay });
+			vi(e.snapshot, null, { keepDisplay: !!e.keepDisplay });
 		} catch (e) {
 			console.warn("[StudyHub] bridge snapshot rejected", e);
 		}
-		M.sheet && hi(!1);
+		P.sheet && Ti(!1);
 	}
-	gi(), Q();
+	Ei(), Fa();
 }
-function ui() {
-	clearTimeout(M.retry), M.channel?.destroy(), M.channel = null;
-	let e = !A && new URLSearchParams(window.location.search).has("link");
-	!j.liveLink || !A && !e ? (M.state = "off", gi()) : (M.state = "connecting", M.channel = Er({
-		appUrl: j.appUrl,
-		container: O("bridge-slot"),
-		onMessage: li,
-		onTimeout: () => di()
-	}), M.channel || (M.state = "off"), gi());
+function bi() {
+	clearTimeout(P.retry), P.channel?.destroy(), P.channel = null;
+	let e = !M && new URLSearchParams(window.location.search).has("link");
+	!N.liveLink || !M && !e ? (P.state = "off", Ei()) : (P.state = "connecting", P.channel = Fr({
+		appUrl: N.appUrl,
+		container: A("bridge-slot"),
+		onMessage: yi,
+		onTimeout: () => xi()
+	}), P.channel || (P.state = "off"), Ei());
 }
-function di() {
-	M.state = navigator.onLine === !1 ? "offline" : "error", gi(), Q(), fi();
+function xi() {
+	P.state = navigator.onLine === !1 ? "offline" : "error", Ei(), Fa(), Si();
 }
-function fi() {
-	clearTimeout(M.retry), j.liveLink && Tr(M.state) && (M.retry = setTimeout(() => {
-		!M.sheet && Tr(M.state) && (M.attempts += 1, ui());
-	}, Cr(M.attempts)));
+function Si() {
+	clearTimeout(P.retry), N.liveLink && Pr(P.state) && (P.retry = setTimeout(() => {
+		!P.sheet && Pr(P.state) && (P.attempts += 1, bi());
+	}, Mr(P.attempts)));
 }
-function pi() {
-	M.channel && M.state !== "connecting" && !Tr(M.state) && wr({ lastHeardAt: M.channel.lastHeardAt?.() || 0 }) && di();
+function Ci() {
+	P.channel && P.state !== "connecting" && !Pr(P.state) && Nr({ lastHeardAt: P.channel.lastHeardAt?.() || 0 }) && xi();
 }
-function mi() {
-	!z() || Date.now() - M.refreshedAt < 6e4 || (M.refreshedAt = Date.now(), M.channel.send({ cmd: "refresh" }));
+function wi() {
+	!V() || Date.now() - P.refreshedAt < 6e4 || (P.refreshedAt = Date.now(), P.channel.send({ cmd: "refresh" }));
 }
-function hi(e) {
-	M.sheet = !!e && !!M.channel, O("bridge-sheet").hidden = !M.sheet, M.channel?.setVisible(M.sheet), M.sheet ? W("open") : Tr(M.state) && fi(), Z();
+function Ti(e) {
+	P.sheet = !!e && !!P.channel, A("bridge-sheet").hidden = !P.sheet, P.channel?.setVisible(P.sheet), P.sheet ? K("open") : Pr(P.state) && Si(), Q();
 }
-function gi() {
-	let e = O("link-state"), t = vr(M.state, M.mode);
-	e.hidden = !t, e.textContent = t, e.dataset.state = M.state, e.title = M.state === "ready" ? M.mode === "cloud" ? "Live mit Study Hub verbunden" + (M.email ? " (" + M.email + ")" : "") + ". Klick: Verbindung" : "Live mit Study Hub in diesem Browser verbunden" : M.state === "needs-login" || M.state === "needs-consent" ? "Einmal anmelden, dann kommen Daten und Timer live" : "Study Hub ist nicht erreichbar. Die letzten Daten bleiben sichtbar.";
+function Ei() {
+	let e = A("link-state"), t = Dr(P.state, P.mode);
+	e.hidden = !t, e.textContent = t, e.dataset.state = P.state, e.title = P.state === "ready" ? P.mode === "cloud" ? "Live mit Study Hub verbunden" + (P.email ? " (" + P.email + ")" : "") + ". Klick: Verbindung" : "Live mit Study Hub in diesem Browser verbunden" : P.state === "needs-login" || P.state === "needs-consent" ? "Einmal anmelden, dann kommen Daten und Timer live" : "Study Hub ist nicht erreichbar. Die letzten Daten bleiben sichtbar.";
 }
-function _i(e) {
-	M.channel?.send({
+function Di(e) {
+	P.channel?.send({
 		cmd: "timer",
 		action: e
 	});
 }
-var vi = new Intl.DateTimeFormat("de-CH", {
+var Oi = new Intl.DateTimeFormat("de-CH", {
 	weekday: "short",
 	day: "numeric",
 	month: "short"
 });
-function yi(e) {
+function ki(e) {
 	return new Date(e).toLocaleTimeString("de-CH", {
 		hour: "2-digit",
 		minute: "2-digit"
 	});
 }
-function B() {
-	return N?.display || tr(null);
+function H() {
+	return F?.display || ur(null);
 }
-function bi() {
-	return N ? (Date.now() - Date.parse(N.generatedAt)) / 36e5 >= B().staleHours : !1;
+function Ai() {
+	return F ? (Date.now() - Date.parse(F.generatedAt)) / 36e5 >= H().staleHours : !1;
 }
-var xi = (() => {
+var ji = (() => {
 	try {
 		return window.matchMedia("(prefers-reduced-motion: reduce)");
 	} catch {
 		return null;
 	}
 })();
-function Si() {
-	return j.motion === "reduced" || ni ? !0 : j.motion !== "full" && !!xi?.matches;
+function Mi() {
+	return N.motion === "reduced" || fi ? !0 : N.motion !== "full" && !!ji?.matches;
 }
-function Ci() {
+function Ni() {
 	let e = document.documentElement;
-	e.dataset.motion = Si() ? "reduced" : "full", e.dataset.shadow = j.shadow, e.dataset.theme = B().theme, e.style.setProperty("--accent", B().accent);
+	e.dataset.motion = Mi() ? "reduced" : "full", e.dataset.shadow = N.shadow, e.dataset.theme = H().theme, e.style.setProperty("--accent", H().accent);
 }
-xi?.addEventListener?.("change", Ci);
-var V = Tn(I(jr, null)), wi = 0, H = {
+ji?.addEventListener?.("change", Ni);
+var U = Pn(R(Br, null)), Pi = 0, W = {
 	hoverOpen: 0,
 	hoverClose: 0,
 	announce: 0,
 	wake: 0,
 	idle: 0,
 	dwell: 0
-}, Ti = !1, Ei = !1;
-function U(e) {
-	clearTimeout(H[e]), H[e] = 0;
+}, Fi = !1, Ii = !1;
+function G(e) {
+	clearTimeout(W[e]), W[e] = 0;
 }
-function Di() {
-	for (let e of Object.keys(H)) U(e);
+function Li() {
+	for (let e of Object.keys(W)) G(e);
 }
-function W(e) {
-	let t = Dn(V, e, { hoverPeek: j.hoverPeek });
-	if (t === V) return !1;
-	let n = t.state !== V.state;
-	return V = t, n && (Di(), wi = Date.now()), ki(), L(jr, En(V)), n && (Z(), V.state === "compact" && K(), V.state === "expanded" && mi()), !0;
+function K(e) {
+	let t = In(U, e, { hoverPeek: N.hoverPeek });
+	if (t === U) return !1;
+	let n = t.state !== U.state;
+	return U = t, n && (Li(), Pi = Date.now()), zi(), z(Br, Fn(U)), n && (Q(), U.state === "compact" && Gi(), U.state === "expanded" && wi()), !0;
 }
-function Oi(e, t) {
-	if (!wn.has(e)) return W(e);
-	let n = qr - (Date.now() - wi);
-	return n > 0 ? (U("dwell"), H.dwell = setTimeout(() => {
-		t() && Oi(e, t);
-	}, n), !1) : W(e);
+function Ri(e, t) {
+	if (!Nn.has(e)) return K(e);
+	let n = ni - (Date.now() - Pi);
+	return n > 0 ? (G("dwell"), W.dwell = setTimeout(() => {
+		t() && Ri(e, t);
+	}, n), !1) : K(e);
 }
-function ki() {
-	let e = O("sh"), t = On(V.state);
-	e.dataset.state = V.state, e.dataset.source = V.source || "", e.classList.toggle("pinned", V.pinned), O("peek").inert = t < 1, O("panel").inert = t < 2, O("island").inert = t < 0, O("peek").setAttribute("aria-hidden", String(t < 1)), O("panel").setAttribute("aria-hidden", String(t < 2)), O("pill").setAttribute("aria-expanded", String(t > 0)), O("handle").tabIndex = t < 0 ? 0 : -1, O("pin").setAttribute("aria-pressed", String(V.pinned)), O("pin").querySelector("span").textContent = V.pinned ? "Angeheftet" : "Anheften";
+function zi() {
+	let e = A("sh"), t = Ln(U.state);
+	e.dataset.state = U.state, e.dataset.source = U.source || "", e.classList.toggle("pinned", U.pinned), A("peek").inert = t < 1, A("panel").inert = t < 2, A("island").inert = t < 0, A("peek").setAttribute("aria-hidden", String(t < 1)), A("panel").setAttribute("aria-hidden", String(t < 2)), A("pill").setAttribute("aria-expanded", String(t > 0)), A("handle").tabIndex = t < 0 ? 0 : -1, A("pin").setAttribute("aria-pressed", String(U.pinned)), A("pin").querySelector("span").textContent = U.pinned ? "Angeheftet" : "Anheften";
 	let n = document.activeElement;
-	n && n !== document.body && (t < 1 && O("peek").contains(n) || t < 2 && O("panel").contains(n) || t < 0 && O("island").contains(n)) && O(t < 0 ? "handle" : "pill").focus({ preventScroll: !0 });
+	n && n !== document.body && (t < 1 && A("peek").contains(n) || t < 2 && A("panel").contains(n) || t < 0 && A("island").contains(n)) && A(t < 0 ? "handle" : "pill").focus({ preventScroll: !0 });
 }
-function Ai(e, t = !1) {
-	e && $(e, t), W("announce") && (H.announce = setTimeout(() => {
-		G() || W("announce-end");
-	}, Kr));
+function Bi(e, t = !1) {
+	e && $(e, t), K("announce") && (W.announce = setTimeout(() => {
+		q() || K("announce-end");
+	}, ti));
 }
-var ji = null, Mi = !1;
-function Ni() {
+var Vi = null, Hi = !1;
+function Ui() {
 	try {
-		return O("island").matches(":hover") || O("sh").matches(":hover");
+		return A("island").matches(":hover") || A("sh").matches(":hover");
 	} catch {
 		return !1;
 	}
 }
-function G() {
-	return Ni() ? !0 : !!(ji && Date.now() - ji.t < 1500 && Mi);
+function q() {
+	return Ui() ? !0 : !!(Vi && Date.now() - Vi.t < 1500 && Hi);
 }
-function Pi() {
-	V.state === "compact" && K();
+function Wi() {
+	U.state === "compact" && Gi();
 }
-function K() {
-	U("idle"), j.collapseMs > 0 && V.state === "compact" && (H.idle = setTimeout(Fi, j.collapseMs));
+function Gi() {
+	G("idle"), N.collapseMs > 0 && U.state === "compact" && (W.idle = setTimeout(Ki, N.collapseMs));
 }
-function Fi() {
-	let e = !!(P?.running || D(N));
-	kn({
-		ui: V,
-		delayMs: j.collapseMs,
-		pointerInside: G() || Y.active,
+function Ki() {
+	let e = !!(I?.running || k(F));
+	Rn({
+		ui: U,
+		delayMs: N.collapseMs,
+		pointerInside: q() || X.active,
 		timerRunning: e,
-		stayWhileTimer: j.stayWhileTimer
-	}) ? Oi("idle", () => V.state === "compact" && !G()) : V.state === "compact" && K();
+		stayWhileTimer: N.stayWhileTimer
+	}) ? Ri("idle", () => U.state === "compact" && !q()) : U.state === "compact" && Gi();
 }
-function Ii() {
-	V.state !== "compact" || Ti || Ei || !j.hoverPeek || Y.active || (H.hoverOpen ||= setTimeout(() => {
-		H.hoverOpen = 0, G() && !Y.active && Oi("hover-open", () => G() && !Ti && !Ei);
-	}, Ur));
+function qi() {
+	U.state !== "compact" || Fi || Ii || !N.hoverPeek || X.active || (W.hoverOpen ||= setTimeout(() => {
+		W.hoverOpen = 0, q() && !X.active && Ri("hover-open", () => q() && !Fi && !Ii);
+	}, Qr));
 }
-function Li() {
-	Ti = !1, Ei = !1, U("hoverOpen"), U("wake"), V.state === "preview" && V.source !== "user" && (U("hoverClose"), H.hoverClose = setTimeout(() => Oi("hover-close", () => !G()), Wr)), Pi();
+function Ji() {
+	Fi = !1, Ii = !1, G("hoverOpen"), G("wake"), U.state === "preview" && U.source !== "user" && (G("hoverClose"), W.hoverClose = setTimeout(() => Ri("hover-close", () => !q()), $r)), Wi();
 }
-function Ri() {
-	V.state !== "docked" || H.wake || (H.wake = setTimeout(() => {
-		H.wake = 0, Ei = !0, Oi("wake", () => V.state === "docked");
-	}, Gr));
+function Yi() {
+	U.state !== "docked" || W.wake || (W.wake = setTimeout(() => {
+		W.wake = 0, Ii = !0, Ri("wake", () => U.state === "docked");
+	}, ei));
 }
-O("island").addEventListener("pointerenter", (e) => {
-	e.pointerType === "touch" || Y.active || (U("hoverClose"), V.state === "preview" && V.source === "announce" ? (U("announce"), W("watched")) : (Pi(), Ii()));
-}), O("island").addEventListener("pointerleave", () => {
-	Ni() || Li();
+A("island").addEventListener("pointerenter", (e) => {
+	e.pointerType === "touch" || X.active || (G("hoverClose"), U.state === "preview" && U.source === "announce" ? (G("announce"), K("watched")) : (Wi(), qi()));
+}), A("island").addEventListener("pointerleave", () => {
+	Ui() || Ji();
 }), document.documentElement.addEventListener("pointerenter", () => {
-	V.state === "docked" && Ri();
+	U.state === "docked" && Yi();
 }), document.documentElement.addEventListener("pointerleave", () => {
-	Li();
-}), document.addEventListener("pointermove", () => Pi(), { passive: !0 }), O("handle").addEventListener("click", () => {
-	Ei = !0, W("wake");
-}), O("pill").addEventListener("click", () => {
-	if (Y.suppressClick) return;
-	let e = V.state === "expanded";
-	W("pill"), e ? Ti = !0 : Bi();
-}), O("peek").addEventListener("click", (e) => {
-	V.state !== "preview" || e.target.closest("button, a, label, textarea, input") || (W("open"), Bi());
-}), O("island").addEventListener("pointerdown", () => Pi()), document.addEventListener("pointerdown", (e) => {
-	!O("island").contains(e.target) && !O("handle").contains(e.target) && W("outside");
+	Ji();
+}), document.addEventListener("pointermove", () => Wi(), { passive: !0 }), A("handle").addEventListener("click", () => {
+	Ii = !0, K("wake");
+}), A("pill").addEventListener("click", () => {
+	if (X.suppressClick) return;
+	let e = U.state === "expanded";
+	K("pill"), e ? Fi = !0 : Zi();
+}), A("peek").addEventListener("click", (e) => {
+	U.state !== "preview" || e.target.closest("button, a, label, textarea, input") || (K("open"), Zi());
+}), A("island").addEventListener("pointerdown", () => Wi()), document.addEventListener("pointerdown", (e) => {
+	!A("island").contains(e.target) && !A("handle").contains(e.target) && K("outside");
 }), window.addEventListener("blur", () => {
-	ei || Y.active || (Ti = !1, W("outside"));
+	ui || X.active || (Fi = !1, K("outside"));
 }), window.addEventListener("focus", () => {
 	setTimeout(() => {
-		ei = !1;
+		ui = !1;
 	}, 300);
 });
-var zi = !1;
-function Bi() {
-	A && k.focus().then(() => {
-		zi = !0;
+var Xi = !1;
+function Zi() {
+	M && j.focus().then(() => {
+		Xi = !0;
 	}, (e) => {
-		zi || console.warn("[StudyHub] keyboard focus refused", e);
+		Xi || console.warn("[StudyHub] keyboard focus refused", e);
 	});
 }
-var Vi = {
-	f: () => Ma(),
-	o: () => Ta(),
-	p: () => Hi(),
-	h: () => W("dock"),
-	m: () => Ki()
+var Qi = {
+	f: () => Wa(),
+	o: () => La(),
+	p: () => $i(),
+	h: () => K("dock"),
+	m: () => ra()
 };
 document.addEventListener("keydown", (e) => {
-	Pi();
+	Wi();
 	let t = e.target.closest?.("textarea, input");
 	if (e.key === "Escape") {
 		if (t && e.target.id === "paste-box") {
-			Fa(), e.preventDefault();
+			qa(), e.preventDefault();
 			return;
 		}
-		W("escape") && e.preventDefault();
+		K("escape") && e.preventDefault();
 		return;
 	}
 	if (t || e.altKey || e.ctrlKey || e.metaKey) return;
 	if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-		if (e.target !== O("pill") && e.target !== O("handle")) return;
+		if (e.target !== A("pill") && e.target !== A("handle")) return;
 		e.preventDefault();
-		let t = Rn(J()) === "up" ? "ArrowUp" : "ArrowDown";
-		W(e.key === t ? "step-down" : "step-up");
+		let t = qn(Y()) === "up" ? "ArrowUp" : "ArrowDown";
+		K(e.key === t ? "step-down" : "step-up");
 		return;
 	}
-	let n = Vi[e.key.toLowerCase()];
-	n && !e.repeat && V.state !== "docked" && (e.preventDefault(), n());
+	let n = Qi[e.key.toLowerCase()];
+	n && !e.repeat && U.state !== "docked" && (e.preventDefault(), n());
 });
-function Hi() {
-	W("pin"), $(V.pinned ? "Angeheftet: bleibt offen, bis du es schliesst." : "Nicht mehr angeheftet.");
+function $i() {
+	K("pin"), $(U.pinned ? "Angeheftet: bleibt offen, bis du es schliesst." : "Nicht mehr angeheftet.");
 }
-var q = [], Ui = null;
-function J() {
-	let e = I(Nr, {}) || {}, t = j.monitorMode === "primary" ? null : e.monitorId;
-	return Pn({
+var J = [], ea = null;
+function Y() {
+	let e = R(Hr, {}) || {}, t = N.monitorMode === "primary" ? null : e.monitorId;
+	return Un({
 		...e,
 		monitorId: t,
-		edge: Ui || j.edge,
-		offset: j.offset,
-		gap: j.gap
+		edge: ea || N.edge,
+		offset: N.offset,
+		gap: N.gap
 	});
 }
-function Wi() {
-	return In(q, J().monitorId);
+function ta() {
+	return Gn(J, Y().monitorId);
 }
-function Gi(e) {
-	L(Nr, {
-		...I(Nr, {}) || {},
+function na(e) {
+	z(Hr, {
+		...R(Hr, {}) || {},
 		...e
 	});
 }
-function Ki() {
-	let e = Ln(q, Wi()?.id);
-	e && (Gi({ monitorId: e.id }), da(), j.monitorMode === "primary" && $("In Seelen ist «Hauptbildschirm» gewählt. Dort auf «Zuletzt gewählt» stellen.", !0), X = null, Z(), $("Auf Bildschirm " + (q.indexOf(e) + 1) + " verschoben."));
+function ra() {
+	let e = Kn(J, ta()?.id);
+	e && (na({ monitorId: e.id }), Sa(), N.monitorMode === "primary" && $("In Seelen ist «Hauptbildschirm» gewählt. Dort auf «Zuletzt gewählt» stellen.", !0), Z = null, Q(), $("Auf Bildschirm " + (J.indexOf(e) + 1) + " verschoben."));
 }
-function qi() {
-	let e = J(), t = O("sh"), n = Rn(e);
+function ia() {
+	let e = Y(), t = A("sh"), n = qn(e);
 	t.dataset.edge = e.edge, t.dataset.grow = n;
-	let r = Un(e.edge, n);
-	t.style.padding = `${r.top}px ${r.right}px ${r.bottom}px ${r.left}px`, O("move-screen").hidden = q.length < 2, O("seelen-settings").hidden = !A;
+	let r = Qn(e.edge, n);
+	t.style.padding = `${r.top}px ${r.right}px ${r.bottom}px ${r.left}px`, A("move-screen").hidden = J.length < 2, A("seelen-settings").hidden = !M;
 }
-var Y = {
+var X = {
 	start: null,
 	active: !1,
 	suppressClick: !1,
 	settle: 0
 };
-O("pill").addEventListener("pointerdown", (e) => {
-	e.button === 0 && A && J().edge === "free" && (Y.start = {
+A("pill").addEventListener("pointerdown", (e) => {
+	e.button === 0 && M && Y().edge === "free" && (X.start = {
 		x: e.screenX,
 		y: e.screenY
 	});
-}), O("pill").addEventListener("pointermove", (e) => {
-	Y.start && !Y.active && e.buttons & 1 && (Math.hypot(e.screenX - Y.start.x, e.screenY - Y.start.y) < Yr || (Y.start = null, Y.active = !0, Y.suppressClick = !0, Di(), V.state !== "compact" && W("outside"), k.window.startDragging().catch((e) => {
-		console.warn("[StudyHub] dragging not allowed", e), $("Ziehen erlaubt diese Seelen-Version nicht. Position in den Seelen-Einstellungen wählen.", !0), Ji();
+}), A("pill").addEventListener("pointermove", (e) => {
+	X.start && !X.active && e.buttons & 1 && (Math.hypot(e.screenX - X.start.x, e.screenY - X.start.y) < ii || (X.start = null, X.active = !0, X.suppressClick = !0, Li(), U.state !== "compact" && K("outside"), j.window.startDragging().catch((e) => {
+		console.warn("[StudyHub] dragging not allowed", e), $("Ziehen erlaubt diese Seelen-Version nicht. Position in den Seelen-Einstellungen wählen.", !0), aa();
 	})));
 }), window.addEventListener("pointerup", () => {
-	Y.start = null, setTimeout(() => {
-		Y.suppressClick = !1;
+	X.start = null, setTimeout(() => {
+		X.suppressClick = !1;
 	}, 0);
 });
-function Ji() {
-	Y.active = !1, Y.start = null, setTimeout(() => {
-		Y.suppressClick = !1;
-	}, 250), K();
+function aa() {
+	X.active = !1, X.start = null, setTimeout(() => {
+		X.suppressClick = !1;
+	}, 250), Gi();
 }
-async function Yi() {
+async function oa() {
 	try {
-		let e = await k.window.outerPosition(), t = Wi()?.scaleFactor || 1, n = Bn(q, e.x + 1, e.y + 1)?.scaleFactor || t, r = X ? {
-			width: (X.right - X.left) / t,
-			height: (X.bottom - X.top) / t
+		let e = await j.window.outerPosition(), t = ta()?.scaleFactor || 1, n = Yn(J, e.x + 1, e.y + 1)?.scaleFactor || t, r = Z ? {
+			width: (Z.right - Z.left) / t,
+			height: (Z.bottom - Z.top) / t
 		} : {
 			width: 0,
 			height: 0
-		}, i = Zi || r, a = (e) => ({
+		}, i = ca || r, a = (e) => ({
 			width: Math.round(e.width * n),
 			height: Math.round(e.height * n)
-		}), o = Vn(J(), q, e, a(r), a(i));
-		Gi({
+		}), o = Xn(Y(), J, e, a(r), a(i));
+		na({
 			monitorId: o.monitorId,
 			anchorX: o.anchorX,
 			anchorY: o.anchorY
@@ -2888,145 +3118,145 @@ async function Yi() {
 	} catch (e) {
 		console.warn("[StudyHub] could not read the new position", e);
 	}
-	Ji(), X = null, Z();
+	aa(), Z = null, Q();
 }
-var X = null, Xi = null, Zi = null, Qi = 0, $i = null, ea = Lr;
-function ta() {
-	let e = O("pill"), t = e.cloneNode(!0);
+var Z = null, sa = null, ca = null, la = 0, ua = null, da = Kr;
+function fa() {
+	let e = A("pill"), t = e.cloneNode(!0);
 	t.removeAttribute("id"), t.classList.add("probe"), e.parentElement.append(t);
 	let n = Math.ceil(t.getBoundingClientRect().width) + 4;
-	return t.remove(), Math.min(Rr, Math.max(Lr, Math.ceil(n / 8) * 8));
+	return t.remove(), Math.min(qr, Math.max(Kr, Math.ceil(n / 8) * 8));
 }
-function na(e) {
+function pa(e) {
 	return Math.ceil(e.scrollHeight);
 }
-function Z() {
-	qi();
-	let e = On(V.state), t = J(), n = t.edge === "left" || t.edge === "right", r = Wi(), i = r ? (r.rect.bottom - r.rect.top) / (r.scaleFactor || 1) : window.screen?.availHeight || 900;
+function Q() {
+	ia();
+	let e = Ln(U.state), t = Y(), n = t.edge === "left" || t.edge === "right", r = ta(), i = r ? (r.rect.bottom - r.rect.top) / (r.scaleFactor || 1) : window.screen?.availHeight || 900;
 	document.documentElement.style.setProperty("--scroll-max", Math.max(160, Math.min(420, Math.round(i * .62) - 200)) + "px");
-	let a = e >= 1 ? na(O("peek")) : 0, o = e >= 2 ? na(O("panel")) : 0;
-	O("peek").style.height = a + "px", O("panel").style.height = o + "px";
+	let a = e >= 1 ? pa(A("peek")) : 0, o = e >= 2 ? pa(A("panel")) : 0;
+	A("peek").style.height = a + "px", A("panel").style.height = o + "px";
 	let s, c;
-	e < 0 ? (s = n ? Hr : Vr, c = n ? Vr : Hr) : e === 0 ? (s = n ? zr : ta(), c = n ? Br : Ir) : (s = Fr, c = Ir + a + o);
-	let l = O("sh");
-	l.style.setProperty("--island-w", s + "px"), l.style.setProperty("--island-h", c + "px"), e === 0 && !n && (ea = s);
-	let u = Un(t.edge, Rn(t)), d = u.left + u.right, f = u.top + u.bottom;
-	ra({
+	e < 0 ? (s = n ? Zr : Xr, c = n ? Xr : Zr) : e === 0 ? (s = n ? Jr : fa(), c = n ? Yr : Gr) : (s = Wr, c = Gr + a + o);
+	let l = A("sh");
+	l.style.setProperty("--island-w", s + "px"), l.style.setProperty("--island-h", c + "px"), e === 0 && !n && (da = s);
+	let u = Qn(t.edge, qn(t)), d = u.left + u.right, f = u.top + u.bottom;
+	ma({
 		width: s + d,
 		height: c + f
 	}, {
-		width: (n ? zr : ea) + d,
-		height: (n ? Br : Ir) + f
+		width: (n ? Jr : da) + d,
+		height: (n ? Yr : Gr) + f
 	});
 }
-function ra(e, t) {
-	let n = ++Qi;
-	clearTimeout($i);
-	let r = Xi || e, i = {
+function ma(e, t) {
+	let n = ++la;
+	clearTimeout(ua);
+	let r = sa || e, i = {
 		width: Math.max(r.width, e.width),
 		height: Math.max(r.height, e.height)
 	};
-	Xi = e, Zi = t, ia(i, t), (i.width !== e.width || i.height !== e.height) && ($i = setTimeout(() => {
-		n === Qi && ia(e, t);
-	}, Si() ? 0 : 380));
+	sa = e, ca = t, ha(i, t), (i.width !== e.width || i.height !== e.height) && (ua = setTimeout(() => {
+		n === la && ha(e, t);
+	}, Mi() ? 0 : 380));
 }
-function ia(e, t) {
-	if (!A) {
+function ha(e, t) {
+	if (!M) {
 		window.parent !== window && window.parent.postMessage({
 			type: "studyhub:size",
 			width: e.width,
 			height: e.height,
-			edge: J().edge
+			edge: Y().edge
 		}, window.location.origin);
 		return;
 	}
-	if (!$r || Y.active) return;
-	let n = Wi();
+	if (!li || X.active) return;
+	let n = ta();
 	if (!n) return;
-	let r = zn(J(), n, e, t);
-	Hn(r, X) || (X = r, k.setPosition(r).catch((e) => console.warn("[StudyHub] move failed", e)));
+	let r = Jn(Y(), n, e, t);
+	Zn(r, Z) || (Z = r, j.setPosition(r).catch((e) => console.warn("[StudyHub] move failed", e)));
 }
-var aa = !1, oa = Kn, sa = null, ca = !1, la = !1;
-async function ua() {
-	if (!A || ca) return;
-	let e = Gn(j.layer, aa);
-	if (sa !== e) {
-		ca = !0;
+var ga = !1, _a = tr, va = null, ya = !1, ba = !1;
+async function xa() {
+	if (!M || ya) return;
+	let e = er(N.layer, ga);
+	if (va !== e) {
+		ya = !0;
 		try {
-			await k.window.setAlwaysOnTop(e), sa = e;
+			await j.window.setAlwaysOnTop(e), va = e;
 		} catch (t) {
-			la || (console.warn("[StudyHub] layer change refused", t), e && $("Diese Seelen-Version lässt das Widget nicht über andere Fenster.", !0)), la = !0;
+			ba || (console.warn("[StudyHub] layer change refused", t), e && $("Diese Seelen-Version lässt das Widget nicht über andere Fenster.", !0)), ba = !0;
 			return;
 		} finally {
-			ca = !1;
+			ya = !1;
 		}
-		Gn(j.layer, aa) !== sa && ua();
+		er(N.layer, ga) !== va && xa();
 	}
 }
-function da() {
-	oa = {
-		...oa,
+function Sa() {
+	_a = {
+		..._a,
 		fullscreenHere: !1,
 		maximized: !1
-	}, aa && (aa = !1, ua());
+	}, ga && (ga = !1, xa());
 }
-function fa() {
+function Ca() {
 	try {
-		ee(p.GlobalFocusChanged, ({ payload: e }) => {
-			let t = k?.windowId || 0, n = qn(oa, e, {
+		_(m.GlobalFocusChanged, ({ payload: e }) => {
+			let t = j?.windowId || 0, n = nr(_a, e, {
 				ownHwnd: t,
-				monitorId: Wi()?.id || null
+				monitorId: ta()?.id || null
 			});
-			oa = n, n.own || (aa = n.fullscreenHere, n.enteredFullscreen && W("dock"), ua(), j.dockOnMaximized && n.maximizedHere && V.state === "compact" && W("idle"), t && n.switched && !Y.active && !ei && !G() && W("outside"));
+			_a = n, n.own || (ga = n.fullscreenHere, n.enteredFullscreen && K("dock"), xa(), N.dockOnMaximized && n.maximizedHere && U.state === "compact" && K("idle"), t && n.switched && !X.active && !ui && !q() && K("outside"));
 		});
 	} catch (e) {
 		console.warn("[StudyHub] focus events unavailable", e);
 	}
 }
-var pa = 0;
-function ma() {
+var wa = 0;
+function Ta() {
 	try {
-		ee(p.GlobalMouseMove, ({ payload: e }) => {
-			Array.isArray(e) && (ji = {
+		_(m.GlobalMouseMove, ({ payload: e }) => {
+			Array.isArray(e) && (Vi = {
 				x: e[0],
 				y: e[1],
 				t: Date.now()
-			}, pa ||= requestAnimationFrame(() => {
-				pa = 0, ha();
+			}, wa ||= requestAnimationFrame(() => {
+				wa = 0, Ea();
 			}));
 		});
 	} catch (e) {
 		console.warn("[StudyHub] global mouse unavailable", e);
 	}
 }
-function ha() {
-	if (!X || !ji) return;
-	let e = Wi()?.scaleFactor || 1, t = Mi;
-	if (Mi = Wn(X, ji, 0), V.state === "docked") {
-		if (sa === !1 && j.layer === "auto" && aa) {
-			U("wake");
+function Ea() {
+	if (!Z || !Vi) return;
+	let e = ta()?.scaleFactor || 1, t = Hi;
+	if (Hi = $n(Z, Vi, 0), U.state === "docked") {
+		if (va === !1 && N.layer === "auto" && ga) {
+			G("wake");
 			return;
 		}
-		Wn(X, ji, Jr * e) ? Ri() : U("wake");
-	} else Mi ? (Pi(), U("hoverClose"), t || Ii()) : t && Li();
+		$n(Z, Vi, ri * e) ? Yi() : G("wake");
+	} else Hi ? (Wi(), G("hoverClose"), t || qi()) : t && Ji();
 }
-function ga(e, t) {
+function Da(e, t) {
 	let n = document.createElement("li");
 	n.className = "empty", n.textContent = t, e.append(n);
 }
-function _a(e) {
-	let t = E(e), n = document.createElement("li"), r = document.createElement("button");
-	r.type = "button", r.className = "row", r.title = e.title + " · in Study Hub öffnen", r.addEventListener("click", () => Ta(e.kind === "exam" ? "/exams" : "/homework"));
+function Oa(e) {
+	let t = O(e), n = document.createElement("li"), r = document.createElement("button");
+	r.type = "button", r.className = "row", r.title = e.title + " · in Study Hub öffnen", r.addEventListener("click", () => La(e.kind === "exam" ? "/exams" : "/homework"));
 	let i = document.createElement("span");
 	i.className = "row-dot" + (e.kind === "exam" ? " exam" : "") + (t !== null && t < 0 ? " overdue" : "");
 	let a = document.createElement("span");
 	a.className = "row-title", a.textContent = e.title;
 	let o = document.createElement("span");
-	return o.className = "row-due" + (t !== null && t < 0 ? " overdue" : ""), o.textContent = e.kind === "exam" ? "Prüfung " + cr(t) : cr(t), r.append(i, a, o), n.append(r), n;
+	return o.className = "row-due" + (t !== null && t < 0 ? " overdue" : ""), o.textContent = e.kind === "exam" ? "Prüfung " + _r(t) : _r(t), r.append(i, a, o), n.append(r), n;
 }
-function va(e) {
+function ka(e) {
 	let t = document.createElement("li"), n = document.createElement("button");
-	n.type = "button", n.className = "row check" + (e.checked ? " is-checked" : "") + (e.pending ? " is-pending" : ""), n.setAttribute("role", "checkbox"), n.setAttribute("aria-checked", String(e.checked)), n.addEventListener("click", () => ya(e.id));
+	n.type = "button", n.className = "row check" + (e.checked ? " is-checked" : "") + (e.pending ? " is-pending" : ""), n.setAttribute("role", "checkbox"), n.setAttribute("aria-checked", String(e.checked)), n.addEventListener("click", () => Aa(e.id));
 	let r = document.createElement("span");
 	r.className = "box", r.setAttribute("aria-hidden", "true"), r.innerHTML = "<svg viewBox=\"0 0 24 24\"><path d=\"M5 12.5l4.5 4.5L19 7.5\" /></svg>";
 	let i = document.createElement("span");
@@ -3036,345 +3266,346 @@ function va(e) {
 	}
 	return t.append(n), t;
 }
-function ya(e) {
-	let t = N?.checklist?.items?.find((t) => t.id === e);
+function Aa(e) {
+	let t = F?.checklist?.items?.find((t) => t.id === e);
 	if (!t) return;
-	let n = !(Object.hasOwn(F, e) ? F[e] : t.checked);
-	n === t.checked ? delete F[e] : F[e] = n, L(Pr, F), z() && M.channel.send({
+	let n = !(Object.hasOwn(L, e) ? L[e] : t.checked);
+	n === t.checked ? delete L[e] : L[e] = n, z(Ur, L), V() && P.channel.send({
 		cmd: "check",
 		id: e,
 		kind: t.kind,
 		checked: n
-	}), ba(), Sa(), Z();
+	}), ja(), Na(), Q();
 }
-function ba() {
-	let e = B(), t = O("today-list");
+function ja() {
+	let e = H(), t = A("today-list");
 	t.replaceChildren();
-	let n = fr(N, F);
+	let n = xr(F, L);
 	if (n && e.sections.checklist) {
 		let e = n.filter((e) => e.checked).length;
-		O("today-count").textContent = n.length ? e + " von " + n.length : "", n.length ? n.forEach((e) => t.append(va(e))) : ga(t, "Heute steht nichts an.");
+		A("today-count").textContent = n.length ? e + " von " + n.length : "", n.length ? n.forEach((e) => t.append(ka(e))) : Da(t, "Heute steht nichts an.");
 	} else {
-		let e = dr(N);
-		O("today-count").textContent = e.length ? String(e.length) : "", e.length ? e.forEach((e) => t.append(_a(e))) : ga(t, "Heute ist nichts fällig.");
+		let e = br(F);
+		A("today-count").textContent = e.length ? String(e.length) : "", e.length ? e.forEach((e) => t.append(Oa(e))) : Da(t, "Heute ist nichts fällig.");
 	}
-	let r = pr(N, F);
-	O("sync").hidden = !r.length, O("sync-text").textContent = r.length === 1 ? "1 Änderung noch nicht in Study Hub" : r.length + " Änderungen noch nicht in Study Hub";
+	let r = Sr(F, L);
+	A("sync").hidden = !r.length, A("sync-text").textContent = r.length === 1 ? "1 Änderung noch nicht in Study Hub" : r.length + " Änderungen noch nicht in Study Hub";
 }
-function xa() {
-	let e = B(), t = O("deadline-list");
+function Ma() {
+	let e = H(), t = A("deadline-list");
 	t.replaceChildren();
-	let n = (N?.deadlines || []).filter((e) => (E(e) ?? 1) > 0);
+	let n = (F?.deadlines || []).filter((e) => (O(e) ?? 1) > 0);
 	e.sections.exam || (n = n.filter((e) => e.kind !== "exam"));
-	let r = N?.nextExam;
+	let r = F?.nextExam;
 	e.sections.exam && r && !n.some((e) => e.kind === "exam" && e.title === r.title && e.date === r.date) && (n = [...n, {
 		...r,
 		kind: "exam"
-	}]), O("open-count").textContent = N ? N.openHomeworkCount + " offen" : "", n.length ? n.slice(0, 4).forEach((e) => t.append(_a(e))) : ga(t, "Keine weiteren Fristen.");
+	}]), A("open-count").textContent = F ? F.openHomeworkCount + " offen" : "", n.length ? n.slice(0, 4).forEach((e) => t.append(Oa(e))) : Da(t, "Keine weiteren Fristen.");
 }
-function Sa() {
-	let e = hr({
-		snapshot: N,
-		timer: P,
-		pin: B().pillPin
-	}), t = O("sh");
-	t.dataset.tone = e.tone, t.classList.toggle("stale", bi());
-	let n = O("pill-text").textContent !== e.text;
-	return O("pill-text").textContent = e.text, O("pill-side").textContent = e.side, O("pill-short").textContent = e.short, O("pill").title = e.side ? e.text + " · " + e.side : e.text, O("pill").setAttribute("aria-label", "Study Hub: " + O("pill").title), O("handle").setAttribute("aria-label", "Study Hub einblenden: " + O("pill").title), n && e.tone !== "live" && (O("pill").classList.remove("swap"), O("pill").offsetWidth, O("pill").classList.add("swap")), n;
+function Na() {
+	let e = wr({
+		snapshot: F,
+		timer: I,
+		pin: H().pillPin,
+		pending: L
+	}), t = A("sh");
+	t.dataset.tone = e.tone, t.classList.toggle("stale", Ai());
+	let n = A("pill-text").textContent !== e.text;
+	return A("pill-text").textContent = e.text, A("pill-side").textContent = e.side, A("pill-short").textContent = e.short, A("pill").title = e.side ? e.text + " · " + e.side : e.text, A("pill").setAttribute("aria-label", "Study Hub: " + A("pill").title), A("handle").setAttribute("aria-label", "Study Hub einblenden: " + A("pill").title), n && e.tone !== "live" && (A("pill").classList.remove("swap"), A("pill").offsetWidth, A("pill").classList.add("swap")), n;
 }
-function Ca() {
-	Ci();
-	let e = B(), t = N?.startHere, n = t ? E(t) : null, r = n !== null && n < 0;
-	O("next-label").textContent = t ? r ? "Überfällig" : t.kind === "exam" ? "Prüfung" : "Als Nächstes" : "Als Nächstes", O("next-label").classList.toggle("overdue", r), O("next-title").textContent = t ? t.title : N ? "Nichts Dringendes" : "Noch keine Daten", O("next-meta").textContent = t ? [t.date ? vi.format(/* @__PURE__ */ new Date(t.date + "T00:00:00")) : null, cr(n)].filter(Boolean).join(" · ") : N ? "Keine offenen Aufgaben und keine Prüfung in Sicht." : "In Study Hub «Daten kopieren», dann hier Strg+V.";
-	let i = fr(N, F), a = N?.checklist, o = i ? i.filter((e) => e.checked).length : a?.done || 0, s = i ? i.length : a?.total || 0, c = s ? Math.round(o / s * 100) : 0;
-	O("ring").hidden = !a || !s || !e.sections.checklist, O("ring-value").style.strokeDashoffset = String(94.25 * (1 - c / 100)), O("ring-text").textContent = s ? o + "/" + s : "", O("ring").setAttribute("aria-label", "Checkliste: " + o + " von " + s + " erledigt"), O("live").hidden = !e.sections.focus, O("timer-progress").hidden = !e.sections.focus;
-	for (let t of Yn) {
+function Pa() {
+	Ni();
+	let e = H(), t = F?.startHere, n = t ? O(t) : null, r = n !== null && n < 0;
+	A("next-label").textContent = t ? r ? "Überfällig" : t.kind === "exam" ? "Prüfung" : "Als Nächstes" : "Als Nächstes", A("next-label").classList.toggle("overdue", r), A("next-title").textContent = t ? t.title : F ? "Nichts Dringendes" : "Noch keine Daten", A("next-meta").textContent = t ? [t.date ? Oi.format(/* @__PURE__ */ new Date(t.date + "T00:00:00")) : null, _r(n)].filter(Boolean).join(" · ") : F ? "Keine offenen Aufgaben und keine Prüfung in Sicht." : "In Study Hub «Daten kopieren», dann hier Strg+V.";
+	let i = xr(F, L), a = F?.checklist, o = i ? i.filter((e) => e.checked).length : a?.done || 0, s = i ? i.length : a?.total || 0, c = s ? Math.round(o / s * 100) : 0;
+	A("ring").hidden = !a || !s || !e.sections.checklist, A("ring-value").style.strokeDashoffset = String(94.25 * (1 - c / 100)), A("ring-text").textContent = s ? o + "/" + s : "", A("ring").setAttribute("aria-label", "Checkliste: " + o + " von " + s + " erledigt"), A("live").hidden = !e.sections.focus, A("timer-progress").hidden = !e.sections.focus;
+	for (let t of ir) {
 		let n = document.querySelector(".panel [data-section=\"" + t + "\"]");
-		n && (n.hidden = !e.sections[t] || !N);
+		n && (n.hidden = !e.sections[t] || !F);
 	}
-	!e.sections.today && e.sections.checklist && N && (document.querySelector(".panel [data-section=\"today\"]").hidden = !1), ba(), xa(), Q(), wa(), Z();
+	!e.sections.today && e.sections.checklist && F && (document.querySelector(".panel [data-section=\"today\"]").hidden = !1), ja(), Ma(), Fa(), Ia(), Q();
 }
-function Q() {
-	if (z()) {
-		Da();
+function Fa() {
+	if (V()) {
+		za();
 		return;
 	}
-	let e = D(N), t = R(), n, r, i, a = O("timer-toggle"), o = N?.focus?.minutesToday;
+	let e = k(F), t = B(), n, r, i, a = A("timer-toggle"), o = F?.focus?.minutesToday;
 	if (e) {
 		n = e.remaining, r = !0;
 		let t = (e.durationMs || 0) / 1e3;
-		i = t ? Math.min(100, (t - n) / t * 100) : 0, O("timer-mode").textContent = e.phase === "work" ? "Läuft in Study Hub" : "Pause in Study Hub", a.dataset.icon = "open", O("timer-toggle-label").textContent = "Timer in Study Hub öffnen", O("timer-reset").hidden = !0;
+		i = t ? Math.min(100, (t - n) / t * 100) : 0, A("timer-mode").textContent = e.phase === "work" ? "Läuft in Study Hub" : "Pause in Study Hub", a.dataset.icon = "open", A("timer-toggle-label").textContent = "Timer in Study Hub öffnen", A("timer-reset").hidden = !0;
 	} else {
-		n = P.remaining, r = P.running;
-		let e = t[P.mode];
-		i = (e - P.remaining) / e * 100, O("timer-mode").textContent = P.running ? P.mode === "focus" ? "Fokus läuft" : "Pause läuft" : P.mode === "focus" ? P.remaining < e ? "Fokus pausiert" : o ? o + " Min heute" : "Bereit für " + Math.round(e / 60) + " Min" : "Pause, " + Math.round(e / 60) + " Min", a.dataset.icon = P.running ? "pause" : "play", O("timer-toggle-label").textContent = P.running ? "Timer pausieren" : P.remaining < e ? "Fortsetzen" : "Fokus starten", O("timer-reset").hidden = !P.running && P.remaining === e && P.mode === "focus";
+		n = I.remaining, r = I.running;
+		let e = t[I.mode];
+		i = (e - I.remaining) / e * 100, A("timer-mode").textContent = I.running ? I.mode === "focus" ? "Fokus läuft" : "Pause läuft" : I.mode === "focus" ? I.remaining < e ? "Fokus pausiert" : o ? o + " Min heute" : "Bereit für " + Math.round(e / 60) + " Min" : "Pause, " + Math.round(e / 60) + " Min", a.dataset.icon = I.running ? "pause" : "play", A("timer-toggle-label").textContent = I.running ? "Timer pausieren" : I.remaining < e ? "Fortsetzen" : "Fokus starten", A("timer-reset").hidden = !I.running && I.remaining === e && I.mode === "focus";
 	}
-	a.title = O("timer-toggle-label").textContent + " (F)", O("focus-task").textContent = e?.task || N?.focus?.task || "", O("timer-display").textContent = ur(n), O("live").classList.toggle("running", r), O("timer-progress").style.setProperty("--value", Math.round(i) + "%"), O("timer-progress").setAttribute("aria-valuenow", String(Math.round(i))), O("sh").style.setProperty("--progress", r ? Math.round(i) + "%" : "0%"), Sa() && V.state === "compact" && Z();
+	a.title = A("timer-toggle-label").textContent + " (F)", A("focus-task").textContent = e?.task || F?.focus?.task || "", A("timer-display").textContent = yr(n), A("live").classList.toggle("running", r), A("timer-progress").style.setProperty("--value", Math.round(i) + "%"), A("timer-progress").setAttribute("aria-valuenow", String(Math.round(i))), A("sh").style.setProperty("--progress", r ? Math.round(i) + "%" : "0%"), Na() && U.state === "compact" && Q();
 }
-function wa() {
-	let e = O("stamp");
-	if (!N) {
+function Ia() {
+	let e = A("stamp");
+	if (!F) {
 		e.textContent = "Keine Daten · v3.2.1", e.classList.remove("stale");
 		return;
 	}
-	let t = Date.parse(N.generatedAt), n = bi(), r = sr(new Date(t)) === sr();
-	e.textContent = (n ? "Veraltet · " : "Stand ") + (r ? yi(N.generatedAt) : vi.format(new Date(t))), e.title = "Daten von " + new Date(t).toLocaleString("de-CH") + " · Widget v3.2.1", e.classList.toggle("stale", n);
+	let t = Date.parse(F.generatedAt), n = Ai(), r = gr(new Date(t)) === gr();
+	e.textContent = (n ? "Veraltet · " : "Stand ") + (r ? ki(F.generatedAt) : Oi.format(new Date(t))), e.title = "Daten von " + new Date(t).toLocaleString("de-CH") + " · Widget v3.2.1", e.classList.toggle("stale", n);
 }
 function $(e, t = !1) {
-	let n = O("status");
-	n.textContent = e, n.classList.toggle("error", t), clearTimeout(Qr), Qr = setTimeout(() => {
-		n.textContent = "", Z();
-	}, 5e3), Z();
+	let n = A("status");
+	n.textContent = e, n.classList.toggle("error", t), clearTimeout(ci), ci = setTimeout(() => {
+		n.textContent = "", Q();
+	}, 5e3), Q();
 }
-async function Ta(e = "") {
-	let t = j.appUrl + (e ? "#" + e : "");
-	if (A) try {
-		await h(m.OpenFile, { path: t });
+async function La(e = "") {
+	let t = N.appUrl + (e ? "#" + e : "");
+	if (M) try {
+		await g(p.OpenFile, { path: t });
 		return;
 	} catch (e) {
 		console.warn("[StudyHub] open_file failed, trying window.open", e);
 	}
 	window.open(t, "_blank", "noopener,noreferrer");
 }
-async function Ea() {
+async function Ra() {
 	try {
-		await h(m.TriggerWidget, { payload: { id: pn } }), $("Seelen-Einstellungen: Widgets › Study Hub.");
+		await g(p.TriggerWidget, { payload: { id: xn } }), $("Seelen-Einstellungen: Widgets › Study Hub.");
 	} catch (e) {
 		console.warn("[StudyHub] could not open Seelen settings", e), $("Seelen-Einstellungen bitte selbst öffnen: Widgets › Study Hub.", !0);
 	}
 }
-function Da() {
-	let e = yr(N), t = R(), n = O("timer-toggle"), r = br(e), i = N?.focus?.minutesToday, a, o = 0;
+function za() {
+	let e = Or(F), t = B(), n = A("timer-toggle"), r = kr(e), i = F?.focus?.minutesToday, a, o = 0;
 	if (e) {
 		a = e.status === "running" || e.status === "paused" ? e.remaining : 0;
 		let t = (e.durationMs || 0) / 1e3;
-		o = t ? Math.min(100, (t - a) / t * 100) : 100, O("timer-mode").textContent = xr(e);
-	} else a = t.focus, O("timer-mode").textContent = i ? i + " Min heute" : "Bereit für " + Math.round(t.focus / 60) + " Min";
-	n.dataset.icon = r.icon, O("timer-toggle-label").textContent = r.label, n.title = r.label + " (F)", O("timer-reset").hidden = !e, O("timer-reset").title = "Timer beenden", O("focus-task").textContent = N?.focus?.task || "", O("timer-display").textContent = ur(a), O("live").classList.toggle("running", e?.status === "running"), O("timer-progress").style.setProperty("--value", Math.round(o) + "%"), O("timer-progress").setAttribute("aria-valuenow", String(Math.round(o))), O("sh").style.setProperty("--progress", e?.status === "running" ? Math.round(o) + "%" : "0%"), Sa() && V.state === "compact" && Z();
+		o = t ? Math.min(100, (t - a) / t * 100) : 100, A("timer-mode").textContent = Ar(e);
+	} else a = t.focus, A("timer-mode").textContent = i ? i + " Min heute" : "Bereit für " + Math.round(t.focus / 60) + " Min";
+	n.dataset.icon = r.icon, A("timer-toggle-label").textContent = r.label, n.title = r.label + " (F)", A("timer-reset").hidden = !e, A("timer-reset").title = "Timer beenden", A("focus-task").textContent = F?.focus?.task || "", A("timer-display").textContent = yr(a), A("live").classList.toggle("running", e?.status === "running"), A("timer-progress").style.setProperty("--value", Math.round(o) + "%"), A("timer-progress").setAttribute("aria-valuenow", String(Math.round(o))), A("sh").style.setProperty("--progress", e?.status === "running" ? Math.round(o) + "%" : "0%"), Na() && U.state === "compact" && Q();
 }
-function Oa() {
-	L(Ar, {
-		mode: P.mode,
-		remaining: P.remaining,
-		running: P.running,
-		endsAt: P.endsAt
+function Ba() {
+	z(zr, {
+		mode: I.mode,
+		remaining: I.remaining,
+		running: I.running,
+		endsAt: I.endsAt
 	});
 }
-function ka() {
-	if (P.running && Number.isFinite(P.endsAt)) {
-		if (P.remaining = Math.max(0, Math.ceil((P.endsAt - Date.now()) / 1e3)), P.remaining === 0) {
-			let e = P.mode, t = e === "focus" ? "break" : "focus";
-			P = {
+function Va() {
+	if (I.running && Number.isFinite(I.endsAt)) {
+		if (I.remaining = Math.max(0, Math.ceil((I.endsAt - Date.now()) / 1e3)), I.remaining === 0) {
+			let e = I.mode, t = e === "focus" ? "break" : "focus";
+			I = {
 				mode: t,
-				remaining: R()[t],
-				full: R()[t],
+				remaining: B()[t],
+				full: B()[t],
 				running: !1,
 				endsAt: null
-			}, Oa(), Q();
+			}, Ba(), Fa();
 			let n = e === "focus" ? "Runde geschafft. Zeit für eine Pause." : "Pause vorbei. Bereit für die nächste Runde.";
-			B().autoPeek ? Ai(n) : $(n);
+			H().autoPeek ? Bi(n) : $(n);
 		}
-		Oa();
+		Ba();
 	}
-	let e = N?.focus;
-	e?.status === "running" && e.endsAt && e.endsAt <= Date.now() && ti !== e.endsAt && (ti = e.endsAt, B().autoPeek && Ai(e.phase === "work" ? "Die Runde in Study Hub ist vorbei." : "Die Pause in Study Hub ist vorbei.")), Q(), P.running || D(N) || z() || ja();
+	let e = F?.focus;
+	e?.status === "running" && e.endsAt && e.endsAt <= Date.now() && di !== e.endsAt && (di = e.endsAt, H().autoPeek && Bi(e.phase === "work" ? "Die Runde in Study Hub ist vorbei." : "Die Pause in Study Hub ist vorbei.")), Fa(), I.running || k(F) || V() || Ua();
 }
-function Aa() {
-	Xr ||= setInterval(ka, 1e3);
+function Ha() {
+	ai ||= setInterval(Va, 1e3);
 }
-function ja() {
-	clearInterval(Xr), Xr = null;
+function Ua() {
+	clearInterval(ai), ai = null;
 }
-function Ma() {
-	z() ? (_i(br(yr(N)).action), Aa()) : D(N) ? Ta("/focus") : (P.running ? (P.remaining = Math.max(0, Math.ceil((P.endsAt - Date.now()) / 1e3)), P.running = !1, P.endsAt = null) : (P.remaining <= 0 && (P.remaining = R()[P.mode]), P.running = !0, P.endsAt = Date.now() + P.remaining * 1e3, Aa()), Oa(), Q());
+function Wa() {
+	V() ? (Di(kr(Or(F)).action), Ha()) : k(F) ? La("/focus") : (I.running ? (I.remaining = Math.max(0, Math.ceil((I.endsAt - Date.now()) / 1e3)), I.running = !1, I.endsAt = null) : (I.remaining <= 0 && (I.remaining = B()[I.mode]), I.running = !0, I.endsAt = Date.now() + I.remaining * 1e3, Ha()), Ba(), Fa());
 }
-function Na() {
-	if (z()) {
-		_i("stop");
+function Ga() {
+	if (V()) {
+		Di("stop");
 		return;
 	}
-	let e = R();
-	P = {
+	let e = B();
+	I = {
 		mode: "focus",
 		remaining: e.focus,
 		full: e.focus,
 		running: !1,
 		endsAt: null
-	}, Oa(), Q(), Z();
+	}, Ba(), Fa(), Q();
 }
-function Pa(e, t) {
+function Ka(e, t) {
 	try {
-		return ci(e, t), Fa(), !0;
+		return vi(e, t), qa(), !0;
 	} catch (e) {
-		return Ai(e instanceof SyntaxError ? ar : e.message, !0), !1;
+		return Bi(e instanceof SyntaxError ? mr : e.message, !0), !1;
 	}
 }
-function Fa() {
-	O("paste-box").hidden || (O("paste-box").hidden = !0, O("paste").focus({ preventScroll: !0 }), Z());
+function qa() {
+	A("paste-box").hidden || (A("paste-box").hidden = !0, A("paste").focus({ preventScroll: !0 }), Q());
 }
 document.addEventListener("paste", (e) => {
 	let t = e.clipboardData?.getData("text/plain");
-	t && (e.preventDefault(), Pa(t, "paste"));
-}), O("paste").addEventListener("click", async () => {
+	t && (e.preventDefault(), Ka(t, "paste"));
+}), A("paste").addEventListener("click", async () => {
 	try {
 		let e = await navigator.clipboard.readText();
-		if (e && Pa(e, "clipboard")) return;
+		if (e && Ka(e, "clipboard")) return;
 	} catch {}
-	let e = O("paste-box");
-	e.hidden = !1, e.value = "", e.focus(), Z();
-}), O("paste-box").addEventListener("blur", () => {
+	let e = A("paste-box");
+	e.hidden = !1, e.value = "", e.focus(), Q();
+}), A("paste-box").addEventListener("blur", () => {
 	setTimeout(() => {
-		document.activeElement !== O("paste-box") && (O("paste-box").hidden = !0, Z());
+		document.activeElement !== A("paste-box") && (A("paste-box").hidden = !0, Q());
 	}, 0);
-}), O("file-label").addEventListener("click", () => {
-	ei = !0;
-}), O("snapshot-file").addEventListener("change", async (e) => {
-	ei = !1;
+}), A("file-label").addEventListener("click", () => {
+	ui = !0;
+}), A("snapshot-file").addEventListener("change", async (e) => {
+	ui = !1;
 	let t = e.target.files?.[0];
-	t && Pa(await t.text(), "file"), e.target.value = "";
-}), O("file-label").addEventListener("keydown", (e) => {
-	(e.key === "Enter" || e.key === " ") && (e.preventDefault(), e.stopPropagation(), ei = !0, O("snapshot-file").click());
-}), O("sync-apply").addEventListener("click", () => {
-	let e = pr(N, F);
-	e.length && (Ta(mr(e)), $("Study Hub übernimmt die Häkchen. Danach dort «Daten kopieren» und hier Strg+V."));
-}), O("open-app").addEventListener("click", () => Ta()), O("timer-toggle").addEventListener("click", Ma), O("timer-reset").addEventListener("click", Na), O("link-state").addEventListener("click", () => {
-	M.state === "error" || M.state === "offline" ? ui() : hi(!M.sheet);
-}), O("bridge-close").addEventListener("click", () => hi(!1)), O("pin").addEventListener("click", Hi), O("dock").addEventListener("click", () => W("dock")), O("move-screen").addEventListener("click", Ki), O("seelen-settings").addEventListener("click", Ea);
-function Ia() {
-	clearInterval(Zr), Zr = setInterval(() => {
-		let e = ri();
-		A && e && e.generatedAt !== N?.generatedAt && (N = e, oi()), V.state === "preview" && V.source === "hover" && !G() && W("hover-close"), Ca(), D(N) && Aa();
-	}, B().refreshMinutes * 6e4);
+	t && Ka(await t.text(), "file"), e.target.value = "";
+}), A("file-label").addEventListener("keydown", (e) => {
+	(e.key === "Enter" || e.key === " ") && (e.preventDefault(), e.stopPropagation(), ui = !0, A("snapshot-file").click());
+}), A("sync-apply").addEventListener("click", () => {
+	let e = Sr(F, L);
+	e.length && (La(Cr(e)), $("Study Hub übernimmt die Häkchen. Danach dort «Daten kopieren» und hier Strg+V."));
+}), A("open-app").addEventListener("click", () => La()), A("timer-toggle").addEventListener("click", Wa), A("timer-reset").addEventListener("click", Ga), A("link-state").addEventListener("click", () => {
+	P.state === "error" || P.state === "offline" ? bi() : Ti(!P.sheet);
+}), A("bridge-close").addEventListener("click", () => Ti(!1)), A("pin").addEventListener("click", $i), A("dock").addEventListener("click", () => K("dock")), A("move-screen").addEventListener("click", ra), A("seelen-settings").addEventListener("click", Ra);
+function Ja() {
+	clearInterval(oi), oi = setInterval(() => {
+		let e = pi();
+		M && e && e.generatedAt !== F?.generatedAt && (F = e, gi()), U.state === "preview" && U.source === "hover" && !q() && K("hover-close"), Pa(), k(F) && Ha();
+	}, H().refreshMinutes * 6e4);
 }
-function La() {
-	if (!N || !B().autoPeek) return;
-	let e = dr(N);
+function Ya() {
+	if (!F || !H().autoPeek) return;
+	let e = br(F);
 	if (!e.length) return;
-	let t = sr();
-	if (I(Mr, null) === t) return;
-	L(Mr, t);
-	let n = e.filter((e) => (E(e) ?? 0) < 0).length;
-	Ai(n ? n + " überfällig, " + (e.length - n) + " heute fällig." : e.length + " heute fällig.");
+	let t = gr();
+	if (R(Vr, null) === t) return;
+	z(Vr, t);
+	let n = e.filter((e) => (O(e) ?? 0) < 0).length;
+	Bi(n ? n + " überfällig, " + (e.length - n) + " heute fällig." : e.length + " heute fällig.");
 }
-var Ra = {
+var Xa = {
 	mini: "preview",
 	full: "expanded",
 	hidden: "docked"
-}, za = [
+}, Za = [
 	"docked",
 	"compact",
 	"preview",
 	"expanded"
 ];
-A || window.addEventListener("message", (e) => {
+M || window.addEventListener("message", (e) => {
 	if (e.origin !== window.location.origin) return;
 	let t = e.data;
 	if (t?.type === "studyhub:snapshot") try {
-		N = or(t.snapshot), si(), An.includes(t.edge) && (Ui = t.edge), t.look && typeof t.look == "object" && ([
+		F = hr(t.snapshot), _i(), zn.includes(t.edge) && (ea = t.edge), t.look && typeof t.look == "object" && ([
 			"soft",
 			"strong",
 			"none"
-		].includes(t.look.shadow) && (j.shadow = t.look.shadow), typeof t.look.hoverPeek == "boolean" && (j.hoverPeek = t.look.hoverPeek), Number.isFinite(t.look.collapseMs) && t.look.collapseMs >= 0 && (j.collapseMs = t.look.collapseMs), Ci());
-		let e = Ra[t.state] || t.state || (typeof t.expanded == "boolean" ? t.expanded ? "expanded" : "compact" : null);
-		za.includes(e) && e !== V.state && (V = {
-			...V,
+		].includes(t.look.shadow) && (N.shadow = t.look.shadow), typeof t.look.hoverPeek == "boolean" && (N.hoverPeek = t.look.hoverPeek), Number.isFinite(t.look.collapseMs) && t.look.collapseMs >= 0 && (N.collapseMs = t.look.collapseMs), Ni());
+		let e = Xa[t.state] || t.state || (typeof t.expanded == "boolean" ? t.expanded ? "expanded" : "compact" : null);
+		Za.includes(e) && e !== U.state && (U = {
+			...U,
 			state: e,
 			source: e === "compact" || e === "docked" ? null : "user"
-		}, Di(), wi = Date.now(), ki()), Ca(), Ia(), V.state === "compact" && K(), D(N) && Aa();
+		}, Li(), Pi = Date.now(), zi()), Pa(), Ja(), U.state === "compact" && Gi(), k(F) && Ha();
 	} catch (e) {
 		$(e.message, !0);
 	}
 }), window.addEventListener("beforeunload", () => {
-	clearInterval(Zr), ja(), Di();
+	clearInterval(oi), clearInterval(si), clearTimeout(P.retry), P.channel?.destroy(), Ua(), Li();
 });
-var Ba = {
+var Qa = {
 	3: 3e3,
 	5: 5e3,
 	10: 1e4,
 	30: 3e4,
 	never: 0
 };
-function Va(e) {
+function $a(e) {
 	try {
-		let t = new URL(String(e["app-url"] || Or));
-		j.appUrl = ["https:", "http:"].includes(t.protocol) ? t.href.replace(/\/$/, "") : Or;
+		let t = new URL(String(e["app-url"] || Lr));
+		N.appUrl = ["https:", "http:"].includes(t.protocol) ? t.href.replace(/\/$/, "") : Lr;
 	} catch {
-		j.appUrl = Or;
+		N.appUrl = Lr;
 	}
 	let t = (e, t, n) => t.includes(e) ? e : n, n = Number(e["edge-offset"]), r = Number(e["edge-gap"]), i = JSON.stringify([
-		j.edge,
-		j.offset,
-		j.gap,
-		j.monitorMode
+		N.edge,
+		N.offset,
+		N.gap,
+		N.monitorMode
 	]);
-	j.edge = t(e.position, An, "top"), j.offset = Number.isFinite(n) ? Math.min(100, Math.max(0, n)) / 100 : .5, j.gap = Number.isFinite(r) ? r : 12, j.monitorMode = t(e.monitor, ["last", "primary"], "last"), j.collapseMs = Ba[String(e["collapse-after"])] ?? 3e3, j.hoverPeek = e["hover-preview"] !== !1, j.stayWhileTimer = e["stay-while-timer"] !== !1, j.layer = t(e.layer, [
+	N.edge = t(e.position, zn, "top"), N.offset = Number.isFinite(n) ? Math.min(100, Math.max(0, n)) / 100 : .5, N.gap = Number.isFinite(r) ? r : 12, N.monitorMode = t(e.monitor, ["last", "primary"], "last"), N.collapseMs = Qa[String(e["collapse-after"])] ?? 3e3, N.hoverPeek = e["hover-preview"] !== !1, N.stayWhileTimer = e["stay-while-timer"] !== !1, N.layer = t(e.layer, [
 		"auto",
 		"top",
 		"desktop"
-	], e["always-on-top"] === !0 ? "top" : "auto"), j.dockOnMaximized = e["dock-on-maximized"] === !0, j.shadow = t(e.shadow, [
+	], e["always-on-top"] === !0 ? "top" : "auto"), N.dockOnMaximized = e["dock-on-maximized"] === !0, N.shadow = t(e.shadow, [
 		"soft",
 		"strong",
 		"none"
-	], "soft"), j.motion = t(e.motion, [
+	], "soft"), N.motion = t(e.motion, [
 		"system",
 		"full",
 		"reduced"
 	], "system");
-	let a = JSON.stringify([j.liveLink, j.appUrl]);
-	j.liveLink = e["live-link"] !== !1, Ci(), $r && a !== JSON.stringify([j.liveLink, j.appUrl]) && ui(), ua(), V.state === "compact" && K(), i !== JSON.stringify([
-		j.edge,
-		j.offset,
-		j.gap,
-		j.monitorMode
-	]) && $r && (X = null, Z());
+	let a = JSON.stringify([N.liveLink, N.appUrl]);
+	N.liveLink = e["live-link"] !== !1, Ni(), li && a !== JSON.stringify([N.liveLink, N.appUrl]) && bi(), xa(), U.state === "compact" && Gi(), i !== JSON.stringify([
+		N.edge,
+		N.offset,
+		N.gap,
+		N.monitorMode
+	]) && li && (Z = null, Q());
 }
-async function Ha() {
-	if (A) try {
-		let e = (e) => Va(e.getCurrentWidgetConfig?.() || {});
-		e(await It.getAsync()), await It.onChange(e);
+async function eo() {
+	if (M) try {
+		let e = (e) => $a(e.getCurrentWidgetConfig?.() || {});
+		e(await Et.getAsync()), await Et.onChange(e);
 	} catch (e) {
 		console.warn("[StudyHub] settings unavailable, using defaults", e);
 	}
 }
-async function Ua() {
+async function to() {
 	try {
-		q = (await xn.getAsync()).all(), await xn.onChange((e) => {
-			q = e.all(), X = null, da(), V.state !== "compact" && V.state !== "docked" && W("outside"), Z();
+		J = (await An.getAsync()).all(), await An.onChange((e) => {
+			J = e.all(), Z = null, Sa(), U.state !== "compact" && U.state !== "docked" && K("outside"), Q();
 		});
 	} catch (e) {
-		console.warn("[StudyHub] monitors unavailable", e), q = [];
+		console.warn("[StudyHub] monitors unavailable", e), J = [];
 	}
 }
-function Wa() {
+function no() {
 	try {
-		ee(p.StatePerformanceModeChanged, ({ payload: e }) => {
-			ni = e === "Extreme", Ci();
+		_(m.StatePerformanceModeChanged, ({ payload: e }) => {
+			fi = e === "Extreme", Ni();
 		});
 	} catch (e) {
 		console.warn("[StudyHub] performance events unavailable", e);
 	}
 }
-function Ga() {
-	k.window.onMoved(() => {
-		Y.active && (clearTimeout(Y.settle), Y.settle = setTimeout(Yi, 350));
+function ro() {
+	j.window.onMoved(() => {
+		X.active && (clearTimeout(X.settle), X.settle = setTimeout(oa, 350));
 	}).catch((e) => console.warn("[StudyHub] move events unavailable", e));
 	let e = 0;
-	k.window.onScaleChanged(() => {
+	j.window.onScaleChanged(() => {
 		clearTimeout(e), e = setTimeout(() => {
-			X = null, Z();
+			Z = null, Q();
 		}, 80);
 	}).catch((e) => console.warn("[StudyHub] scale events unavailable", e));
 }
-async function Ka() {
-	if (N = ri(), P = ii(), P.full = R()[P.mode], F = ai(), oi(), ki(), Ca(), (P.running || D(N)) && Aa(), Ia(), !A) document.documentElement.classList.add("preview"), new URLSearchParams(window.location.search).has("link") && (j.appUrl = window.location.origin, ui());
+async function io() {
+	if (F = pi(), I = mi(), I.full = B()[I.mode], L = hi(), gi(), zi(), Pa(), (I.running || k(F)) && Ha(), Ja(), !M) document.documentElement.classList.add("preview"), new URLSearchParams(window.location.search).has("link") && (N.appUrl = window.location.origin, bi());
 	else try {
-		await Ha(), await Ua(), await k.init({ saveAndRestoreLastRect: !1 }), $r = !0, X = null, Xi = null, Z(), fa(), ma(), Wa(), Ga(), ua(), ui(), setInterval(pi, 3e4), window.addEventListener("online", () => {
-			Tr(M.state) && !M.sheet && ui();
-		}), k.onTrigger(() => {
-			W("hotkey"), V.state === "expanded" && Bi();
-		}), await k.ready(), console.info("[StudyHub] widget ready", Dr), K(), La();
+		await eo(), await to(), await j.init({ saveAndRestoreLastRect: !1 }), li = !0, Z = null, sa = null, Q(), Ca(), Ta(), no(), ro(), xa(), bi(), si = setInterval(Ci, 3e4), window.addEventListener("online", () => {
+			Pr(P.state) && !P.sheet && bi();
+		}), j.onTrigger(() => {
+			K("hotkey"), U.state === "expanded" && Zi();
+		}), await j.ready(), console.info("[StudyHub] widget ready", Ir), Gi(), Ya();
 	} catch (e) {
-		console.error("[StudyHub] widget start failed", e), Ai("Widget konnte nicht starten: " + (e?.message || e), !0);
+		console.error("[StudyHub] widget start failed", e), Bi("Widget konnte nicht starten: " + (e?.message || e), !0);
 	}
 }
-Ka();
+io();

@@ -31,6 +31,7 @@
     recurrenceValue,
   } from '../data/recurrence.js';
   import { defaultLinkColor, LINK_KIND_COLORS } from '../data/entities.js';
+  import { now as clockNow } from '../stores/clock.js';
   import { aiReady } from '../stores/ai.js';
   import { aiChat, describeAiError } from '../services/ai/client.js';
   import { SYSTEM_PROMPT, buildContextBlock, resolveContext } from '../data/aiContext.js';
@@ -57,7 +58,16 @@
     { id: 'files', label: 'Dateien' },
   ];
 
-  const accents = ['#4f46e5', '#0f766e', '#b45309', '#be123c', '#7c3aed', '#0369a1', '#4d7c0f', '#9a3412'];
+  const accents = [
+    { value: '#4f46e5', label: 'Indigo' },
+    { value: '#0f766e', label: 'Teal' },
+    { value: '#b45309', label: 'Bernstein' },
+    { value: '#be123c', label: 'Karmin' },
+    { value: '#7c3aed', label: 'Violett' },
+    { value: '#0369a1', label: 'Ozeanblau' },
+    { value: '#4d7c0f', label: 'Olivgrün' },
+    { value: '#9a3412', label: 'Kupfer' },
+  ];
 
   let tab = 'overview';
   let topicName = '';
@@ -117,7 +127,13 @@
   $: notes = ($appState.notes || []).filter((n) => n.moduleId === mod?.id).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   $: homework = ($appState.homework || []).filter((h) => h.moduleId === mod?.id).sort((a, b) => (a.dueDate || '9999') < (b.dueDate || '9999') ? -1 : 1);
   $: openHw = homework.filter((h) => !h.done);
+  $: today = todayKey(new Date($clockNow));
   $: exams = ($appState.exams || []).filter((e) => e.moduleId === mod?.id).sort((a, b) => (a.date < b.date ? 1 : -1));
+  $: nextExam =
+    exams
+      .filter((e) => e.date && e.date >= today)
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time || '').localeCompare(b.time || '')))[0] ||
+    null;
   $: links = ($appState.links || []).filter((l) => l.moduleId === mod?.id);
   $: overviewNote = mod?.overviewNoteId
     ? ($appState.notes || []).find((n) => n.id === mod.overviewNoteId) || null
@@ -483,11 +499,10 @@
             <h2 id="next-exam-title">Nächste Prüfung</h2>
             <button class="quiet" type="button" on:click={() => setTab('exams')}>Alle</button>
           </div>
-          {#if exams.filter((e) => e.date >= todayKey()).length}
-            {@const exam = exams.filter((e) => e.date >= todayKey())[0]}
-            <button class="exam-mini" type="button" on:click={() => openExamEdit(exam)}>
-              <span class="exam-title">{exam.title}</span>
-              <span class="exam-meta mono">{formatDate(exam.date, 'short')} · {relativeDayLabel(exam.date)}</span>
+          {#if nextExam}
+            <button class="exam-mini" type="button" on:click={() => openExamEdit(nextExam)}>
+              <span class="exam-title">{nextExam.title}</span>
+              <span class="exam-meta mono">{formatDate(nextExam.date, 'short')} · {relativeDayLabel(nextExam.date)}</span>
             </button>
           {:else}
             <p class="muted small">Keine Prüfung geplant.</p>
@@ -739,15 +754,15 @@
     <label class="field">
       <span>Farbe</span>
       <div class="swatches">
-        {#each accents as color}
+        {#each accents as swatch (swatch.value)}
           <button
             class="swatch"
-            class:active={editAccent === color}
+            class:active={editAccent === swatch.value}
             type="button"
-            style:--swatch={color}
-            aria-label={`Farbe ${color}`}
-            aria-pressed={editAccent === color}
-            on:click={() => (editAccent = color)}
+            style:--swatch={swatch.value}
+            aria-label={`Farbe ${swatch.label}`}
+            aria-pressed={editAccent === swatch.value}
+            on:click={() => (editAccent = swatch.value)}
           ></button>
         {/each}
       </div>

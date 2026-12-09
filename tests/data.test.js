@@ -17,6 +17,7 @@ import {
 import { pickStartHere, openHomework } from '../src/lib/data/startHere.js';
 import { checklistForDay, checkedForDay, remainingCount } from '../src/lib/data/checklist.js';
 import { upcomingDeadlines } from '../src/lib/data/deadlines.js';
+import { safeExternalUrl } from '../src/lib/data/entities.js';
 import { monthModel, itemsOnDate } from '../src/lib/data/calendar.js';
 import { searchAll, totalResults } from '../src/lib/data/search.js';
 import {
@@ -427,5 +428,17 @@ describe('schedule', () => {
     expect(isLessonNow(wed, new Date(2026, 10, 4, 10, 30))).toBe(true);
     expect(isLessonNow(wed, new Date(2026, 10, 4, 11, 0))).toBe(false);
     expect(isLessonNow(wed, new Date(2026, 10, 5, 10, 30))).toBe(false);
+  });
+});
+
+describe('safeExternalUrl', () => {
+  it('allows http, https and mailto and rejects executable schemes', () => {
+    expect(safeExternalUrl('https://example.com/path?a=1')).toBe('https://example.com/path?a=1');
+    expect(safeExternalUrl('http://localhost:3000')).toBe('http://localhost:3000');
+    expect(safeExternalUrl('mailto:student@example.ch')).toBe('mailto:student@example.ch');
+    expect(safeExternalUrl('javascript:alert(1)')).toBe('');
+    expect(safeExternalUrl('data:text/html,<script>alert(1)</script>')).toBe('');
+    expect(safeExternalUrl('vbscript:msgbox(1)')).toBe('');
+    expect(safeExternalUrl('   ')).toBe('');
   });
 });

@@ -51,14 +51,14 @@
     flex-direction: column;
     align-items: stretch;
     align-self: stretch;
-    gap: 2px;
-    padding: var(--space-2) var(--space-3);
+    gap: 3px;
+    padding: 10px 14px;
     border: 1px solid transparent;
     border-radius: var(--radius-2);
     color: var(--ink);
     text-align: left;
     text-decoration: none;
-    transition: background var(--motion), border-color var(--motion);
+    transition: background var(--motion-quick), border-color var(--motion-quick);
   }
   .row:hover {
     background: var(--surface-2);
@@ -74,7 +74,7 @@
     display: flex;
     align-items: baseline;
     gap: 6px;
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--ink-2);
     min-width: 0;
   }
@@ -87,9 +87,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .module::before {
+    content: '·';
+    margin-right: 6px;
+    color: var(--ink-3);
+  }
   .date {
     margin-left: auto;
     flex: none;
+    color: var(--ink-3);
   }
   .title {
     font-size: var(--text-sm);

@@ -1,0 +1,703 @@
+<script>
+  /**
+   * Visual chronological day schedule tailored for Phone Mode's Calendar "Tag" view.
+   * Works for any selected date: renders due homework / untimed exams / unplaced
+   * sessions at the top, followed by lessons, timed exams, study sessions (with
+   * one-tap Focus start), external busy times, and tappable free-time slots.
+   */
+  import { createEventDispatcher } from 'svelte';
+  import { appState } from '../stores/app.js';
+  import { planningState } from '../stores/planning.js';
+  import { now as clockNow } from '../stores/clock.js';
+  import { todayKey, parseDateKey } from '../data/dates.js';
+  import {
+    dayLoad,
+    formatMinutes,
+    freeDayFor,
+    fromMinutes,
+    lessonsOnDate,
+    sessionConflicts,
+    sessionsOnDate,
+    toMinutes,
+  } from '../data/planning.js';
+  import { lessonLabel } from '../data/schedule.js';
+  import { startFocusOn } from '../services/focusStart.js';
+  import { navigate } from '../router.js';
+  import Icon from './Icon.svelte';
+
+  export let dateKey = todayKey();
+
+  const dispatch = createEventDispatcher();
+
+  $: nowDate = new Date($clockNow);
+  $: today = todayKey(nowDate);
+  $: isToday = dateKey === today;
+  $: isPast = dateKey < today;
+  $: minute = nowDate.getHours() * 60 + nowDate.getMinutes();
+
+  $: freeDay = freeDayFor($planningState.settings, dateKey);
+  $: dueHomework = ($appState.homework || []).filter((h) => h.dueDate === dateKey && !h.done);
+  $: untimedExams = ($appState.exams || []).filter((e) => e.date === dateKey && !e.time);
+  $: allSessions = sessionsOnDate($planningState, dateKey).filter((s) => s.status !== 'skipped');
+  $: unplacedSessions = allSessions.filter((s) => !s.start);
+  $: hasAllDay = untimedExams.length > 0 || dueHomework.length > 0 || unplacedSessions.length > 0;
+
+  function moduleOf(id) {
+    return id ? ($appState.modules || []).find((m) => m.id === id) || null : null;
+  }
+
+  $: schedule = buildDayItems($planningState, dateKey, isToday, isPast, minute);
+  $: nowIndex = isToday ? schedule.findIndex((i) => !i.past && !i.now && i.start > minute) : -1;
+  $: hasNowItem = isToday && schedule.some((i) => i.now);
+  $: hasTimedEvents = schedule.some((i) => i.kind !== 'free');
+
+  function buildDayItems(state, key, todayFlag, pastFlag, nowMin) {
+    const items = [];
+    for (const l of lessonsOnDate(state, key)) {
+      const start = toMinutes(l.start);
+      const end = toMinutes(l.end);
+      if (start == null || end == null || end <= start) continue;
+      const mod = moduleOf(l.moduleId);
+      items.push({
+        kind: 'lesson',
+        id: `l-${l.id}`,
+        start,
+        end,
+        title: lessonLabel(state, l),
+        detail: [l.room, mod?.code && mod.code !== lessonLabel(state, l) ? mod.code : ''].filter(Boolean).join(' · '),
+        bar: mod?.accent || 'var(--ink-3)',
+        ref: l,
+      });
+    }
+    for (const e of state?.exams || []) {
+      if (e.date !== key || !e.time) continue;
+      const start = toMinutes(e.time);
+      if (start == null) continue;
+      const dur = Number(e.durationMinutes) || 60;
+      const mod = moduleOf(e.moduleId);
+      items.push({
+        kind: 'exam',
+        id: `e-${e.id}`,
+        examId: e.id,
+        start,
+        end: start + dur,
+        title: e.title || 'Prüfung',
+        detail: ['Prüfung', mod?.code || mod?.title || '', formatMinutes(dur)].filter(Boolean).join(' · '),
+        bar: 'var(--ev-exam)',
+        ref: e,
+      });
+    }
+    for (const s of sessionsOnDate(state, key)) {
+      if (s.status === 'skipped' || !s.start) continue;
+      const start = toMinutes(s.start);
+      if (start == null) continue;
+      const dur = Number(s.minutes) || 25;
+      const mod = moduleOf(s.moduleId);
+      const conflicts = sessionConflicts(state, s);
+      items.push({
+        kind: 'session',
+        id: `s-${s.id}`,
+        sessionId: s.id,
+        start,
+        end: start + dur,
+        title: s.title || 'Lernzeit',
+        detail: [s.status === 'done' ? 'Erledigt' : 'Lernzeit', mod?.code || '', formatMinutes(dur)].filter(Boolean).join(' · '),
+        done: s.status === 'done',
+        conflict: conflicts.length > 0,
+        bar: 'var(--ev-session)',
+        ref: s,
+      });
+    }
+    for (const [i, b] of (state?.externalBusy?.[key] || []).entries()) {
+      if (b && b.end > b.start) {
+        items.push({
+          kind: 'external',
+          id: `ext-${i}`,
+          start: b.start,
+          end: b.end,
+          title: 'Belegt',
+          detail: b.source || 'Anderer Kalender',
+          bar: 'var(--ink-3)',
+        });
+      }
+    }
+
+    if (!pastFlag) {
+      const refDate = parseDateKey(key) || new Date();
+      refDate.setHours(0, 0, 0, 0);
+      const { gaps } = dayLoad(state, key, refDate);
+      for (const g of gaps) {
+        if (todayFlag && g.end <= nowMin) continue;
+        const start = todayFlag && g.start < nowMin ? nowMin : g.start;
+        if (g.end - start < 30) continue;
+        items.push({
+          kind: 'free',
+          id: `free-${g.start}`,
+          start,
+          end: g.end,
+          title: 'Freie Zeit',
+          detail: formatMinutes(g.end - start),
+          bar: 'transparent',
+        });
+      }
+    }
+
+    items.sort((a, b) => a.start - b.start || (a.kind === 'free' ? 1 : -1));
+    return items.map((item) => ({
+      ...item,
+      from: fromMinutes(item.start),
+      to: fromMinutes(item.end),
+      past: pastFlag || (todayFlag && item.end <= nowMin),
+      now: todayFlag && item.start <= nowMin && nowMin < item.end,
+    }));
+  }
+
+  function startSession(session) {
+    startFocusOn({ kind: 'session', id: session.id }, { minutes: Math.min(Number(session.minutes) || 25, 90) });
+    navigate('/focus');
+  }
+
+  function planInGap(startMin) {
+    const rounded = Math.ceil(startMin / 15) * 15;
+    dispatch('new', { date: dateKey, start: fromMinutes(rounded) });
+  }
+</script>
+
+<div class="pday">
+  {#if freeDay}
+    <div class="free-banner">
+      <span class="free-dot" aria-hidden="true"></span>
+      <span>Kein Unterricht · <strong>{freeDay.label || 'Freier Tag'}</strong></span>
+    </div>
+  {/if}
+
+  {#if hasAllDay}
+    <section class="allday-card" aria-label="An diesem Tag fällig oder ohne feste Zeit">
+      <p class="eyebrow">Fällig & ohne Zeit</p>
+      <ul class="allday-list">
+        {#each untimedExams as ex (ex.id)}
+          {@const mod = moduleOf(ex.moduleId)}
+          <li>
+            <a class="allday-row exam" href={`#/exams?id=${ex.id}`}>
+              <span class="row-icon exam"><Icon name="exams" size={16} /></span>
+              <span class="row-copy">
+                <span class="row-title">{ex.title}</span>
+                <span class="row-sub">Prüfung{mod ? ` · ${mod.code || mod.title}` : ''}</span>
+              </span>
+              <Icon name="chevronRight" size={15} />
+            </a>
+          </li>
+        {/each}
+        {#each dueHomework as hw (hw.id)}
+          {@const mod = moduleOf(hw.moduleId)}
+          <li>
+            <a class="allday-row hw" href={`#/homework?id=${hw.id}`}>
+              <span class="row-icon hw"><Icon name="homework" size={16} /></span>
+              <span class="row-copy">
+                <span class="row-title">{hw.title}</span>
+                <span class="row-sub">
+                  Fällig{mod ? ` · ${mod.code || mod.title}` : ''}{hw.estimateMinutes ? ` · ${formatMinutes(hw.estimateMinutes)}` : ''}
+                </span>
+              </span>
+              <Icon name="chevronRight" size={15} />
+            </a>
+          </li>
+        {/each}
+        {#each unplacedSessions as se (se.id)}
+          <li class="allday-session">
+            <button class="allday-row session" class:done={se.status === 'done'} type="button" on:click={() => dispatch('open', se)}>
+              <span class="row-icon session"><Icon name="plan" size={16} /></span>
+              <span class="row-copy">
+                <span class="row-title">{se.title || 'Lernzeit'}</span>
+                <span class="row-sub">Ohne Uhrzeit · {formatMinutes(se.minutes)}</span>
+              </span>
+            </button>
+            {#if se.status === 'planned'}
+              <button
+                class="play-btn"
+                type="button"
+                aria-label={`${se.title || 'Lernzeit'} starten`}
+                on:click={() => startSession(se)}
+              >
+                <Icon name="play" size={15} />
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
+  <section class="sched-card" aria-label="Tagesplan">
+    {#if schedule.length}
+      <ol class="sched-list">
+        {#each schedule as item, i (item.id)}
+          {#if i === nowIndex && !hasNowItem}
+            <li class="now-bar" aria-label={`Jetzt, ${fromMinutes(minute)}`}>
+              <span class="now-time">{fromMinutes(minute)}</span>
+              <span class="now-line" aria-hidden="true"></span>
+            </li>
+          {/if}
+
+          <li class="slot {item.kind}" class:past={item.past} class:current={item.now} class:done={item.done}>
+            <div class="time-col">
+              <span class="t-from">{item.from}</span>
+              {#if item.kind !== 'free'}
+                <span class="t-to">{item.to}</span>
+              {/if}
+            </div>
+
+            {#if item.kind === 'free'}
+              <div class="block free-block">
+                <div class="block-copy">
+                  <span class="block-title">
+                    {#if item.now}<span class="live-tag">Jetzt</span>{/if}
+                    {item.now ? `Noch ${item.detail} frei` : `${item.detail} frei`}
+                  </span>
+                  <span class="block-sub">{item.from} – {item.to}</span>
+                </div>
+                <button class="gap-plan-btn" type="button" on:click={() => planInGap(item.start)}>
+                  <Icon name="plus" size={14} stroke={2.1} />
+                  <span>Planen</span>
+                </button>
+              </div>
+            {:else if item.kind === 'session'}
+              <div class="session-wrap">
+                <button
+                  class="block session-block"
+                  class:conflict={item.conflict}
+                  type="button"
+                  style:--bar={item.bar}
+                  on:click={() => dispatch('open', item.ref)}
+                >
+                  <span class="block-title">{item.title}</span>
+                  <span class="block-sub">
+                    {#if item.now}<span class="live-tag">Jetzt</span>{/if}
+                    {item.conflict ? 'Überschneidung · ' : ''}{item.detail}
+                  </span>
+                </button>
+                {#if !item.done && !item.past}
+                  <button
+                    class="play-btn"
+                    type="button"
+                    aria-label={`${item.title} starten`}
+                    on:click={() => startSession(item.ref)}
+                  >
+                    <Icon name="play" size={15} />
+                  </button>
+                {/if}
+              </div>
+            {:else if item.kind === 'exam'}
+              <a class="block exam-block" href={`#/exams?id=${item.examId}`} style:--bar={item.bar}>
+                <span class="block-title">{item.title}</span>
+                <span class="block-sub">
+                  {#if item.now}<span class="live-tag">Jetzt</span>{/if}
+                  {item.detail}
+                </span>
+              </a>
+            {:else}
+              <div class="block {item.kind}-block" style:--bar={item.bar}>
+                <span class="block-title">{item.title}</span>
+                {#if item.detail || item.now}
+                  <span class="block-sub">
+                    {#if item.now}<span class="live-tag">Jetzt</span>{/if}
+                    {item.detail || 'Unterricht'}
+                  </span>
+                {/if}
+              </div>
+            {/if}
+          </li>
+        {/each}
+
+        {#if isToday && nowIndex === -1 && !hasNowItem && schedule.length}
+          <li class="now-bar" aria-label={`Jetzt, ${fromMinutes(minute)}`}>
+            <span class="now-time">{fromMinutes(minute)}</span>
+            <span class="now-line" aria-hidden="true"></span>
+          </li>
+        {/if}
+      </ol>
+
+      {#if !hasTimedEvents}
+        <p class="quiet-hint">Keine Lektionen oder festen Termine an diesem Tag.</p>
+      {/if}
+    {:else}
+      <div class="empty-day">
+        <p class="empty-title">{isPast ? 'Kein Eintrag an diesem Tag.' : 'Dieser Tag ist noch ganz frei.'}</p>
+        <div class="empty-actions">
+          <button class="btn btn-sm btn-primary" type="button" on:click={() => dispatch('new', { date: dateKey, start: '' })}>
+            <Icon name="plan" size={14} /> Lernzeit
+          </button>
+          <button class="btn btn-sm" type="button" on:click={() => dispatch('add', { kind: 'homework', date: dateKey })}>
+            Hausaufgabe
+          </button>
+          <button class="btn btn-sm" type="button" on:click={() => dispatch('add', { kind: 'exam', date: dateKey })}>
+            Prüfung
+          </button>
+        </div>
+      </div>
+    {/if}
+  </section>
+</div>
+
+<style>
+  .pday {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .free-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border: 1px solid color-mix(in srgb, var(--ok) 28%, var(--rule));
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--ok) 9%, var(--surface));
+    color: var(--ink);
+    font-size: var(--text-sm);
+  }
+  .free-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ok);
+    flex: none;
+  }
+
+  /* ---- All-day / due card ---- */
+  .allday-card,
+  .sched-card {
+    border: 1px solid var(--rule);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    padding: 12px 14px;
+  }
+  .eyebrow {
+    margin-bottom: 8px;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .allday-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .allday-session {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .allday-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 12px;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .allday-row.exam {
+    background: var(--ev-exam-bg);
+  }
+  .allday-row.hw {
+    background: var(--ev-homework-bg);
+  }
+  .allday-row.session {
+    flex: 1;
+    background: var(--ev-session-bg);
+    cursor: pointer;
+  }
+  .allday-row.done .row-title {
+    color: var(--ink-3);
+    text-decoration: line-through;
+  }
+  .row-icon {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--surface) 75%, transparent);
+    flex: none;
+  }
+  .row-icon.exam {
+    color: var(--ev-exam);
+  }
+  .row-icon.hw {
+    color: var(--ev-homework);
+  }
+  .row-icon.session {
+    color: var(--ev-session);
+  }
+  .row-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .row-title {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row-sub {
+    overflow: hidden;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ---- Chronological schedule ---- */
+  .sched-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .slot {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
+  }
+  .time-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-top: 9px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+  .t-from {
+    color: var(--ink);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .t-to {
+    color: var(--ink-3);
+    font-size: 0.6875rem;
+  }
+  .slot.past .t-from,
+  .slot.past .block-title {
+    color: var(--ink-3);
+  }
+
+  .block {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 9px 12px 9px 15px;
+    border: 0;
+    border-radius: 13px;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .block:not(.free-block)::before {
+    content: '';
+    position: absolute;
+    top: 9px;
+    bottom: 9px;
+    left: 6px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--bar, var(--ink-3));
+  }
+  .slot.past .block:not(.free-block)::before {
+    opacity: 0.45;
+  }
+  .lesson-block {
+    background: var(--ev-lesson-bg);
+  }
+  .external-block {
+    background: var(--surface-2);
+  }
+  .exam-block {
+    background: var(--ev-exam-bg);
+  }
+  .session-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .session-block {
+    flex: 1;
+    background: var(--ev-session-bg);
+    cursor: pointer;
+  }
+  .session-block.conflict {
+    box-shadow: inset 0 0 0 1px var(--warn);
+  }
+  .slot.done .session-block {
+    background: var(--surface-2);
+  }
+  .slot.done .block-title {
+    color: var(--ink-3);
+    text-decoration: line-through;
+  }
+  .slot.current .block:not(.free-block) {
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
+
+  .block-title {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .block-sub {
+    overflow: hidden;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .live-tag {
+    display: inline-block;
+    margin-right: 6px;
+    color: var(--ok);
+    font-weight: 700;
+  }
+
+  .free-block {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 8px 8px 12px;
+    border: 1px dashed var(--rule-strong);
+    background: transparent;
+  }
+  .slot.current .free-block {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--rule-strong));
+    background: color-mix(in srgb, var(--accent-soft) 35%, transparent);
+  }
+  .block-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .free-block .block-title {
+    color: var(--ink-2);
+    font-weight: 550;
+  }
+  .gap-plan-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 650;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .gap-plan-btn:active {
+    transform: scale(0.95);
+  }
+
+  .play-btn {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .play-btn:active {
+    transform: scale(0.93);
+  }
+
+  .now-bar {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    height: 16px;
+  }
+  .now-time {
+    text-align: right;
+    color: var(--accent-strong);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .now-line {
+    position: relative;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+  }
+  .now-line::before {
+    content: '';
+    position: absolute;
+    left: -3px;
+    top: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .quiet-hint {
+    margin: 10px 0 2px 56px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+
+  .empty-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 10px;
+    text-align: center;
+  }
+  .empty-title {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+  .empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+</style>

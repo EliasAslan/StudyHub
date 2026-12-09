@@ -266,7 +266,11 @@ function showNotification(title, body) {
   }
   if (notificationStatus() !== 'granted') return;
   try {
-    const n = new window.Notification(title, { body, tag: 'studyhub-pomodoro', silent: false });
+    const n = new window.Notification(title, {
+      body,
+      tag: 'studyhub-pomodoro',
+      silent: !!ensurePrefs().sound,
+    });
     n.onclick = () => {
       try {
         window.focus();
@@ -289,13 +293,24 @@ function ensureAudio() {
   }
 }
 
-function playChime() {
+async function playChime(kind = 'workDone') {
   if (!ensurePrefs().sound) return;
   const ctx = ensureAudio();
   if (!ctx) return;
   try {
+    if (ctx.state === 'suspended') await ctx.resume();
     const start = ctx.currentTime + 0.02;
-    for (const [freq, offset, duration] of [[880, 0, 0.18], [1174.66, 0.2, 0.28]]) {
+    const notes =
+      kind === 'breakDone'
+        ? [
+            [783.99, 0, 0.16],
+            [1046.5, 0.18, 0.22],
+          ]
+        : [
+            [880, 0, 0.18],
+            [1174.66, 0.2, 0.28],
+          ];
+    for (const [freq, offset, duration] of notes) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -317,7 +332,7 @@ function announce(event) {
   } else if (event === 'breakDone') {
     showNotification('Pause vorbei', 'Bereit für die nächste Runde?');
   }
-  playChime();
+  void playChime(event);
   try {
     navigator.vibrate?.([180, 80, 180]);
   } catch {}
@@ -337,6 +352,13 @@ export function initPomodoro() {
   if (current) {
     tickNow();
     if (current.status === STATUS.running) startTicking();
+  }
+  if (typeof window !== 'undefined' && !quiet) {
+    const unlockAudio = () => {
+      if (current?.status === STATUS.running && ensurePrefs().sound) ensureAudio();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+    window.addEventListener('keydown', unlockAudio, { once: true, passive: true });
   }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {

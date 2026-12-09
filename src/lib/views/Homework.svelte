@@ -1,4 +1,5 @@
 <script>
+  import { tick } from 'svelte';
   import {
     appState,
     openHomework,
@@ -9,7 +10,8 @@
     deleteHomework,
     restoreEntity,
   } from '../stores/app.js';
-  import { todayKey, addDays, parseDateKey, daysUntil } from '../data/dates.js';
+  import { todayKey, addDays, parseDateKey, daysUntil, formatDate } from '../data/dates.js';
+  import { parseCapture } from '../data/naturalDate.js';
   import {
     RECURRENCE_OPTIONS,
     recurrenceFromValue,
@@ -36,10 +38,14 @@
 
   let title = '';
   let dueDate = defaultDueDate();
+  let dueTouched = false;
   let moduleId = '';
   let recurrence = 'none';
+  let addEstimate = '';
+  let addImportant = false;
   let recurrenceOpen = false;
   let addOpen = false;
+  let titleInputEl = null;
   let editing = null;
   let editTitle = '';
   let editDue = '';
@@ -75,6 +81,18 @@
   $: open = $openHomework.filter(matchesFilter);
   $: done = $doneHomework.filter(matchesFilter);
   $: dayNow = new Date($clockNow);
+  $: parsed = parseCapture(title, $appState, dayNow);
+  $: parsedHints = (() => {
+    const out = [];
+    if (parsed?.dueDate && !dueTouched) out.push(`Fällig ${formatDate(parsed.dueDate, 'short')}`);
+    if (parsed?.moduleId && !moduleId) {
+      const m = modules.find((x) => x.id === parsed.moduleId);
+      if (m) out.push(m.code || m.title);
+    }
+    if (parsed?.estimateMinutes && !addEstimate) out.push(`≈ ${formatMinutes(parsed.estimateMinutes)}`);
+    if (parsed?.important && !addImportant) out.push('Wichtig');
+    return out;
+  })();
   $: groups = groupOpen(open, dayNow);
   $: activeFilterCount =
     ($filters.programId !== 'all' ? 1 : 0) + ($filters.moduleId !== 'all' ? 1 : 0);
@@ -191,7 +209,14 @@
   }
 
   function toggleNoDueDate(event) {
+    dueTouched = true;
     dueDate = event.target.checked ? '' : defaultDueDate();
+  }
+
+  async function openAddForm() {
+    addOpen = true;
+    await tick();
+    titleInputEl?.focus();
   }
 
   function resetFilters() {
@@ -222,14 +247,20 @@
 
   function add() {
     if (!title.trim()) return;
+    const p = parsed || {};
     createHomework({
-      title,
-      dueDate: dueDate || null,
-      moduleId: moduleId || null,
+      title: p.title || title,
+      dueDate: !dueTouched && p.dueDate ? p.dueDate : dueDate || null,
+      moduleId: moduleId || p.moduleId || null,
       recurrence: recurrenceFromValue(recurrence),
+      important: addImportant || !!p.important,
+      estimateMinutes: Number(addEstimate) > 0 ? Math.round(Number(addEstimate)) : p.estimateMinutes || null,
     });
     title = '';
     dueDate = defaultDueDate();
+    dueTouched = false;
+    addEstimate = '';
+    addImportant = false;
     recurrence = 'none';
     recurrenceOpen = false;
     toast('Hausaufgabe erfasst');
@@ -306,22 +337,24 @@
       <span class="toggle-icon"><Icon name="plus" size={16} /></span>
       <span>{addOpen ? 'Eingabe schliessen' : 'Hausaufgabe hinzufügen'}</span>
     </button>
-    <form class="add add-form" id="homework-add-form" on:submit|preventDefault={add}>
+    <form class="add add-form" id="homework-add-form" inert={!addOpen} on:submit|preventDefault={add}>
       <div class="add-inner">
         <div class="add-grid">
       <label class="field">
         <span class="field-label">Titel</span>
         <input
           class="input title-input"
+          bind:this={titleInputEl}
           bind:value={title}
-          placeholder="z. B. Auftrag 4 lösen"
+          placeholder="z. B. M294 Auftrag 4 morgen 45min"
           aria-label="Titel der Hausaufgabe"
+          aria-describedby="homework-parse-hint"
           autocomplete="off"
         />
       </label>
       <label class="field">
         <span class="field-label">Fällig</span>
-        <DatePicker bind:value={dueDate} ariaLabel="Fällig am" />
+        <DatePicker bind:value={dueDate} ariaLabel="Fällig am" on:change={() => (dueTouched = true)} />
       </label>
       <label class="field">
         <span class="field-label">Modul</span>
@@ -333,11 +366,28 @@
         </select>
       </label>
     </div>
+    <p class="parse-hint" id="homework-parse-hint" aria-live="polite">
+      {#if parsedHints.length}Erkannt: {parsedHints.join(' · ')}{:else}Tipp: «morgen», «fr», ein Modulkürzel, «45min» oder «!» im Titel werden automatisch erkannt.{/if}
+    </p>
     <div class="add-foot">
       <label class="check-row">
         <input type="checkbox" checked={!dueDate} on:change={toggleNoDueDate} />
         Ohne Datum
       </label>
+      <label class="check-row">
+        <input type="checkbox" bind:checked={addImportant} />
+        Wichtig
+      </label>
+      <input
+        class="input mono est-input"
+        type="number"
+        min="5"
+        max="1200"
+        step="5"
+        bind:value={addEstimate}
+        placeholder="Min"
+        aria-label="Geschätzter Aufwand in Minuten"
+      />
       <button
         class="disclosure"
         type="button"
@@ -461,7 +511,7 @@
       title="Nichts offen"
       text="Neue Hausaufgaben erscheinen hier und auf Heute."
       actionLabel="Hausaufgabe erfassen"
-      action={() => document.querySelector('.title-input')?.focus()}
+      action={openAddForm}
     />
   {/if}
 
@@ -648,48 +698,49 @@
   .add-wrap {
     align-self: stretch;
     width: 100%;
-    border: 1px solid transparent;
-    border-radius: var(--radius-pill);
-    background: transparent;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-large);
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
     transition:
       background var(--motion),
       border-color var(--motion),
-      border-radius var(--motion),
       box-shadow var(--motion);
+  }
+  .add-wrap:hover {
+    border-color: var(--rule-strong);
   }
   .add-wrap.open {
     width: 100%;
-    border-color: var(--rule);
-    border-radius: var(--radius-soft);
+    border-color: var(--rule-strong);
     background: var(--surface);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--card-elevated);
   }
   .add-toggle {
     display: flex;
     align-items: center;
     gap: var(--space-3);
     width: 100%;
-    min-height: 44px;
+    min-height: 46px;
     padding: 0 var(--space-4);
     border: 0;
-    border-radius: var(--radius-pill);
-    background: var(--surface-soft);
+    border-radius: calc(var(--radius-large) - 1px);
+    background: transparent;
     color: var(--ink);
     font-size: var(--text-sm);
     font-weight: 600;
     text-align: left;
     cursor: pointer;
     transition:
-      background var(--motion),
-      border-radius var(--motion),
-      color var(--motion);
+      background var(--motion-quick),
+      color var(--motion-quick);
   }
   .add-toggle:hover {
-    background: var(--surface-tint);
+    background: var(--surface-soft);
   }
   .add-wrap.open .add-toggle {
     background: transparent;
-    border-radius: var(--radius-soft) var(--radius-soft) 0 0;
+    border-radius: calc(var(--radius-large) - 1px) calc(var(--radius-large) - 1px) 0 0;
     color: var(--accent-strong);
   }
   .toggle-icon {
@@ -712,11 +763,14 @@
     visibility: hidden;
     transition:
       grid-template-rows var(--motion),
-      visibility var(--motion);
+      visibility 0s var(--motion);
   }
   .add-wrap.open .add-form {
     grid-template-rows: 1fr;
     visibility: visible;
+    transition:
+      grid-template-rows var(--motion),
+      visibility 0s;
   }
   .add-inner {
     min-height: 0;
@@ -740,6 +794,11 @@
     font-size: var(--text-xs);
     font-weight: 600;
     color: var(--ink-2);
+  }
+  .parse-hint {
+    margin: -8px 0 0;
+    font-size: var(--text-xs);
+    color: var(--ink-3);
   }
   .add-foot {
     display: flex;
@@ -794,11 +853,11 @@
   }
   .chip-count {
     margin-left: 6px;
-    padding: 0 6px;
-    border-radius: var(--radius-pill);
+    padding: 1px 6px;
+    border-radius: var(--radius-1);
     background: var(--surface-2);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
   }
   .chip[aria-pressed='true'] .chip-count {
     background: var(--accent);
@@ -816,7 +875,7 @@
   .filters .select,
   .filters .chip {
     min-height: 36px;
-    border-radius: var(--radius-pill);
+    border-radius: 8px;
   }
   .filters .select {
     width: auto;
@@ -959,6 +1018,23 @@
   .list {
     overflow: hidden;
     padding: var(--space-1);
+  }
+  .list :global(.hw-wrap + .hw-wrap) {
+    position: relative;
+  }
+  .list :global(.hw-wrap + .hw-wrap::before) {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 52px;
+    right: 12px;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
+  }
+  .list :global(.hw-wrap:hover::before),
+  .list :global(.hw-wrap:hover + .hw-wrap::before) {
+    opacity: 0;
   }
   .muted-list {
     color: var(--ink-2);

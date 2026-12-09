@@ -66,18 +66,6 @@
   let formTouched = false;
   let now = new Date();
 
-  const sectionLinks = [
-    ['settings-programs', 'Programme'],
-    ['settings-theme', 'Darstellung'],
-    ['settings-ai', 'KI'],
-    ['settings-schedule', 'Stundenplan'],
-    ['settings-data', 'Backups'],
-    ['settings-desktop-widgets', 'Widgets'],
-    ['settings-email', 'E-Mail'],
-    ['settings-cloud', 'Cloud'],
-  ];
-  const sectionIds = sectionLinks.map(([id]) => id);
-
   // Design back to how a new install looks; data stays untouched.
   $: designIsDefault =
     settings.theme === DESIGN_DEFAULTS.theme &&
@@ -120,8 +108,7 @@
     { value: 'green', label: 'Grün', swatch: '#1d7f3e' },
     { value: 'ochre', label: 'Ocker', swatch: '#8a6a1f' },
   ];
-  $: currentAccent = accentOptions.find((o) => o.value === (settings.accent || 'ink')) || accentOptions[0];
-  let activeSection = sectionIds[0];
+  $: currentAccent = accentOptions.find((o) => o.value === (settings.accent || 'blue')) || accentOptions[1];
   let scheduleOpen = true;
   let lessonFormOpen = false;
   let widgetsOpen = false;
@@ -131,11 +118,6 @@
   // An old link (?section=) decides the page itself, so it never depends on
   // the route store updating mid-render.
   $: category = ($route.query?.section && categoryForSection($route.query.section)) || $route.section || 'overview';
-
-  function goToSection(id) {
-    activeSection = id;
-    document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
 
   // From search: #/settings?section=<id> opens that card, scrolls to it and flashes it once.
   $: if ($route.name === 'settings' && $route.query?.section) revealSection($route.query.section);
@@ -149,7 +131,6 @@
     await tick();
     const el = document.getElementById(id);
     if (!el) return;
-    if (sectionIds.includes(id)) activeSection = id;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
     el.classList.add('is-revealed');
@@ -374,8 +355,8 @@
       id: 'notifications',
       icon: 'bell',
       title: 'Erinnerungen',
-      detail: remindersOptIn ? 'E-Mail-Erinnerungen an' : 'Aus',
-      tone: remindersOptIn ? 'ok' : 'neutral',
+      detail: 'E-Mail-Versand noch nicht verfügbar',
+      tone: 'neutral',
     },
     {
       id: 'widget',
@@ -394,7 +375,7 @@
   ];
   $: navStatus = {
     data: $cloud.lastError ? 'error' : backupDue && !signedIn ? 'warn' : signedIn ? 'ok' : null,
-    notifications: remindersOptIn ? 'ok' : null,
+    notifications: null,
     ai: ai.enabled ? ($aiHealth.kind === 'error' ? 'error' : 'ok') : null,
   };
 
@@ -403,27 +384,10 @@
     const stopFocus = subscribePomodoro((detail) => {
       if (detail.prefs) focusPrefs = detail.prefs;
     });
-    return () => stopFocus();
-  });
-
-  onMount(() => {
     const timer = setInterval(() => (now = new Date()), 60_000);
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) activeSection = visible[0].target.id;
-      },
-      { rootMargin: '-110px 0px -65% 0px' },
-    );
-    sectionIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
     return () => {
+      stopFocus();
       clearInterval(timer);
-      observer.disconnect();
     };
   });
 
@@ -755,9 +719,9 @@
         {#each accentOptions as option (option.value)}
           <button
             class="accent-opt"
-            class:active={(settings.accent || 'ink') === option.value}
+            class:active={(settings.accent || 'blue') === option.value}
             type="button"
-            aria-pressed={(settings.accent || 'ink') === option.value}
+            aria-pressed={(settings.accent || 'blue') === option.value}
             aria-label={option.label}
             title={option.label}
             style:--swatch={option.swatch}
@@ -1105,9 +1069,9 @@
   <section class="card section" id="settings-email" aria-labelledby="email-title">
     <div class="section-title clickable" role="button" tabindex="0" aria-expanded={remindersOpen} aria-controls="settings-reminders-body" on:click={() => (remindersOpen = !remindersOpen)} on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); remindersOpen = !remindersOpen; } }}>
       <h2 id="email-title">Erinnerungen</h2>
-      <span class="badge" class:is-on={remindersOptIn} class:is-busy={remindersBusy} class:is-error={!!remindersError}>
+      <span class="badge" class:is-busy={remindersBusy} class:is-error={!!remindersError}>
         <span class="sync-dot" aria-hidden="true"></span>
-        {remindersOptIn ? 'ein' : 'aus'}
+        nicht verfügbar
       </span>
       <span class="section-toggle" class:open={remindersOpen} aria-hidden="true">
         <Icon name="chevronDown" size={15} />
@@ -1118,7 +1082,7 @@
     <div id="settings-reminders-body" class="section-body">
     <div class="setup-notice" role="status">
       <span class="notice-mark" aria-hidden="true">i</span>
-      <div><strong>E-Mail-Versand noch nicht verfügbar.</strong><p>Diese Einstellungen werden gespeichert, aber aktuell werden keine Erinnerungs-E-Mails versendet.</p></div>
+      <div><strong>E-Mail-Versand noch nicht verfügbar.</strong><p>Deine Voreinstellungen bleiben gespeichert, es werden aktuell jedoch keine E-Mails versendet.</p></div>
     </div>
 
     {#if !signedIn}
@@ -1146,8 +1110,8 @@
           </select>
         </label>
         <label class="pref-row">
-          <input type="checkbox" bind:checked={remindersOptIn} on:change={saveReminders} />
-          <span>Erinnerungen aktivieren</span>
+          <input type="checkbox" bind:checked={remindersOptIn} disabled />
+          <span>Erinnerungen aktivieren (bald verfügbar)</span>
         </label>
       </div>
       {#if remindersError}<p class="error small" role="alert">{remindersError}</p>{/if}
@@ -1366,57 +1330,6 @@
     padding: var(--space-4);
     scroll-margin-top: 110px;
   }
-  .auth-intro {
-    max-width: 58ch;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-  }
-  .auth-card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    max-width: 460px;
-    padding: var(--space-4);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-3);
-    background: var(--surface-2);
-  }
-  .auth-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-1);
-    padding: 3px;
-    border-radius: var(--radius-2);
-    background: var(--surface);
-  }
-  .auth-note, .auth-help { color: var(--ink-2); font-size: var(--text-xs); }
-  .auth-form { display: flex; flex-direction: column; gap: var(--space-3); }
-  .password-control { position: relative; display: flex; align-items: center; }
-  .password-control .input { padding-right: 88px; }
-  .password-toggle {
-    position: absolute;
-    right: var(--space-2);
-    min-height: 36px;
-    padding: 0 var(--space-2);
-    border: 0;
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--accent-strong);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-  .auth-submit { width: 100%; }
-  .text-button {
-    align-self: flex-start;
-    padding: var(--space-1) 0;
-    border: 0;
-    background: transparent;
-    color: var(--accent-strong);
-    font-size: var(--text-sm);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .text-button:disabled { opacity: .5; cursor: not-allowed; }
   .auth-intro {
     max-width: 58ch;
     color: var(--ink-2);

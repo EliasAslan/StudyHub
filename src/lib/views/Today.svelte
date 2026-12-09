@@ -5,6 +5,10 @@
    *   Heute      — how does my day look (lessons, sessions, free time)?
    *   Demnächst  — what needs a decision in the next days?
    * Lists that live elsewhere (all homework, notes) are not repeated here.
+   *
+   * In phone mode ($mobileMode), Heute adapts into a compact touch-first
+   * layout: greeting header, 3-tile glance strip, NowCard, and a thumb-reach
+   * segmented switcher for Tagesablauf / Demnächst / Checkliste.
    */
   import {
     appState,
@@ -16,10 +20,11 @@
   } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { checklistForDay } from '../data/checklist.js';
-  import { dayContext } from '../data/today.js';
+  import { dayContext, lookAhead } from '../data/today.js';
+  import { formatMinutes } from '../data/planning.js';
   import { now as clockNow } from '../stores/clock.js';
-  import { todayKey } from '../data/dates.js';
-  import { defaultLinkColor } from '../data/entities.js';
+  import { todayKey, daysBetween } from '../data/dates.js';
+  import { defaultLinkColor, safeExternalUrl } from '../data/entities.js';
   import { mobileMode } from '../stores/mobile.js';
   import Checklist from '../components/Checklist.svelte';
   import NowCard from '../components/NowCard.svelte';
@@ -32,6 +37,7 @@
   let captureOpen = false;
   let captureMode = 'homework';
   let plan = null; // { session, homeworkId, examId, date, start }
+  let phoneTab = 'day'; // 'day' | 'ahead' | 'checklist'
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
   const focusShortcutLabel = isMac ? '⌘⇧H' : 'Ctrl Shift H';
@@ -48,8 +54,27 @@
   $: isFresh = !($appState.modules || []).length && !($appState.homework || []).length && !($appState.exams || []).length && !($appState.lessons || []).length;
   $: programModules = ($appState.modules || []).filter((m) => m.programId === $appState.settings.currentProgramId);
   $: shortcuts = ($appState.links || [])
-    .filter((link) => !link.moduleId || programModules.some((m) => m.id === link.moduleId))
+    .filter((link) => safeExternalUrl(link.url) && (!link.moduleId || programModules.some((m) => m.id === link.moduleId)))
     .slice(0, 5);
+
+  // Phone glance strip metrics & segmented badges (only computed cleanly from live state)
+  $: openHomework = ($appState.homework || []).filter((h) => !h.done);
+  $: overdueCount = openHomework.filter((h) => h.dueDate && h.dueDate < today).length;
+  $: dueTodayCount = openHomework.filter((h) => h.dueDate === today).length;
+  $: nextExam = ($appState.exams || [])
+    .filter((e) => e.date && e.date >= today)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))[0] || null;
+  $: nextExamDays = nextExam ? daysBetween(today, nextExam.date) : null;
+  $: nextExamModule = nextExam?.moduleId ? ($appState.modules || []).find((m) => m.id === nextExam.moduleId) : null;
+  $: aheadSummary = $mobileMode ? lookAhead($planningState, dayNow) : null;
+  $: aheadAlertCount = aheadSummary ? aheadSummary.attention.filter((r) => r.needsAction).length : 0;
+
+  function formatExamCountdown(days) {
+    if (days === null) return 'Keine';
+    if (days === 0) return 'Heute';
+    if (days === 1) return 'Morgen';
+    return `in ${days} T.`;
+  }
 
   function openCapture(mode) {
     captureMode = mode;
@@ -57,7 +82,12 @@
   }
 
   function planFromNow(candidate) {
-    plan = candidate?.kind === 'exam' ? { examId: candidate.id, date: today } : { date: today };
+    plan =
+      candidate?.kind === 'homework'
+        ? { homeworkId: candidate.id, date: today }
+        : candidate?.kind === 'exam'
+          ? { examId: candidate.id, date: today }
+          : { date: today };
   }
 
   function planFromTimeline(session, start) {
@@ -70,32 +100,58 @@
 </script>
 
 <div class="today" class:focus-only={focusOnly} class:phone={$mobileMode}>
-  <header class="page-head">
-    <div class="head-copy">
-      <h1>Heute</h1>
-      <p class="date"><span class="nowrap">{dayMonth.format(dayNow)}</span><span class="sep" aria-hidden="true">·</span><span class="kind nowrap" class:warn={context.overloaded}>{context.overloaded ? 'Voller Tag' : context.title}</span></p>
-      <p class="context">{context.line}</p>
-    </div>
-    <div class="head-actions">
-      {#if !$mobileMode}
+  {#if $mobileMode}
+    <header class="phone-head">
+      <div class="phone-head-top">
+        <div class="phone-head-copy">
+          <p class="phone-date">{dayMonth.format(dayNow)}</p>
+          <div class="phone-title-row">
+            <h1>Heute</h1>
+            <span class="phone-status" class:warn={context.overloaded}>
+              {context.overloaded ? 'Voller Tag' : context.title}
+            </span>
+          </div>
+        </div>
+        <button
+          class="focus-pill phone-focus-btn"
+          class:active={focusOnly}
+          type="button"
+          aria-pressed={focusOnly}
+          aria-label={focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste zeigen'}
+          title={focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste'}
+          on:click={() => updateSettings({ focusOnly: !focusOnly })}
+        >
+          <Icon name="essentials" size={17} />
+        </button>
+      </div>
+      <p class="phone-context">{context.line}</p>
+    </header>
+  {:else}
+    <header class="page-head">
+      <div class="head-copy">
+        <h1>Heute</h1>
+        <p class="date"><span class="nowrap">{dayMonth.format(dayNow)}</span><span class="sep" aria-hidden="true">·</span><span class="kind nowrap" class:warn={context.overloaded}>{context.overloaded ? 'Voller Tag' : context.title}</span></p>
+        <p class="context">{context.line}</p>
+      </div>
+      <div class="head-actions">
         <button class="quick-add" type="button" on:click={() => openCapture('homework')}>
           <Icon name="plus" size={15} stroke={2} />
           <span>Hausaufgabe</span>
         </button>
-      {/if}
-      <button
-        class="focus-pill"
-        class:active={focusOnly}
-        type="button"
-        aria-pressed={focusOnly}
-        aria-label={focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste zeigen'}
-        title={`${focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste'} (${focusShortcutLabel})`}
-        on:click={() => updateSettings({ focusOnly: !focusOnly })}
-      >
-        <Icon name="essentials" size={16} />
-      </button>
-    </div>
-  </header>
+        <button
+          class="focus-pill"
+          class:active={focusOnly}
+          type="button"
+          aria-pressed={focusOnly}
+          aria-label={focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste zeigen'}
+          title={`${focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste'} (${focusShortcutLabel})`}
+          on:click={() => updateSettings({ focusOnly: !focusOnly })}
+        >
+          <Icon name="essentials" size={16} />
+        </button>
+      </div>
+    </header>
+  {/if}
 
   {#if $cloudUpdateReminder}
     <a class="backup-note" href="#/settings/data">
@@ -106,7 +162,7 @@
   {/if}
 
   {#if isFresh}
-    <section class="start" aria-labelledby="start-title">
+    <section class="start" class:phone-card={$mobileMode} aria-labelledby="start-title">
       <h2 id="start-title">Los geht’s</h2>
       <p>Drei Schritte, dann sagt dir Heute jeden Tag, was als Nächstes dran ist.</p>
       <ol>
@@ -115,6 +171,141 @@
         <li><button class="text-btn" type="button" on:click={() => openCapture('homework')}>Erste Hausaufgabe erfassen</button><span>Mit Datum und geschätzter Zeit, damit sie rechtzeitig vorgeschlagen wird.</span></li>
       </ol>
     </section>
+  {:else if $mobileMode}
+    {#if !focusOnly}
+      <div class="glance-grid" aria-label="Überblick heute">
+        <a class="glance-tile" href="#/calendar?view=day">
+          <span class="glance-k">Frei heute</span>
+          <strong class="glance-v">{context.freeMinutes ? formatMinutes(context.freeMinutes) : '0 Min'}</strong>
+          <span class="glance-s">
+            {#if context.plannedMinutes}
+              {formatMinutes(context.plannedMinutes)} geplant
+            {:else if context.lessonsLeft}
+              noch {context.lessonsLeft} {context.lessonsLeft === 1 ? 'Lekt.' : 'Lekt.'}
+            {:else}
+              Tagesplan
+            {/if}
+          </span>
+        </a>
+        <a class="glance-tile" class:warn={overdueCount > 0} href="#/homework">
+          <span class="glance-k">Aufgaben</span>
+          <strong class="glance-v">{openHomework.length}</strong>
+          <span class="glance-s">
+            {#if overdueCount}
+              {overdueCount} überfällig
+            {:else if dueTodayCount}
+              {dueTodayCount} heute fällig
+            {:else}
+              offen
+            {/if}
+          </span>
+        </a>
+        <a class="glance-tile" class:exam-soon={nextExamDays !== null && nextExamDays <= 2} href="#/exams">
+          <span class="glance-k">Prüfung</span>
+          <strong class="glance-v">{formatExamCountdown(nextExamDays)}</strong>
+          <span class="glance-s">
+            {#if nextExam}
+              {nextExamModule?.code || nextExam.title}
+            {:else}
+              alles ruhig
+            {/if}
+          </span>
+        </a>
+      </div>
+    {/if}
+
+    <NowCard onPlan={planFromNow} />
+
+    {#if focusOnly}
+      <section class="phone-card" aria-labelledby="day-title">
+        <div class="phone-card-head">
+          <h2 id="day-title">Tagesablauf</h2>
+          <a href="#/calendar?view=day" class="aside link">Tag öffnen</a>
+        </div>
+        <DayTimeline onPlan={planFromTimeline} />
+      </section>
+    {:else}
+      <div class="phone-switcher" role="tablist" aria-label="Bereiche für heute">
+        <button
+          class="phone-tab"
+          class:active={phoneTab === 'day'}
+          type="button"
+          role="tab"
+          aria-selected={phoneTab === 'day'}
+          on:click={() => (phoneTab = 'day')}
+        >
+          <span>Ablauf</span>
+        </button>
+        <button
+          class="phone-tab"
+          class:active={phoneTab === 'ahead'}
+          type="button"
+          role="tab"
+          aria-selected={phoneTab === 'ahead'}
+          on:click={() => (phoneTab = 'ahead')}
+        >
+          <span>Demnächst</span>
+          {#if aheadAlertCount > 0}
+            <span class="tab-count warn">{aheadAlertCount}</span>
+          {/if}
+        </button>
+        <button
+          class="phone-tab"
+          class:active={phoneTab === 'checklist'}
+          type="button"
+          role="tab"
+          aria-selected={phoneTab === 'checklist'}
+          on:click={() => (phoneTab = 'checklist')}
+        >
+          <span>Checkliste</span>
+          {#if ownRemaining > 0}
+            <span class="tab-count">{ownRemaining}</span>
+          {/if}
+        </button>
+      </div>
+
+      {#if phoneTab === 'day'}
+        <section class="phone-card" role="tabpanel" aria-labelledby="day-title">
+          <div class="phone-card-head">
+            <h2 id="day-title">Tagesablauf</h2>
+            <a href="#/calendar?view=day" class="aside link">Kalender</a>
+          </div>
+          <DayTimeline onPlan={planFromTimeline} />
+        </section>
+      {:else if phoneTab === 'ahead'}
+        <section class="phone-card" role="tabpanel" aria-labelledby="ahead-title">
+          <div class="phone-card-head">
+            <h2 id="ahead-title">Demnächst</h2>
+            <a href="#/calendar?view=agenda" class="aside link">Agenda</a>
+          </div>
+          <LookAhead onPlan={planFromAhead} />
+        </section>
+      {:else}
+        <section class="phone-card" role="tabpanel" aria-labelledby="checklist-title">
+          <div class="phone-card-head">
+            <h2 id="checklist-title">Checkliste</h2>
+            <span class="aside" aria-live="polite">{ownRemaining === 0 ? 'alles abgehakt' : `${ownRemaining} offen`}</span>
+          </div>
+          <Checklist
+            items={ownItems}
+            on:toggle={(e) => toggleChecklistItem(e.detail)}
+            on:add={(e) => addChecklistItem(e.detail)}
+            on:remove={(e) => deleteChecklistItem(e.detail.id)}
+          />
+        </section>
+      {/if}
+
+      {#if shortcuts.length}
+        <nav class="phone-links" aria-label="Links">
+          {#each shortcuts as link (link.id)}
+            <a class="phone-link-chip" href={safeExternalUrl(link.url)} target="_blank" rel="noopener noreferrer" style={`--link-color: ${link.color || defaultLinkColor(link.kind)}`}>
+              <Icon name={LINK_ICONS[link.kind] || 'links'} size={15} />
+              <span>{link.label}</span>
+            </a>
+          {/each}
+        </nav>
+      {/if}
+    {/if}
   {:else}
     <NowCard onPlan={planFromNow} />
 
@@ -137,31 +328,31 @@
         </section>
       {/if}
     </div>
-  {/if}
 
-  {#if !focusOnly}
-    <section class="section" aria-labelledby="checklist-title">
-      <div class="section-head">
-        <h2 id="checklist-title">Checkliste</h2>
-        <span class="aside" aria-live="polite">{ownRemaining === 0 ? 'alles abgehakt' : `${ownRemaining} offen`}</span>
-      </div>
-      <Checklist
-        items={ownItems}
-        on:toggle={(e) => toggleChecklistItem(e.detail)}
-        on:add={(e) => addChecklistItem(e.detail)}
-        on:remove={(e) => deleteChecklistItem(e.detail.id)}
-      />
-    </section>
+    {#if !focusOnly}
+      <section class="section" aria-labelledby="checklist-title">
+        <div class="section-head">
+          <h2 id="checklist-title">Checkliste</h2>
+          <span class="aside" aria-live="polite">{ownRemaining === 0 ? 'alles abgehakt' : `${ownRemaining} offen`}</span>
+        </div>
+        <Checklist
+          items={ownItems}
+          on:toggle={(e) => toggleChecklistItem(e.detail)}
+          on:add={(e) => addChecklistItem(e.detail)}
+          on:remove={(e) => deleteChecklistItem(e.detail.id)}
+        />
+      </section>
 
-    {#if shortcuts.length}
-      <nav class="links" aria-label="Links">
-        {#each shortcuts as link (link.id)}
-          <a class="link-item" href={link.url} target="_blank" rel="noopener noreferrer" style={`--link-color: ${link.color || defaultLinkColor(link.kind)}`}>
-            <Icon name={LINK_ICONS[link.kind] || 'links'} size={15} />
-            <span>{link.label}</span>
-          </a>
-        {/each}
-      </nav>
+      {#if shortcuts.length}
+        <nav class="links" aria-label="Links">
+          {#each shortcuts as link (link.id)}
+            <a class="link-item" href={safeExternalUrl(link.url)} target="_blank" rel="noopener noreferrer" style={`--link-color: ${link.color || defaultLinkColor(link.kind)}`}>
+              <Icon name={LINK_ICONS[link.kind] || 'links'} size={15} />
+              <span>{link.label}</span>
+            </a>
+          {/each}
+        </nav>
+      {/if}
     {/if}
   {/if}
 </div>
@@ -190,6 +381,10 @@
     max-width: 1000px;
     margin: 8px auto 0;
   }
+  .today.phone {
+    gap: 14px;
+    margin-top: 0;
+  }
   /* Large monitors: a little more room, so the page does not sit as a narrow
      strip in the middle (lines stay short enough to read). */
   @media (min-width: 1800px) {
@@ -198,7 +393,245 @@
     }
   }
 
-  /* ---------- header ---------- */
+  /* ---------- phone mode redesign ---------- */
+  .phone-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .phone-head-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .phone-head-copy {
+    min-width: 0;
+    flex: 1;
+  }
+  .phone-date {
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 550;
+  }
+  .phone-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-top: 1px;
+  }
+  .phone-title-row h1 {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .phone-status {
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 7px;
+    background: var(--surface-2);
+  }
+  .phone-status.warn {
+    color: var(--warn);
+    background: var(--warn-soft);
+  }
+  .phone-focus-btn {
+    width: 40px;
+    min-height: 40px;
+    border-radius: 12px;
+    margin-top: 2px;
+  }
+  .phone-context {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    line-height: 1.4;
+  }
+
+  /* 3-tile glance strip */
+  .glance-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .glance-tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    min-height: 68px;
+    padding: 9px 11px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    color: var(--ink);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background var(--motion-quick), transform 100ms var(--ease-out);
+  }
+  .glance-tile:active {
+    background: var(--surface-2);
+    transform: scale(0.97);
+  }
+  .glance-k {
+    color: var(--ink-2);
+    font-size: 0.7rem;
+    font-weight: 550;
+  }
+  .glance-v {
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .glance-s {
+    color: var(--ink-3);
+    font-size: 0.6875rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .glance-tile.warn {
+    border-color: color-mix(in srgb, var(--warn) 32%, var(--rule));
+    background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface));
+  }
+  .glance-tile.warn .glance-v,
+  .glance-tile.warn .glance-s {
+    color: var(--warn);
+  }
+  .glance-tile.exam-soon {
+    border-color: color-mix(in srgb, var(--ev-exam) 30%, var(--rule));
+    background: color-mix(in srgb, var(--ev-exam-bg) 75%, var(--surface));
+  }
+  .glance-tile.exam-soon .glance-v {
+    color: var(--ev-exam);
+  }
+
+  /* Segmented tab switcher for Tagesablauf / Demnächst / Checkliste */
+  .phone-switcher {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--rule);
+    border-radius: 13px;
+    background: var(--surface-2);
+  }
+  .phone-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 38px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background var(--motion-quick), color var(--motion-quick);
+  }
+  .phone-tab.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--card-shadow);
+  }
+  .tab-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .phone-tab.active .tab-count {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .tab-count.warn {
+    background: var(--warn-soft);
+    color: var(--warn);
+  }
+
+  /* Cohesive mobile card surface */
+  .phone-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 14px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+  }
+  .phone-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .phone-card-head h2 {
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.005em;
+  }
+
+  /* Horizontal quick links rail */
+  .phone-links {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0 4px;
+    scrollbar-width: none;
+  }
+  .phone-links::-webkit-scrollbar {
+    display: none;
+  }
+  .phone-link-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 0 13px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: 550;
+    text-decoration: none;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .phone-link-chip:active {
+    background: var(--surface-2);
+  }
+  .phone-link-chip :global(svg) {
+    color: var(--link-color, var(--ink-2));
+  }
+
+  /* ---------- desktop header ---------- */
   .page-head {
     display: flex;
     align-items: flex-start;
@@ -254,13 +687,14 @@
     gap: 6px;
     min-height: 34px;
     padding: 0 12px;
-    border: 1px solid var(--rule);
+    border: 1px solid var(--rule-strong);
     border-radius: 8px;
     background: var(--surface);
     color: var(--ink);
     font-size: var(--text-sm);
     font-weight: 550;
-    transition: background var(--motion-quick);
+    box-shadow: var(--card-shadow);
+    transition: background var(--motion-quick), border-color var(--motion-quick);
   }
   .quick-add:hover,
   .focus-pill:hover {
@@ -290,6 +724,10 @@
     color: var(--ink);
     font-size: var(--text-sm);
     text-decoration: none;
+  }
+  .today.phone .backup-note {
+    margin-top: 0;
+    border-radius: 14px;
   }
   .backup-note .dot {
     flex: none;
@@ -344,6 +782,8 @@
     font-variant-numeric: tabular-nums;
   }
   .link {
+    color: var(--accent-strong);
+    font-weight: 550;
     text-decoration: none;
   }
   .link:hover {
@@ -428,6 +868,9 @@
     .today {
       gap: 28px;
       margin-top: 0;
+    }
+    .today.phone {
+      gap: 14px;
     }
     .quick-add {
       display: none;

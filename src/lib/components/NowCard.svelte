@@ -23,11 +23,12 @@
     chooseBreak,
     dismissPomodoro,
     recommendedBreakType,
+    getPomodoroPrefs,
     STATUS,
     PHASE,
     remainingMs,
   } from '../services/pomodoroEngine.js';
-  import { formatClock, focusedMinutes } from '../services/pomodoro.js';
+  import { formatClock, focusedMinutes, normalizeCycle } from '../services/pomodoro.js';
   import Icon from './Icon.svelte';
 
   /** Compact: smaller type, no alternatives panel (command centre). */
@@ -122,7 +123,7 @@
     if (!timer) return;
     if (timer.status === STATUS.running) pausePomodoro();
     else if (timer.status === STATUS.paused) resumePomodoro();
-    else if (timer.status === STATUS.workDone) chooseBreak(recommendedBreakType(timer));
+    else if (timer.status === STATUS.workDone) chooseBreak(recommendedBreakType(timer, normalizeCycle(getPomodoroPrefs())));
     else if (timer.status === STATUS.breakDone) startNextRound();
   }
 
@@ -204,7 +205,7 @@
     {/if}
   </section>
 {:else}
-<section class="now" aria-labelledby="now-title">
+<section class="now" class:quiet={!timerActive && !primary} aria-labelledby="now-title">
   {#if timerActive}
     <div class="timer" class:running={timer.status === STATUS.running}>
       <p class="eyebrow" id="now-title">{timerHeadline}</p>
@@ -346,16 +347,23 @@
     flex-direction: column;
     gap: 6px;
     padding: 22px 24px 20px;
+    border: 1px solid var(--rule);
     border-radius: 14px;
     background: var(--surface);
-    box-shadow: 0 0 0 1px var(--rule);
+    box-shadow: var(--card-elevated);
+  }
+  .now.quiet {
+    background: var(--surface-soft);
+    box-shadow: var(--card-shadow);
   }
   .eyebrow {
-    color: var(--ink-3);
+    color: var(--accent-strong);
     font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+  }
+  .now.quiet .eyebrow {
+    color: var(--ink-3);
   }
   .title {
     font-family: var(--font-display);
@@ -403,6 +411,11 @@
   .why-label {
     color: var(--ink);
     font-weight: 600;
+  }
+  .why-label::after {
+    content: ' · ';
+    color: var(--ink-3);
+    font-weight: 400;
   }
   .actions {
     display: flex;
@@ -529,5 +542,40 @@
       flex: 1;
       min-height: 40px;
     }
+  }
+  :global(:root[data-phone]) .now {
+    padding: 16px 16px 12px;
+    border-radius: 18px;
+    gap: 5px;
+  }
+  :global(:root[data-phone]) .title {
+    font-size: 1.25rem;
+  }
+  :global(:root[data-phone]) .actions {
+    gap: 8px;
+    margin-top: 10px;
+  }
+  :global(:root[data-phone]) .actions .btn {
+    flex: 1 1 0;
+    min-height: 46px;
+    border-radius: 12px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  :global(:root[data-phone]) .spacer {
+    flex-basis: 100%;
+    height: 1px;
+    margin: 4px 0 0;
+    background: var(--rule);
+  }
+  :global(:root[data-phone]) .text-btn {
+    flex: 1;
+    min-height: 40px;
+    border-radius: 10px;
+  }
+  :global(:root[data-phone]) .alt {
+    min-height: 46px;
+    padding: 10px 12px;
+    border-radius: 10px;
   }
 </style>

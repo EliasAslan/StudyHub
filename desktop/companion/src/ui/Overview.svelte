@@ -10,6 +10,7 @@
   import DayTimeline from '../../../../src/lib/components/DayTimeline.svelte';
   import PlanSessionDialog from '../../../../src/lib/components/PlanSessionDialog.svelte';
   import Icon from '../../../../src/lib/components/Icon.svelte';
+  import { openWeb } from '../native.js';
   import TaskList from './TaskList.svelte';
   import QuickAdd from './QuickAdd.svelte';
   import SignIn from './SignIn.svelte';
@@ -45,7 +46,7 @@
   <header class="head" on:click={headClick}>
     <span class="grip" aria-hidden="true" title="Klicken zum Verkleinern"></span>
     <div class="titles">
-      <p class="date">{dayFmt.format(nowDate)}</p>
+      <h1 class="date">{dayFmt.format(nowDate)}</h1>
       <p class="kind" class:warn={context.overloaded}>{context.overloaded ? 'Voller Tag' : context.title}</p>
     </div>
     <button class="icon" type="button" on:click={onPanel} aria-label="Panel öffnen" title="Grosse Ansicht"><Icon name="expand" size={16} /></button>
@@ -57,10 +58,10 @@
       <SignIn {cloud} {cloudState} {onSignedIn} />
     {:else}
       <p class="context">{context.line}</p>
-      {#if show.expandedNext !== false}<NowCard onOpenFocus={onPanel} openFocusLabel="Panel" onPlan={(c) => (plan = c?.kind === 'exam' ? { examId: c.id } : {})} />{/if}
+      {#if show.expandedNext !== false}<NowCard onOpenFocus={onPanel} openFocusLabel="Panel" onPlan={(c) => (plan = c?.kind === 'exam' ? { examId: c.id } : c?.kind === 'homework' ? { homeworkId: c.id } : {})} />{/if}
       {#if show.expandedDay !== false}<section>
         <h2>Tagesablauf</h2>
-        <DayTimeline compact onStarted={() => {}} onOpenItem={() => {}} onPlan={(session, start) => (plan = session ? { session } : { start })} />
+        <DayTimeline compact onStarted={() => {}} onOpenItem={(item) => openWeb(item?.kind === 'exam' ? '#/exams' : item?.kind === 'homework' ? '#/homework' : '#/calendar')} onPlan={(session, start) => (plan = session ? { session } : { start })} />
       </section>{/if}
       {#if show.expandedDue !== false}<section>
         <h2>Fällig in drei Tagen</h2>
@@ -147,6 +148,10 @@
   }
   .icon:active {
     background: var(--c-fill-hover);
+  }
+  .icon:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .body {
     display: flex;

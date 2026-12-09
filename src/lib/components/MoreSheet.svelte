@@ -4,6 +4,7 @@
    * switch and the sync state. Plain rows, large touch targets.
    */
   import { appState, updateSettings } from '../stores/app.js';
+  import { aiReady } from '../stores/ai.js';
   import { route } from '../router.js';
   import { syncProblem } from '../stores/ui.js';
   import Sheet from './Sheet.svelte';
@@ -12,7 +13,7 @@
   export let open = false;
   export let onClose = () => {};
 
-  const PLACES = [
+  const BASE_PLACES = [
     { href: '#/focus', label: 'Fokus', icon: 'focus', routes: ['focus'] },
     { href: '#/exams', label: 'Prüfungen', icon: 'exams', routes: ['exams'] },
     { href: '#/notes', label: 'Notizen', icon: 'notes', routes: ['notes', 'note'] },
@@ -21,6 +22,14 @@
     { href: '#/settings', label: 'Einstellungen', icon: 'settings', routes: ['settings', 'widget', 'desktop'] },
   ];
 
+  $: places = $aiReady
+    ? [
+        ...BASE_PLACES.slice(0, 5),
+        { href: '#/assistant', label: 'Assistent', icon: 'sparkle', routes: ['assistant'] },
+        BASE_PLACES[5],
+      ]
+    : BASE_PLACES;
+
   $: programs = $appState.programs || [];
   $: currentProgramId = $appState.settings.currentProgramId || programs[0]?.id;
 </script>
@@ -28,7 +37,7 @@
 <Sheet {open} title="Mehr" on:close={onClose}>
   <nav aria-label="Weitere Bereiche">
     <ul class="places">
-      {#each PLACES as place (place.href)}
+      {#each places as place (place.href)}
         <li>
           <a
             class="place"

@@ -8,11 +8,13 @@
  */
 
 import { toInstant } from '../calendarExport.js';
+import { readSecret, saveSecret, removeSecret } from '../ai/secrets.js';
 
 const AUTHORITY = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const SCOPES = 'offline_access Calendars.ReadWrite';
-const REFRESH_KEY = 'studyhub_ms_refresh_v1';
+const LEGACY_REFRESH_KEY = 'studyhub_ms_refresh_v1';
+const REFRESH_SECRET_ID = 'oauth:outlook:refresh';
 
 export const id = 'outlook';
 export const label = 'Outlook';
@@ -44,18 +46,31 @@ export async function pkcePair() {
   return { verifier, challenge: base64url(digest) };
 }
 
-function readRefresh() {
+async function readRefresh() {
   try {
-    return localStorage.getItem(REFRESH_KEY) || '';
+    const stored = await readSecret(REFRESH_SECRET_ID);
+    if (stored) return stored;
+    const legacy = typeof localStorage !== 'undefined' ? localStorage.getItem(LEGACY_REFRESH_KEY) || '' : '';
+    if (legacy) {
+      await saveSecret(REFRESH_SECRET_ID, legacy);
+      try {
+        localStorage.removeItem(LEGACY_REFRESH_KEY);
+      } catch {}
+      return legacy;
+    }
+    return '';
   } catch {
     return '';
   }
 }
 
-function writeRefresh(value) {
+async function writeRefresh(value) {
   try {
-    if (value) localStorage.setItem(REFRESH_KEY, value);
-    else localStorage.removeItem(REFRESH_KEY);
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(LEGACY_REFRESH_KEY);
+  } catch {}
+  try {
+    if (value) await saveSecret(REFRESH_SECRET_ID, value);
+    else await removeSecret(REFRESH_SECRET_ID);
   } catch {}
 }
 
@@ -74,18 +89,18 @@ async function tokenRequest(params) {
     throw Object.assign(new Error(data?.error_description?.split('\r\n')[0] || 'Microsoft hat den Zugriff nicht erlaubt.'), { code: data?.error || 'AUTH' });
   }
   token = { value: data.access_token, expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000 };
-  if (data.refresh_token) writeRefresh(data.refresh_token);
+  if (data.refresh_token) await writeRefresh(data.refresh_token);
   return true;
 }
 
 /** Popup sign-in. Must start from a click (popup blockers). */
 export async function authorize({ interactive = true } = {}) {
-  const refresh = readRefresh();
+  const refresh = await readRefresh();
   if (refresh) {
     try {
       return await tokenRequest({ grant_type: 'refresh_token', refresh_token: refresh, redirect_uri: redirectUri() });
     } catch {
-      writeRefresh('');
+      await writeRefresh('');
     }
   }
   if (!interactive) throw Object.assign(new Error('Outlook-Verbindung abgelaufen.'), { code: 'TOKEN' });
@@ -132,7 +147,7 @@ export async function authorize({ interactive = true } = {}) {
 
 export function signOut() {
   token = null;
-  writeRefresh('');
+  void writeRefresh('');
 }
 
 async function api(path, { method = 'GET', body } = {}) {

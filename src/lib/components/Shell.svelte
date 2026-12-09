@@ -48,8 +48,11 @@
   }
 
   // Zen: every programme tints the window chrome in its own colour.
-  $: spaceColor =
-    ($appState.programs || []).find((p) => p.id === $appState.settings.currentProgramId)?.accent || null;
+  $: currentProgram = ($appState.programs || []).find((p) => p.id === $appState.settings.currentProgramId) || null;
+  $: spaceColor = currentProgram?.accent || null;
+  $: phoneBrandLabel = ($appState.programs || []).length > 1 && (currentProgram?.name || currentProgram?.title)
+    ? (currentProgram.name || currentProgram.title)
+    : 'Study Hub';
   $: if (typeof document !== 'undefined') {
     if (spaceColor) document.documentElement.style.setProperty('--space', spaceColor);
     else document.documentElement.style.removeProperty('--space');
@@ -73,13 +76,6 @@
     menuTrigger = fabButton;
     captureMenuOpen = !captureMenuOpen;
   }
-
-  captureMenuRequest.subscribe((count) => {
-    if (!count || typeof document === 'undefined') return;
-    menuFrom = 'sidebar';
-    menuTrigger = document.activeElement;
-    captureMenuOpen = !captureMenuOpen;
-  });
 
   function closeCaptureMenu() {
     captureMenuOpen = false;
@@ -244,12 +240,22 @@
     };
     desktop.addEventListener('change', onDesktop);
 
+    const stopCaptureMenu = captureMenuRequest.subscribe((count) => {
+      if (!count || typeof document === 'undefined') return;
+      menuFrom = 'sidebar';
+      menuTrigger = document.activeElement;
+      captureMenuOpen = !captureMenuOpen;
+    });
+
     // Cloud code (and the Supabase client) is a separate chunk. Start it
     // quietly after the first paint so the app stays usable immediately.
+    let stopCloud = null;
+    let unmounted = false;
     const startCloud = () =>
       import('../stores/cloud.js')
         .then((m) => {
-          m.cloud.subscribe((c) => syncProblem.set(c.session && c.lastError ? c.lastError : null));
+          if (unmounted) return;
+          stopCloud = m.cloud.subscribe((c) => syncProblem.set(c.session && c.lastError ? c.lastError : null));
           return m.initCloud().then(() => import('../stores/liveLink.js').then((l) => l.startLiveLink()));
         })
         .catch(() => {});
@@ -387,6 +393,9 @@
     window.addEventListener('studyhub:shortcuts', onHelpShortcut);
 
     return () => {
+      unmounted = true;
+      stopCaptureMenu();
+      stopCloud?.();
       stopRouter();
       stopRoute();
       desktop.removeEventListener('change', onDesktop);
@@ -458,8 +467,10 @@
     </header>
     {:else}
       <header class="phone-bar">
-        <a class="phone-brand" href="#/" aria-label="Study Hub, Heute">
+        <a class="phone-brand" href="#/">
           <span class="brand-mark" aria-hidden="true">S</span>
+          <span class="phone-brand-label">{phoneBrandLabel}</span>
+          <span class="sr-only"> — Heute</span>
         </a>
         {#if $syncProblem}
           <a class="phone-sync" href="#/settings/data" title={$syncProblem.title}>
@@ -467,7 +478,7 @@
           </a>
         {/if}
         <button class="phone-search" type="button" on:click={openPalette} aria-label="Suchen">
-          <Icon name="search" size={18} />
+          <Icon name="search" size={16} />
           <span>Suchen</span>
         </button>
       </header>
@@ -611,45 +622,62 @@
     padding-bottom: calc(64px + 40px + env(safe-area-inset-bottom, 0px));
   }
   :global(:root[data-phone]) main {
-    padding: var(--space-2) var(--space-4) var(--space-4);
+    padding: 4px var(--space-4) var(--space-4);
   }
   /* One quiet row on top of every page: home, sync trouble, search. */
   .phone-bar {
     display: flex;
     align-items: center;
     gap: 8px;
-    width: min(1120px, 100%);
+    width: min(640px, 100%);
     margin: 0 auto;
-    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--space-4) 0;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) var(--space-4) 4px;
   }
   .phone-brand {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 44px;
+    min-height: 40px;
     margin-left: -4px;
-    border-radius: 12px;
+    padding: 0 6px 0 4px;
+    border-radius: 10px;
+    color: var(--ink);
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
+  }
+  .phone-brand-label {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .phone-search {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    height: 40px;
+    gap: 6px;
+    min-height: 38px;
+    min-width: 44px;
     margin-left: auto;
-    padding: 0 14px 0 12px;
+    padding: 0 12px 0 10px;
     border: 1px solid var(--rule);
-    border-radius: 999px;
+    border-radius: 11px;
     background: var(--surface);
     color: var(--ink-2);
     font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 500;
+    font-size: var(--text-xs);
+    font-weight: 550;
+    box-shadow: var(--card-shadow);
     -webkit-tap-highlight-color: transparent;
+    transition: background var(--motion-quick), transform 100ms var(--ease-out);
   }
   .phone-search:active {
     background: var(--surface-2);
+    transform: scale(0.96);
   }
   .phone-search:focus-visible,
   .phone-brand:focus-visible {
@@ -660,7 +688,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 10px;
+    padding: 5px 10px;
     border-radius: 999px;
     background: var(--warn-soft);
     color: var(--ink);

@@ -33,7 +33,6 @@
   export let onSignOut = () => {};
   export let onOverview = () => {};
   export let onCollapse = () => {};
-  export let onPlace = () => {};
   export let onQuit = undefined;
 
   let plan = null;
@@ -69,7 +68,7 @@
 
   {#if view === 'settings'}
     <div class="settings-wrap">
-      <CompanionSettings bind:category={settingsCategory} {prefs} {updatePrefs} {info} {cloudState} {linked} {syncNow} {onSignOut} {onPlace} {onQuit} />
+      <CompanionSettings bind:category={settingsCategory} {prefs} {updatePrefs} {info} {cloudState} {linked} {syncNow} {onSignOut} {onQuit} />
     </div>
   {:else if !linked}
     <div class="sign-in-wrap"><SignIn {cloud} {cloudState} {onSignedIn} /></div>
@@ -89,10 +88,10 @@
       </section>
       <section class="col">
         <div class="day-head">
-          <h2>{dayFmt.format(nowDate)}</h2>
+          <h1>{dayFmt.format(nowDate)}</h1>
           <p>{context.line}</p>
         </div>
-        <NowCard showTimer={false} onOpenFocus={() => {}} onPlan={(c) => (plan = c?.kind === 'exam' ? { examId: c.id } : {})} />
+        <NowCard showTimer={false} onOpenFocus={() => {}} onPlan={(c) => (plan = c?.kind === 'exam' ? { examId: c.id } : c?.kind === 'homework' ? { homeworkId: c.id } : {})} />
         <div class="sub">
           <h2>Tagesablauf</h2>
           <DayTimeline compact onStarted={() => {}} onOpenItem={() => openWeb('#/calendar')} onPlan={(session, start) => (plan = session ? { session } : { start })} />
@@ -231,6 +230,11 @@
     background: var(--chrome-hover);
     color: var(--ink);
   }
+  .tool:focus-visible,
+  .icon:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   .grid {
     display: grid;
     flex: 1;
@@ -258,9 +262,10 @@
     flex-direction: column;
     gap: 8px;
   }
-  .day-head h2 {
+  .day-head h1 {
     font-family: var(--font-display);
     font-size: var(--text-lg);
+    font-weight: 650;
   }
   .day-head p {
     margin-top: 2px;

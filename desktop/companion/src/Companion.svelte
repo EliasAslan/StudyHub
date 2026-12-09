@@ -405,18 +405,26 @@
     on('companion://quit', quit);
 
     // Cloud and the shared live timer: loaded after the first paint.
+    let unmounted = false;
+    let stopCloud = null;
     (async () => {
       try {
         const neon = await import('../../../src/lib/services/neonClient.js');
-        if (!neon.isNeonConfigured()) return;
+        if (!neon.isNeonConfigured()) {
+          if (!unmounted) cloudState = { ...cloudState, configured: false, ready: true };
+          return;
+        }
         cloud = await import('../../../src/lib/stores/cloud.js');
-        cloud.cloud.subscribe((value) => (cloudState = value));
+        if (unmounted) return;
+        stopCloud = cloud.cloud.subscribe((value) => (cloudState = value));
         await cloud.initCloud();
+        if (unmounted) return;
         const live = await import('../../../src/lib/stores/liveLink.js');
         live.startLiveLink();
         lastSyncAt = Date.now();
       } catch (error) {
         console.warn('[companion] cloud', error);
+        if (!unmounted) cloudState = { ...cloudState, configured: false, ready: true };
       }
     })();
     const syncTimer = setInterval(syncNow, SYNC_EVERY_MS);
@@ -424,6 +432,8 @@
     window.addEventListener('online', onOnline);
 
     return () => {
+      unmounted = true;
+      stopCloud?.();
       stopTimer();
       stopError();
       clearInterval(syncTimer);
@@ -526,7 +536,6 @@
       onQuit={quit}
       onOverview={() => send({ type: 'click', target: 'overview' })}
       onCollapse={() => send({ type: 'click', target: 'collapse' })}
-      onPlace={replace}
     />
   </div>
 {/if}

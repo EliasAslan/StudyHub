@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   validateAttachmentFile,
+  isSafeInlineAttachmentType,
   attachmentIdsToPrune,
   formatBytes,
   ATTACHMENT_MAX_BYTES,
@@ -13,9 +14,13 @@ describe('attachments', () => {
     expect(validateAttachmentFile({ size: ATTACHMENT_MAX_BYTES, type: 'image/png' })).toBeNull();
   });
 
-  it('rejects other types and oversized files', () => {
+  it('rejects other types, SVGs and oversized files', () => {
     expect(validateAttachmentFile(null)).toMatch(/Keine Datei/);
-    expect(validateAttachmentFile({ size: 10, type: 'text/plain' })).toMatch(/PDFs und Bilder/);
+    expect(validateAttachmentFile({ size: 10, type: 'text/plain' })).toMatch(/PDFs.*Bilder/);
+    expect(validateAttachmentFile({ size: 10, type: 'image/svg+xml' })).toMatch(/PDFs.*Bilder/);
+    expect(isSafeInlineAttachmentType('image/svg+xml')).toBe(false);
+    expect(isSafeInlineAttachmentType('application/pdf')).toBe(true);
+    expect(isSafeInlineAttachmentType('image/png')).toBe(true);
     expect(validateAttachmentFile({ size: ATTACHMENT_MAX_BYTES + 1, type: 'application/pdf' })).toMatch(/zu gross/);
   });
 

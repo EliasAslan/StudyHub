@@ -92,6 +92,7 @@ let timer = null;
 let pending = {};
 let timerInterval = null;
 let refreshHandle = null;
+let linkAliveHandle = null;
 let statusTimeout = null;
 let widgetReady = false;
 let filePicking = false;
@@ -1071,7 +1072,7 @@ function renderDeadlines() {
 }
 
 function renderPill() {
-  const content = pillContent({ snapshot, timer, pin: display().pillPin });
+  const content = pillContent({ snapshot, timer, pin: display().pillPin, pending });
   const sh = $("sh");
   sh.dataset.tone = content.tone;
   sh.classList.toggle("stale", isStale());
@@ -1505,6 +1506,9 @@ if (!inSeelen) {
 
 window.addEventListener("beforeunload", () => {
   clearInterval(refreshHandle);
+  clearInterval(linkAliveHandle);
+  clearTimeout(link.retry);
+  link.channel?.destroy();
   stopTicking();
   clearAllTimers();
 });
@@ -1642,7 +1646,7 @@ async function start() {
     watchMoves();
     applyLayer();
     startLink();
-    setInterval(checkLinkAlive, 30_000);
+    linkAliveHandle = setInterval(checkLinkAlive, 30_000);
     window.addEventListener("online", () => {
       if (shouldReconnect(link.state) && !link.sheet) startLink();
     });

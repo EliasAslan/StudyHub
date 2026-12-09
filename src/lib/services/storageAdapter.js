@@ -17,6 +17,7 @@ export class StorageError extends Error {
 
 export const localStorageAdapter = {
   getItem(key) {
+    if (typeof localStorage === 'undefined') return null;
     let raw;
     try {
       raw = localStorage.getItem(key);
@@ -32,6 +33,7 @@ export const localStorageAdapter = {
   },
 
   setItem(key, value) {
+    if (typeof localStorage === 'undefined') return false;
     try {
       localStorage.setItem(key, JSON.stringify(value));
       return true;
@@ -42,6 +44,7 @@ export const localStorageAdapter = {
   },
 
   removeItem(key) {
+    if (typeof localStorage === 'undefined') return false;
     try {
       localStorage.removeItem(key);
       return true;

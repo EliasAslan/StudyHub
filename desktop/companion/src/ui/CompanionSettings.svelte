@@ -33,7 +33,6 @@
   export let linked = false;
   export let syncNow = () => {};
   export let onSignOut = () => {};
-  export let onPlace = () => {};
   /** Quits through the companion, which saves first. */
   export let onQuit = () => invoke('app_quit');
 
@@ -80,6 +79,7 @@
   let location = '';
   let monitors = [];
   let advanced = false;
+  let previewOpen = false;
 
   onMount(async () => {
     autostart = await invoke('autostart_get').catch(() => false);
@@ -115,7 +115,6 @@
 
   function set(patch) {
     updatePrefs(patch);
-    if (['position', 'offset', 'monitor', 'style', 'size'].some((key) => key in patch)) onPlace();
   }
 
   /** Each look has its own sizes: switching starts from the new look's default. */
@@ -169,26 +168,29 @@
   <div class="page">
     {#if category === 'look' || category === 'position' || category === 'motion'}
       <figure class="preview" data-theme={prefs.theme}>
-        <div
+        <button
+          type="button"
           class="screen"
           class:island={prefs.style === 'island'}
+          class:open={previewOpen}
           style:--pv-bg={previewBg}
           style:--pv-accent={previewAccent}
           style:--pv-outline={previewOutline}
           style:--pv-ink={previewInk}
           style:--pv-dur={`${motion.ms}ms`}
           style:--pv-ease={motion.ease}
-          aria-label="Vorschau"
-          role="img"
+          aria-pressed={previewOpen}
+          aria-label="Vorschau umschalten: Zeigt die Kurzansicht"
+          on:click={() => (previewOpen = !previewOpen)}
         >
-          <div class="track" style:justify-content={justify} style:padding-left={prefs.position === 'left' ? '10px' : '0'} style:padding-right={prefs.position === 'right' ? '44px' : '0'}>
+          <span class="track" style:justify-content={justify} style:padding-left={prefs.position === 'left' ? '10px' : '0'} style:padding-right={prefs.position === 'right' ? '44px' : '0'}>
             <span class="pv-group">
               <span class="pv-notch" style:width={`${Math.round(size.width / 2)}px`} style:height={`${Math.max(3, Math.round(size.height / 2))}px`}></span>
               <span class="pv-pill"><i></i>18:40 · Mathematik</span>
             </span>
-          </div>
-        </div>
-        <figcaption>Halbe Grösse. Mit der Maus darüber zeigt sich die Kurzansicht.</figcaption>
+          </span>
+        </button>
+        <figcaption>Halbe Grösse. Mit Maus, Klick oder Fokus zeigt sich die Kurzansicht.</figcaption>
       </figure>
     {/if}
 
@@ -229,7 +231,7 @@
         </div>
         <label class="row slider">
           <span>Verschieben</span>
-          <input type="range" min={-OFFSET_LIMIT} max={OFFSET_LIMIT} step="4" value={prefs.offset} on:change={(e) => set({ offset: Number(e.currentTarget.value) })} />
+          <input type="range" min={-OFFSET_LIMIT} max={OFFSET_LIMIT} step="4" value={prefs.offset} on:input={(e) => set({ offset: Number(e.currentTarget.value) })} />
           <output>{prefs.offset > 0 ? '+' : ''}{prefs.offset} px</output>
         </label>
         {#if prefs.offset !== 0}
@@ -273,7 +275,7 @@
         </div>
         <div class="swatches" role="group" aria-label="Akzentfarbe">
           {#each ACCENTS as a (a.id)}
-            <button type="button" class="sw" class:on={prefs.accent === a.id} aria-pressed={prefs.accent === a.id} title={a.label} aria-label={a.label} style:--sw={a.swatch || 'var(--accent)'} on:click={() => set({ accent: a.id })}></button>
+            <button type="button" class="sw" class:app={a.id === 'app'} class:on={prefs.accent === a.id} aria-pressed={prefs.accent === a.id} title={a.label} aria-label={a.label} style:--sw={a.swatch || 'var(--accent)'} on:click={() => set({ accent: a.id })}></button>
           {/each}
         </div>
       </section>
@@ -282,12 +284,12 @@
         {#if advanced}
           <label class="row slider">
             <span>Breite</span>
-            <input type="range" min={range.min.width} max={range.max.width} value={size.width} on:change={(e) => set({ size: { ...size, width: Number(e.currentTarget.value) } })} />
+            <input type="range" min={range.min.width} max={range.max.width} value={size.width} on:input={(e) => set({ size: { ...size, width: Number(e.currentTarget.value) } })} />
             <output>{size.width} px</output>
           </label>
           <label class="row slider">
             <span>Höhe</span>
-            <input type="range" min={range.min.height} max={range.max.height} value={size.height} on:change={(e) => set({ size: { ...size, height: Number(e.currentTarget.value) } })} />
+            <input type="range" min={range.min.height} max={range.max.height} value={size.height} on:input={(e) => set({ size: { ...size, height: Number(e.currentTarget.value) } })} />
             <output>{size.height} px</output>
           </label>
           <div class="row">
@@ -657,22 +659,34 @@
     padding: 4px 2px;
   }
   .sw {
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
     border: 0;
     border-radius: 50%;
     background: var(--sw);
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
     cursor: pointer;
   }
+  .sw.app {
+    background: conic-gradient(from 135deg, var(--accent) 0 50%, color-mix(in srgb, var(--accent) 45%, var(--surface)) 50% 100%);
+  }
   .sw.on {
     outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .cats button:focus-visible,
+  .seg button:focus-visible,
+  .sw:focus-visible,
+  .more:focus-visible,
+  .screen:focus-visible {
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
   .more {
     align-self: flex-start;
     padding: 0;
     border: 0;
+    border-radius: 4px;
     background: none;
     color: var(--accent);
     font: inherit;
@@ -744,11 +758,16 @@
     margin: 0;
   }
   .screen {
+    display: block;
+    width: 100%;
     height: 84px;
+    padding: 0;
     overflow: hidden;
     border: 1px solid var(--rule);
     border-radius: 10px;
     background: linear-gradient(180deg, #5d6b78 0%, #8794a0 100%);
+    text-align: left;
+    cursor: pointer;
   }
   .preview[data-theme='light'] .screen {
     background: linear-gradient(180deg, #c3ccd4 0%, #dfe4e8 100%);
@@ -807,12 +826,22 @@
     border-radius: 50%;
     background: var(--pv-accent);
   }
-  .screen:hover .pv-pill {
+  .screen:hover .pv-pill,
+  .screen:focus-visible .pv-pill,
+  .screen.open .pv-pill {
     opacity: 1;
     transform: translateX(-50%) scale(1);
   }
-  .screen:hover .pv-notch {
+  .screen:hover .pv-notch,
+  .screen:focus-visible .pv-notch,
+  .screen.open .pv-notch {
     opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pv-notch,
+    .pv-pill {
+      transition: none;
+    }
   }
   figcaption {
     color: var(--ink-3);

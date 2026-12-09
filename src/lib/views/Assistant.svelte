@@ -1,5 +1,5 @@
 <script>
-  import { onMount, tick } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { appState } from '../stores/app.js';
   import { aiSettings, aiReady, activeProvider } from '../stores/ai.js';
@@ -101,6 +101,10 @@
       focusComposer();
       tick().then(autoGrow);
     }
+  });
+
+  onDestroy(() => {
+    stop();
   });
 
   function focusComposer() {

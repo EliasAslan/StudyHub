@@ -360,4 +360,37 @@
   .compact .detail {
     font-size: var(--text-xs);
   }
+  :global(:root[data-phone]) .item {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 10px;
+    min-height: 52px;
+    padding: 4px 0;
+  }
+  :global(:root[data-phone]) .item.free {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  :global(:root[data-phone]) .now-mark span {
+    width: 46px;
+  }
+  :global(:root[data-phone]) .body {
+    padding: 9px 10px 9px 14px;
+    border-radius: 12px;
+  }
+  :global(:root[data-phone]) .free-body {
+    padding: 7px 6px 7px 12px;
+    border-radius: 12px;
+  }
+  :global(:root[data-phone]) .row-btn {
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 10px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  :global(:root[data-phone]) .unplaced-head {
+    margin-left: 56px;
+  }
+  :global(:root[data-phone]) .unplaced li {
+    padding-left: 56px;
+  }
 </style>

@@ -268,6 +268,13 @@ describe('companion content', () => {
     expect(pendingChanges(s, { 'hw:a': true, c1: true, gone: true })).toEqual([{ id: 'hw:a', checked: true }]);
     expect(checklistRows(snap({ checklist: { done: 0, total: 0 } }), {})).toBeNull();
   });
+
+  it('reflects locally ticked checklist items in the pill immediately', () => {
+    const due = snap({ nextExam: null, today: [{ id: 'a', title: 'Aufsatz', date: '2026-11-10' }] });
+    expect(pillContent({ snapshot: due, now: NOW })).toMatchObject({ text: 'Aufsatz', side: 'heute' });
+    expect(pillContent({ snapshot: due, now: NOW, pending: { 'hw:a': true } })).toMatchObject({ text: '1 Punkt offen', side: 'heute' });
+    expect(pillContent({ snapshot: due, now: NOW, pending: { 'hw:a': true, studied: true } })).toMatchObject({ tone: 'idle', text: 'Study Hub' });
+  });
 });
 
 describe('ticks travel back to Study Hub', () => {

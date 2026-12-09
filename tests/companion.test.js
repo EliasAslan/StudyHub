@@ -372,6 +372,7 @@ describe('in-app update progress', () => {
   });
 
   it('explains failures and keeps auto-check on by default', () => {
+    expect(describeUpdateError('checksum missing')).toMatch(/fehlt die Prüfsumme/);
     expect(describeUpdateError('checksum mismatch')).toMatch(/Prüfsumme/);
     expect(describeUpdateError('incomplete: 10 of 20 bytes')).toMatch(/unvollständig/);
     expect(describeUpdateError('network: error sending request')).toMatch(/Verbindung/);

@@ -231,7 +231,7 @@
       <!-- No selection: the pane IS the writing surface. NoteDetail's "new"
            draft path creates the note on first keystroke and swaps in its
            real URL, so the list shows it immediately. -->
-      <NoteDetail noteId={activeId || 'new'} />
+      <NoteDetail noteId={activeId || 'new'} standalone={!wide} />
     </div>
   {/if}
 </div>
@@ -309,18 +309,20 @@
     gap: 6px;
     flex: none;
     min-height: 40px;
-    border-radius: var(--radius-2);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-medium);
+    background: var(--surface);
     cursor: pointer;
     font: inherit;
     font-size: var(--text-sm);
   }
   .filter-count {
-    padding: 0 6px;
-    border-radius: var(--radius-pill);
+    padding: 1px 6px;
+    border-radius: var(--radius-1);
     background: var(--accent);
     color: var(--accent-ink);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
   }
   .filter-grid {
     display: grid;
@@ -377,14 +379,37 @@
     padding-right: 2px;
   }
   .count {
-    margin-bottom: var(--space-1);
+    margin-bottom: var(--space-2);
     font-size: var(--text-xs);
     color: var(--ink-3);
   }
   .rows {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    padding: var(--space-1);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-large);
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+  }
+  .rows :global(.row + .row) {
+    position: relative;
+  }
+  .rows :global(.row + .row::before) {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 14px;
+    right: 14px;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
+  }
+  .rows :global(.row:hover::before),
+  .rows :global(.row:hover + .row::before),
+  .rows :global(.row.active::before),
+  .rows :global(.row.active + .row::before) {
+    opacity: 0;
   }
   .summary-wrap {
     margin-top: var(--space-3);

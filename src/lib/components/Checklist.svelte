@@ -232,9 +232,6 @@
     color: var(--ink);
     background: var(--surface-2);
   }
-  .add-btn {
-    border-radius: var(--radius-pill);
-  }
   .add-row {
     display: flex;
     gap: var(--space-2);

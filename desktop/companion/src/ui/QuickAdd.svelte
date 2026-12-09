@@ -4,6 +4,7 @@
    * "morgen", "fr", "12.12.", a module code, "45min", "!".
    */
   import { appState, createHomework } from '../../../../src/lib/stores/app.js';
+  import { now as clockNow } from '../../../../src/lib/stores/clock.js';
   import { parseCapture } from '../../../../src/lib/data/naturalDate.js';
   import { formatDate } from '../../../../src/lib/data/dates.js';
   import { formatMinutes } from '../../../../src/lib/data/planning.js';
@@ -13,7 +14,7 @@
   let text = '';
   let input;
 
-  $: parsed = text.trim() ? parseCapture(text, $appState, new Date()) : null;
+  $: parsed = text.trim() ? parseCapture(text, $appState, new Date($clockNow)) : null;
   $: module = parsed?.moduleId ? ($appState.modules || []).find((m) => m.id === parsed.moduleId) : null;
   $: chips = parsed
     ? [
@@ -52,6 +53,11 @@
   />
   {#if chips.length}
     <span class="chips" aria-live="polite">{#each chips as chip}<span>{chip}</span>{/each}</span>
+  {/if}
+  {#if parsed?.title}
+    <button class="submit" type="submit" aria-label="Hausaufgabe speichern" title="Hinzufügen (Enter)">
+      <Icon name="check" size={14} stroke={2.2} />
+    </button>
   {/if}
 </form>
 
@@ -94,12 +100,33 @@
     gap: 4px;
   }
   .chips span {
-    padding: 2px 7px;
-    border-radius: 999px;
+    padding: 2px 6px;
+    border-radius: 6px;
     background: var(--accent-soft);
     color: var(--accent-strong);
     font-size: var(--text-xs);
     font-weight: 600;
     white-space: nowrap;
+  }
+  .submit {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+    transition: opacity var(--motion-quick);
+  }
+  .submit:hover {
+    opacity: 0.9;
+  }
+  .submit:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 </style>

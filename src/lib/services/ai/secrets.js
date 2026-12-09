@@ -85,11 +85,10 @@ function secretId(providerId) {
   return `ai:${providerId}`;
 }
 
-/** Store (or replace) the key for a provider. An empty value removes it. */
-export async function saveProviderKey(providerId, value) {
+export async function saveSecret(id, value) {
   const secret = String(value || '').trim();
-  if (!secret) return removeProviderKey(providerId);
-  const record = { id: secretId(providerId), hint: hintFor(secret), savedAt: Date.now() };
+  if (!secret) return removeSecret(id);
+  const record = { id, hint: hintFor(secret), savedAt: Date.now() };
   if (!hasIndexedDb()) {
     memoryFallback = memoryFallback || new Map();
     memoryFallback.set(record.id, { ...record, plain: secret });
@@ -102,9 +101,7 @@ export async function saveProviderKey(providerId, value) {
   return { hint: record.hint };
 }
 
-/** The decrypted key, or '' when none is saved or it cannot be read. */
-export async function readProviderKey(providerId) {
-  const id = secretId(providerId);
+export async function readSecret(id) {
   if (!hasIndexedDb()) return memoryFallback?.get(id)?.plain || '';
   try {
     const record = await tx(SECRETS, 'readonly', (store) => request(store.get(id)));
@@ -115,6 +112,25 @@ export async function readProviderKey(providerId) {
   } catch {
     return '';
   }
+}
+
+export async function removeSecret(id) {
+  if (!hasIndexedDb()) {
+    memoryFallback?.delete(id);
+    return { hint: '' };
+  }
+  await tx(SECRETS, 'readwrite', (store) => request(store.delete(id)));
+  return { hint: '' };
+}
+
+/** Store (or replace) the key for a provider. An empty value removes it. */
+export async function saveProviderKey(providerId, value) {
+  return saveSecret(secretId(providerId), value);
+}
+
+/** The decrypted key, or '' when none is saved or it cannot be read. */
+export async function readProviderKey(providerId) {
+  return readSecret(secretId(providerId));
 }
 
 /** Whether a key is saved, with its last characters for display. */
@@ -133,11 +149,5 @@ export async function providerKeyInfo(providerId) {
 }
 
 export async function removeProviderKey(providerId) {
-  const id = secretId(providerId);
-  if (!hasIndexedDb()) {
-    memoryFallback?.delete(id);
-    return { hint: '' };
-  }
-  await tx(SECRETS, 'readwrite', (store) => request(store.delete(id)));
-  return { hint: '' };
+  return removeSecret(secretId(providerId));
 }

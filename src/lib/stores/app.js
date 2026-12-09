@@ -15,10 +15,30 @@ import { rewriteWikiTargets, norm as normNote } from '../data/wikiLinks.js';
 import { saveRestorePoint } from '../services/restorePoints.js';
 import { scheduleMirror, writeMirror } from '../services/mirror.js';
 import { ensureSession, normalizeSubtasks } from '../data/entities.js';
+import { now as clockNow } from './clock.js';
 
 let saveTimer = null;
 let syncHandler = null;
 let saveHandler = null;
+const pendingAttachmentDeletes = new Map();
+
+function scheduleAttachmentDelete(ownerId, delayMs = 10000) {
+  if (!ownerId) return;
+  cancelPendingAttachmentDelete(ownerId);
+  const timer = setTimeout(() => {
+    pendingAttachmentDeletes.delete(ownerId);
+    deleteAttachmentsForOwner(ownerId).catch(() => {});
+  }, delayMs);
+  pendingAttachmentDeletes.set(ownerId, timer);
+}
+
+function cancelPendingAttachmentDelete(ownerId) {
+  const timer = pendingAttachmentDeletes.get(ownerId);
+  if (timer) {
+    clearTimeout(timer);
+    pendingAttachmentDeletes.delete(ownerId);
+  }
+}
 
 export function setSyncHandler(fn) {
   syncHandler = fn;
@@ -140,8 +160,8 @@ export function updateProgram(id, patch) {
 export function deleteModule(id) {
   const state = get(appState);
   const noteIds = (state.notes || []).filter((n) => n.moduleId === id).map((n) => n.id);
-  deleteAttachmentsForOwner(id).catch(() => {});
-  noteIds.forEach((noteId) => deleteAttachmentsForOwner(noteId).catch(() => {}));
+  scheduleAttachmentDelete(id);
+  noteIds.forEach((noteId) => scheduleAttachmentDelete(noteId));
   return commit((s) => store.deleteWithTombstone(s, 'modules', id), { immediate: true });
 }
 
@@ -204,7 +224,7 @@ export function updateNote(id, patch) {
 }
 
 export function deleteNote(id) {
-  deleteAttachmentsForOwner(id).catch(() => {});
+  scheduleAttachmentDelete(id);
   return commit((s) => store.deleteWithTombstone(s, 'notes', id), { immediate: true });
 }
 
@@ -337,6 +357,7 @@ export function deleteHomework(id) {
 /** Undo a delete by re-inserting the entity and clearing its tombstone. */
 export function restoreEntity(collection, entity) {
   if (!collection || !entity) return null;
+  if (entity.id) cancelPendingAttachmentDelete(entity.id);
   return commit((s) => store.restoreEntity(s, collection, entity));
 }
 
@@ -538,7 +559,7 @@ export const ACCENTS = ['ink', 'blue', 'indigo', 'purple', 'pink', 'red', 'orang
 
 export function applyAccent(accent) {
   if (typeof document === 'undefined') return;
-  document.documentElement.dataset.accent = ACCENTS.includes(accent) ? accent : 'ink';
+  document.documentElement.dataset.accent = ACCENTS.includes(accent) ? accent : 'blue';
 }
 
 /**
@@ -622,9 +643,9 @@ export async function resetAll() {
 /* Derived selectors                                                     */
 /* ------------------------------------------------------------------ */
 
-export const startHere = derived(appState, ($s) => pickStartHere($s));
-export const todayChecklist = derived(appState, ($s) => checklistForDay($s));
-export const deadlines = derived(appState, ($s) => upcomingDeadlines($s));
+export const startHere = derived([appState, clockNow], ([$s, $ms]) => pickStartHere($s, new Date($ms)));
+export const todayChecklist = derived([appState, clockNow], ([$s, $ms]) => checklistForDay($s, new Date($ms)));
+export const deadlines = derived([appState, clockNow], ([$s, $ms]) => upcomingDeadlines($s, { now: new Date($ms) }));
 export const openHomework = derived(appState, ($s) => openHomeworkList($s));
 export const doneHomework = derived(appState, ($s) => doneHomeworkList($s));
 export const recentNotes = derived(appState, ($s) =>

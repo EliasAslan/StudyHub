@@ -13,6 +13,7 @@
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { addDays, dateKey, daysUntil, isValidDateKey, pad2, parseDateKey, todayKey } from '../data/dates.js';
+  import { now as clockNow } from '../stores/clock.js';
   import Icon from './Icon.svelte';
 
   export let value = '';
@@ -46,8 +47,9 @@
 
   // Keep the text in sync with outside changes while the user is not typing.
   $: if (!focused) text = format(value);
-  $: today = todayKey();
-  $: hint = hintFor(value);
+  $: nowDate = new Date($clockNow);
+  $: today = todayKey(nowDate);
+  $: hint = hintFor(value, nowDate);
   $: days = monthGrid(view);
   $: title = monthName.format(view);
   $: year = view.getFullYear();
@@ -58,10 +60,10 @@
     return d ? `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}` : '';
   }
 
-  function hintFor(key) {
+  function hintFor(key, nowRef = new Date()) {
     const d = parseDateKey(key);
     if (!d) return '';
-    const n = daysUntil(key);
+    const n = daysUntil(key, nowRef);
     const wd = shortWeekday.format(d).replace('.', '');
     let rel = '';
     if (n === 0) rel = 'heute';

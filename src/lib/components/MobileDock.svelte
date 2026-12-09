@@ -113,10 +113,12 @@
     height: 64px;
     padding: 0 6px;
     border-radius: 22px;
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(20px) saturate(1.45);
+    -webkit-backdrop-filter: blur(20px) saturate(1.45);
     box-shadow:
-      0 0 0 1px var(--rule),
-      0 8px 24px rgb(0 0 0 / 0.1);
+      0 0 0 1px color-mix(in srgb, var(--rule-strong) 75%, transparent),
+      0 10px 28px rgb(0 0 0 / 0.14);
     transform: translateX(-50%);
     transition:
       transform 240ms var(--ease-out),
@@ -147,9 +149,9 @@
   .pill {
     display: grid;
     place-items: center;
-    width: 52px;
-    height: 30px;
-    border-radius: 15px;
+    width: 50px;
+    height: 29px;
+    border-radius: 14px;
     transition: background var(--motion-quick), transform 120ms var(--ease-out);
   }
   .label {
@@ -180,20 +182,21 @@
     display: grid;
     place-items: center;
     justify-self: center;
-    width: 52px;
-    height: 52px;
+    width: 50px;
+    height: 50px;
     padding: 0;
     border: 0;
-    border-radius: 18px;
+    border-radius: 17px;
     background: var(--accent);
     color: var(--accent-ink);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 32%, transparent);
     -webkit-tap-highlight-color: transparent;
     transition:
       transform 160ms var(--ease-out),
       background var(--motion-quick);
   }
   .command:active {
-    transform: scale(0.94);
+    transform: scale(0.93);
   }
   .command.open :global(svg) {
     transform: rotate(45deg);

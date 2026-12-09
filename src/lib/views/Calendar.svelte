@@ -1,9 +1,11 @@
 <script>
   import { appState, createHomework, createExam } from '../stores/app.js';
+  import { planningState } from '../stores/planning.js';
   import { monthModel } from '../data/calendar.js';
   import { formatMonth, formatDate, todayKey, weekdayShort, relativeDayLabel, addDays, parseDateKey } from '../data/dates.js';
   import { upcomingDeadlines } from '../data/deadlines.js';
-  import { weekKeys, agendaModel, formatMinutes } from '../data/planning.js';
+  import { weekKeys, agendaModel, formatMinutes, dayLoad, freeDayFor, lessonsOnDate } from '../data/planning.js';
+  import { lessonLabel } from '../data/schedule.js';
   import { toast } from '../stores/toast.js';
   import { calendarPrefs } from '../stores/viewPrefs.js';
   import { route, replacePath } from '../router.js';
@@ -13,8 +15,10 @@
   import { rowMenu } from '../stores/contextMenu.js';
   import DatePicker from '../components/DatePicker.svelte';
   import WeekPlanner from '../components/WeekPlanner.svelte';
+  import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import { mobileMode } from '../stores/mobile.js';
+  import { now as clockNow } from '../stores/clock.js';
 
   const VIEWS = [
     { id: 'day', label: 'Tag' },
@@ -23,11 +27,12 @@
     { id: 'agenda', label: 'Agenda' },
   ];
 
-  const today = new Date();
-  let year = today.getFullYear();
-  let month = today.getMonth();
+  const initialDate = new Date();
+  let year = initialDate.getFullYear();
+  let month = initialDate.getMonth();
   let selected = todayKey();
   let weekAnchor = todayKey();
+  let phoneDayLayout = 'timeline'; // 'timeline' | 'grid'
   let addOpen = false;
   let addKind = 'homework';
   let addTitle = '';
@@ -46,12 +51,15 @@
   // A view from the address (?view=) wins once; Svelte orders this before "view".
   let routeView = null;
   // Phones start on the day, larger screens on the week.
+  $: todayNow = new Date($clockNow);
+  $: today = todayKey(todayNow);
   $: view = routeView || (VIEWS.some((v) => v.id === $calendarPrefs.view) ? $calendarPrefs.view : $mobileMode ? 'day' : 'week');
-  $: weeks = monthModel(year, month, $appState);
+  $: weeks = monthModel(year, month, $appState, todayNow);
   $: selectedHomework = ($appState.homework || []).filter((h) => h.dueDate === selected);
   $: selectedExams = ($appState.exams || []).filter((e) => e.date === selected);
   $: selectedSessions = ($appState.sessions || []).filter((s) => s.date === selected);
-  $: deadlines = upcomingDeadlines($appState, { limit: 6 });
+  $: selectedLessons = lessonsOnDate($planningState, selected);
+  $: deadlines = upcomingDeadlines($appState, { limit: 6, now: todayNow });
   $: monthName = new Intl.DateTimeFormat('de-CH', { month: 'long' }).format(new Date(year, month, 1));
   $: weekdayLabels = weeks[0].map((d) => weekdayShort(new Date(d.key + 'T00:00:00')));
   $: monthEntries = weeks
@@ -64,15 +72,23 @@
   $: weekDays = weekKeys(weekAnchor);
   $: weekTitle = weekRangeLabel(weekDays);
   $: weekNumber = isoWeekNumber(weekDays[0]);
-  $: agenda = agendaModel($appState, todayKey(), 14);
+  $: agenda = agendaModel($appState, today, 14, todayNow);
   $: dayTitle = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDateKey(weekAnchor));
-  $: dayRelative = relativeDayLabel(weekAnchor);
+  $: dayShortTitle = new Intl.DateTimeFormat('de-CH', { weekday: 'short', day: 'numeric', month: 'long' }).format(parseDateKey(weekAnchor));
+  $: dayRelative = relativeDayLabel(weekAnchor, todayNow);
+  $: activeDayLoad = dayLoad($planningState, weekAnchor, todayNow);
+  $: activeDayFree = freeDayFor($planningState.settings, weekAnchor);
+  $: isAwayFromToday =
+    (view === 'day' && weekAnchor !== today) ||
+    (view === 'week' && !weekDays.includes(today)) ||
+    (view === 'month' && (year !== todayNow.getFullYear() || month !== todayNow.getMonth() || selected !== today));
+  $: phoneHeading = view === 'agenda' ? 'Agenda' : view === 'week' ? `KW ${weekNumber}` : formatMonth(year, month);
   /** Day view: the week as a strip with one mark per kind of entry. */
   $: strip = weekDays.map((key) => ({
     key,
     wd: weekdayShort(parseDateKey(key)),
     num: Number(key.slice(8)),
-    isToday: key === todayKey(),
+    isToday: key === today,
     exam: ($appState.exams || []).some((e) => e.date === key),
     due: ($appState.homework || []).some((h) => !h.done && h.dueDate === key),
     session: ($appState.sessions || []).some((s) => s.date === key && s.status === 'planned'),
@@ -106,6 +122,10 @@
     const d = parseDateKey(key);
     year = d.getFullYear();
     month = d.getMonth();
+  }
+
+  function shiftWeek(delta) {
+    jumpTo(addDays(weekAnchor, delta * 7));
   }
 
   function isoWeekNumber(key) {
@@ -163,6 +183,9 @@
     }
     if (view === 'week') {
       weekAnchor = addDays(weekAnchor, delta * 7);
+      const d = parseDateKey(weekAnchor);
+      year = d.getFullYear();
+      month = d.getMonth();
       return;
     }
     const d = new Date(year, month + delta, 1);
@@ -222,7 +245,7 @@
     addModule = '';
     addTime = '';
     addDuration = '';
-    addDate = date || selected;
+    addDate = date || (view === 'day' ? weekAnchor : selected);
     addOpen = true;
   }
 
@@ -271,6 +294,330 @@
 
 <svelte:window on:click={(e) => menuOpen && !e.target.closest?.('.add-menu') && (menuOpen = false)} />
 
+{#if $mobileMode}
+  <div class="page phone-cal">
+    <header class="phone-cal-head">
+      <div class="phone-cal-title-wrap">
+        <h1>{phoneHeading}</h1>
+      </div>
+      <div class="phone-cal-actions">
+        <button
+          class="phone-today-btn"
+          class:away={isAwayFromToday}
+          type="button"
+          on:click={goToday}
+        >
+          Heute
+        </button>
+        <div class="add-menu">
+          <button
+            class="phone-add-btn"
+            type="button"
+            aria-label="Eintrag erfassen"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            on:click={() => (menuOpen = !menuOpen)}
+          >
+            <Icon name="plus" size={19} stroke={2.2} />
+          </button>
+          {#if menuOpen}
+            <div class="menu" role="menu">
+              <button role="menuitem" type="button" on:click={() => openAdd('session')}><Icon name="plan" size={16} /> Lernzeit planen</button>
+              <button role="menuitem" type="button" on:click={() => openAdd('homework')}><Icon name="homework" size={16} /> Hausaufgabe</button>
+              <button role="menuitem" type="button" on:click={() => openAdd('exam')}><Icon name="exams" size={16} /> Prüfung</button>
+            </div>
+          {/if}
+        </div>
+      </div>
+    </header>
+
+    <div class="phone-views" role="group" aria-label="Ansicht">
+      {#each VIEWS as v (v.id)}
+        <button
+          class="phone-view-seg"
+          class:active={view === v.id}
+          type="button"
+          aria-pressed={view === v.id}
+          on:click={() => setView(v.id)}
+        >
+          {v.label}
+        </button>
+      {/each}
+    </div>
+
+    {#if view === 'day'}
+      <div class="phone-strip-card">
+        <div class="phone-strip-bar">
+          <button class="phone-nav-btn" type="button" aria-label="Vorherige Woche" on:click={() => shiftWeek(-1)}>
+            <Icon name="chevronLeft" size={18} />
+          </button>
+          <div class="phone-day-label" aria-live="polite">
+            <span class="phone-day-text">{dayShortTitle}</span>
+            {#if ['heute', 'morgen', 'gestern'].includes(dayRelative)}
+              <span class="phone-day-badge" class:is-today={weekAnchor === today}>{dayRelative}</span>
+            {/if}
+          </div>
+          <button class="phone-nav-btn" type="button" aria-label="Nächste Woche" on:click={() => shiftWeek(1)}>
+            <Icon name="chevronRight" size={18} />
+          </button>
+        </div>
+
+        <div class="strip phone-strip" role="group" aria-label="Tag der Woche wählen">
+          {#each strip as d (d.key)}
+            <button
+              class="strip-day"
+              class:today={d.isToday}
+              class:active={d.key === weekAnchor}
+              type="button"
+              aria-pressed={d.key === weekAnchor}
+              on:click={() => jumpTo(d.key)}
+            >
+              <span class="sr-only">
+                {`${formatDate(d.key, 'long')}${d.isToday ? ', heute' : ''}${d.exam ? ', Prüfung' : ''}${d.due ? ', Hausaufgabe fällig' : ''}${d.session ? ', Lernzeit' : ''}`}
+              </span>
+              <span class="s-wd" aria-hidden="true">{d.wd}</span>
+              <span class="s-num mono" aria-hidden="true">{d.num}</span>
+              <span class="s-marks" aria-hidden="true">
+                {#if d.exam}<i class="exam"></i>{/if}
+                {#if d.due}<i class="due"></i>{/if}
+                {#if d.session}<i class="session"></i>{/if}
+              </span>
+            </button>
+          {/each}
+        </div>
+
+        <div class="phone-day-meta">
+          <span class="phone-cap">
+            {#if activeDayFree}
+              <span class="cap-ok">{activeDayFree.label || 'Freier Tag'}</span>
+            {:else}
+              {#if activeDayLoad.plannedMinutes}
+                <span>{formatMinutes(activeDayLoad.plannedMinutes)} geplant</span>
+                <span class="cap-sep" aria-hidden="true">·</span>
+              {/if}
+              <span>{activeDayLoad.freeMinutes ? `${formatMinutes(activeDayLoad.freeMinutes)} frei` : 'Keine freie Zeit'}</span>
+            {/if}
+          </span>
+          <div class="day-layout-switch" role="group" aria-label="Tagesdarstellung">
+            <button
+              type="button"
+              class:active={phoneDayLayout === 'timeline'}
+              aria-pressed={phoneDayLayout === 'timeline'}
+              aria-label="Als Ablauf anzeigen"
+              title="Ablauf"
+              on:click={() => (phoneDayLayout = 'timeline')}
+            >
+              <Icon name="menu" size={14} />
+            </button>
+            <button
+              type="button"
+              class:active={phoneDayLayout === 'grid'}
+              aria-pressed={phoneDayLayout === 'grid'}
+              aria-label="Als Zeitraster anzeigen"
+              title="Zeitraster"
+              on:click={() => (phoneDayLayout = 'grid')}
+            >
+              <Icon name="calendar" size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-body" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
+        {#if phoneDayLayout === 'timeline'}
+          <PhoneDaySchedule
+            dateKey={weekAnchor}
+            on:open={(e) => openSession(e.detail)}
+            on:new={(e) => planNew(e.detail)}
+            on:add={(e) => openAdd(e.detail.kind, e.detail.date)}
+          />
+        {:else}
+          <div class="phone-cal-card">
+            <WeekPlanner mode="day" anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} />
+          </div>
+        {/if}
+      </div>
+    {:else if view === 'week'}
+      <div class="phone-cal-card">
+        <div class="phone-sub-bar">
+          <button class="phone-nav-btn" type="button" aria-label="Vorherige Woche" on:click={() => shift(-1)}>
+            <Icon name="chevronLeft" size={18} />
+          </button>
+          <span class="phone-sub-title" aria-live="polite">{weekTitle}</span>
+          <button class="phone-nav-btn" type="button" aria-label="Nächste Woche" on:click={() => shift(1)}>
+            <Icon name="chevronRight" size={18} />
+          </button>
+        </div>
+        <WeekPlanner anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+      </div>
+    {:else if view === 'month'}
+      <div class="phone-cal-card">
+        <div class="phone-sub-bar">
+          <button class="phone-nav-btn" type="button" aria-label="Vorheriger Monat" on:click={() => shift(-1)}>
+            <Icon name="chevronLeft" size={18} />
+          </button>
+          <span class="phone-sub-summary">
+            {monthEntries.homework} Aufg. · {monthEntries.exams} Prüf.{#if monthEntries.sessions}{' · '}{monthEntries.sessions} Lernz.{/if}
+          </span>
+          <button class="phone-nav-btn" type="button" aria-label="Nächster Monat" on:click={() => shift(1)}>
+            <Icon name="chevronRight" size={18} />
+          </button>
+        </div>
+        <div class="weekdays phone-weekdays" aria-hidden="true">
+          {#each weekdayLabels as label}<span>{label}</span>{/each}
+        </div>
+        <div class="grid phone-month-grid">
+          {#each weeks as week, wi (wi)}
+            {#each week as day (day.key)}
+              <button
+                class="day phone-month-day"
+                class:out={!isInMonth(day.key)}
+                class:today={day.isToday}
+                class:selected={selected === day.key}
+                type="button"
+                aria-pressed={selected === day.key}
+                on:click={() => (selected = day.key)}
+                on:dblclick={() => openDay(day.key)}
+              >
+                <span class="sr-only">
+                  {`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}${day.homework.length ? `, ${day.homework.length} Hausaufgaben` : ''}${day.exams.length ? `, ${day.exams.length} Prüfungen` : ''}${day.sessions.length ? `, ${day.sessions.length} Lernzeiten` : ''}`}
+                </span>
+                <span class="num mono" aria-hidden="true">{Number(day.key.slice(8, 10))}</span>
+                <span class="phone-dots" aria-hidden="true">
+                  {#if day.exams.length}<i class="exam"></i>{/if}
+                  {#if day.homework.length}<i class="hw"></i>{/if}
+                  {#if day.sessions.length}<i class="session"></i>{/if}
+                </span>
+              </button>
+            {/each}
+          {/each}
+        </div>
+      </div>
+
+      <section class="day-panel phone-cal-card phone-selected-day" aria-labelledby="day-title">
+        <div class="phone-sel-head">
+          <div>
+            <h2 id="day-title">{formatDate(selected, 'long')}</h2>
+            {#if relativeDayLabel(selected)}
+              <span class="muted small">{relativeDayLabel(selected)}{selectedLessons.length ? ` · ${selectedLessons.length} Lektionen` : ''}</span>
+            {:else if selectedLessons.length}
+              <span class="muted small">{selectedLessons.length} Lektionen</span>
+            {/if}
+          </div>
+          <button class="btn btn-sm" type="button" on:click={() => openDay(selected)}>Tag öffnen</button>
+        </div>
+
+        {#if selectedHomework.length || selectedExams.length || selectedSessions.length || selectedLessons.length}
+          <div class="phone-sel-list">
+            {#each selectedExams as exam (exam.id)}
+              <a class="item" href={`#/exams?id=${exam.id}`}>
+                <span class="kind exam" title="Prüfung"><Icon name="exams" size={16} /><span class="sr-only">Prüfung:</span></span>
+                <span class="item-title">{exam.title}</span>
+                {#if exam.time || moduleCode(exam.moduleId)}<span class="muted small mono">{exam.time || moduleCode(exam.moduleId)}</span>{/if}
+              </a>
+            {/each}
+            {#each selectedSessions as se (se.id)}
+              <button class="item as-btn" class:done={se.status !== 'planned'} type="button" on:click={() => openSession(se)}>
+                <span class="kind session" title="Lernzeit"><Icon name="plan" size={16} /><span class="sr-only">Lernzeit:</span></span>
+                <span class="item-title">{se.title || 'Lernzeit'}</span>
+                <span class="muted small mono">{se.start || ''} {formatMinutes(se.minutes)}</span>
+              </button>
+            {/each}
+            {#each selectedHomework as hw (hw.id)}
+              <a class="item" href={`#/homework?id=${hw.id}`} class:done={hw.done}>
+                <span class="kind hw" title="Hausaufgabe"><Icon name="homework" size={16} /><span class="sr-only">Hausaufgabe:</span></span>
+                <span class="item-title">{hw.title}</span>
+                {#if hw.done}<span class="muted small">erledigt</span>{/if}
+              </a>
+            {/each}
+            {#if !selectedHomework.length && !selectedExams.length && !selectedSessions.length && selectedLessons.length}
+              {#each selectedLessons.slice(0, 4) as l (l.id)}
+                <div class="item lesson-preview">
+                  <span class="muted small mono">{l.start}</span>
+                  <span class="item-title">{lessonLabel($planningState, l)}</span>
+                  {#if l.room}<span class="muted small">{l.room}</span>{/if}
+                </div>
+              {/each}
+            {/if}
+          </div>
+        {:else}
+          <p class="muted small phone-sel-empty">Nichts an diesem Tag.</p>
+        {/if}
+
+        <div class="phone-quick-adds">
+          <button class="btn btn-sm" type="button" on:click={() => openAdd('session', selected)}><Icon name="plus" size={13} /> Lernzeit</button>
+          <button class="btn btn-sm" type="button" on:click={() => openAdd('homework', selected)}><Icon name="plus" size={13} /> Hausaufgabe</button>
+          <button class="btn btn-sm" type="button" on:click={() => openAdd('exam', selected)}><Icon name="plus" size={13} /> Prüfung</button>
+        </div>
+      </section>
+    {:else}
+      <div class="phone-cal-card">
+        <div class="phone-agenda-top">
+          <span>Nächste 14 Tage</span>
+        </div>
+        <ol class="agenda phone-agenda">
+          {#each agenda as day (day.key)}
+            <li class="ag-day" class:today={day.isToday}>
+              <div class="ag-date">
+                <strong>{relativeDayLabel(day.key) || weekdayShort(parseDateKey(day.key))}</strong>
+                <span class="mono muted small">{formatDate(day.key, 'short')}</span>
+                {#if day.freeDay}<span class="free">{day.freeDay.label || 'Frei'}</span>{/if}
+              </div>
+              <ul class="ag-items">
+                {#each day.exams as ex (ex.id)}
+                  <li><a class="item" href={`#/exams?id=${ex.id}`}><span class="kind exam"><Icon name="exams" size={16} /></span><span class="item-title">{ex.title}</span><span class="when small mono">{ex.time || ''}</span></a></li>
+                {/each}
+                {#each day.sessions as se (se.id)}
+                  <li>
+                    <button class="item as-btn" class:done={se.status !== 'planned'} type="button" on:click={() => openSession(se)}>
+                      <span class="kind session"><Icon name="plan" size={16} /></span>
+                      <span class="item-title">{se.title || 'Lernzeit'}</span>
+                      <span class="when small"><span class="mono">{se.start || 'ohne Zeit'}</span><span>{formatMinutes(se.minutes)}</span></span>
+                    </button>
+                  </li>
+                {/each}
+                {#each day.due as hw (hw.id)}
+                  <li><a class="item" href={`#/homework?id=${hw.id}`}><span class="kind hw"><Icon name="homework" size={16} /></span><span class="item-title">{hw.title}</span><span class="when small">fällig</span></a></li>
+                {/each}
+                {#if !day.exams.length && !day.sessions.length && !day.due.length}
+                  <li class="muted small ag-empty">{day.lessons.length ? `${day.lessons.length} Lektionen, sonst nichts geplant.` : 'Nichts geplant.'}</li>
+                {/if}
+              </ul>
+            </li>
+          {/each}
+        </ol>
+      </div>
+    {/if}
+
+    <section class="phone-deadlines" aria-labelledby="deadlines-title">
+      <div class="section-title">
+        <h2 id="deadlines-title">Nächste Fristen</h2>
+        <button class="btn btn-sm btn-ghost" type="button" on:click={exportWeek} title="Diese Woche als .ics-Datei für andere Kalender">
+          <Icon name="download" size={14} /> Export (.ics)
+        </button>
+      </div>
+      {#if deadlines.length}
+        <div class="phone-cal-card list">
+          {#each deadlines as d (d.kind + d.item.id)}
+            <a class="item" href={`#/${d.kind === 'exam' ? 'exams' : 'homework'}?id=${d.item.id}`}>
+              <span class="kind" class:exam={d.kind === 'exam'} class:hw={d.kind !== 'exam'} title={d.kind === 'exam' ? 'Prüfung' : 'Hausaufgabe'}>
+                <Icon name={d.kind === 'exam' ? 'exams' : 'homework'} size={16} />
+                <span class="sr-only">{d.kind === 'exam' ? 'Prüfung:' : 'Hausaufgabe:'}</span>
+              </span>
+              <span class="item-title">{d.item.title}</span>
+              <span class="when small">
+                <span class="mono">{formatDate(d.date, 'short')}</span>
+                <span class="rel" class:overdue={d.days < 0}>{relativeDayLabel(d.date)}</span>
+              </span>
+            </a>
+          {/each}
+        </div>
+      {:else}
+        <p class="muted small">Keine offenen Fristen.</p>
+      {/if}
+    </section>
+  </div>
+{:else}
 <div class="page" class:wide={view === 'week' || view === 'day'}>
   <header class="page-head">
     <div>
@@ -323,11 +670,13 @@
             class:active={d.key === weekAnchor}
             type="button"
             aria-pressed={d.key === weekAnchor}
-            aria-label={`${formatDate(d.key, 'long')}${d.exam ? ', Prüfung' : ''}${d.due ? ', Hausaufgabe fällig' : ''}${d.session ? ', Lernzeit' : ''}`}
             on:click={() => jumpTo(d.key)}
           >
-            <span class="s-wd">{d.wd}</span>
-            <span class="s-num mono">{d.num}</span>
+            <span class="sr-only">
+              {`${formatDate(d.key, 'long')}${d.isToday ? ', heute' : ''}${d.exam ? ', Prüfung' : ''}${d.due ? ', Hausaufgabe fällig' : ''}${d.session ? ', Lernzeit' : ''}`}
+            </span>
+            <span class="s-wd" aria-hidden="true">{d.wd}</span>
+            <span class="s-num mono" aria-hidden="true">{d.num}</span>
             <span class="s-marks" aria-hidden="true">
               {#if d.exam}<i class="exam"></i>{/if}
               {#if d.due}<i class="due"></i>{/if}
@@ -473,9 +822,17 @@
   <section aria-labelledby="deadlines-title">
     <div class="section-title">
       <h2 id="deadlines-title">Nächste Fristen</h2>
-      <button class="btn btn-sm btn-ghost" type="button" on:click={exportWeek} title="Diese Woche als .ics-Datei für andere Kalender">
-        <Icon name="download" size={14} /> Woche exportieren
-      </button>
+      <div class="day-tools">
+        {#if view !== 'month'}
+          <div class="view-switch" role="group" aria-label="Darstellung der Fristen">
+            <button type="button" class:active={$calendarPrefs.agenda === 'list'} aria-pressed={$calendarPrefs.agenda === 'list'} title="Liste" aria-label="Als Liste anzeigen" on:click={() => setAgenda('list')}><Icon name="menu" size={14} /></button>
+            <button type="button" class:active={$calendarPrefs.agenda === 'grid'} aria-pressed={$calendarPrefs.agenda === 'grid'} title="Raster" aria-label="Als Raster anzeigen" on:click={() => setAgenda('grid')}><Icon name="modules" size={14} /></button>
+          </div>
+        {/if}
+        <button class="btn btn-sm btn-ghost" type="button" on:click={exportWeek} title="Diese Woche als .ics-Datei für andere Kalender">
+          <Icon name="download" size={14} /> Woche exportieren
+        </button>
+      </div>
     </div>
     {#if deadlines.length}
       <div class="card list" class:grid={$calendarPrefs.agenda === 'grid'}>
@@ -498,6 +855,7 @@
     {/if}
   </section>
 </div>
+{/if}
 
 <Modal open={addOpen} title={addKind === 'exam' ? 'Neue Prüfung' : 'Neue Hausaufgabe'} on:close={() => (addOpen = false)}>
   <div class="stack">
@@ -541,6 +899,394 @@
   .page.wide {
     max-width: 1240px;
   }
+
+  /* ==================== PHONE CALENDAR REDESIGN ==================== */
+  .phone-cal {
+    gap: 12px;
+  }
+  .phone-cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .phone-cal-title-wrap {
+    min-width: 0;
+  }
+  .phone-cal-head h1 {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .phone-cal-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+  }
+  .phone-today-btn {
+    min-height: 38px;
+    padding: 0 13px;
+    border: 1px solid var(--rule);
+    border-radius: 11px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    box-shadow: var(--card-shadow);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .phone-today-btn.away {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .phone-today-btn:active {
+    transform: scale(0.96);
+  }
+  .phone-add-btn {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 28%, transparent);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .phone-add-btn:active {
+    transform: scale(0.94);
+  }
+
+  .phone-views {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--rule);
+    border-radius: 13px;
+    background: var(--surface-2);
+  }
+  .phone-view-seg {
+    min-height: 36px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .phone-view-seg.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--card-shadow);
+  }
+
+  .phone-strip-card,
+  .phone-cal-card {
+    border: 1px solid var(--rule);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+  }
+  .phone-strip-bar,
+  .phone-sub-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 8px 4px;
+  }
+  .phone-sub-bar {
+    padding: 8px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .phone-nav-btn {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .phone-nav-btn:active {
+    background: var(--surface-2);
+  }
+  .phone-day-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+  .phone-day-text {
+    font-size: var(--text-sm);
+    font-weight: 650;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .phone-day-badge {
+    padding: 2px 7px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    flex: none;
+  }
+  .phone-day-badge.is-today {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .phone-sub-title {
+    font-size: var(--text-sm);
+    font-weight: 650;
+    color: var(--ink);
+    text-align: center;
+  }
+  .phone-sub-summary {
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 550;
+    text-align: center;
+  }
+
+  .phone-strip {
+    padding: 4px 6px 6px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .phone-strip .s-wd {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.72rem;
+    color: var(--ink-2);
+  }
+  .phone-strip .s-num {
+    width: 34px;
+    height: 34px;
+  }
+
+  .phone-day-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--surface-soft);
+  }
+  .phone-cap {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+  }
+  .cap-sep {
+    color: var(--ink-3);
+  }
+  .cap-ok {
+    color: var(--ok);
+    font-weight: 650;
+  }
+  .day-layout-switch {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--rule);
+    border-radius: 9px;
+    background: var(--surface-2);
+  }
+  .day-layout-switch button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 28px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-3);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .day-layout-switch button.active {
+    background: var(--surface);
+    color: var(--accent-strong);
+    box-shadow: var(--card-shadow);
+  }
+
+  /* Phone month grid */
+  .phone-weekdays {
+    padding: 8px 8px 2px;
+  }
+  .phone-month-grid {
+    padding: 4px 6px 8px;
+    gap: 2px;
+  }
+  .phone-month-day {
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 48px;
+    padding: 5px 2px;
+    border-radius: 12px;
+  }
+  .phone-month-day .num {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    margin-left: 0;
+    border-radius: 50%;
+    font-size: var(--text-sm);
+  }
+  .phone-month-day.today .num {
+    width: 30px;
+    height: 30px;
+    margin-left: 0;
+    background: transparent;
+    color: var(--accent-strong);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  .phone-month-grid .phone-month-day.selected {
+    border-color: transparent;
+    background: var(--accent-soft);
+  }
+  .phone-month-grid .phone-month-day.selected .num {
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: none;
+  }
+  .phone-dots {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    height: 5px;
+  }
+  .phone-dots i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+  }
+  .phone-dots .exam {
+    background: var(--ev-exam);
+  }
+  .phone-dots .hw {
+    background: var(--ev-homework);
+  }
+  .phone-dots .session {
+    background: var(--ev-session);
+  }
+
+  /* Phone selected day card in month view */
+  .phone-selected-day {
+    padding: 14px;
+    gap: 10px;
+  }
+  .phone-sel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .phone-sel-head h2 {
+    font-size: 1rem;
+    font-weight: 650;
+  }
+  .phone-sel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .phone-sel-list .item {
+    min-height: 46px;
+    padding: 6px 8px;
+    border-radius: 10px;
+  }
+  .lesson-preview {
+    background: var(--surface-soft);
+  }
+  .phone-sel-empty {
+    padding: 4px 0;
+  }
+  .phone-quick-adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid var(--rule);
+  }
+  .phone-quick-adds .btn {
+    flex: 1 1 auto;
+    min-height: 36px;
+    border-radius: 10px;
+  }
+
+  /* Phone agenda */
+  .phone-agenda-top {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .phone-agenda .ag-day {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 10px 12px;
+  }
+  .phone-agenda .ag-date {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    padding-top: 0;
+    padding-left: 4px;
+  }
+  .phone-agenda .item {
+    min-height: 46px;
+    border-radius: 10px;
+  }
+
+  .phone-deadlines {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .phone-deadlines .section-title h2 {
+    font-size: 1rem;
+    font-weight: 650;
+  }
+  .phone-deadlines .item {
+    min-height: 48px;
+  }
+
+  /* ==================== SHARED & DESKTOP STYLES ==================== */
   .head-actions {
     display: flex;
     gap: var(--space-2);
@@ -566,8 +1312,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 38px;
-    padding: 0 10px;
+    min-height: 42px;
+    padding: 0 12px;
     border: 0;
     border-radius: 8px;
     background: transparent;
@@ -805,8 +1551,6 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-4);
-  }
-  h1 {
   }
   .calendar {
     overflow: hidden;

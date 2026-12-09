@@ -1,5 +1,5 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy } from 'svelte';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import {
@@ -7,6 +7,7 @@
     getAttachment,
     deleteAttachment,
     validateAttachmentFile,
+    isSafeInlineAttachmentType,
     formatBytes,
   } from '../services/attachments.js';
   import { toast } from '../stores/toast.js';
@@ -52,6 +53,17 @@
         toast('Datei ist nur auf dem Gerät vorhanden, auf dem sie gespeichert wurde.');
         return;
       }
+      const mime = record.type || record.blob.type || meta.type;
+      if (!isSafeInlineAttachmentType(mime)) {
+        const url = URL.createObjectURL(record.blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = record.name || meta.name || 'datei';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        return;
+      }
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
       previewRecord = record;
       previewUrl = URL.createObjectURL(record.blob);
       previewOpen = true;
@@ -66,6 +78,10 @@
     previewUrl = '';
     previewRecord = null;
   }
+
+  onDestroy(() => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  });
 
   async function remove(meta) {
     try {
@@ -109,9 +125,9 @@
   <label class="btn btn-sm upload">
     <Icon name="plus" size={15} />
     {busy ? 'Speichern…' : 'PDF oder Bild'}
-    <input class="sr-only" type="file" accept="application/pdf,image/*" on:change={onFile} disabled={busy} />
+    <input class="sr-only" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif,image/avif" on:change={onFile} disabled={busy} />
   </label>
-  <p class="hint">Lokal gespeichert, nicht in Cloud oder Backup.</p>
+  <p class="hint">Lokal gespeichert. Im vollständigen .zip-Backup enthalten, nicht in der Cloud.</p>
 </div>
 
 <Modal open={previewOpen} title={previewRecord?.name || 'Datei'} wide on:close={closePreview}>

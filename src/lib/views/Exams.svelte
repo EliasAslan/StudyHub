@@ -31,7 +31,7 @@
   $: past = exams.filter((e) => !e.date || e.date < today).sort((a, b) => byDateAsc(b, a));
   $: next = upcoming[0] || null;
   $: later = upcoming.slice(1);
-  $: graded = past.filter((e) => typeof e.grade === 'number');
+  $: graded = exams.filter((e) => typeof e.grade === 'number');
   $: average = graded.length ? graded.reduce((sum, e) => sum + e.grade, 0) / graded.length : null;
 
   // The result (grade) only matters once the exam has taken place.
@@ -204,6 +204,9 @@
     <div class="section-title">
       <h2 id="upcoming-title">Demnächst</h2>
       <span class="count" aria-live="polite">{upcoming.length}</span>
+      {#if !past.length && average !== null}
+        <span class="avg">Schnitt <strong class="mono">{average.toFixed(2).replace(/0$/, '')}</strong></span>
+      {/if}
     </div>
 
     {#if next}
@@ -221,11 +224,17 @@
             <span class="next-meta">
               {#if moduleLabel(next)}<span class="mod">{moduleLabel(next)}</span>{/if}
               <span>{whenLabel(next)}</span>
+              {#if next.gradeNote}<span class="note">{next.gradeNote}</span>{/if}
             </span>
             {#if next.notes?.trim()}
               <span class="next-notes">{next.notes.trim()}</span>
             {/if}
           </span>
+          {#if typeof next.grade === 'number'}
+            <span class="grade mono {gradeBand(next.grade)}">
+              {gradeLabel(next.grade)}<span class="sr-only"> von 6</span>
+            </span>
+          {/if}
         </button>
         <div class="next-actions">
           <a class="btn btn-sm" href={`#${focusPath('exam', next.id)}`}>
@@ -264,7 +273,13 @@
                     {#if hw}<span>{homeworkLabel(hw)}</span>{/if}
                   </span>
                 </span>
-                <span class="rel-pill">{relativeDayLabel(exam.date, dayNow)}</span>
+                {#if typeof exam.grade === 'number'}
+                  <span class="grade mono {gradeBand(exam.grade)}">
+                    {gradeLabel(exam.grade)}<span class="sr-only"> von 6</span>
+                  </span>
+                {:else}
+                  <span class="rel-pill">{relativeDayLabel(exam.date, dayNow)}</span>
+                {/if}
               </button>
               <a
                 class="icon"
@@ -446,6 +461,7 @@
     border: 1px solid var(--rule);
     border-radius: var(--radius-large);
     background: var(--surface);
+    box-shadow: var(--card-elevated);
   }
   .next-open {
     display: flex;
@@ -500,7 +516,7 @@
     flex: 1;
   }
   .eyebrow {
-    color: var(--ink-3);
+    color: var(--ev-exam);
     font-size: var(--text-xs);
     font-weight: 600;
   }
@@ -512,9 +528,15 @@
   .next-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px var(--space-2);
+    gap: 4px 8px;
     color: var(--ink-2);
     font-size: var(--text-sm);
+  }
+  .next-meta > span + span::before {
+    content: '·';
+    margin-right: 8px;
+    color: var(--ink-3);
+    font-weight: 400;
   }
   .next-notes {
     display: -webkit-box;
@@ -554,10 +576,26 @@
     margin-top: var(--space-3);
   }
   .exam-row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-1);
     border-radius: var(--radius-2);
+    transition: background var(--motion-quick);
+  }
+  .exam-row + .exam-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 60px;
+    right: 12px;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
+  }
+  .exam-row:hover::before,
+  .exam-row:hover + .exam-row::before {
+    opacity: 0;
   }
   .exam-row:hover {
     background: var(--surface-2);
@@ -627,9 +665,15 @@
   .meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px var(--space-2);
+    gap: 2px 8px;
     color: var(--ink-3);
     font-size: var(--text-xs);
+  }
+  .meta > span + span::before {
+    content: '·';
+    margin-right: 8px;
+    color: var(--ink-3);
+    font-weight: 400;
   }
   .has-notes {
     display: inline-flex;
@@ -641,22 +685,18 @@
   }
   .rel-pill {
     flex: none;
-    padding: 3px 10px;
-    border-radius: var(--radius-pill);
-    background: var(--surface-2);
+    padding: 0 4px;
     color: var(--ink-2);
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-  .exam-row:hover .rel-pill {
-    background: var(--surface);
   }
   .grade {
     flex: none;
     min-width: 44px;
-    padding: 4px 10px;
-    border-radius: var(--radius-pill);
+    padding: 5px 10px;
+    border-radius: var(--radius-2);
     background: var(--surface-2);
     color: var(--ink-2);
     font-size: var(--text-sm);
@@ -678,15 +718,16 @@
   .add-grade {
     flex: none;
     margin-right: var(--space-2);
-    padding: 5px 10px;
+    padding: 6px 10px;
     border: 1px dashed var(--rule-strong);
-    border-radius: var(--radius-pill);
+    border-radius: 8px;
     background: transparent;
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-xs);
     font-weight: 600;
     cursor: pointer;
+    transition: background var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick);
   }
   .add-grade:hover {
     border-style: solid;

@@ -43,11 +43,24 @@ function newId() {
   return `file-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+
+export function isSafeInlineAttachmentType(type) {
+  return type === 'application/pdf' || ALLOWED_IMAGE_TYPES.has(type);
+}
+
 export function validateAttachmentFile(file) {
   if (!file) return 'Keine Datei ausgewählt.';
   if (file.size > MAX_BYTES) return 'Datei ist zu gross (max. 40 MB).';
-  const ok = file.type === 'application/pdf' || file.type.startsWith('image/');
-  if (!ok) return 'Nur PDFs und Bilder werden unterstützt.';
+  if (!isSafeInlineAttachmentType(file.type)) {
+    return 'Nur PDFs sowie PNG-, JPG-, WebP-, GIF- oder AVIF-Bilder werden unterstützt.';
+  }
   return null;
 }
 

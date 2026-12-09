@@ -417,6 +417,8 @@ export function formatTimeLeft(seconds) {
 /** A failed update in words the user can act on. */
 export function describeUpdateError(message) {
   const m = String(message || '').toLowerCase();
+  if (m.includes('checksum missing'))
+    return 'Zu diesem Release fehlt die Prüfsumme. Bitte direkt über die Download-Seite laden.';
   if (m.includes('checksum') || m.includes('incomplete'))
     return 'Der Download war unvollständig oder beschädigt (Prüfsumme stimmt nicht). Es wurde nichts installiert.';
   if (m.includes('busy')) return 'Ein Update läuft schon.';

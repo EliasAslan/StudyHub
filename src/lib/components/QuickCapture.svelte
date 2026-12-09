@@ -361,8 +361,15 @@
         </button>
       {/each}
     </div>
-    <div class="modes-panel" id="capture-panel" role="tabpanel" aria-labelledby="capture-tab-{mode}">
-      <div class="stack">
+  {/if}
+
+  <div
+    class="modes-panel"
+    id={primaryModes.includes(mode) ? 'capture-panel' : undefined}
+    role={primaryModes.includes(mode) ? 'tabpanel' : undefined}
+    aria-labelledby={primaryModes.includes(mode) ? `capture-tab-${mode}` : undefined}
+  >
+    <div class="stack">
     {#if mode === 'homework'}
       <label class="field">
         <span>Titel</span>
@@ -400,7 +407,7 @@
       </label>
       <label class="field">
         <span>Kürzel</span>
-        <input class="input" bind:value={code} placeholder="z. B. M294" />
+        <input class="input" bind:value={code} placeholder="z. B. M294" on:keydown={(e) => e.key === 'Enter' && save()} />
       </label>
     {:else if mode === 'link'}
       <label class="field">
@@ -409,7 +416,7 @@
       </label>
       <label class="field">
         <span>URL</span>
-        <input class="input" bind:value={url} placeholder="https://…" inputmode="url" />
+        <input class="input" bind:value={url} placeholder="https://…" inputmode="url" on:keydown={(e) => e.key === 'Enter' && save()} />
       </label>
     {:else}
       <label class="field">
@@ -426,7 +433,7 @@
           <label class="btn file-btn">
             <Icon name="photo" />
             {file ? 'Anderes Bild' : 'Bild wählen'}
-            <input class="sr-only" type="file" accept="image/*" capture="environment" on:change={onFile} />
+            <input class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" capture="environment" on:change={onFile} />
           </label>
           {#if mode !== 'photo'}
             <label class="btn file-btn">
@@ -470,8 +477,7 @@
       <p class="error" role="alert">{error}</p>
     {/if}
     </div>
-    </div>
-  {/if}
+  </div>
 
   <svelte:fragment slot="footer">
     <button class="btn btn-ghost" type="button" on:click={close}>Abbrechen</button>

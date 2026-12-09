@@ -72,10 +72,21 @@ export async function importBackupFile(file) {
   const entries = unzipFiles(new Uint8Array(await file.arrayBuffer()));
   const dataEntry = entries.find((e) => e.name === 'data.json');
   if (!dataEntry) return { success: false, error: 'Im ZIP fehlt data.json.' };
+  const indexEntry = entries.find((e) => e.name === 'files.json');
+  let index = [];
+  if (indexEntry) {
+    try {
+      const parsed = JSON.parse(textOf(indexEntry));
+      if (!parsed || typeof parsed !== 'object' || (parsed.files != null && !Array.isArray(parsed.files))) {
+        return { success: false, error: 'Im ZIP ist files.json ungültig.' };
+      }
+      index = parsed.files || [];
+    } catch {
+      return { success: false, error: 'Im ZIP ist files.json beschädigt.' };
+    }
+  }
   const result = importBackup(textOf(dataEntry));
   if (!result.success) return result;
-  const indexEntry = entries.find((e) => e.name === 'files.json');
-  const index = indexEntry ? JSON.parse(textOf(indexEntry)).files || [] : [];
   const byPath = new Map(entries.map((e) => [e.name, e]));
   let restored = 0;
   let failed = 0;

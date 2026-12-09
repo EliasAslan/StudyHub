@@ -161,7 +161,7 @@
   $: workDone = state?.status === STATUS.workDone;
   $: breakDone = state?.status === STATUS.breakDone;
   $: isWork = state?.phase === PHASE.work;
-  $: recommended = state ? recommendedBreakType(state) : 'short';
+  $: recommended = state ? recommendedBreakType(state, cycle) : 'short';
   $: if (engineTick >= 0) now = Date.now();
   $: clock = state ? formatClock(remainingMs(state, now)) : formatClock(minutes * 60000);
   $: progress = state ? progressPct(state, now) : 0;
@@ -279,7 +279,7 @@
       <p class="focus-intro">Arbeite in klaren Intervallen. Pausen und dein Verlauf bleiben automatisch gespeichert.</p>
     </div>
     <button
-      class="btn btn-ghost focus-toggle"
+      class="btn focus-toggle"
       type="button"
       aria-pressed={focusMode}
       on:click={() => setFocusMode(!focusMode)}
@@ -618,8 +618,12 @@
     max-width: 720px;
     margin: 0 auto;
   }
-  .focus-head { display:flex; align-items:flex-end; justify-content:space-between; gap:var(--space-4); text-align:left; }
-  :global(body.pomodoro-immersive .mobile-head), :global(body.pomodoro-immersive .tabbar), :global(body.pomodoro-immersive .fab) { visibility:hidden; }
+  .focus-head { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--space-4); text-align:left; }
+  :global(body.pomodoro-immersive .mobile-head),
+  :global(body.pomodoro-immersive .phone-bar),
+  :global(body.pomodoro-immersive .dock),
+  :global(body.pomodoro-immersive .tabbar),
+  :global(body.pomodoro-immersive .fab) { display:none !important; }
   :global(body.pomodoro-immersive #main) { width:100%; max-width:none; height:100dvh; padding:0; }
   :global(body.pomodoro-immersive .toasts), :global(body.pomodoro-immersive .fab-menu), :global(body.pomodoro-immersive .fab-scrim) { display:none !important; }
   :global(body.pomodoro-immersive .scrim) { display:none !important; }
@@ -677,8 +681,9 @@
     gap: var(--space-4);
     padding: clamp(var(--space-5), 4vw, var(--space-6));
     border: 1px solid var(--rule);
-    border-radius: var(--radius-3);
+    border-radius: var(--radius-large);
     background: var(--surface);
+    box-shadow: var(--card-elevated);
   }
   .task {
     display: flex;
@@ -769,7 +774,7 @@
   }
   .ring-track {
     fill: none;
-    stroke: var(--surface-2);
+    stroke: color-mix(in srgb, var(--ink) 10%, transparent);
     stroke-width: 7;
   }
   .ring-progress {
@@ -797,10 +802,9 @@
   }
   .clock-label {
     margin-top: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--text-xs);
+    font-weight: 550;
+    letter-spacing: 0.01em;
     color: var(--ink-3);
   }
   .duration {
@@ -810,13 +814,14 @@
     justify-content: center;
     gap: var(--space-2);
     padding: var(--space-2);
-    border-radius: var(--radius-soft);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-3);
     background: var(--surface-soft);
   }
   .duration .chip {
     min-height: 40px;
     padding: 0 14px;
-    border-radius: var(--radius-2);
+    border-radius: 8px;
   }
   .custom {
     display: flex;

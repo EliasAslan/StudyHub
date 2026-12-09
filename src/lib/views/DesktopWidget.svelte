@@ -290,7 +290,8 @@ Write-Host "Study Hub Widget installiert: $dst\\${FILE}"`;
                 Ein Browser darf keine Dateien in Windows-Ordner legen, diesen Schritt machst du selbst. Am schnellsten:
                 Befehl kopieren, <kbd>Win</kbd>+<kbd>X</kbd> › Terminal öffnen, einfügen, <kbd>Enter</kbd>.
               </p>
-              <pre class="cmd"><code>{INSTALL_CMD}</code></pre>
+              <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+              <pre class="cmd" tabindex="0" aria-label="Installationsbefehl"><code>{INSTALL_CMD}</code></pre>
               <p class="actions"><button class="btn btn-sm" type="button" on:click={() => copyText(INSTALL_CMD, 'Befehl')}>Befehl kopieren</button></p>
               <details>
                 <summary>Lieber von Hand?</summary>
@@ -491,7 +492,8 @@ Write-Host "Study Hub Widget installiert: $dst\\${FILE}"`;
           alte Datei. Danach Seelen UI neu starten. Deine Daten im Widget und der Timer bleiben erhalten.
         </p>
         <p>Installierte Version prüfen:</p>
-        <pre class="cmd"><code>{CHECK_CMD}</code></pre>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <pre class="cmd" tabindex="0" aria-label="Befehl zur Versionsprüfung"><code>{CHECK_CMD}</code></pre>
         <p class="actions">
           <button class="btn btn-sm" type="button" on:click={() => copyText(CHECK_CMD, 'Befehl')}>Befehl kopieren</button>
           {#if version}<span class="muted small">Aktuell: {version}</span>{/if}
@@ -501,7 +503,8 @@ Write-Host "Study Hub Widget installiert: $dst\\${FILE}"`;
       <section aria-labelledby="remove-title">
         <h2 id="remove-title">Entfernen</h2>
         <p>In den Seelen-Einstellungen unter Widgets «Study Hub» ausschalten. Ganz löschen mit:</p>
-        <pre class="cmd"><code>{REMOVE_CMD}</code></pre>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <pre class="cmd" tabindex="0" aria-label="Befehl zum Entfernen"><code>{REMOVE_CMD}</code></pre>
         <p class="actions"><button class="btn btn-sm" type="button" on:click={() => copyText(REMOVE_CMD, 'Befehl')}>Befehl kopieren</button></p>
       </section>
 
@@ -764,6 +767,10 @@ Write-Host "Study Hub Widget installiert: $dst\\${FILE}"`;
     background: var(--surface-2);
     overflow-x: auto;
   }
+  .cmd:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   .cmd code {
     color: var(--ink);
     font-size: 12px;
@@ -916,15 +923,23 @@ Write-Host "Study Hub Widget installiert: $dst\\${FILE}"`;
   }
   .states {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
     margin: var(--space-2) 0 var(--space-3);
   }
   .states div {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: var(--space-2) var(--space-3);
-    border-left: 2px solid var(--accent);
+    gap: 4px;
+    padding: var(--space-3);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  @media (max-width: 640px) {
+    .states {
+      grid-template-columns: 1fr;
+    }
   }
   .states span {
     color: var(--ink-2);

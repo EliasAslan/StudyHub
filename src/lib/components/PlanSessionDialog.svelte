@@ -60,7 +60,8 @@
   $: problems = conflictText(sessionConflicts($planningState, draft));
   $: load = day ? dayLoad($planningState, day) : null;
   $: suggestion = day ? firstFreeStart($planningState, day, Number(minutes) || 45) : '';
-  $: canSave = !!day && (Number(minutes) || 0) >= 5 && (!!linkedTitle || !!title.trim());
+  $: mins = Number(minutes) || 0;
+  $: canSave = !!day && mins >= 5 && mins <= 600 && (!!linkedTitle || !!title.trim());
 
   function close() {
     dispatch('close');
@@ -68,14 +69,14 @@
 
   function save() {
     if (!canSave) return;
-    const patch = { date: day, start: time || '', minutes: Math.round(Number(minutes)) };
+    const patch = { date: day, start: time || '', minutes: Math.round(mins) };
     if (!linkedTitle) patch.title = title.trim();
     if (session) {
       updateSession(session.id, patch);
-      toast('Session aktualisiert');
+      toast('Lernzeit aktualisiert');
     } else {
       createSession({ ...patch, homeworkId: hw?.id || null, examId: exam?.id || null, title: linkedTitle || title.trim() });
-      toast('Session geplant');
+      toast('Lernzeit geplant');
     }
     dispatch('saved');
     close();
@@ -84,7 +85,7 @@
   function setStatus(status) {
     if (!session) return;
     updateSession(session.id, { status });
-    toast(status === 'done' ? 'Session erledigt' : status === 'skipped' ? 'Session ausgelassen' : 'Session wieder geplant');
+    toast(status === 'done' ? 'Lernzeit erledigt' : status === 'skipped' ? 'Lernzeit ausgelassen' : 'Lernzeit wieder geplant');
     close();
   }
 
@@ -92,12 +93,12 @@
     if (!session) return;
     const snapshot = { ...session };
     deleteSession(session.id);
-    toast('Session gelöscht', { action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snapshot) } });
+    toast('Lernzeit gelöscht', { action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snapshot) } });
     close();
   }
 </script>
 
-<Modal {open} title={session ? 'Session bearbeiten' : 'Lernzeit einplanen'} on:close={close}>
+<Modal {open} title={session ? 'Lernzeit bearbeiten' : 'Lernzeit einplanen'} on:close={close}>
   <div class="stack">
     {#if linkedTitle}
       <p class="for"><span class="muted small">{hw ? 'Hausaufgabe' : 'Prüfung'}</span><strong>{linkedTitle}</strong></p>
@@ -118,7 +119,7 @@
       </label>
     </div>
     <p class="hint" id="session-time-hint">
-      {#if !time}Ohne Uhrzeit steht die Session als «ungeplant» beim Tag.{/if}
+      {#if !time}Ohne Uhrzeit steht die Lernzeit als «ungeplant» beim Tag.{/if}
       {#if suggestion && suggestion !== time}
         <button class="link-btn" type="button" on:click={() => (time = suggestion)}>Frei ab {suggestion}</button>
       {/if}

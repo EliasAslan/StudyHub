@@ -334,8 +334,8 @@
   }
   dl {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 24px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 28px;
     margin: 0;
   }
   dt {

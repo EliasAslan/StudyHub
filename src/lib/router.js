@@ -23,6 +23,8 @@ export function parseHash(hash = typeof location !== 'undefined' ? location.hash
   const [first, second, third] = parts;
 
   switch (first) {
+    case 'today':
+      return { name: 'today', path: '/', query };
     case 'homework':
       return { name: 'homework', path: '/homework', query };
     case 'modules':

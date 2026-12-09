@@ -79,7 +79,7 @@ async function fetchReleases() {
           {
             name: 'Study.Hub_9.9.9_x64-setup.exe',
             size: 24_000_000,
-            digest: 'sha256:00',
+            digest: `sha256:${'0'.repeat(64)}`,
             browser_download_url: 'https://github.com/EliasAslan/StudyHub/releases/download/companion-v9.9.9/Study.Hub_9.9.9_x64-setup.exe',
           },
         ],
@@ -106,14 +106,15 @@ export async function checkForUpdates({ quiet = false } = {}) {
     const latest = releases.find((r) => !r.draft && !r.prerelease && String(r.tag_name).startsWith('companion-v'));
     if (latest && isNewerVersion(latest.tag_name, currentVersion)) {
       const asset = pickUpdateAsset(latest);
+      const verifiedAsset = asset && /^[a-f0-9]{64}$/i.test(asset.sha256 || '') ? asset : null;
       next = {
         ...IDLE,
-        state: asset ? 'available' : 'manual',
+        state: verifiedAsset ? 'available' : 'manual',
         version: latest.tag_name.replace('companion-v', ''),
         notes: latest.body || '',
         date: latest.published_at ? Date.parse(latest.published_at) : null,
         url: latest.html_url,
-        asset,
+        asset: verifiedAsset,
       };
     } else next = { ...IDLE, state: 'current' };
   } catch {
