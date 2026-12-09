@@ -36,15 +36,18 @@
   } from './logic.js';
   import { initialState, step, idleDelay, idleRunning, SETTLE_MS } from './interaction.js';
   import { update, initUpdates, setCurrentVersion, checkForUpdates, CHECK_EVERY_MS } from './updates.js';
-  import { appState, getState, setThemeOverride, applyAccent, flush, logFocusMinutes } from '../../../src/lib/stores/app.js';
+  import { appState, getState, setThemeOverride, applyAccent, flush, logFocusMinutes, completeReminder, reopenReminder, snoozeReminder } from '../../../src/lib/stores/app.js';
   import { initPomodoro, setFocusLogHandler, setNotifier, setSleepGuard, subscribePomodoro, STATUS } from '../../../src/lib/services/pomodoroEngine.js';
   import { progressPct } from '../../../src/lib/services/pomodoro.js';
+  import { evaluateAlerts, formatClockTime } from '../../../src/lib/data/reminders.js';
+  import { playAlertChime } from '../../../src/lib/stores/alerts.js';
   import { getLastSyncedUid } from '../../../src/lib/services/cloudSync.js';
   import { now as clockNow } from '../../../src/lib/stores/clock.js';
   import { todayKey } from '../../../src/lib/data/dates.js';
   import { toast } from '../../../src/lib/stores/toast.js';
   import Toast from '../../../src/lib/components/Toast.svelte';
   import Pill from './ui/Pill.svelte';
+  import AlertBubble from './ui/AlertBubble.svelte';
   import Overview from './ui/Overview.svelte';
   import Panel from './ui/Panel.svelte';
 
@@ -55,10 +58,17 @@
   const reduceMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   let ui = initialState();
+  let overviewTab = 'now';
   let panelView = 'main';
   let settingsCategory = 'behaviour';
   /** Versions already announced with a toast in this run. */
   const announced = new Set();
+  /** Alert keys already announced as a Dynamic Island bubble / OS toast in this run. */
+  const announcedAlerts = new Set();
+  let snoozedAlerts = {};
+  let dismissedAlertKeys = new Set();
+  let testAlerts = [];
+  let alertClock = Date.now();
   let prefs = normalizePrefs(readPrefs());
   let cloud = null;
   let cloudState = { configured: true, ready: false, session: null, email: null, syncing: false, online: true, lastError: null, lastSynced: '', accountUid: getLastSyncedUid() };
@@ -78,18 +88,36 @@
   let lastTimerStatus = null;
 
   $: mode = ui.mode;
-  $: linked = !!cloudState.session || (!!cloudState.accountUid && !prefs.signedOut);
+  $: linked = !!cloudState.session || (!!cloudState.accountUid && !prefs.signedOut) || !isNative;
   $: setThemeOverride(prefs.theme === 'light' ? 'light' : 'dark');
   $: applyAccent(prefs.accent === 'app' ? $appState.settings.accent : prefs.accent);
   $: applyLook(prefs);
-  $: checkReminders($clockNow);
-  $: nowDate = new Date(Math.max($clockNow, timerTick));
+  $: nowDate = new Date(Math.max($clockNow, timerTick, alertClock));
+  $: today = todayKey(nowDate);
+  $: ackToday = prefs.reminded.date === today ? prefs.reminded.keys : [];
+  $: computedAlerts = linked
+    ? evaluateAlerts($appState, {
+        now: nowDate,
+        timer,
+        prefs: {
+          notifyReminders: prefs.notifyReminders,
+          notifySchedule: prefs.notifySessions,
+          notifyHomework: prefs.notifyHomework,
+          notifyTimer: prefs.notifyTimer,
+        },
+        acknowledged: ackToday,
+        snoozedMap: snoozedAlerts,
+      })
+    : [];
+  $: activeAlerts = [...testAlerts, ...computedAlerts];
+  $: bubbleAlerts = activeAlerts.filter((a) => !dismissedAlertKeys.has(a.key));
+  $: checkAlerts(bubbleAlerts);
   $: inStage = mode !== 'panel';
   $: layout = stageLayout(prefs, inStage ? mode : 'expanded');
   $: running = !!timer && (timer.status === STATUS.running || timer.status === STATUS.paused);
   $: notchProgress = running && prefs.content.notchProgress ? progressPct(timer, nowDate.getTime()) / 100 : 0;
   $: glance = islandContent({ state: $appState, timer, now: nowDate, linked, primary: null });
-  $: attention = prefs.content.notchDot && !running && (glance.kind === 'timer-done' || glance.kind === 'session');
+  $: attention = prefs.content.notchDot && !running && (bubbleAlerts.length > 0 || glance.kind === 'timer-done' || glance.kind === 'session' || glance.kind === 'reminder');
   $: anim = ANIMATIONS[prefs.animation] || ANIMATIONS.sleek;
   $: ms = (value) => (reduceMotion ? 0 : value);
 
@@ -139,7 +167,14 @@
   }
 
   function env() {
-    return { now: Date.now(), busy: busy(), hoverDelayMs: HOVER_DELAYS[prefs.hoverDelay], idleMs: prefs.idleSeconds * 1000, peekEnabled: prefs.peek };
+    return {
+      now: Date.now(),
+      busy: busy(),
+      hoverDelayMs: HOVER_DELAYS[prefs.hoverDelay],
+      idleMs: prefs.idleSeconds * 1000,
+      peekEnabled: prefs.peek,
+      alertInFullscreen: prefs.alertInFullscreen,
+    };
   }
 
   function send(event) {
@@ -277,16 +312,102 @@
     }
   }
 
-  function checkReminders(nowMs) {
-    if (!prefs.notifySessions || !linked) return;
-    const now = new Date(nowMs);
-    const today = todayKey(now);
-    const sent = prefs.reminded.date === today ? prefs.reminded.keys : [];
-    const due = dueReminders(getState(), now, sent);
-    if (!due.length) return;
-    for (const r of due) invoke('notify', { title: r.title, body: r.body }).catch(() => {});
-    updatePrefs({ reminded: { date: today, keys: [...sent, ...due.map((r) => r.key)] } });
-    send({ type: 'peek' });
+  function rememberAck(key) {
+    const day = todayKey(new Date());
+    const sent = prefs.reminded.date === day ? prefs.reminded.keys : [];
+    if (sent.includes(key)) return;
+    updatePrefs({ reminded: { date: day, keys: [...sent.slice(-99), key] } });
+  }
+
+  function checkAlerts(list) {
+    if (!list.length) {
+      if (ui.mode === 'alert') send({ type: 'alert-clear' });
+      return;
+    }
+    const fresh = list.filter((a) => !announcedAlerts.has(a.key));
+    if (!fresh.length) return;
+    for (const a of fresh) {
+      announcedAlerts.add(a.key);
+      if (!a.isTest && isNative) invoke('notify', { title: a.title, body: a.body || '' }).catch(() => {});
+    }
+    if (prefs.notifySound) playAlertChime();
+    const lead = fresh[0];
+    send({ type: 'alert', critical: lead.source === 'reminder', autoHideMs: lead.autoHideMs });
+  }
+
+  function handleAlertDone(alert) {
+    if (!alert) return;
+    if (alert.isTest) {
+      testAlerts = testAlerts.filter((a) => a.key !== alert.key);
+    } else if (alert.reminderId) {
+      const before = (getState().reminders || []).find((r) => r.id === alert.reminderId);
+      completeReminder(alert.reminderId);
+      if (before && before.repeat === 'none') {
+        toast('Erinnerung erledigt', { action: { label: 'Rückgängig', fn: () => reopenReminder(before.id) } });
+      }
+    } else {
+      rememberAck(alert.key);
+    }
+    if (bubbleAlerts.length <= 1 && ui.mode === 'alert') send({ type: 'alert-clear' });
+  }
+
+  function handleAlertSnooze(alert, minutes = 10) {
+    if (!alert) return;
+    const until = Date.now() + minutes * 60_000;
+    if (alert.isTest) {
+      testAlerts = testAlerts.filter((a) => a.key !== alert.key);
+    } else if (alert.reminderId) {
+      snoozeReminder(alert.reminderId, minutes);
+    } else {
+      snoozedAlerts = { ...snoozedAlerts, [alert.key]: until };
+    }
+    if (bubbleAlerts.length <= 1 && ui.mode === 'alert') send({ type: 'alert-clear' });
+  }
+
+  function handleAlertDismiss(alert) {
+    if (!alert) return;
+    if (alert.isTest) {
+      testAlerts = testAlerts.filter((a) => a.key !== alert.key);
+    } else if (alert.reminderId) {
+      const next = new Set(dismissedAlertKeys);
+      next.add(alert.key);
+      dismissedAlertKeys = next;
+    } else {
+      rememberAck(alert.key);
+    }
+    if (bubbleAlerts.length <= 1 && ui.mode === 'alert') send({ type: 'alert-clear' });
+  }
+
+  function openAlertInOverview() {
+    overviewTab = 'alerts';
+    send({ type: 'click', target: 'alert' });
+  }
+
+  function triggerPreviewAlert() {
+    const now = new Date();
+    const sample = {
+      key: `test:${Date.now()}`,
+      isTest: true,
+      source: 'reminder',
+      category: 'call',
+      icon: 'phone',
+      kicker: `Anruf · ${formatClockTime(now)}`,
+      title: 'Herr Keller anrufen',
+      body: 'Rückruf wegen Show-Technik & Ablauf',
+      timeLabel: formatClockTime(now),
+      tone: 'call',
+      autoHideMs: 14000,
+      priority: 0,
+    };
+    testAlerts = [sample];
+    if (prefs.notifySound) playAlertChime();
+    if (ui.mode === 'panel' || ui.mode === 'expanded') {
+      ui = { ...ui, mode: 'alert', alertMs: sample.autoHideMs, changedAt: Date.now() };
+      applyWindow({ mode: 'expanded', hidden: false }, ui, {});
+      armIdle();
+    } else {
+      send({ type: 'alert', critical: true, autoHideMs: sample.autoHideMs });
+    }
   }
 
   /* ---------- updates ---------- */
@@ -335,6 +456,19 @@
       if (lastTimerStatus && status !== lastTimerStatus && (status === STATUS.workDone || status === STATUS.breakDone)) send({ type: 'peek' });
       lastTimerStatus = status;
     });
+    // Keep custom reminders accurate within 15 seconds.
+    const alertTicker = setInterval(() => (alertClock = Date.now()), 15_000);
+    // Optional preview query params (?state=expanded&tab=now or ?state=alert) for inspection.
+    if (!isNative && typeof window !== 'undefined') {
+      const q = new URLSearchParams(window.location.search);
+      const qTab = q.get('tab');
+      if (qTab && ['now', 'today', 'tasks', 'alerts'].includes(qTab)) overviewTab = qTab;
+      const qState = q.get('state');
+      if (qState === 'expanded') setTimeout(() => send({ type: 'click', target: 'notch' }), 40);
+      else if (qState === 'alert') setTimeout(() => triggerPreviewAlert(), 40);
+      else if (qState === 'panel') setTimeout(() => send({ type: 'reveal', target: 'panel' }), 40);
+    }
+
     if (adapter.recovered.length) toast('Die letzte Speicherung war beschädigt. Die vorherige Kopie wurde geladen.', { duration: 0 });
     const stopError = adapter.onError((message) => {
       if (message) toast(`Speichern fehlgeschlagen: ${message}`);
@@ -437,6 +571,7 @@
       stopTimer();
       stopError();
       clearInterval(syncTimer);
+      clearInterval(alertTicker);
       clearTimeout(firstCheck);
       clearInterval(checkTimer);
       clearTimeout(idleTimer);
@@ -503,16 +638,33 @@
           <div class="layer" in:fade={{ duration: ms(anim.contentMs), delay: ms(anim.contentDelay) }} out:fade={{ duration: ms(60) }}>
             <Pill {linked} {timer} {nowDate} show={prefs.content} onExpand={() => send({ type: 'click', target: 'pill' })} />
           </div>
+        {:else if mode === 'alert'}
+          <div class="layer" in:fade={{ duration: ms(anim.contentMs), delay: ms(anim.contentDelay) }} out:fade={{ duration: ms(80) }}>
+            <AlertBubble
+              alerts={bubbleAlerts}
+              paused={ui.hover}
+              onDone={handleAlertDone}
+              onSnooze={handleAlertSnooze}
+              onDismiss={handleAlertDismiss}
+              onOpen={openAlertInOverview}
+            />
+          </div>
         {:else}
           <div class="layer" in:fade={{ duration: ms(anim.contentMs + 20), delay: ms(anim.contentDelay + 20) }} out:fade={{ duration: ms(60) }}>
             <Overview
               {linked}
               {cloud}
               {cloudState}
-              show={prefs.content}
+              {timer}
+              {nowDate}
+              {activeAlerts}
+              initialTab={overviewTab}
               onCollapse={() => send({ type: 'click', target: 'collapse' })}
               onPanel={() => send({ type: 'click', target: 'panel' })}
               {onSignedIn}
+              onAlertDone={handleAlertDone}
+              onAlertSnooze={handleAlertSnooze}
+              onTestAlert={triggerPreviewAlert}
             />
           </div>
         {/if}
@@ -534,6 +686,7 @@
       {onSignedIn}
       {onSignOut}
       onQuit={quit}
+      onTestAlert={triggerPreviewAlert}
       onOverview={() => send({ type: 'click', target: 'overview' })}
       onCollapse={() => send({ type: 'click', target: 'collapse' })}
     />
@@ -582,6 +735,9 @@
   .state-pill .shape {
     --r: 20px;
   }
+  .state-alert .shape {
+    --r: 24px;
+  }
   .state-expanded .shape {
     --r: 24px;
   }
@@ -595,6 +751,9 @@
   }
   .style-island.state-pill .shape {
     --r: 21px;
+  }
+  .style-island.state-alert .shape {
+    --r: 26px;
   }
 
   /*

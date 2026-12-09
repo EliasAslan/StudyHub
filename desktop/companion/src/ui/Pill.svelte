@@ -20,6 +20,7 @@
     STATUS,
   } from '../../../../src/lib/services/pomodoroEngine.js';
   import { normalizeCycle } from '../../../../src/lib/services/pomodoro.js';
+  import { completeReminder } from '../../../../src/lib/stores/app.js';
   import Icon from '../../../../src/lib/components/Icon.svelte';
 
   export let linked = true;
@@ -53,6 +54,8 @@ Klicken zum Öffnen`}>
           <circle class="track" cx="14" cy="14" r="11.5" />
           <circle class="arc" cx="14" cy="14" r="11.5" style:stroke-dashoffset={72.26 * (1 - ring)} />
         </svg>
+      {:else if content.kind === 'reminder'}
+        <Icon name={content.category === 'call' ? 'phone' : 'bell'} size={15} />
       {:else if content.kind === 'lesson'}
         <span class="dot live"></span>
       {:else if content.kind === 'session' || content.kind === 'timer-done'}
@@ -75,6 +78,10 @@ Klicken zum Öffnen`}>
     </button>
     <button class="action stop" type="button" on:click|stopPropagation={dismissPomodoro} aria-label="Timer beenden" title="Timer beenden">
       <Icon name="stop" size={13} />
+    </button>
+  {:else if content.kind === 'reminder' && content.id}
+    <button class="action" type="button" on:click|stopPropagation={() => completeReminder(content.id)} aria-label="Erinnerung erledigt" title="Erledigt">
+      <Icon name="check" size={14} stroke={2.4} />
     </button>
   {/if}
 </div>

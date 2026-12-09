@@ -9,6 +9,8 @@ export const SCHEMA_VERSION = 1;
 
 export const NOTE_TYPES = ['note', 'mistake', 'question', 'summary'];
 export const LINK_KINDS = ['teams', 'onenote', 'website', 'youtube', 'custom'];
+export const REMINDER_CATEGORIES = ['personal', 'call', 'study'];
+export const REMINDER_REPEATS = ['none', 'daily', 'weekly'];
 
 export const LINK_KIND_COLORS = {
   teams: '#6264a7',
@@ -61,6 +63,12 @@ export function defaultSettings() {
     dayEndsAt: '20:00',
     // Holidays and other days without lessons: [{id, from, to, label}].
     freeDays: [],
+    // Live Dynamic Island & in-app notification preferences.
+    notifyReminders: true,
+    notifySchedule: true,
+    notifyHomework: true,
+    notifyTimer: true,
+    notifySound: false,
     updatedAt: 0,
   };
 }
@@ -78,6 +86,7 @@ export function defaultState() {
     links: [],
     lessons: [],
     sessions: [],
+    reminders: [],
     checklistItems: [
       { id: STUDIED_ID, text: 'studiert heute', kind: 'studied', order: 0, createdAt: now, updatedAt: now },
     ],
@@ -301,6 +310,24 @@ export function ensureChecklistItem(c, now = Date.now()) {
   return c;
 }
 
+/** Custom timed reminder (calls, errands, study follow-ups). */
+export function ensureReminder(r, now = Date.now()) {
+  if (!r) return r;
+  r.title = str(r.title).slice(0, 180);
+  r.note = str(r.note).slice(0, 240);
+  const due = Number(r.dueAt);
+  r.dueAt = Number.isFinite(due) && due > 0 ? Math.round(due) : now + 30 * 60_000;
+  const snoozed = r.snoozedUntil === null || r.snoozedUntil === undefined ? null : Number(r.snoozedUntil);
+  r.snoozedUntil = Number.isFinite(snoozed) && snoozed > 0 ? Math.round(snoozed) : null;
+  r.category = REMINDER_CATEGORIES.includes(r.category) ? r.category : 'personal';
+  r.repeat = REMINDER_REPEATS.includes(r.repeat) ? r.repeat : 'none';
+  r.done = bool(r.done);
+  r.doneAt = r.done ? num(r.doneAt, now) : null;
+  r.createdAt = num(r.createdAt, now);
+  r.updatedAt = num(r.updatedAt, r.createdAt);
+  return r;
+}
+
 export function ensureSettings(s = {}) {
   const next = { ...defaultSettings(), ...(s && typeof s === 'object' ? s : {}) };
   next.dayStartsAt = cleanTime(next.dayStartsAt, '08:00');
@@ -325,6 +352,7 @@ export function normalizeState(input = {}) {
     links: arr(input.links),
     lessons: arr(input.lessons),
     sessions: arr(input.sessions),
+    reminders: arr(input.reminders),
     checklistItems: arr(input.checklistItems),
     tombstones: arr(input.tombstones),
     settings: ensureSettings(input.settings),
@@ -360,6 +388,8 @@ export function normalizeState(input = {}) {
   state.lessons.forEach((l) => ensureLesson(l, now));
   state.sessions = state.sessions.filter((s) => s && typeof s.id === 'string');
   state.sessions.forEach((s) => ensureSession(s, now));
+  state.reminders = state.reminders.filter((r) => r && typeof r.id === 'string');
+  state.reminders.forEach((r) => ensureReminder(r, now));
   state.checklistItems.forEach((c) => ensureChecklistItem(c, now));
 
   const checklist = input.checklist && typeof input.checklist === 'object' ? input.checklist : {};

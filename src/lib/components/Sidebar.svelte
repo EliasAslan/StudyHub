@@ -8,6 +8,7 @@
   import { todayKey } from '../data/dates.js';
   import Icon from './Icon.svelte';
   import { hint } from '../actions/hint.js';
+  import { allActiveAlerts, remindersDrawerOpen, toggleRemindersDrawer } from '../stores/alerts.js';
 
   /** Drawer visibility on small screens. Ignored on desktop. */
   export let open = false;
@@ -86,6 +87,7 @@
 
   $: examCount = ($appState.exams || []).filter((e) => e.date && e.date >= today).length;
   $: noteCount = ($appState.notes || []).length;
+  $: alertCount = ($allActiveAlerts || []).filter((a) => !a.isTest).length;
 
   // The four places used every day. Each glyph wears its kind's colour, the
   // same one it has in the calendar and on Today (see --ev-* in app.css).
@@ -219,6 +221,20 @@
     {/if}
   </button>
   {#if isDesktop}
+    <button
+      class="capture bell-btn"
+      class:active={$remindersDrawerOpen}
+      type="button"
+      aria-label={alertCount ? `Erinnerungen (${alertCount} aktiv)` : 'Erinnerungen'}
+      aria-expanded={$remindersDrawerOpen}
+      on:click={toggleRemindersDrawer}
+      use:hint={{ text: 'Erinnerungen' }}
+    >
+      <Icon name="bell" size={16} />
+      {#if alertCount > 0}
+        <span class="bell-count" aria-hidden="true">{alertCount > 9 ? '9+' : alertCount}</span>
+      {/if}
+    </button>
     <button
       class="capture"
       type="button"
@@ -540,6 +556,29 @@
   .capture:hover {
     background: var(--frame);
     color: var(--ink);
+  }
+  .bell-btn {
+    position: relative;
+  }
+  .bell-btn.active {
+    background: var(--frame);
+    color: var(--accent-strong);
+  }
+  .bell-count {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
   .sidebar.collapsed .capture {
     width: 40px;

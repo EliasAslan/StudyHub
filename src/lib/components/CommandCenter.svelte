@@ -47,6 +47,15 @@
 
     <NowCard compact onDone={onClose} onPlan={() => run('plan')} />
 
+    <button class="reminder-bar" type="button" on:click={() => run('reminder')}>
+      <span class="reminder-icon"><Icon name="bell" size={19} /></span>
+      <span class="reminder-copy">
+        <span class="reminder-title">Erinnerung stellen</span>
+        <span class="reminder-sub">Anruf, Aufgabe oder Zeit-Hinweis</span>
+      </span>
+      <Icon name="chevronRight" size={16} />
+    </button>
+
     <div class="grid" role="group" aria-label="Neu">
       {#each ACTIONS as action (action.id)}
         <button class="tile" type="button" on:click={() => run(action.id)}>
@@ -81,6 +90,51 @@
   }
   .search :global(svg) {
     color: var(--ink-2);
+  }
+  .reminder-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    background: var(--surface-2);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms var(--ease-out), background var(--motion-quick);
+  }
+  .reminder-bar:active {
+    transform: scale(0.98);
+    background: var(--chrome-active);
+  }
+  .reminder-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border-radius: 11px;
+    background: var(--surface);
+    color: var(--accent-strong);
+    box-shadow: 0 0 0 1px var(--rule);
+  }
+  .reminder-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    flex: 1;
+    min-width: 0;
+  }
+  .reminder-title {
+    font-size: var(--text-sm);
+    font-weight: 650;
+  }
+  .reminder-sub {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
   }
   .grid {
     display: grid;

@@ -5,7 +5,6 @@
   import { dayContext } from '../../../../src/lib/data/today.js';
   import { openWeb } from '../native.js';
   import { update } from '../updates.js';
-  import NowCard from '../../../../src/lib/components/NowCard.svelte';
   import DayTimeline from '../../../../src/lib/components/DayTimeline.svelte';
   import LookAhead from '../../../../src/lib/components/LookAhead.svelte';
   import PlanSessionDialog from '../../../../src/lib/components/PlanSessionDialog.svelte';
@@ -16,8 +15,9 @@
   import SignIn from './SignIn.svelte';
   import CompanionSettings from './CompanionSettings.svelte';
   import Checklist from '../../../../src/lib/components/Checklist.svelte';
-  import { appState, toggleChecklistItem, addChecklistItem, deleteChecklistItem } from '../../../../src/lib/stores/app.js';
+  import { appState, activeReminders, toggleChecklistItem, addChecklistItem, deleteChecklistItem, completeReminder, snoozeReminder } from '../../../../src/lib/stores/app.js';
   import { checklistForDay } from '../../../../src/lib/data/checklist.js';
+  import { CATEGORY_META, nextReminderDue, formatReminderWhen } from '../../../../src/lib/data/reminders.js';
 
   export let view = 'main';
   /** Which settings page opens (the tray's update entry asks for 'updates'). */
@@ -33,6 +33,7 @@
   export let onSignOut = () => {};
   export let onOverview = () => {};
   export let onCollapse = () => {};
+  export let onTestAlert = () => {};
   export let onQuit = undefined;
 
   let plan = null;
@@ -68,7 +69,7 @@
 
   {#if view === 'settings'}
     <div class="settings-wrap">
-      <CompanionSettings bind:category={settingsCategory} {prefs} {updatePrefs} {info} {cloudState} {linked} {syncNow} {onSignOut} {onQuit} />
+      <CompanionSettings bind:category={settingsCategory} {prefs} {updatePrefs} {info} {cloudState} {linked} {syncNow} {onSignOut} {onQuit} {onTestAlert} />
     </div>
   {:else if !linked}
     <div class="sign-in-wrap"><SignIn {cloud} {cloudState} {onSignedIn} /></div>
@@ -91,14 +92,38 @@
           <h1>{dayFmt.format(nowDate)}</h1>
           <p>{context.line}</p>
         </div>
-        <NowCard showTimer={false} onOpenFocus={() => {}} onPlan={(c) => (plan = c?.kind === 'exam' ? { examId: c.id } : c?.kind === 'homework' ? { homeworkId: c.id } : {})} />
+        <div class="sub">
+          <div class="sub-head">
+            <h2>Erinnerungen</h2>
+            <button class="text-btn" type="button" on:click={onTestAlert}>Bubble testen</button>
+          </div>
+          {#if $activeReminders.length}
+            <ul class="rem-list">
+              {#each $activeReminders.slice(0, 5) as r (r.id)}
+                <li class="rem-row">
+                  <span class="rem-icon"><Icon name={CATEGORY_META[r.category]?.icon || 'bell'} size={14} /></span>
+                  <span class="rem-copy">
+                    <span class="rem-title">{r.title}</span>
+                    <span class="rem-meta">{formatReminderWhen(nextReminderDue(r), nowDate)}{r.note ? ` · ${r.note}` : ''}</span>
+                  </span>
+                  <button class="rem-btn" type="button" on:click={() => snoozeReminder(r.id, 15)} title="+15 Min schlummern">15m</button>
+                  <button class="rem-btn ok" type="button" on:click={() => completeReminder(r.id)} title="Erledigt" aria-label={`${r.title} erledigt`}>
+                    <Icon name="check" size={12} stroke={2.4} />
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="rem-empty">Keine offenen Erinnerungen. Unten rechts mit dem Glocken-Symbol schnell erfassen.</p>
+          {/if}
+        </div>
         <div class="sub">
           <h2>Tagesablauf</h2>
           <DayTimeline compact onStarted={() => {}} onOpenItem={() => openWeb('#/calendar')} onPlan={(session, start) => (plan = session ? { session } : { start })} />
         </div>
         <div class="sub">
           <h2>Demnächst</h2>
-          <LookAhead limit={4} onOpen={(path) => openWeb(`#${path}`)} onPlan={(p) => (plan = p)} />
+          <LookAhead limit={3} onOpen={(path) => openWeb(`#${path}`)} onPlan={(p) => (plan = p)} />
         </div>
       </section>
       <section class="col tasks">
@@ -293,10 +318,94 @@
     max-width: 420px;
     margin: 0 auto;
   }
-  .col :global(.now) {
-    padding: 16px 18px 14px;
+  .sub-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
-  .col :global(.now .title) {
-    font-size: 1.1875rem;
+  .text-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-strong);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .text-btn:hover {
+    text-decoration: underline;
+  }
+  .rem-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rem-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 2px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .rem-row:last-child {
+    border-bottom: 0;
+  }
+  .rem-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--c-fill);
+    color: var(--accent-strong);
+  }
+  .rem-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .rem-title {
+    font-size: var(--text-sm);
+    font-weight: 550;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rem-meta {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .rem-btn {
+    display: inline-grid;
+    place-items: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--c-fill);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .rem-btn:hover {
+    background: var(--c-fill-hover);
+    color: var(--ink);
+  }
+  .rem-btn.ok {
+    color: var(--ok);
+  }
+  .rem-empty {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    line-height: 1.45;
   }
 </style>

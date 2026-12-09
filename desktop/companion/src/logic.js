@@ -11,14 +11,16 @@ import { toMinutes, fromMinutes, lessonsOnDate, sessionsOnDate } from '../../../
 import { lessonLabel } from '../../../src/lib/data/schedule.js';
 import { STATUS, PHASE, remainingMs, progressPct, formatClock } from '../../../src/lib/services/pomodoro.js';
 
+import { nextReminderDue, formatClockTime, CATEGORY_META } from '../../../src/lib/data/reminders.js';
+
 /**
- * The four states. Notch, pill and expanded live in one fixed, transparent
- * "stage" window at the top edge; only the shape inside it changes, so
- * switching is a CSS transition without resizing the window. The panel is a
- * normal window of its own size.
+ * The five states. Notch, pill, alert and expanded live in one fixed,
+ * transparent "stage" window at the top edge; only the shape inside it
+ * changes, so switching is a CSS transition without resizing the window.
+ * The panel is a normal window of its own size.
  */
-export const STATES = Object.freeze(['notch', 'pill', 'expanded', 'panel']);
-export const STAGE_STATES = Object.freeze(['notch', 'pill', 'expanded']);
+export const STATES = Object.freeze(['notch', 'pill', 'alert', 'expanded', 'panel']);
+export const STAGE_STATES = Object.freeze(['notch', 'pill', 'alert', 'expanded']);
 
 /**
  * Two looks, both hanging from the top edge and growing downwards:
@@ -41,9 +43,10 @@ export const SIZE_PRESETS = Object.freeze({
   island: { small: { width: 96, height: 20 }, medium: { width: 120, height: 24 }, large: { width: 168, height: 30 } },
 });
 
-/** Pill and expanded: fixed sizes, logical px. */
+/** Pill, alert bubble, and expanded overview: fixed sizes, logical px. */
 const PILL = { width: 340, height: 42 };
-const EXPANDED = { width: 400, height: 560 };
+const ALERT = { width: 400, height: 136 };
+const EXPANDED = { width: 400, height: 500 };
 /** Island: distance from the screen edge. */
 const ISLAND_GAP = 7;
 /** Concave corners of the notch look, each side. */
@@ -134,6 +137,10 @@ export const PREFS_DEFAULTS = Object.freeze({
   onTop: true,
   notifyTimer: true,
   notifySessions: true,
+  notifyReminders: true,
+  notifyHomework: true,
+  notifySound: false,
+  alertInFullscreen: false,
   autoUpdate: true, // look for a new version on start and every few hours
   autostartSet: false, // autostart was turned on once on the first run
   signedOut: false, // signed out here on purpose: the local copy is no longer "linked"
@@ -181,6 +188,10 @@ export function normalizePrefs(raw) {
     onTop: true,
     notifyTimer: p.notifyTimer !== false,
     notifySessions: p.notifySessions !== false,
+    notifyReminders: p.notifyReminders !== false,
+    notifyHomework: p.notifyHomework !== false,
+    notifySound: p.notifySound === true,
+    alertInFullscreen: p.alertInFullscreen === true,
     autoUpdate: p.autoUpdate !== false,
     autostartSet: p.autostartSet === true,
     signedOut: p.signedOut === true,
@@ -205,6 +216,7 @@ export function shapesFor(prefs) {
   return {
     notch: { ...idle, gap },
     pill: { ...PILL, gap },
+    alert: { ...ALERT, gap },
     expanded: { ...EXPANDED, gap },
   };
 }
@@ -283,6 +295,8 @@ export function stageLayout(prefs, state) {
   } else if (state === 'pill') {
     // The pill, the gap to the edge and a little slack.
     hit = { x: x - 12, y: 0, width: shape.width + 24, height: shape.gap + shape.height + 8 };
+  } else if (state === 'alert') {
+    hit = { x: x - 6, y: 0, width: shape.width + 12, height: shape.gap + shape.height + 8 };
   } else {
     hit = { x: x - 4, y: 0, width: shape.width + 8, height: shape.gap + shape.height + 6 };
   }
@@ -315,6 +329,21 @@ export function islandContent({ state, timer, now = new Date(), linked = true, p
       progress: progressPct(timer, nowMs) / 100,
       paused: timer.status === STATUS.paused,
       tone: timer.phase === PHASE.work ? 'accent' : 'calm',
+    };
+  }
+  const dueCustom = (state?.reminders || [])
+    .filter((r) => !r.done && nextReminderDue(r) <= nowMs)
+    .sort((a, b) => nextReminderDue(a) - nextReminderDue(b))[0];
+  if (dueCustom) {
+    const meta = CATEGORY_META[dueCustom.category] || CATEGORY_META.personal;
+    return {
+      kind: 'reminder',
+      title: dueCustom.title || 'Erinnerung',
+      detail: dueCustom.note || `${meta.label} · ${formatClockTime(nextReminderDue(dueCustom))}`,
+      value: formatClockTime(nextReminderDue(dueCustom)),
+      tone: 'accent',
+      id: dueCustom.id,
+      category: dueCustom.category,
     };
   }
   const key = todayKey(now);

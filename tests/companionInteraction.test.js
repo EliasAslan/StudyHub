@@ -197,3 +197,31 @@ describe('peek: a finished round or a reminder', () => {
     expect(run([{ type: 'peek' }], { env: { peekEnabled: false } }).state.mode).toBe('notch');
   });
 });
+
+describe('alert: Dynamic Island notification bubble', () => {
+  it('expands into the alert bubble from notch/pill without stealing focus and freezes on hover', () => {
+    const opened = run([{ type: 'alert', autoHideMs: 14000 }]);
+    expect(opened.state).toMatchObject({ mode: 'alert', alertMs: 14000 });
+    expect(opened.effects.focus).toBeUndefined();
+    expect(idleDelay(opened.state)).toBe(14000);
+    expect(idleRunning(opened.state)).toBe(true);
+
+    const hovered = run([hoverIn], { start: opened.state });
+    expect(hovered.state.mode).toBe('alert');
+    expect(idleRunning(hovered.state)).toBe(false);
+  });
+
+  it('clicking the alert body expands the full overview; alert-clear or Esc returns to notch', () => {
+    const opened = run([{ type: 'alert' }]).state;
+    expect(run([{ type: 'click', target: 'alert' }], { start: opened }).state.mode).toBe('expanded');
+    expect(run([{ type: 'alert-clear' }], { start: opened }).state.mode).toBe('notch');
+    expect(run([{ type: 'key', key: 'Escape' }], { start: opened }).state.mode).toBe('notch');
+  });
+
+  it('can optionally surface critical reminders over fullscreen apps when alertInFullscreen is enabled', () => {
+    const away = run([{ type: 'fullscreen', on: true }]).state;
+    expect(run([{ type: 'alert', critical: true }], { start: away, env: { alertInFullscreen: false } }).state.mode).toBe('notch');
+    expect(run([{ type: 'alert', critical: true }], { start: away, env: { alertInFullscreen: true } }).state.mode).toBe('alert');
+  });
+});
+

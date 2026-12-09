@@ -38,15 +38,18 @@
 export const SETTLE_MS = 240;
 const PEEK_MIN_MS = 6000;
 const EXPANDED_MIN_MS = 6000;
+const ALERT_DEFAULT_MS = 14000;
 
 export function initialState() {
-  return { mode: 'notch', hover: false, away: false, peek: false, hidden: false, changedAt: 0 };
+  return { mode: 'notch', hover: false, away: false, peek: false, hidden: false, alertMs: ALERT_DEFAULT_MS, changedAt: 0 };
 }
 
 /** How long the current state waits before folding back, or null if it does not. */
 export function idleDelay(state, { idleMs = 3000 } = {}) {
-  if (state.away || state.hidden) return null;
+  if (state.hidden) return null;
+  if (state.away && state.mode !== 'alert') return null;
   if (state.mode === 'pill') return state.peek ? Math.max(idleMs * 2, PEEK_MIN_MS) : idleMs;
+  if (state.mode === 'alert') return Math.max(4000, Number(state.alertMs) || ALERT_DEFAULT_MS);
   if (state.mode === 'expanded') return Math.max(Math.round(idleMs * 2.5), EXPANDED_MIN_MS);
   return null;
 }
@@ -64,7 +67,7 @@ function to(state, mode, now, extra = {}) {
 /**
  * @param state   from initialState() or a previous step
  * @param event   { type, ... } — see the switch below
- * @param env     { now, busy, hoverDelayMs }
+ * @param env     { now, busy, hoverDelayMs, alertInFullscreen }
  * @returns { state, effects } — effects: { dwell?: ms, focus?: bool, cancelDwell?: bool }
  */
 export function step(state, event, env = {}) {
@@ -77,7 +80,7 @@ export function step(state, event, env = {}) {
   switch (event.type) {
     case 'hover': {
       const inside = !!event.inside;
-      if (state.away || state.hidden || state.mode === 'panel') {
+      if ((state.away && state.mode !== 'alert') || state.hidden || state.mode === 'panel') {
         next = { ...state, hover: inside };
         break;
       }
@@ -91,11 +94,11 @@ export function step(state, event, env = {}) {
       break;
 
     case 'click': {
-      if (state.away || state.hidden) break;
+      if ((state.away && state.mode !== 'alert') || state.hidden) break;
       const target = event.target;
-      // The notch and the pill open on purpose, even right after the pill appeared.
-      if (target === 'notch' || target === 'pill') {
-        if (state.mode === 'notch' || state.mode === 'pill') {
+      // The notch, pill and alert body open on purpose.
+      if (target === 'notch' || target === 'pill' || target === 'alert') {
+        if (state.mode === 'notch' || state.mode === 'pill' || state.mode === 'alert') {
           next = to(state, 'expanded', now);
           effects.focus = true;
         }
@@ -116,7 +119,7 @@ export function step(state, event, env = {}) {
     case 'key':
       if (event.key !== 'Escape' || env.busy) break;
       if (state.mode === 'expanded' || state.mode === 'panel') next = to(state, 'pill', now);
-      else if (state.mode === 'pill') next = to(state, 'notch', now);
+      else if (state.mode === 'pill' || state.mode === 'alert') next = to(state, 'notch', now);
       break;
 
     case 'blur':
@@ -153,6 +156,19 @@ export function step(state, event, env = {}) {
 
     case 'peek':
       if (state.mode === 'notch' && !state.away && !state.hidden && env.peekEnabled !== false) next = to(state, 'pill', now, { peek: true });
+      break;
+
+    case 'alert': {
+      const allowOverFullscreen = !!(event.critical && env.alertInFullscreen);
+      if (state.hidden || (state.away && !allowOverFullscreen)) break;
+      if (state.mode === 'expanded' || state.mode === 'panel') break;
+      next = to(state, 'alert', now, { alertMs: Math.max(4000, Number(event.autoHideMs) || ALERT_DEFAULT_MS) });
+      effects.cancelDwell = true;
+      break;
+    }
+
+    case 'alert-clear':
+      if (state.mode === 'alert') next = to(state, state.hover ? 'pill' : 'notch', now);
       break;
 
     case 'reveal': {

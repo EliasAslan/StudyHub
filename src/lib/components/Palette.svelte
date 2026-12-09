@@ -15,6 +15,7 @@
   import Icon from './Icon.svelte';
   import { openBackLayer } from '../actions/backLayer.js';
   import { mobileMode } from '../stores/mobile.js';
+  import { openRemindersDrawer, triggerTestAlert } from '../stores/alerts.js';
 
   export let open = false;
   /** 'all' = command palette, 'notes' = quick note switcher. */
@@ -76,6 +77,7 @@
   const creates = [
     { id: 'new-note', label: 'Neue Notiz', group: 'Erstellen', icon: 'notes', create: 'note', keys: 'n' },
     { id: 'new-homework', label: 'Neue Hausaufgabe', group: 'Erstellen', icon: 'homework', create: 'homework', keys: 'h' },
+    { id: 'new-reminder', label: 'Neue Erinnerung', group: 'Erstellen', icon: 'bell', create: 'reminder', keys: 'r' },
     { id: 'new-exam', label: 'Neue Prüfung', group: 'Erstellen', icon: 'exams', create: 'exam' },
     { id: 'new-module', label: 'Neues Modul', group: 'Erstellen', icon: 'modules', create: 'module' },
     { id: 'new-link', label: 'Neuer Link', group: 'Erstellen', icon: 'links', create: 'link' },
@@ -137,7 +139,11 @@
     .slice(0, 5)
     .map((x) => ({ ...x.item, group: 'Zuletzt bearbeitet' }));
 
-  const actions = [{ id: 'export', label: 'JSON exportieren', group: 'Einstellungen', icon: 'file', action: 'export' }];
+  const actions = [
+    { id: 'open-reminders', label: 'Erinnerungen öffnen', group: 'Meldungen', icon: 'bell', fn: openRemindersDrawer },
+    { id: 'test-alert-bubble', label: 'Dynamic Island testen', group: 'Meldungen', icon: 'phone', fn: () => triggerTestAlert() },
+    { id: 'export', label: 'JSON exportieren', group: 'Einstellungen', icon: 'file', action: 'export' },
+  ];
 
   $: notesOnly = mode === 'notes';
 
