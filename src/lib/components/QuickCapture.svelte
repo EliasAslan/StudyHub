@@ -11,14 +11,7 @@
     createExam,
     createModule,
     createLink,
-    createReminder,
   } from '../stores/app.js';
-  import {
-    CATEGORY_META,
-    parseReminderInput,
-    quickTimePresets,
-    formatReminderWhen,
-  } from '../data/reminders.js';
   import { saveAttachment, formatBytes, validateAttachmentFile } from '../services/attachments.js';
   import { todayKey, isValidDateKey, formatDate } from '../data/dates.js';
   import { parseCapture } from '../data/naturalDate.js';
@@ -61,50 +54,6 @@
   let aiParsed = null;
   // Words in the title like "morgen", "M294", "45min", "!" (homework, exam).
   let dateTouched = false;
-  let reminderNote = '';
-  let reminderDate = todayKey();
-  let reminderTime = defaultReminderTime();
-  let reminderTimeTouched = false;
-  let reminderCategory = 'personal';
-  let reminderCategoryTouched = false;
-  let reminderRepeat = 'none';
-  let reminderPresets = quickTimePresets(new Date());
-
-  function defaultReminderTime() {
-    const d = new Date(Date.now() + 30 * 60_000);
-    d.setSeconds(0, 0);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  }
-
-  function combineReminderDateTime(dStr, tStr) {
-    if (!dStr) return null;
-    const [y, m, d] = dStr.split('-').map(Number);
-    const [hh, mm] = (tStr || '09:00').split(':').map(Number);
-    if (!y || !m || !d) return null;
-    return new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0, 0).getTime();
-  }
-
-  function applyReminderPreset(preset) {
-    const d = new Date(preset.dueAt);
-    reminderDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    reminderTime = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    reminderTimeTouched = true;
-  }
-
-  $: parsedReminder = mode === 'reminder' ? parseReminderInput(title, new Date()) : null;
-  $: effectiveReminderCategory = reminderCategoryTouched
-    ? reminderCategory
-    : parsedReminder?.category || 'personal';
-  $: reminderPreview = (() => {
-    if (mode !== 'reminder' || !title.trim()) return '';
-    const ts =
-      !reminderTimeTouched && parsedReminder?.explicitTime && parsedReminder?.dueAt
-        ? parsedReminder.dueAt
-        : combineReminderDateTime(reminderDate, reminderTime) || Date.now() + 30 * 60_000;
-    const cat = CATEGORY_META[effectiveReminderCategory]?.label || 'Privat';
-    return ts ? `${cat} · ${formatReminderWhen(ts)}` : cat;
-  })();
-
   $: words = mode === 'homework' || mode === 'exam' ? parseCapture(title, $appState) : null;
   $: wordHints = words ? hintsFor(words) : [];
 
@@ -136,14 +85,6 @@
     examDate = todayKey();
     recurrence = 'none';
     dateTouched = false;
-    reminderNote = '';
-    reminderDate = todayKey();
-    reminderTime = defaultReminderTime();
-    reminderTimeTouched = false;
-    reminderCategory = 'personal';
-    reminderCategoryTouched = false;
-    reminderRepeat = 'none';
-    reminderPresets = quickTimePresets(new Date());
     code = '';
     url = '';
     moduleId = '';
@@ -220,28 +161,6 @@
         moduleId: moduleId || w.moduleId || null,
       });
       toast('Prüfung erfasst');
-      close();
-      return;
-    }
-
-    if (mode === 'reminder') {
-      if (!title.trim()) {
-        error = 'Titel fehlt.';
-        return;
-      }
-      const p = parsedReminder || parseReminderInput(title, new Date());
-      const dueAt =
-        !reminderTimeTouched && p.explicitTime && p.dueAt
-          ? p.dueAt
-          : combineReminderDateTime(reminderDate, reminderTime) || Date.now() + 30 * 60_000;
-      createReminder({
-        title: p.title || title.trim(),
-        note: reminderNote.trim(),
-        dueAt,
-        category: effectiveReminderCategory,
-        repeat: reminderRepeat,
-      });
-      toast(`Erinnerung für ${formatReminderWhen(dueAt)} erfasst`);
       close();
       return;
     }
@@ -414,15 +333,13 @@
   }
 
   $: modalTitle =
-    mode === 'reminder'
-      ? 'Neue Erinnerung'
-      : mode === 'exam'
-        ? 'Neue Prüfung'
-        : mode === 'module'
-          ? 'Neues Modul'
-          : mode === 'link'
-            ? 'Neuer Link'
-            : 'Erfassen';
+    mode === 'exam'
+      ? 'Neue Prüfung'
+      : mode === 'module'
+        ? 'Neues Modul'
+        : mode === 'link'
+          ? 'Neuer Link'
+          : 'Erfassen';
 </script>
 
 <Modal {open} title={modalTitle} on:close={close}>
@@ -482,70 +399,6 @@
       <label class="field">
         <span>Datum</span>
         <DatePicker bind:value={examDate} on:change={() => (dateTouched = true)} />
-      </label>
-    {:else if mode === 'reminder'}
-      <label class="field">
-        <span>Woran erinnern?</span>
-        <input
-          class="input"
-          bind:value={title}
-          data-autofocus
-          placeholder="z. B. Herr Keller anrufen 19:30"
-          aria-describedby="reminder-words"
-          on:keydown={(e) => e.key === 'Enter' && save()}
-        />
-      </label>
-      <p class="words" id="reminder-words" aria-live="polite">
-        {#if reminderPreview}Erkannt: {reminderPreview}{:else}Tipp: «19:30», «in 20 min», «heute abend» oder «morgen früh» werden direkt erkannt.{/if}
-      </p>
-      <label class="field">
-        <span>Notiz (optional)</span>
-        <input class="input" bind:value={reminderNote} placeholder="z. B. Show-Technik & Ablauf" on:keydown={(e) => e.key === 'Enter' && save()} />
-      </label>
-      <div class="field">
-        <span>Kategorie</span>
-        <div class="cat-seg" role="group" aria-label="Kategorie">
-          {#each ['call', 'personal', 'study'] as cat (cat)}
-            <button
-              type="button"
-              class="cat-opt"
-              class:active={effectiveReminderCategory === cat}
-              aria-pressed={effectiveReminderCategory === cat}
-              on:click={() => { reminderCategory = cat; reminderCategoryTouched = true; }}
-            >
-              <Icon name={CATEGORY_META[cat].icon} size={14} />
-              <span>{CATEGORY_META[cat].label}</span>
-            </button>
-          {/each}
-        </div>
-      </div>
-      <div class="field">
-        <span>Schnellzeit</span>
-        <div class="preset-row" role="group" aria-label="Schnellzeit">
-          {#each reminderPresets as preset (preset.id)}
-            <button type="button" class="preset-chip" on:click={() => applyReminderPreset(preset)}>
-              {preset.label}
-            </button>
-          {/each}
-        </div>
-      </div>
-      <div class="reminder-dt">
-        <label class="field">
-          <span>Datum</span>
-          <input class="input" type="date" bind:value={reminderDate} on:change={() => (reminderTimeTouched = true)} />
-        </label>
-        <label class="field">
-          <span>Zeit</span>
-          <input class="input" type="time" bind:value={reminderTime} on:change={() => (reminderTimeTouched = true)} />
-        </label>
-      </div>
-      <label class="field">
-        <span>Wiederholen</span>
-        <select class="select" bind:value={reminderRepeat}>
-          <option value="none">Einmalig</option>
-          <option value="daily">Täglich</option>
-          <option value="weekly">Wöchentlich</option>
-        </select>
       </label>
     {:else if mode === 'module'}
       <label class="field">
@@ -608,7 +461,7 @@
       </div>
     {/if}
 
-    {#if mode !== 'module' && mode !== 'reminder'}
+    {#if mode !== 'module'}
       <label class="field">
         <span>Modul (optional)</span>
         <select class="select" bind:value={moduleId}>
@@ -708,60 +561,5 @@
   .error {
     color: var(--danger);
     font-size: var(--text-sm);
-  }
-  .cat-seg {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    padding: 3px;
-    border-radius: 10px;
-    background: var(--surface-2);
-  }
-  .cat-opt {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--ink-2);
-    font: inherit;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .cat-opt.active {
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-  }
-  .preset-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .preset-chip {
-    min-height: 34px;
-    padding: 0 10px;
-    border: 1px solid var(--rule);
-    border-radius: 9px;
-    background: var(--surface);
-    color: var(--ink-2);
-    font: inherit;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-  }
-  .preset-chip:hover {
-    border-color: var(--accent);
-    color: var(--ink);
-  }
-  .reminder-dt {
-    display: grid;
-    grid-template-columns: 1.2fr 0.8fr;
-    gap: var(--space-3);
   }
 </style>

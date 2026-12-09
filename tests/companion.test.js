@@ -69,7 +69,7 @@ describe('placeWindow', () => {
 describe('stageLayout', () => {
   it('keeps every shape inside the stage window, for both looks and every side', () => {
     for (const prefs of ALL) {
-      for (const state of ['notch', 'pill', 'alert', 'expanded']) {
+      for (const state of ['notch', 'pill', 'expanded']) {
         const { rect, hit, stage } = stageLayout(prefs, state);
         const box = { x: 0, y: 0, width: stage.width, height: stage.height };
         expect(inside(box, rect)).toBe(true);
@@ -90,7 +90,7 @@ describe('stageLayout', () => {
 
   it('centres the notch and grows downwards from the same middle', () => {
     const prefs = normalizePrefs({});
-    for (const state of ['notch', 'pill', 'alert', 'expanded']) {
+    for (const state of ['notch', 'pill', 'expanded']) {
       const { rect, stage } = stageLayout(prefs, state);
       expect(rect.x + rect.width / 2).toBe(stage.width / 2);
     }
@@ -126,7 +126,7 @@ describe('stageLayout', () => {
   it('right: nothing takes the mouse over the caption buttons of a maximised window', () => {
     for (const style of ['notch', 'island']) {
       const prefs = normalizePrefs({ style, position: 'right' });
-      for (const state of ['notch', 'pill', 'alert', 'expanded']) {
+      for (const state of ['notch', 'pill', 'expanded']) {
         const { hit, stage } = stageLayout(prefs, state);
         expect(hit.x + hit.width).toBeLessThanOrEqual(stage.width - CAPTION_CLEAR);
       }

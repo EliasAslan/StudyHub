@@ -21,15 +21,6 @@
   import CommandCenter from './CommandCenter.svelte';
   import MoreSheet from './MoreSheet.svelte';
   import PlanSessionDialog from './PlanSessionDialog.svelte';
-  import DynamicIslandAlert from './DynamicIslandAlert.svelte';
-  import RemindersDrawer from './RemindersDrawer.svelte';
-  import {
-    initAlertEngine,
-    allActiveAlerts,
-    remindersDrawerOpen,
-    closeRemindersDrawer,
-    toggleRemindersDrawer,
-  } from '../stores/alerts.js';
 
   let captureOpen = false;
   let captureMode = 'note';
@@ -62,7 +53,6 @@
   $: phoneBrandLabel = ($appState.programs || []).length > 1 && (currentProgram?.name || currentProgram?.title)
     ? (currentProgram.name || currentProgram.title)
     : 'Study Hub';
-  $: activeAlertCount = ($allActiveAlerts || []).filter((a) => !a.isTest).length;
   $: if (typeof document !== 'undefined') {
     if (spaceColor) document.documentElement.style.setProperty('--space', spaceColor);
     else document.documentElement.style.removeProperty('--space');
@@ -225,7 +215,6 @@
     // Keep connected calendars in step after local edits (quietly, token permitting).
     setSaveHandler(() => scheduleCalendarPush(getState));
     initPomodoro();
-    const stopAlerts = initAlertEngine();
     offerMirrorRecovery();
 
     // The drawer is a mobile-only surface: close it when the hash changes or
@@ -344,7 +333,7 @@
       // Focus mode is a full-screen layer; global shortcuts must not open
       // overlays or move routes behind it.
       if (typeof document !== 'undefined' && document.querySelector('.focus-mode')) return;
-      if ($paletteOpen || switcherOpen || captureOpen || drawerOpen || captureMenuOpen || commandOpen || moreOpen || $remindersDrawerOpen) return;
+      if ($paletteOpen || switcherOpen || captureOpen || drawerOpen || captureMenuOpen || commandOpen || moreOpen) return;
 
       if (event.key === '?') {
         event.preventDefault();
@@ -366,11 +355,6 @@
       if (event.key === 'h') {
         event.preventDefault();
         openCapture('homework');
-        return;
-      }
-      if (event.key === 'r') {
-        event.preventDefault();
-        openCapture('reminder');
         return;
       }
       if (event.key === 'l') {
@@ -412,7 +396,6 @@
       unmounted = true;
       stopCaptureMenu();
       stopCloud?.();
-      stopAlerts();
       stopRouter();
       stopRoute();
       desktop.removeEventListener('change', onDesktop);
@@ -478,18 +461,6 @@
           <span class="sync-dot" aria-hidden="true"></span>Sync-Fehler
         </a>
       {/if}
-      <button
-        class="icon-btn bell-trigger"
-        type="button"
-        on:click={toggleRemindersDrawer}
-        aria-label={activeAlertCount ? `Erinnerungen (${activeAlertCount} aktiv)` : 'Erinnerungen'}
-        aria-expanded={$remindersDrawerOpen}
-      >
-        <Icon name="bell" />
-        {#if activeAlertCount > 0}
-          <span class="bell-count" aria-hidden="true">{activeAlertCount > 9 ? '9+' : activeAlertCount}</span>
-        {/if}
-      </button>
       <button class="icon-btn" type="button" on:click={openPalette} aria-label="Suchen">
         <Icon name="search" />
       </button>
@@ -506,19 +477,6 @@
             <span class="sync-dot" aria-hidden="true"></span>Sync-Fehler
           </a>
         {/if}
-        <button
-          class="phone-bell"
-          class:active={$remindersDrawerOpen}
-          type="button"
-          on:click={toggleRemindersDrawer}
-          aria-label={activeAlertCount ? `Erinnerungen (${activeAlertCount} aktiv)` : 'Erinnerungen'}
-          aria-expanded={$remindersDrawerOpen}
-        >
-          <Icon name="bell" size={16} />
-          {#if activeAlertCount > 0}
-            <span class="phone-bell-count" aria-hidden="true">{activeAlertCount > 9 ? '9+' : activeAlertCount}</span>
-          {/if}
-        </button>
         <button class="phone-search" type="button" on:click={openPalette} aria-label="Suchen">
           <Icon name="search" size={16} />
           <span>Suchen</span>
@@ -549,9 +507,6 @@
       </button>
       <button class="fab-item" type="button" role="menuitem" on:click={() => openCapture('homework')}>
         <Icon name="homework" size={18} /><span>Hausaufgabe</span>
-      </button>
-      <button class="fab-item" type="button" role="menuitem" on:click={() => openCapture('reminder')}>
-        <Icon name="bell" size={18} /><span>Erinnerung</span>
       </button>
       <button class="fab-item" type="button" role="menuitem" on:click={() => openCapture('exam')}>
         <Icon name="exams" size={18} /><span>Prüfung</span>
@@ -623,7 +578,6 @@
     <div class="shortcut-row"><span><kbd>{isMac ? '⌥S' : 'Alt S'}</kbd></span><span>Jetzt speichern</span></div>
     <div class="shortcut-row"><span><kbd>N</kbd></span><span>Neue Notiz</span></div>
     <div class="shortcut-row"><span><kbd>H</kbd></span><span>Neue Hausaufgabe</span></div>
-    <div class="shortcut-row"><span><kbd>R</kbd></span><span>Neue Erinnerung</span></div>
     <div class="shortcut-row"><span><kbd>L</kbd></span><span>Lernzeit planen</span></div>
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>H</kbd></span><span>Zu Heute</span></div>
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>A</kbd></span><span>Zu Hausaufgaben</span></div>
@@ -641,8 +595,6 @@
   </svelte:fragment>
 </Modal>
 
-<DynamicIslandAlert />
-<RemindersDrawer open={$remindersDrawerOpen} onClose={closeRemindersDrawer} />
 <Toast />
 <ContextMenuHost />
 
@@ -704,46 +656,13 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .phone-bell {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-height: 38px;
-    min-width: 42px;
-    margin-left: auto;
-    padding: 0 10px;
-    border: 1px solid var(--rule);
-    border-radius: 11px;
-    background: var(--surface);
-    color: var(--ink-2);
-    font: inherit;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    box-shadow: var(--card-shadow);
-    -webkit-tap-highlight-color: transparent;
-    transition: background var(--motion-quick), color var(--motion-quick), transform 100ms var(--ease-out);
-  }
-  .phone-bell.active {
-    border-color: var(--accent);
-    color: var(--accent-strong);
-  }
-  .phone-bell:active {
-    background: var(--surface-2);
-    transform: scale(0.96);
-  }
-  .phone-bell-count {
-    font-variant-numeric: tabular-nums;
-    color: var(--accent-strong);
-    font-weight: 700;
-  }
   .phone-search {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     min-height: 38px;
     min-width: 44px;
+    margin-left: auto;
     padding: 0 12px 0 10px;
     border: 1px solid var(--rule);
     border-radius: 11px;
@@ -760,7 +679,6 @@
     background: var(--surface-2);
     transform: scale(0.96);
   }
-  .phone-bell:focus-visible,
   .phone-search:focus-visible,
   .phone-brand:focus-visible {
     outline: 2px solid var(--accent);
@@ -904,25 +822,6 @@
   .icon-btn:active {
     transform: scale(0.92);
     background: var(--chrome-active);
-  }
-  .bell-trigger {
-    position: relative;
-  }
-  .bell-count {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    min-width: 15px;
-    height: 15px;
-    padding: 0 3px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: 0.625rem;
-    font-weight: 700;
-    line-height: 15px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
   }
   .fab {
     position: fixed;
