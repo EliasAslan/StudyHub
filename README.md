@@ -9,7 +9,7 @@ Hausaufgaben, Prüfungen, Stundenplan, Notizen und Lernzeit – mit einem Vorsch
 
 [**Im Browser öffnen**](https://em-vs-study-hub.vercel.app) &nbsp;·&nbsp;
 [**Für Windows herunterladen**](https://github.com/EliasAslan/StudyHub/releases/latest) &nbsp;·&nbsp;
-[Technische Doku](docs/DEVELOPMENT.md)
+[Technische Doku](docs/DEVELOPMENT.md) · [Produktüberblick](docs/PRODUCT.md) · [Philosophie](docs/PHILOSOPHY.md) · [Architektur](docs/ARCHITECTURE.md) · [Agent Guide](AGENTS.md)
 
 <br>
 
@@ -121,7 +121,7 @@ Ein eigener Handy-Modus mit Dock, Schnellaktionen in der Mitte und Ansichten, di
 
 Im Ruhezustand bleibt nur eine kleine **Notch** am oberen Bildschirmrand – sie verdeckt nichts, Klicks daneben gehen an das Fenster darunter, und sie zeigt den Fortschritt einer laufenden Fokusrunde. Mit der Maus darüber erscheint die **Kurzansicht**, ein Klick öffnet den **Tag auf einen Blick**, und das **Panel** zeigt Timer, Tag und Aufgaben nebeneinander. Ein Klick daneben klappt alles wieder zu, nach ein paar Sekunden ohne Maus wird sie wieder zur Notch, und bei Videos oder Spielen im Vollbild tritt sie zur Seite. Sie startet mit Windows, ohne den Fokus zu nehmen. Form (Notch oder Insel), Grösse, Position und Bildschirm, Farben, Umriss, Animation und was in jedem Zustand erscheint, lassen sich einstellen.
 
-Sie ist ein weiteres Gerät deines Kontos: gleiche Daten, gleicher Timer, Erinnerungen vor Lernzeiten und am Abend vor einer Prüfung.
+Sie ist ein weiteres Gerät deines Study Hub Kontos: gleiche Daten, gleicher Timer, Erinnerungen vor Lernzeiten und am Abend vor einer Prüfung.
 
 [**Für Windows herunterladen**](https://github.com/EliasAslan/StudyHub/releases/latest) · Windows 10 und 11 · etwa 2 MB
 
@@ -155,7 +155,7 @@ npm run test:e2e   # End-to-End-Tests (Playwright)
 ```
 
 Svelte 5 und Vite, ohne eigenes Backend; Sync über Neon. Die Desktop-App ist eine Tauri-2-App in [`desktop/companion`](desktop/companion) und nutzt denselben Code wie die Website.
-Aufbau, Datenmodell, Sync, Tests und Versionsgeschichte stehen in der [technischen Dokumentation](docs/DEVELOPMENT.md).
+Aufbau, Datenmodell, Sync, Tests und Versionsgeschichte stehen in der [technischen Dokumentation](docs/DEVELOPMENT.md). Agenten finden die Projektregeln in [`AGENTS.md`](AGENTS.md) und die Produkt- und Architekturgrundlagen unter [`docs/`](docs/).
 
 <br>
 
