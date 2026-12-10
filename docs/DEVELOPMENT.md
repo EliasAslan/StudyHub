@@ -1,6 +1,6 @@
 # Study Hub — Entwicklung und Technik
 
-> Technische Dokumentation (Englisch): Aufbau, Daten, Sync, Tests und Versionsgeschichte. Die Vorstellung der App steht in der [README](../README.md).
+> Technical reference for the current Svelte application. Start with [AGENTS.md](../AGENTS.md) for agent rules, [PRODUCT.md](PRODUCT.md) for product scope, [PHILOSOPHY.md](PHILOSOPHY.md) for interaction principles, and [ARCHITECTURE.md](ARCHITECTURE.md) for the system map. The user-facing overview is in the [README](../README.md).
 
 A calm, offline-first personal school hub for one EMVs apprentice doing the BM at BFO.
 German UI (`de-CH`), English code and docs. Svelte 5 + Vite, no backend required for daily use.
