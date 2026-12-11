@@ -1,168 +1,218 @@
 /**
- * Accessible hint tooltip.
+ * Accessible singleton hint tooltip.
  *
  *   <button use:hint={{ text: 'Fokusmodus beenden', shortcut: 'Esc' }}>
  *
- * Hover shows after a short delay; keyboard focus shows immediately. The
- * tooltip is rendered in a fixed layer so it is not clipped by cards, and it
- * is linked through aria-describedby. Touch devices skip hover hints.
+ * - Single shared DOM node: nested or sibling hints never overlap.
+ * - Hover shows after a short delay; keyboard focus-visible shows immediately.
+ * - Touch pointers are ignored; pointerdown / click / contextmenu hide immediately.
+ * - Global scroll/resize listeners are attached only while a tooltip is visible.
  */
 
 const HOVER_DELAY = 350;
-const HIDE_DELAY = 100;
+const HIDE_DELAY = 80;
 const GAP = 8;
-let counter = 0;
+const TOOLTIP_ID = 'studyhub-hint-tooltip';
+
+let tooltipEl = null;
+let activeOwner = null;
+let showTimer = null;
+let hideTimer = null;
+let listenersBound = false;
 
 function normalize(value) {
   if (typeof value === 'string') return { text: value };
   return value || {};
 }
 
+function ensureTooltip() {
+  if (tooltipEl) return tooltipEl;
+  tooltipEl = document.createElement('div');
+  tooltipEl.className = 'hint-tooltip';
+  tooltipEl.id = TOOLTIP_ID;
+  tooltipEl.setAttribute('role', 'tooltip');
+  tooltipEl.hidden = true;
+  document.body.appendChild(tooltipEl);
+  return tooltipEl;
+}
+
+function positionFor(node, opts) {
+  if (!tooltipEl || tooltipEl.hidden || !node?.isConnected) return;
+  const rect = node.getBoundingClientRect();
+  const tip = tooltipEl.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const fitsTop = rect.top >= tip.height + GAP;
+  const fitsBottom = vh - rect.bottom >= tip.height + GAP;
+  let placement = opts.placement || 'top';
+  if (placement === 'top' && !fitsTop && fitsBottom) placement = 'bottom';
+  if (placement === 'bottom' && !fitsBottom && fitsTop) placement = 'top';
+
+  let top = placement === 'top' ? rect.top - tip.height - GAP : rect.bottom + GAP;
+  let left = rect.left + rect.width / 2 - tip.width / 2;
+  left = Math.max(GAP, Math.min(left, vw - tip.width - GAP));
+  top = Math.max(GAP, Math.min(top, vh - tip.height - GAP));
+
+  tooltipEl.style.top = `${Math.round(top)}px`;
+  tooltipEl.style.left = `${Math.round(left)}px`;
+  tooltipEl.dataset.placement = placement;
+}
+
+function renderContent(opts) {
+  const el = ensureTooltip();
+  el.replaceChildren();
+  if (opts.text) {
+    const text = document.createElement('span');
+    text.textContent = opts.text;
+    el.appendChild(text);
+  }
+  if (opts.shortcut) {
+    const kbd = document.createElement('kbd');
+    kbd.className = 'hint-kbd';
+    kbd.textContent = opts.shortcut;
+    el.appendChild(kbd);
+  }
+}
+
+function onViewportChange() {
+  if (activeOwner) positionFor(activeOwner.node, activeOwner.getOpts());
+}
+
+function onGlobalDismiss() {
+  hideNow();
+}
+
+function bindGlobalListeners() {
+  if (listenersBound) return;
+  listenersBound = true;
+  window.addEventListener('scroll', onViewportChange, true);
+  window.addEventListener('resize', onViewportChange);
+  window.addEventListener('pointerdown', onGlobalDismiss, true);
+  window.addEventListener('contextmenu', onGlobalDismiss, true);
+}
+
+function unbindGlobalListeners() {
+  if (!listenersBound) return;
+  listenersBound = false;
+  window.removeEventListener('scroll', onViewportChange, true);
+  window.removeEventListener('resize', onViewportChange);
+  window.removeEventListener('pointerdown', onGlobalDismiss, true);
+  window.removeEventListener('contextmenu', onGlobalDismiss, true);
+}
+
+function restoreAria(owner) {
+  if (!owner?.node) return;
+  if (owner.previousDescribedBy) owner.node.setAttribute('aria-describedby', owner.previousDescribedBy);
+  else owner.node.removeAttribute('aria-describedby');
+}
+
+export function hideNow() {
+  clearTimeout(showTimer);
+  clearTimeout(hideTimer);
+  if (activeOwner) {
+    restoreAria(activeOwner);
+    activeOwner = null;
+  }
+  if (tooltipEl) tooltipEl.hidden = true;
+  unbindGlobalListeners();
+}
+
 export function hint(node, options = {}) {
   let opts = normalize(options);
-  let tooltip = null;
-  let showTimer = null;
-  let hideTimer = null;
-  let visible = false;
-  const id = `hint-${++counter}`;
   const previousDescribedBy = node.getAttribute('aria-describedby');
-
-  function create() {
-    if (tooltip) return;
-    tooltip = document.createElement('div');
-    tooltip.className = 'hint-tooltip';
-    tooltip.id = id;
-    tooltip.setAttribute('role', 'tooltip');
-    tooltip.hidden = true;
-    document.body.appendChild(tooltip);
-    node.setAttribute('aria-describedby', previousDescribedBy ? `${previousDescribedBy} ${id}` : id);
-  }
-
-  function render() {
-    if (!tooltip) return;
-    tooltip.replaceChildren();
-    if (opts.text) {
-      const text = document.createElement('span');
-      text.textContent = opts.text;
-      tooltip.appendChild(text);
-    }
-    if (opts.shortcut) {
-      const kbd = document.createElement('kbd');
-      kbd.className = 'hint-kbd';
-      kbd.textContent = opts.shortcut;
-      tooltip.appendChild(kbd);
-    }
-  }
-
-  function position() {
-    if (!tooltip || tooltip.hidden) return;
-    const rect = node.getBoundingClientRect();
-    const tip = tooltip.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const fitsTop = rect.top >= tip.height + GAP;
-    const fitsBottom = vh - rect.bottom >= tip.height + GAP;
-    let placement = opts.placement || 'top';
-    if (placement === 'top' && !fitsTop && fitsBottom) placement = 'bottom';
-    if (placement === 'bottom' && !fitsBottom && fitsTop) placement = 'top';
-
-    let top = placement === 'top' ? rect.top - tip.height - GAP : rect.bottom + GAP;
-    let left = rect.left + rect.width / 2 - tip.width / 2;
-    left = Math.max(GAP, Math.min(left, vw - tip.width - GAP));
-    top = Math.max(GAP, Math.min(top, vh - tip.height - GAP));
-
-    tooltip.style.top = `${Math.round(top)}px`;
-    tooltip.style.left = `${Math.round(left)}px`;
-    tooltip.dataset.placement = placement;
-  }
+  const owner = { node, previousDescribedBy, getOpts: () => opts };
 
   function show(immediate = false) {
     if (!opts.text) return;
-    create();
     clearTimeout(showTimer);
     clearTimeout(hideTimer);
     const reveal = () => {
-      if (!tooltip) return;
-      render();
-      tooltip.hidden = false;
-      visible = true;
-      position();
+      if (!node.isConnected || !opts.text) return;
+      if (activeOwner && activeOwner !== owner) restoreAria(activeOwner);
+      activeOwner = owner;
+      const el = ensureTooltip();
+      renderContent(opts);
+      el.hidden = false;
+      node.setAttribute(
+        'aria-describedby',
+        previousDescribedBy ? `${previousDescribedBy} ${TOOLTIP_ID}` : TOOLTIP_ID,
+      );
+      positionFor(node, opts);
+      bindGlobalListeners();
     };
     if (immediate) reveal();
     else showTimer = setTimeout(reveal, HOVER_DELAY);
   }
 
-  function hide() {
+  function scheduleHide() {
     clearTimeout(showTimer);
+    if (activeOwner !== owner) return;
     clearTimeout(hideTimer);
-    if (!tooltip) return;
-    visible = false;
     hideTimer = setTimeout(() => {
-      if (!visible && tooltip) tooltip.hidden = true;
+      if (activeOwner === owner) hideNow();
     }, HIDE_DELAY);
   }
 
-  const canHover = () => window.matchMedia?.('(hover: hover)').matches;
+  const canHover = (event) =>
+    event?.pointerType !== 'touch' && window.matchMedia?.('(hover: hover)').matches;
 
-  function onEnter() {
-    if (canHover()) show(false);
+  function onEnter(event) {
+    if (!canHover(event)) return;
+    event.stopPropagation();
+    show(false);
   }
   function onLeave() {
-    hide();
+    scheduleHide();
+  }
+  function onPointerDown() {
+    hideNow();
+  }
+  function onClick() {
+    hideNow();
   }
   function onFocus() {
     if (node.matches?.(':focus-visible')) show(true);
   }
   function onBlur() {
-    hide();
+    scheduleHide();
   }
   function onKeydown(event) {
-    if (event.key === 'Escape' && visible) {
+    if (event.key === 'Escape' && activeOwner === owner) {
       event.stopPropagation();
-      hide();
+      hideNow();
     }
-  }
-  function onScroll() {
-    if (visible) position();
-  }
-  function onResize() {
-    if (visible) position();
   }
 
   node.addEventListener('pointerenter', onEnter);
   node.addEventListener('pointerleave', onLeave);
+  node.addEventListener('pointerdown', onPointerDown);
+  node.addEventListener('click', onClick);
   node.addEventListener('focusin', onFocus);
   node.addEventListener('focusout', onBlur);
   node.addEventListener('keydown', onKeydown);
-  window.addEventListener('scroll', onScroll, true);
-  window.addEventListener('resize', onResize);
 
   return {
     update(next) {
       opts = normalize(next);
       if (!opts.text) {
-        hide();
+        if (activeOwner === owner) hideNow();
         return;
       }
-      if (visible) {
-        render();
-        position();
+      if (activeOwner === owner) {
+        renderContent(opts);
+        positionFor(node, opts);
       }
     },
     destroy() {
-      clearTimeout(showTimer);
-      clearTimeout(hideTimer);
+      if (activeOwner === owner) hideNow();
       node.removeEventListener('pointerenter', onEnter);
       node.removeEventListener('pointerleave', onLeave);
+      node.removeEventListener('pointerdown', onPointerDown);
+      node.removeEventListener('click', onClick);
       node.removeEventListener('focusin', onFocus);
       node.removeEventListener('focusout', onBlur);
       node.removeEventListener('keydown', onKeydown);
-      window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onResize);
-      if (previousDescribedBy) node.setAttribute('aria-describedby', previousDescribedBy);
-      else node.removeAttribute('aria-describedby');
-      tooltip?.remove();
-      tooltip = null;
+      restoreAria(owner);
     },
   };
 }

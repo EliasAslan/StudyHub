@@ -31,6 +31,16 @@ export function requestCaptureMenu() {
 }
 
 /**
+ * Global request to open a creation dialog ('exam' | 'homework' | 'link' |
+ * 'module' | 'note' | 'photo' | 'reminder') handled by Shell.svelte.
+ */
+export const captureRequest = writable(null);
+
+export function requestCapture(mode = 'note', opts = {}) {
+  captureRequest.set({ mode, opts, seq: Date.now() + Math.random() });
+}
+
+/**
  * Last cloud sync error while signed in, or null. Mirrored from the lazily
  * loaded cloud store so the sidebar and phone header can show it without
  * pulling the cloud chunk into the first load.

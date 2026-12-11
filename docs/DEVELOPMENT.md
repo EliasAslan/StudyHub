@@ -424,7 +424,7 @@ fields are unchanged. Your accent colour is kept; only fresh installs start with
    needed. New fields (`modules.overviewNoteId`, `homework.recurrence`) are additive and old
    records keep working.
 2. If you use cloud sync, run `supabase/migrations/20261107_v2_1_fields.sql` once in the
-   Supabase SQL editor. Fresh projects created from `PHASE_6_SETUP.sql` already include the
+   Supabase SQL editor. Fresh projects created from `supabase/PHASE_6_SETUP.sql` already include the
    columns.
 3. Optional: enable the local assistant in Settings and follow the setup above.
 

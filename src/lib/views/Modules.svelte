@@ -2,8 +2,6 @@
   import {
     appState,
     modulesByProgram,
-    createModule,
-    updateModule,
     deleteModule,
     snapshotModule,
     restoreModuleSnapshot,
@@ -11,53 +9,28 @@
   import { navigate, modulePath } from '../router.js';
   import { toast } from '../stores/toast.js';
   import Modal from '../components/Modal.svelte';
+  import ModuleDialog from '../components/ModuleDialog.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import AiButton from '../components/AiButton.svelte';
   import { rowMenu } from '../stores/contextMenu.js';
+  import { hint } from '../actions/hint.js';
 
   let modalOpen = false;
   let editing = null;
-  let programId = 'program-emvs';
-  let code = '';
-  let title = '';
-  let accent = '#4f46e5';
   let confirmDelete = null;
 
   $: programs = $appState.programs || [];
   $: grouped = $modulesByProgram;
 
-  const accents = ['#4f46e5', '#0f766e', '#b45309', '#be123c', '#7c3aed', '#0369a1', '#4d7c0f', '#9a3412'];
-
   function openCreate() {
     editing = null;
-    programId = $appState.settings.currentProgramId || programs[0]?.id || 'program-emvs';
-    code = '';
-    title = '';
-    accent = accents[(($appState.modules || []).length || 0) % accents.length];
     modalOpen = true;
   }
 
   function openEdit(mod) {
     editing = mod;
-    programId = mod.programId;
-    code = mod.code || '';
-    title = mod.title || '';
-    accent = mod.accent || '#4f46e5';
     modalOpen = true;
-  }
-
-  function save() {
-    if (!title.trim() && !code.trim()) return;
-    if (editing) {
-      updateModule(editing.id, { programId, code: code.trim(), title: title.trim(), accent });
-      toast('Modul gespeichert');
-    } else {
-      const mod = createModule({ programId, code, title, accent });
-      toast('Modul erstellt');
-      navigate(modulePath(mod.id));
-    }
-    modalOpen = false;
   }
 
   function moduleMenu(mod) {
@@ -146,10 +119,10 @@
                 </a>
                 <div class="card-actions">
                   <AiButton kind="module" id={mod.id} label="KI fragen" iconOnly />
-                  <button class="icon" type="button" aria-label={`${mod.title} bearbeiten`} on:click={() => openEdit(mod)}>
+                  <button class="icon-btn icon-btn-sm" type="button" aria-label={`${mod.title} bearbeiten`} use:hint={{ text: 'Bearbeiten' }} on:click={() => openEdit(mod)}>
                     <Icon name="edit" size={15} />
                   </button>
-                  <button class="icon" type="button" aria-label={`${mod.title} löschen`} on:click={() => remove(mod)}>
+                  <button class="icon-btn icon-btn-sm icon-btn-danger" type="button" aria-label={`${mod.title} löschen`} use:hint={{ text: 'Löschen' }} on:click={() => remove(mod)}>
                     <Icon name="trash" size={15} />
                   </button>
                 </div>
@@ -162,50 +135,7 @@
   {/if}
 </div>
 
-<Modal open={modalOpen} title={editing ? 'Modul bearbeiten' : 'Neues Modul'} on:close={() => (modalOpen = false)}>
-  <div class="stack">
-    <label class="field">
-      <span>Programm</span>
-      <select class="select" bind:value={programId}>
-        {#each programs as p (p.id)}
-          <option value={p.id}>{p.name}</option>
-        {/each}
-      </select>
-    </label>
-    <div class="two">
-      <label class="field">
-        <span>Kürzel</span>
-        <input class="input" bind:value={code} placeholder="z. B. M294" data-autofocus />
-      </label>
-      <label class="field">
-        <span>Farbe</span>
-        <div class="swatches">
-          {#each accents as color}
-            <button
-              class="swatch"
-              class:active={accent === color}
-              type="button"
-              style:--swatch={color}
-              aria-label={`Farbe ${color}`}
-              aria-pressed={accent === color}
-              on:click={() => (accent = color)}
-            ></button>
-          {/each}
-        </div>
-      </label>
-    </div>
-    <label class="field">
-      <span>Titel</span>
-      <input class="input" bind:value={title} placeholder="z. B. Datenbanken" />
-    </label>
-  </div>
-  <svelte:fragment slot="footer">
-    <button class="btn btn-ghost" type="button" on:click={() => (modalOpen = false)}>Abbrechen</button>
-    <button class="btn btn-primary" type="button" on:click={save} disabled={!title.trim() && !code.trim()}>
-      {editing ? 'Speichern' : 'Erstellen'}
-    </button>
-  </svelte:fragment>
-</Modal>
+<ModuleDialog open={modalOpen} mod={editing} navigateOnCreate on:close={() => (modalOpen = false)} />
 
 <Modal open={!!confirmDelete} title="Modul löschen" on:close={() => (confirmDelete = null)}>
   <p>
@@ -309,43 +239,6 @@
   .module-card:hover .card-actions,
   .card-actions:focus-within {
     opacity: 1;
-  }
-  .icon {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border: 0;
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--ink-3);
-  }
-  .icon:hover {
-    background: var(--surface-2);
-    color: var(--ink);
-  }
-  .two {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
-  }
-  .swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    min-height: 40px;
-    align-items: center;
-  }
-  .swatch {
-    width: 24px;
-    height: 24px;
-    border: 2px solid transparent;
-    border-radius: 50%;
-    background: var(--swatch);
-  }
-  .swatch.active {
-    outline: 2px solid var(--swatch);
-    outline-offset: 2px;
   }
   @media (pointer: coarse) {
     .card-actions {

@@ -452,7 +452,7 @@ ol {
 /* Tooltip surface for the hint action. Rendered outside cards so it is never clipped. */
 .hint-tooltip {
   position: fixed;
-  z-index: 1200;
+  z-index: 900;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -515,10 +515,6 @@ ol {
   color: var(--ink-2);
 }
 
-.subtle {
-  color: var(--ink-3);
-}
-
 /* ---------- shared controls ---------- */
 
  .btn {
@@ -536,21 +532,13 @@ ol {
   font-weight: 550;
   line-height: 1;
   text-decoration: none;
+  cursor: pointer;
   transition: background var(--motion), border-color var(--motion), transform var(--motion), box-shadow var(--motion), color var(--motion);
-}
-
-.btn:hover {
-  background: var(--surface-2);
-  border-color: var(--rule-strong);
 }
 
 .btn:active {
   transform: scale(0.97);
   transition: transform 80ms var(--ease-out);
-}
-
-.btn-pill {
-  border-radius: var(--radius-pill);
 }
 
 .btn-primary {
@@ -560,18 +548,9 @@ ol {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(0 0 0 / 0.08);
 }
 
-.btn-primary:hover {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-}
-
 .btn-ghost {
   border-color: transparent;
   background: transparent;
-}
-
-.btn-ghost:hover {
-  background: var(--surface-2);
 }
 
 .btn-danger {
@@ -580,14 +559,84 @@ ol {
   background: transparent;
 }
 
-.btn-danger:hover {
-  background: var(--danger-soft);
-}
-
 .btn-sm {
   min-height: 32px;
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
+}
+
+.btn-xs {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: var(--text-xs);
+  border-radius: 6px;
+}
+
+/* Shared icon-only button primitive (consistent sizing, focus, active, touch target). */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  flex: none;
+  transition: background var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+.icon-btn-sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.icon-btn-circle {
+  border-radius: 50%;
+}
+
+.icon-btn-bordered {
+  border-color: var(--rule);
+  background: var(--surface);
+}
+
+.icon-btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+@media (hover: hover) {
+  .btn:hover {
+    background: var(--surface-2);
+    border-color: var(--rule-strong);
+  }
+  .btn-primary:hover {
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
+  }
+  .btn-ghost:hover {
+    background: var(--surface-2);
+  }
+  .btn-danger:hover {
+    background: var(--danger-soft);
+  }
+  .icon-btn:not([disabled]):hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .icon-btn-danger:not([disabled]):hover {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
 }
 
 .btn[disabled],
@@ -817,13 +866,20 @@ ol {
   font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
-  transition: background var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick);
+  cursor: pointer;
+  transition: background var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
 }
 
-.chip:hover {
-  background: var(--surface-2);
-  border-color: var(--rule-strong);
-  color: var(--ink);
+.chip:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--surface-2);
+    border-color: var(--rule-strong);
+    color: var(--ink);
+  }
 }
 
 .chip[aria-pressed="true"],
@@ -926,11 +982,16 @@ ol {
   .textarea {
     min-height: 48px;
   }
-  .btn-sm {
-    min-height: 48px;
+  .btn-sm,
+  .btn-xs {
+    min-height: 44px;
   }
   .chip {
-    min-height: 48px;
+    min-height: 44px;
+  }
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 

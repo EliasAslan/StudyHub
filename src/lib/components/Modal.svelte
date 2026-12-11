@@ -2,6 +2,7 @@
   import { createEventDispatcher, onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
   import { openBackLayer } from '../actions/backLayer.js';
+  import { hint } from '../actions/hint.js';
   export let open = false;
   export let title = '';
   export let wide = false;
@@ -99,7 +100,7 @@
       {#if title}
         <header class="modal-head">
           <h2>{title}</h2>
-          <button class="btn btn-ghost btn-sm" type="button" on:click={close} aria-label="Dialog schliessen">
+          <button class="icon-btn icon-btn-sm" type="button" on:click={close} aria-label="Dialog schliessen" use:hint={{ text: 'Schliessen', shortcut: 'Esc' }}>
             <Icon name="x" size={16} />
           </button>
         </header>
@@ -169,5 +170,19 @@
     .overlay {
       align-items: center;
     }
+  }
+  /* Phone mode: present dialogs as native bottom sheets. */
+  :global(:root[data-phone]) .overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  :global(:root[data-phone]) .modal {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    border-bottom: 0;
+  }
+  :global(:root[data-phone]) .modal-foot {
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
   }
 </style>

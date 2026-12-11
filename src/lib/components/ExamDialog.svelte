@@ -1,0 +1,311 @@
+<script>
+  /**
+   * Unified Exam create/edit dialog — single source of truth across Exams,
+   * Calendar, ModuleDetail, Home/Shell quick capture, and Phone CommandCenter.
+   */
+  import { createEventDispatcher, tick } from 'svelte';
+  import { appState, createExam, updateExam, deleteExam, restoreEntity } from '../stores/app.js';
+  import { now as clockNow } from '../stores/clock.js';
+  import { todayKey, addDays } from '../data/dates.js';
+  import { parseCapture } from '../data/naturalDate.js';
+  import { toast } from '../stores/toast.js';
+  import Modal from './Modal.svelte';
+  import DatePicker from './DatePicker.svelte';
+  import NumberStepper from './NumberStepper.svelte';
+  import SmartInputHints from './SmartInputHints.svelte';
+  import Icon from './Icon.svelte';
+
+  export let open = false;
+  export let exam = null;
+  export let initialDate = '';
+  export let initialModuleId = '';
+  export let lockModule = false;
+  export let focusOn = null;
+
+  const dispatch = createEventDispatcher();
+  const uid = `exam-dlg-${Math.random().toString(36).slice(2, 7)}`;
+
+  let wasOpen = false;
+  let form = blankForm();
+  let gradeError = '';
+  let notesInput;
+  let gradeInput;
+  let dateTouched = false;
+  let timeTouched = false;
+  let moduleTouched = false;
+  let smartOverrides = {};
+
+  $: modules = $appState.modules || [];
+  $: dayNow = new Date($clockNow);
+  $: today = todayKey(dayNow);
+
+  function blankForm() {
+    return {
+      title: '',
+      moduleId: initialModuleId || '',
+      date: initialDate || addDays(todayKey(), 7),
+      time: '',
+      durationMinutes: '',
+      notes: '',
+      grade: '',
+      gradeNote: '',
+    };
+  }
+
+  async function init() {
+    gradeError = '';
+    smartOverrides = {};
+    if (exam) {
+      form = {
+        title: exam.title || '',
+        moduleId: exam.moduleId || '',
+        date: exam.date || '',
+        time: exam.time || '',
+        durationMinutes: exam.durationMinutes ? String(exam.durationMinutes) : '',
+        notes: exam.notes || '',
+        grade: typeof exam.grade === 'number' ? String(exam.grade) : '',
+        gradeNote: exam.gradeNote || '',
+      };
+      dateTouched = true;
+      timeTouched = true;
+      moduleTouched = true;
+    } else {
+      form = blankForm();
+      dateTouched = Boolean(initialDate);
+      timeTouched = false;
+      moduleTouched = Boolean(initialModuleId || lockModule);
+    }
+    if (focusOn) {
+      await tick();
+      setTimeout(() => (focusOn === 'grade' ? gradeInput : notesInput)?.focus(), 60);
+    }
+  }
+
+  $: if (open && !wasOpen) {
+    wasOpen = true;
+    init();
+  }
+  $: if (!open && wasOpen) {
+    wasOpen = false;
+  }
+
+  // Smart writing active while creating a new exam
+  $: parsed = !exam
+    ? parseCapture(form.title, $appState, dayNow, {
+        allow: { date: !dateTouched, time: !timeTouched, module: !moduleTouched, estimate: false, important: false },
+        overrides: smartOverrides,
+      })
+    : null;
+
+  $: effectiveDate = (!exam && !dateTouched && parsed?.dueDate) ? parsed.dueDate : form.date;
+  $: showResult = Boolean(exam) || Boolean(effectiveDate && effectiveDate <= today);
+
+  function close() {
+    open = false;
+    dispatch('close');
+  }
+
+  function save() {
+    const gradeNumber = !showResult || form.grade === '' ? null : Number(form.grade);
+    if (gradeNumber !== null && (Number.isNaN(gradeNumber) || gradeNumber < 1 || gradeNumber > 6)) {
+      gradeError = 'Bitte eine Note zwischen 1 und 6 angeben.';
+      gradeInput?.focus();
+      return;
+    }
+    gradeError = '';
+
+    const finalModuleId = (!exam && !moduleTouched && parsed?.moduleId) ? parsed.moduleId : (form.moduleId || null);
+    const finalDate = (!exam && !dateTouched && parsed?.dueDate) ? parsed.dueDate : (form.date || '');
+    const finalTime = (!exam && !timeTouched && parsed?.time) ? parsed.time : (form.time || '');
+    const rawTitle = !exam && parsed ? parsed.title : form.title.trim();
+    const mod = finalModuleId ? modules.find((m) => m.id === finalModuleId) : null;
+    const dur = form.durationMinutes !== '' && Number(form.durationMinutes) > 0 ? Number(form.durationMinutes) : null;
+
+    const payload = {
+      title: rawTitle || (mod ? `Prüfung ${mod.code || mod.title}` : 'Prüfung'),
+      moduleId: finalModuleId,
+      date: finalDate,
+      time: finalTime,
+      durationMinutes: dur,
+      notes: form.notes,
+      grade: gradeNumber,
+      gradeNote: showResult ? form.gradeNote : '',
+    };
+
+    const saved = exam ? updateExam(exam.id, payload) : createExam(payload);
+    toast(exam ? 'Prüfung gespeichert' : 'Prüfung erfasst');
+    open = false;
+    dispatch('saved', saved);
+    dispatch('close');
+  }
+
+  function remove() {
+    if (!exam) return;
+    const snapshot = { ...exam };
+    deleteExam(exam.id);
+    open = false;
+    dispatch('deleted', snapshot);
+    dispatch('close');
+    toast('Prüfung gelöscht', {
+      action: { label: 'Rückgängig', fn: () => restoreEntity('exams', snapshot) },
+    });
+  }
+</script>
+
+<Modal {open} title={exam ? 'Prüfung bearbeiten' : 'Neue Prüfung'} on:close={close}>
+  <form class="exam-form" id={uid} on:submit|preventDefault={save}>
+    <div class="field">
+      <label for="{uid}-title">Titel</label>
+      <input
+        id="{uid}-title"
+        class="input"
+        bind:value={form.title}
+        data-autofocus
+        placeholder="z. B. FR 08:15 Mathe oder LB1 Webapplikation"
+        autocomplete="off"
+      />
+      {#if !exam && parsed}
+        <SmartInputHints
+          tokens={parsed.tokens}
+          bind:overrides={smartOverrides}
+          hiddenKinds={{ date: dateTouched, time: timeTouched, module: moduleTouched }}
+        />
+      {/if}
+    </div>
+
+    {#if !lockModule}
+      <label class="field">
+        <span>Modul</span>
+        <select class="select" bind:value={form.moduleId} on:change={() => (moduleTouched = true)}>
+          <option value="">Kein Modul</option>
+          {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
+        </select>
+      </label>
+    {/if}
+
+    <div class="when">
+      <div class="field">
+        <span id="{uid}-date-label">Datum</span>
+        <DatePicker ariaLabelledby="{uid}-date-label" bind:value={form.date} on:change={() => (dateTouched = true)} />
+      </div>
+      <label class="field time">
+        <span>Uhrzeit <em>optional</em></span>
+        <input class="input mono" type="time" bind:value={form.time} on:change={() => (timeTouched = true)} />
+      </label>
+      <label class="field dur">
+        <span>Dauer <em>Min</em></span>
+        <input class="input mono" type="number" min="15" max="360" step="15" bind:value={form.durationMinutes} placeholder="60" />
+      </label>
+    </div>
+
+    <label class="field">
+      <span>Vorbereitung <em>optional</em></span>
+      <textarea
+        class="textarea"
+        bind:value={form.notes}
+        bind:this={notesInput}
+        rows="3"
+        placeholder="Was kommt dran? Kapitel, Themen, Hilfsmittel …"
+      ></textarea>
+    </label>
+
+    {#if showResult}
+      <fieldset class="result">
+        <legend>Ergebnis</legend>
+        <div class="result-grid">
+          <label class="field">
+            <span>Note (1–6, halbe Schritte)</span>
+            <NumberStepper
+              bind:value={form.grade}
+              bind:inputEl={gradeInput}
+              min={1}
+              max={6}
+              step={0.5}
+              label="Note (1–6, halbe Schritte)"
+              invalid={!!gradeError}
+              describedBy={gradeError ? `${uid}-grade-error` : undefined}
+              on:input={() => (gradeError = '')}
+            />
+            {#if gradeError}
+              <span class="field-error" id="{uid}-grade-error" role="alert">{gradeError}</span>
+            {/if}
+          </label>
+          <label class="field">
+            <span>Notiz zur Note</span>
+            <input class="input" bind:value={form.gradeNote} placeholder="z. B. gut vorbereitet" />
+          </label>
+        </div>
+      </fieldset>
+    {/if}
+  </form>
+
+  <svelte:fragment slot="footer">
+    {#if exam}
+      <button class="btn btn-ghost danger" type="button" on:click={remove}>
+        <Icon name="trash" size={15} /> Löschen
+      </button>
+    {/if}
+    <span class="spacer"></span>
+    <button class="btn btn-ghost" type="button" on:click={close}>Abbrechen</button>
+    <button class="btn btn-primary" type="submit" form={uid}>{exam ? 'Speichern' : 'Erfassen'}</button>
+  </svelte:fragment>
+</Modal>
+
+<style>
+  .exam-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .field em {
+    font-style: normal;
+    font-weight: 400;
+    color: var(--ink-subtle);
+    font-size: var(--text-xs);
+  }
+  .when {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 110px 84px;
+    gap: var(--space-3);
+  }
+  .result {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+  }
+  .result legend {
+    padding: 0 6px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .result-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 180px) minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .field-error {
+    font-size: var(--text-xs);
+    color: var(--danger);
+    margin-top: 2px;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .danger {
+    color: var(--danger);
+  }
+  @media (max-width: 540px) {
+    .when {
+      grid-template-columns: 1fr 1fr;
+    }
+    .when > :first-child {
+      grid-column: 1 / -1;
+    }
+    .result-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

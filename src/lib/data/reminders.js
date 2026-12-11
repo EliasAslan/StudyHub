@@ -4,7 +4,8 @@
  * desktop companion, and Node unit tests share one single source of truth.
  */
 
-import { todayKey, addDays, formatDate, isValidDateKey } from './dates.js';
+import { todayKey, addDays, formatDate } from './dates.js';
+import { WEEKDAYS, nextWeekday, parseExplicitDate, parseClockTime } from './naturalDate.js';
 import { toMinutes, fromMinutes, lessonsOnDate, sessionsOnDate } from './planning.js';
 import { lessonLabel } from './schedule.js';
 import { STATUS } from '../services/pomodoro.js';
@@ -21,16 +22,6 @@ export const SNOOZE_OPTIONS = Object.freeze([
   { minutes: 60, label: '1 Std', short: '1h' },
 ]);
 
-const WEEKDAYS = [
-  ['mo', 'montag', 1],
-  ['di', 'dienstag', 2],
-  ['mi', 'mittwoch', 3],
-  ['do', 'donnerstag', 4],
-  ['fr', 'freitag', 5],
-  ['sa', 'samstag', 6],
-  ['so', 'sonntag', 7],
-];
-
 const CALL_RE = /\b(anrufen|rückruf|rueckruf|telefon|telefonieren|call|phone|zurückrufen|zurueckrufen|kunde|kundin|nummer|kontaktieren)\b/i;
 const STUDY_RE = /\b(lernen|prüfung|pruefung|test|üben|ueben|modul|hausaufgabe|abgabe|referat|vortrag|schule|vorlesung)\b/i;
 
@@ -46,32 +37,6 @@ export function formatClockTime(tsOrDate) {
   const d = tsOrDate instanceof Date ? tsOrDate : new Date(tsOrDate);
   if (Number.isNaN(d.getTime())) return '';
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function isoDow(key) {
-  const [y, m, d] = key.split('-').map(Number);
-  const day = new Date(y, m - 1, d).getDay();
-  return day === 0 ? 7 : day;
-}
-
-function nextWeekday(today, dow) {
-  const diff = (dow - isoDow(today) + 7) % 7 || 7;
-  return addDays(today, diff);
-}
-
-function explicitDate(text, today) {
-  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})?$/.exec(text);
-  if (!m) return null;
-  const day = Number(m[1]);
-  const month = Number(m[2]);
-  let year = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : Number(today.slice(0, 4));
-  let key = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  if (!isValidDateKey(key)) return null;
-  if (!m[3] && key < today) {
-    year += 1;
-    key = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  }
-  return isValidDateKey(key) ? key : null;
 }
 
 function combineDateTime(dateStr, hours, minutes) {
@@ -159,36 +124,31 @@ export function parseReminderInput(input, now = new Date()) {
     }
   }
 
-  // 3. Explicit clock times ("19:30", "um 19:30", "19.30", "um 19 uhr") and dates
+  // 3. Explicit clock times ("19:30", "um 19:30", "um 19.30", "um 19 uhr") and dates
   if (!dueAt) {
     for (let i = 0; i < words.length; i++) {
       const w = lower()[i];
 
-      // "um 19 uhr" or "19 uhr"
-      if (hours === null && /^\d{1,2}$/.test(w) && lower()[i + 1] === 'uhr') {
-        const h = Number(w);
-        if (h >= 0 && h <= 23) {
-          hours = h;
-          minutes = 0;
+      if (hours === null) {
+        const parsedTime = parseClockTime(words[i], words[i - 1] || '', words[i + 1] || '');
+        if (parsedTime) {
+          hours = parsedTime.hours;
+          minutes = parsedTime.minutes;
           explicitTime = true;
-          const prev = lower()[i - 1];
-          const start = prev === 'um' ? i - 1 : i;
-          take(start, i - start + 2);
+          const start = parsedTime.consumePrev ? i - 1 : i;
+          const count = 1 + (parsedTime.consumePrev ? 1 : 0) + (parsedTime.consumeNext ? 1 : 0);
+          take(start, count);
           i = start - 1;
           continue;
         }
       }
 
-      // "19:30" or "19:30h" or "19:30uhr" (allow "19.30" only when not a valid DD.MM. date or preceded by "um")
-      const colonTime = /^([01]?\d|2[0-3]):([0-5]\d)(?:h|uhr)?$/.exec(w);
-      if (hours === null && colonTime) {
-        hours = Number(colonTime[1]);
-        minutes = Number(colonTime[2]);
-        explicitTime = true;
+      // Multi-word "nächste woche" / "next week"
+      if (!dateStr && (w === 'nächste' || w === 'naechste' || w === 'next') && (lower()[i + 1] === 'woche' || lower()[i + 1] === 'week')) {
+        dateStr = nextWeekday(today, 1);
         const prev = lower()[i - 1];
-        const start = prev === 'um' ? i - 1 : i;
-        const nextIsUhr = lower()[i + 1] === 'uhr' ? 1 : 0;
-        take(start, i - start + 1 + nextIsUhr);
+        const start = prev === 'am' || prev === 'bis' ? i - 1 : i;
+        take(start, i - start + 2);
         i = start - 1;
         continue;
       }
@@ -196,13 +156,13 @@ export function parseReminderInput(input, now = new Date()) {
       // Single-word dates: heute, morgen, übermorgen, weekday, DD.MM.
       if (!dateStr) {
         let d = null;
-        if (w === 'heute') d = today;
-        else if (w === 'morgen') d = addDays(today, 1);
+        if (w === 'heute' || w === 'today') d = today;
+        else if (w === 'morgen' || w === 'tomorrow') d = addDays(today, 1);
         else if (w === 'übermorgen' || w === 'uebermorgen') d = addDays(today, 2);
         else {
-          const wd = WEEKDAYS.find(([short, long]) => w === short || w === long || w === `${short}.`);
-          if (wd) d = nextWeekday(today, wd[2]);
-          else d = explicitDate(w, today);
+          const wd = WEEKDAYS.find((entry) => entry.keys.some((k) => w === k || w === `${k}.`));
+          if (wd) d = nextWeekday(today, wd.dow);
+          else d = parseExplicitDate(w, today);
         }
         if (d) {
           dateStr = d;

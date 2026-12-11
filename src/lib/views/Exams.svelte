@@ -1,15 +1,12 @@
 <script>
-  import { tick } from 'svelte';
-  import { appState, createExam, updateExam, deleteExam, restoreEntity } from '../stores/app.js';
-  import { todayKey, addDays, daysUntil, formatDate, formatDayMonth, relativeDayLabel } from '../data/dates.js';
+  import { appState, deleteExam, restoreEntity } from '../stores/app.js';
+  import { todayKey, daysUntil, formatDate, formatDayMonth, relativeDayLabel } from '../data/dates.js';
   import { toast } from '../stores/toast.js';
   import { now as clockNow } from '../stores/clock.js';
   import { hint } from '../actions/hint.js';
-  import Modal from '../components/Modal.svelte';
+  import ExamDialog from '../components/ExamDialog.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
-  import DatePicker from '../components/DatePicker.svelte';
-  import NumberStepper from '../components/NumberStepper.svelte';
   import { route, replacePath, navigate } from '../router.js';
   import { rowMenu } from '../stores/contextMenu.js';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
@@ -18,10 +15,7 @@
 
   let open = false;
   let editing = null;
-  let gradeError = '';
-  let gradeInput = null;
-  let notesInput = null;
-  let form = blankForm();
+  let editFocus = null;
 
   $: modules = $appState.modules || [];
   $: dayNow = new Date($clockNow);
@@ -33,9 +27,6 @@
   $: later = upcoming.slice(1);
   $: graded = exams.filter((e) => typeof e.grade === 'number');
   $: average = graded.length ? graded.reduce((sum, e) => sum + e.grade, 0) / graded.length : null;
-
-  // The result (grade) only matters once the exam has taken place.
-  $: showResult = !form.date || form.date <= today || form.grade !== '' || !!form.gradeNote;
 
   // Open homework per module, shown with each upcoming exam.
   $: openByModule = ($appState.homework || []).reduce((acc, h) => {
@@ -53,10 +44,6 @@
   function byDateAsc(a, b) {
     if (a.date !== b.date) return (a.date || '') < (b.date || '') ? -1 : 1;
     return (a.time || '') < (b.time || '') ? -1 : 1;
-  }
-
-  function blankForm() {
-    return { title: '', moduleId: '', date: addDays(todayKey(), 7), time: '', notes: '', grade: '', gradeNote: '' };
   }
 
   function moduleOf(exam) {
@@ -88,53 +75,15 @@
 
   function openCreate() {
     editing = null;
-    gradeError = '';
-    form = blankForm();
+    editFocus = null;
     open = true;
   }
 
   /** Open an exam; `focusOn` puts the cursor in the notes or the grade. */
-  async function openEdit(exam, focusOn = null) {
+  function openEdit(exam, focusOn = null) {
     editing = exam;
-    gradeError = '';
-    form = {
-      title: exam.title,
-      moduleId: exam.moduleId || '',
-      date: exam.date || '',
-      time: exam.time || '',
-      notes: exam.notes || '',
-      grade: typeof exam.grade === 'number' ? String(exam.grade) : '',
-      gradeNote: exam.gradeNote || '',
-    };
+    editFocus = focusOn;
     open = true;
-    if (focusOn) {
-      await tick();
-      setTimeout(() => (focusOn === 'grade' ? gradeInput : notesInput)?.focus(), 60);
-    }
-  }
-
-  function save() {
-    const gradeNumber = !showResult || form.grade === '' ? null : Number(form.grade);
-    if (gradeNumber !== null && (Number.isNaN(gradeNumber) || gradeNumber < 1 || gradeNumber > 6)) {
-      gradeError = 'Bitte eine Note zwischen 1 und 6 angeben.';
-      gradeInput?.focus();
-      return;
-    }
-    gradeError = '';
-    const mod = form.moduleId ? modules.find((m) => m.id === form.moduleId) : null;
-    const payload = {
-      title: form.title.trim() || (mod ? `Prüfung ${mod.code || mod.title}` : 'Prüfung'),
-      moduleId: form.moduleId || null,
-      date: form.date || '',
-      time: form.time || '',
-      notes: form.notes,
-      grade: gradeNumber,
-      gradeNote: showResult ? form.gradeNote : '',
-    };
-    if (editing) updateExam(editing.id, payload);
-    else createExam(payload);
-    open = false;
-    toast(editing ? 'Prüfung gespeichert' : 'Prüfung erfasst');
   }
 
   let planExam = null;
@@ -240,6 +189,9 @@
           <a class="btn btn-sm" href={`#${focusPath('exam', next.id)}`}>
             <Icon name="focus" size={15} /> Lernen
           </a>
+          <button class="btn btn-sm btn-ghost" type="button" on:click={() => (planExam = next.id)}>
+            <Icon name="plan" size={14} /> Lernzeit planen
+          </button>
           {#if hw}
             <a class="btn btn-sm btn-ghost" href={`#/homework?module=${next.moduleId}`}>{homeworkLabel(hw)}</a>
           {/if}
@@ -268,7 +220,7 @@
                     {#if moduleLabel(exam)}<span class="mod">{moduleLabel(exam)}</span>{/if}
                     <span>{whenLabel(exam)}</span>
                     {#if exam.notes?.trim()}
-                      <span class="has-notes" use:hint={{ text: exam.notes.trim().slice(0, 140) }}><Icon name="notes" size={12} /> Vorbereitung</span>
+                      <span class="has-notes"><Icon name="notes" size={12} /> Vorbereitung</span>
                     {/if}
                     {#if hw}<span>{homeworkLabel(hw)}</span>{/if}
                   </span>
@@ -281,8 +233,17 @@
                   <span class="rel-pill">{relativeDayLabel(exam.date, dayNow)}</span>
                 {/if}
               </button>
+              <button
+                class="icon-btn icon-btn-sm"
+                type="button"
+                aria-label={`Lernzeit einplanen: ${exam.title}`}
+                use:hint={{ text: 'Lernzeit einplanen' }}
+                on:click={() => (planExam = exam.id)}
+              >
+                <Icon name="plan" size={15} />
+              </button>
               <a
-                class="icon"
+                class="icon-btn icon-btn-sm"
                 href={`#${focusPath('exam', exam.id)}`}
                 aria-label={`Lernen mit Fokus: ${exam.title}`}
                 use:hint={{ text: 'Lernen mit Fokus' }}
@@ -342,77 +303,7 @@
 
 {#if planExam}<PlanSessionDialog open examId={planExam} on:close={() => (planExam = null)} on:saved={() => (planExam = null)} />{/if}
 
-<Modal open={open} title={editing ? 'Prüfung bearbeiten' : 'Neue Prüfung'} on:close={() => (open = false)}>
-  <form class="exam-form" id="exam-form" on:submit|preventDefault={save}>
-    <label class="field">
-      <span>Titel</span>
-      <input class="input" bind:value={form.title} data-autofocus placeholder="z. B. LB1 Webapplikation" autocomplete="off" />
-    </label>
-    <label class="field">
-      <span>Modul</span>
-      <select class="select" bind:value={form.moduleId}>
-        <option value="">Kein Modul</option>
-        {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
-      </select>
-    </label>
-    <div class="when">
-      <div class="field">
-        <span id="exam-date-label">Datum</span>
-        <DatePicker ariaLabelledby="exam-date-label" bind:value={form.date} />
-      </div>
-      <label class="field time">
-        <span>Uhrzeit <em>optional</em></span>
-        <input class="input mono" type="time" bind:value={form.time} />
-      </label>
-    </div>
-    <label class="field">
-      <span>Vorbereitung <em>optional</em></span>
-      <textarea
-        class="textarea"
-        bind:value={form.notes}
-        bind:this={notesInput}
-        rows="3"
-        placeholder="Was kommt dran? Kapitel, Themen, Hilfsmittel …"
-      ></textarea>
-    </label>
-
-    {#if showResult}
-      <fieldset class="result">
-        <legend>Ergebnis</legend>
-        <div class="result-grid">
-          <label class="field">
-            <span>Note (1–6, halbe Schritte)</span>
-            <NumberStepper
-              bind:value={form.grade}
-              bind:inputEl={gradeInput}
-              min={1}
-              max={6}
-              step={0.5}
-              label="Note (1–6, halbe Schritte)"
-              invalid={!!gradeError}
-              describedBy={gradeError ? 'exam-grade-error' : undefined}
-              on:input={() => (gradeError = '')}
-            />
-            {#if gradeError}
-              <span class="field-error" id="exam-grade-error" role="alert">{gradeError}</span>
-            {/if}
-          </label>
-          <label class="field"><span>Notiz zur Note</span><input class="input" bind:value={form.gradeNote} placeholder="z. B. gut vorbereitet" /></label>
-        </div>
-      </fieldset>
-    {/if}
-  </form>
-  <svelte:fragment slot="footer">
-    {#if editing}
-      <button class="btn btn-ghost danger" type="button" on:click={() => remove(editing)}>
-        <Icon name="trash" size={15} /> Löschen
-      </button>
-    {/if}
-    <span class="spacer"></span>
-    <button class="btn btn-ghost" type="button" on:click={() => (open = false)}>Abbrechen</button>
-    <button class="btn btn-primary" type="submit" form="exam-form">{editing ? 'Speichern' : 'Erfassen'}</button>
-  </svelte:fragment>
-</Modal>
+<ExamDialog {open} exam={editing} focusOn={editFocus} on:close={() => (open = false)} />
 
 <style>
   .page {

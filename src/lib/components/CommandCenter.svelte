@@ -64,6 +64,17 @@
         </button>
       {/each}
     </div>
+
+    <div class="extra-row" role="group" aria-label="Weitere Einträge">
+      <button class="extra-btn" type="button" on:click={() => run('module')}>
+        <Icon name="modules" size={16} />
+        <span>Neues Modul</span>
+      </button>
+      <button class="extra-btn" type="button" on:click={() => run('link')}>
+        <Icon name="links" size={16} />
+        <span>Neuer Link</span>
+      </button>
+    </div>
   </div>
 </Sheet>
 
@@ -174,5 +185,31 @@
   .tile-label {
     font-size: var(--text-sm);
     font-weight: 600;
+  }
+  .extra-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .extra-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--surface-2);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 550;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms var(--ease-out), background var(--motion-quick);
+  }
+  .extra-btn:active {
+    transform: scale(0.97);
+    background: var(--chrome-active);
   }
 </style>

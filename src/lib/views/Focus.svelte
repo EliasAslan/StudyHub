@@ -267,7 +267,7 @@
       class="focus-exit"
       type="button"
       on:click={() => setFocusMode(false)}
-      use:hint={{ text: 'Esc-Taste' }}
+      use:hint={{ text: 'Fokusmodus beenden', shortcut: 'Esc' }}
       aria-label="Fokusmodus beenden"
     >
       <Icon name="x" size={16} /> Beenden
@@ -284,7 +284,7 @@
       aria-pressed={focusMode}
       on:click={() => setFocusMode(!focusMode)}
       bind:this={focusToggle}
-      use:hint={{ text: focusMode ? 'Fokusmodus beenden' : 'Fokusmodus starten', shortcut: 'Esc' }}
+      use:hint={focusMode ? { text: 'Fokusmodus beenden', shortcut: 'Esc' } : { text: 'Fokusmodus starten' }}
     >
       <Icon name={focusMode ? 'x' : 'focus'} size={16} /> {focusMode ? 'Ansicht verlassen' : 'Vollbild'}
     </button>
@@ -311,7 +311,7 @@
         {#if (task.kind === 'homework' && !task.item.done) || (task.kind === 'session' && task.item.status === 'planned')}
           <button class="btn btn-sm" type="button" on:click={finishTask}><Icon name="check" size={14} /> Erledigt</button>
         {/if}
-        <button class="task-clear" type="button" aria-label="Aufgabe entfernen" on:click={clearTask}><Icon name="x" size={14} /></button>
+        <button class="task-clear" type="button" aria-label="Aufgabe entfernen" use:hint={{ text: 'Aufgabe entfernen' }} on:click={clearTask}><Icon name="x" size={14} /></button>
       </div>
     {:else if (!state || isWork) && ($openHomework.length || upcomingExams.length || todaySessions.length)}
       <label class="task-pick">

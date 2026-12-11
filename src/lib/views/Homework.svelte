@@ -15,13 +15,13 @@
   import {
     RECURRENCE_OPTIONS,
     recurrenceFromValue,
-    recurrenceValue,
   } from '../data/recurrence.js';
   import { persistedStore } from '../stores/viewPrefs.js';
   import { toast } from '../stores/toast.js';
   import { now as clockNow } from '../stores/clock.js';
   import HomeworkRow from '../components/HomeworkRow.svelte';
-  import Modal from '../components/Modal.svelte';
+  import HomeworkDialog from '../components/HomeworkDialog.svelte';
+  import SmartInputHints from '../components/SmartInputHints.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import DatePicker from '../components/DatePicker.svelte';
@@ -43,31 +43,12 @@
   let recurrence = 'none';
   let addEstimate = '';
   let addImportant = false;
+  let smartOverrides = {};
   let recurrenceOpen = false;
   let addOpen = false;
   let titleInputEl = null;
   let editing = null;
-  let editTitle = '';
-  let editDue = '';
-  let editModule = '';
-  let editRecurrence = 'none';
-  let editDone = false;
-  let editImportant = false;
-  let editEstimate = '';
-  let editSteps = [];
-  let newStep = '';
   const ESTIMATES = [15, 30, 45, 60, 90];
-
-  function addStep() {
-    const text = newStep.trim();
-    if (!text) return;
-    editSteps = [...editSteps, { id: `st-${Date.now().toString(36)}-${editSteps.length}`, text, done: false }];
-    newStep = '';
-  }
-
-  function removeStep(id) {
-    editSteps = editSteps.filter((s) => s.id !== id);
-  }
 
   $: modules = $appState.modules || [];
   $: programs = $appState.programs || [];
@@ -81,18 +62,16 @@
   $: open = $openHomework.filter(matchesFilter);
   $: done = $doneHomework.filter(matchesFilter);
   $: dayNow = new Date($clockNow);
-  $: parsed = parseCapture(title, $appState, dayNow);
-  $: parsedHints = (() => {
-    const out = [];
-    if (parsed?.dueDate && !dueTouched) out.push(`Fällig ${formatDate(parsed.dueDate, 'short')}`);
-    if (parsed?.moduleId && !moduleId) {
-      const m = modules.find((x) => x.id === parsed.moduleId);
-      if (m) out.push(m.code || m.title);
-    }
-    if (parsed?.estimateMinutes && !addEstimate) out.push(`≈ ${formatMinutes(parsed.estimateMinutes)}`);
-    if (parsed?.important && !addImportant) out.push('Wichtig');
-    return out;
-  })();
+  $: parsed = parseCapture(title, $appState, dayNow, {
+    allow: {
+      date: !dueTouched && Boolean(dueDate),
+      time: false,
+      module: !moduleId,
+      estimate: !addEstimate,
+      important: !addImportant,
+    },
+    overrides: smartOverrides,
+  });
   $: groups = groupOpen(open, dayNow);
   $: activeFilterCount =
     ($filters.programId !== 'all' ? 1 : 0) + ($filters.moduleId !== 'all' ? 1 : 0);
@@ -261,6 +240,7 @@
     dueTouched = false;
     addEstimate = '';
     addImportant = false;
+    smartOverrides = {};
     recurrence = 'none';
     recurrenceOpen = false;
     toast('Hausaufgabe erfasst');
@@ -272,31 +252,6 @@
 
   function startEdit(hw) {
     editing = hw;
-    editTitle = hw.title;
-    editDue = hw.dueDate || '';
-    editModule = hw.moduleId || '';
-    editRecurrence = recurrenceValue(hw.recurrence);
-    editDone = !!hw.done;
-    editImportant = !!hw.important;
-    editEstimate = hw.estimateMinutes ? String(hw.estimateMinutes) : '';
-    editSteps = (hw.subtasks || []).map((s) => ({ ...s }));
-    newStep = '';
-  }
-
-  function saveEdit() {
-    if (!editing) return;
-    updateHomework(editing.id, {
-      title: editTitle.trim() || editing.title,
-      dueDate: editDue || null,
-      moduleId: editModule || null,
-      recurrence: recurrenceFromValue(editRecurrence, editing.recurrence?.seriesId || editing.id),
-      done: editDone,
-      important: editImportant,
-      estimateMinutes: Number(editEstimate) > 0 ? Math.round(Number(editEstimate)) : null,
-      subtasks: newStep.trim() ? [...editSteps, { id: `st-${Date.now().toString(36)}`, text: newStep.trim(), done: false }] : editSteps,
-    });
-    editing = null;
-    toast('Gespeichert');
   }
 
   function remove(hw) {
@@ -366,9 +321,22 @@
         </select>
       </label>
     </div>
-    <p class="parse-hint" id="homework-parse-hint" aria-live="polite">
-      {#if parsedHints.length}Erkannt: {parsedHints.join(' · ')}{:else}Tipp: «morgen», «fr», ein Modulkürzel, «45min» oder «!» im Titel werden automatisch erkannt.{/if}
-    </p>
+    <div id="homework-parse-hint" aria-live="polite">
+      {#if parsed?.tokens?.some((t) => t.kind !== 'literal')}
+        <SmartInputHints
+          tokens={parsed.tokens}
+          bind:overrides={smartOverrides}
+          hiddenKinds={{
+            date: dueTouched || !dueDate,
+            module: Boolean(moduleId),
+            estimate: Boolean(addEstimate),
+            important: addImportant,
+          }}
+        />
+      {:else}
+        <p class="parse-hint">Tipp: «morgen», «FR», «Mathe», «45min» oder «!» im Titel werden automatisch erkannt.</p>
+      {/if}
+    </div>
     <div class="add-foot">
       <label class="check-row">
         <input type="checkbox" checked={!dueDate} on:change={toggleNoDueDate} />
@@ -544,72 +512,7 @@
   {/if}
 </div>
 
-<Modal open={!!editing} title="Hausaufgabe bearbeiten" on:close={() => (editing = null)}>
-  <div class="stack">
-    <label class="field">
-      <span>Titel</span>
-      <input class="input" bind:value={editTitle} data-autofocus />
-    </label>
-    <label class="field">
-      <span>Fällig</span>
-      <DatePicker bind:value={editDue} />
-    </label>
-    <label class="field">
-      <span>Modul</span>
-      <select class="select" bind:value={editModule}>
-        <option value="">Kein Modul</option>
-        {#each modules as m (m.id)}
-          <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
-        {/each}
-      </select>
-    </label>
-    <label class="field">
-      <span>Wiederholen</span>
-      <select class="select" bind:value={editRecurrence}>
-        {#each RECURRENCE_OPTIONS as option (option.value)}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
-    </label>
-    <fieldset class="field plain">
-      <legend>Aufwand</legend>
-      <div class="chip-row">
-        {#each ESTIMATES as min}
-          <button class="chip" type="button" aria-pressed={Number(editEstimate) === min} on:click={() => (editEstimate = Number(editEstimate) === min ? '' : String(min))}>{formatMinutes(min)}</button>
-        {/each}
-        <input class="input mono est-input" type="number" min="5" max="1200" step="5" bind:value={editEstimate} placeholder="Min" aria-label="Aufwand in Minuten" />
-      </div>
-    </fieldset>
-    <fieldset class="field plain">
-      <legend>Teilaufgaben</legend>
-      {#if editSteps.length}
-        <ul class="step-edit">
-          {#each editSteps as step (step.id)}
-            <li>
-              <input type="checkbox" bind:checked={step.done} aria-label={`${step.text} erledigt`} />
-              <input class="input" bind:value={step.text} aria-label="Teilaufgabe" />
-              <button class="icon-btn" type="button" aria-label={`${step.text} entfernen`} on:click={() => removeStep(step.id)}><Icon name="x" size={14} /></button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      <div class="step-add">
-        <input class="input" bind:value={newStep} placeholder="Nächster Schritt" aria-label="Neue Teilaufgabe" on:keydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStep(); } }} />
-        <button class="btn btn-sm" type="button" disabled={!newStep.trim()} on:click={addStep}>Hinzufügen</button>
-      </div>
-    </fieldset>
-    <label class="check-row">
-      <input type="checkbox" bind:checked={editImportant} /> Wichtig
-    </label>
-    <label class="check-row">
-      <input type="checkbox" bind:checked={editDone} /> Erledigt
-    </label>
-  </div>
-  <svelte:fragment slot="footer">
-    <button class="btn btn-ghost" type="button" on:click={() => (editing = null)}>Abbrechen</button>
-    <button class="btn btn-primary" type="button" on:click={saveEdit}>Speichern</button>
-  </svelte:fragment>
-</Modal>
+<HomeworkDialog open={!!editing} homework={editing} on:close={() => (editing = null)} />
 
 <style>
   .plain {

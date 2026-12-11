@@ -837,6 +837,9 @@
     padding-top: var(--space-2);
     background: var(--bg);
   }
+  :global(:root[data-phone]) .composer-wrap {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
   .composer {
     position: relative;
     display: flex;

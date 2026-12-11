@@ -52,6 +52,11 @@
   .toast :global(.btn) {
     color: inherit;
   }
+  @media (hover: hover) {
+    .toast :global(.btn-ghost:hover) {
+      background: color-mix(in srgb, var(--bg) 16%, transparent);
+    }
+  }
   .close {
     display: grid;
     place-items: center;
@@ -63,5 +68,8 @@
     .toasts {
       bottom: var(--space-5);
     }
+  }
+  :global(:root[data-phone]) .toasts {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   }
 </style>

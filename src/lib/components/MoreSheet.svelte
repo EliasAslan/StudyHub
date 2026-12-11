@@ -5,7 +5,7 @@
    */
   import { appState, updateSettings } from '../stores/app.js';
   import { aiReady } from '../stores/ai.js';
-  import { route } from '../router.js';
+  import { route, navigate } from '../router.js';
   import { syncProblem } from '../stores/ui.js';
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
@@ -32,6 +32,15 @@
 
   $: programs = $appState.programs || [];
   $: currentProgramId = $appState.settings.currentProgramId || programs[0]?.id;
+
+  function switchProgram(id) {
+    if (id === currentProgramId) return;
+    updateSettings({ currentProgramId: id });
+    if ($route.name === 'module') {
+      navigate('/modules');
+      onClose();
+    }
+  }
 </script>
 
 <Sheet {open} title="Mehr" on:close={onClose}>
@@ -61,7 +70,7 @@
           type="button"
           class:active={program.id === currentProgramId}
           aria-pressed={program.id === currentProgramId}
-          on:click={() => updateSettings({ currentProgramId: program.id })}
+          on:click={() => switchProgram(program.id)}
         >
           <i style:background={program.accent} aria-hidden="true"></i>{program.name}
         </button>

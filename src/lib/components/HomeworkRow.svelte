@@ -136,7 +136,7 @@
     on:click={() => (selecting ? dispatch('select', hw) : dispatch('edit', hw))}
     use:hint={{ text: selecting ? '' : 'Bearbeiten' }}
   >
-    <span class="title">{#if hw.important}<span class="imp" aria-label="Wichtig" title="Wichtig"><Icon name="star" size={12} /></span>{/if}{hw.title}</span>
+    <span class="title">{#if hw.important}<span class="imp" aria-label="Wichtig"><Icon name="star" size={12} /></span>{/if}{hw.title}</span>
     <span class="meta">
       {#if module}<span class="module">{module}</span>{/if}
       {#if hw.dueDate}
@@ -194,6 +194,7 @@
       aria-label={`Aktionen für ${hw.title}`}
       aria-haspopup={$mobileMode ? 'dialog' : 'menu'}
       aria-expanded={menuHere || actionsOpen}
+      use:hint={{ text: 'Weitere Aktionen' }}
       on:click={openMenu}
     >
       <Icon name="more" size={18} />

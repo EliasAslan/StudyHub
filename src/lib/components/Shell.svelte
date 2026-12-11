@@ -8,12 +8,16 @@
   import TabBar from './TabBar.svelte';
   import Palette from './Palette.svelte';
   import QuickCapture from './QuickCapture.svelte';
+  import ExamDialog from './ExamDialog.svelte';
+  import HomeworkDialog from './HomeworkDialog.svelte';
+  import LinkDialog from './LinkDialog.svelte';
+  import ModuleDialog from './ModuleDialog.svelte';
   import Modal from './Modal.svelte';
   import Toast from './Toast.svelte';
   import ContextMenuHost from './ContextMenuHost.svelte';
   import Icon from './Icon.svelte';
   import { toast } from '../stores/toast.js';
-  import { paletteOpen, openPalette, togglePalette, closePalette, rememberRoute, captureMenuRequest, syncProblem } from '../stores/ui.js';
+  import { paletteOpen, openPalette, togglePalette, closePalette, rememberRoute, captureMenuRequest, captureRequest, syncProblem } from '../stores/ui.js';
   import { downloadBackup } from '../services/backup.js';
   import { layoutPref, applyLayout } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
@@ -33,6 +37,13 @@
 
   let captureOpen = false;
   let captureMode = 'note';
+  let examDialogOpen = false;
+  let examDialogOpts = {};
+  let hwDialogOpen = false;
+  let hwDialogOpts = {};
+  let linkDialogOpen = false;
+  let linkDialogOpts = {};
+  let moduleDialogOpen = false;
   let captureMenuOpen = false;
   let fabMenu;
   let fabButton;
@@ -70,8 +81,27 @@
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
 
-  export function openCapture(mode = 'note') {
+  export function openCapture(mode = 'note', opts = {}) {
     captureMenuOpen = false;
+    if (mode === 'exam') {
+      examDialogOpts = opts || {};
+      examDialogOpen = true;
+      return;
+    }
+    if (mode === 'homework') {
+      hwDialogOpts = opts || {};
+      hwDialogOpen = true;
+      return;
+    }
+    if (mode === 'link') {
+      linkDialogOpts = opts || {};
+      linkDialogOpen = true;
+      return;
+    }
+    if (mode === 'module') {
+      moduleDialogOpen = true;
+      return;
+    }
     captureMode = mode;
     captureOpen = true;
   }
@@ -258,6 +288,11 @@
       captureMenuOpen = !captureMenuOpen;
     });
 
+    const stopCaptureRequest = captureRequest.subscribe((req) => {
+      if (!req) return;
+      openCapture(req.mode, req.opts);
+    });
+
     // Cloud code (and the Supabase client) is a separate chunk. Start it
     // quietly after the first paint so the app stays usable immediately.
     let stopCloud = null;
@@ -411,6 +446,7 @@
     return () => {
       unmounted = true;
       stopCaptureMenu();
+      stopCaptureRequest();
       stopCloud?.();
       stopAlerts();
       stopRouter();
@@ -474,7 +510,7 @@
         <span class="brand-word">Study Hub</span>
       </a>
       {#if $syncProblem}
-        <a class="sync-alert" href="#/settings" title={$syncProblem.title}>
+        <a class="sync-alert" href="#/settings/data" title={$syncProblem.title}>
           <span class="sync-dot" aria-hidden="true"></span>Sync-Fehler
         </a>
       {/if}
@@ -614,6 +650,27 @@
 <Palette open={$paletteOpen} on:close={closePalette} on:create={onPaletteCreate} on:action={onPaletteAction} />
 <Palette open={switcherOpen} mode="notes" on:close={() => (switcherOpen = false)} />
 <QuickCapture open={captureOpen} initialMode={captureMode} on:close={() => (captureOpen = false)} />
+<ExamDialog
+  open={examDialogOpen}
+  initialDate={examDialogOpts.initialDate || ''}
+  initialModuleId={examDialogOpts.initialModuleId || ''}
+  on:close={() => (examDialogOpen = false)}
+/>
+<HomeworkDialog
+  open={hwDialogOpen}
+  initialDate={hwDialogOpts.initialDate || ''}
+  initialModuleId={hwDialogOpts.initialModuleId || ''}
+  on:close={() => (hwDialogOpen = false)}
+/>
+<LinkDialog
+  open={linkDialogOpen}
+  initialModuleId={linkDialogOpts.initialModuleId || ''}
+  on:close={() => (linkDialogOpen = false)}
+/>
+<ModuleDialog
+  open={moduleDialogOpen}
+  on:close={() => (moduleDialogOpen = false)}
+/>
 
 <Modal open={helpOpen} title="Tastaturkürzel" on:close={() => (helpOpen = false)}>
   <div class="shortcut-list">
@@ -1068,30 +1125,6 @@
     .app.collapsed .main-wrap {
       left: var(--frame-gap);
     }
-    /* Classic: the page sits directly on the canvas beside a solid sidebar. */
-    :global(:root[data-layout='classic'] body) {
-      background: var(--bg);
-    }
-    :global(:root[data-layout='classic']) .main-wrap {
-      position: static;
-      margin-left: var(--sidebar-w);
-      overflow: visible;
-      border-radius: 0;
-      background: transparent;
-      box-shadow: none;
-      transition: margin-left var(--motion-smooth);
-    }
-    :global(:root[data-layout='classic']) .app.collapsed .main-wrap {
-      margin-left: var(--sidebar-w-collapsed);
-    }
-    :global(:root[data-layout='classic']) .fab {
-      bottom: var(--space-6);
-      right: var(--space-6);
-    }
-    :global(:root[data-layout='classic']) .fab-menu {
-      bottom: calc(var(--space-6) + 66px);
-      right: var(--space-6);
-    }
     /* Focus mode takes the whole window. */
     :global(body.pomodoro-immersive) .main-wrap {
       inset: 0;
@@ -1129,8 +1162,7 @@
     :global(:root[data-phone] #app-sidebar) {
       display: none;
     }
-    :global(:root[data-phone]) .main-wrap,
-    :global(:root[data-phone][data-layout='classic']) .main-wrap {
+    :global(:root[data-phone]) .main-wrap {
       position: static;
       margin: 0;
       overflow: visible;

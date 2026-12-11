@@ -1,5 +1,5 @@
 <script>
-  import { appState, createHomework, createExam } from '../stores/app.js';
+  import { appState } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { monthModel } from '../data/calendar.js';
   import { formatMonth, formatDate, todayKey, weekdayShort, relativeDayLabel, addDays, parseDateKey } from '../data/dates.js';
@@ -10,13 +10,13 @@
   import { calendarPrefs } from '../stores/viewPrefs.js';
   import { route, replacePath } from '../router.js';
   import { downloadIcs } from '../services/calendarExport.js';
-  import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
   import { rowMenu } from '../stores/contextMenu.js';
-  import DatePicker from '../components/DatePicker.svelte';
   import WeekPlanner from '../components/WeekPlanner.svelte';
   import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
+  import ExamDialog from '../components/ExamDialog.svelte';
+  import HomeworkDialog from '../components/HomeworkDialog.svelte';
   import { mobileMode } from '../stores/mobile.js';
   import { now as clockNow } from '../stores/clock.js';
 
@@ -35,11 +35,7 @@
   let phoneDayLayout = 'timeline'; // 'timeline' | 'grid'
   let addOpen = false;
   let addKind = 'homework';
-  let addTitle = '';
-  let addModule = '';
   let addDate = selected;
-  let addTime = '';
-  let addDuration = '';
   let menuOpen = false;
 
   // Session dialog: edit one, or plan a new one at a date/time.
@@ -241,32 +237,8 @@
       return;
     }
     addKind = kind;
-    addTitle = '';
-    addModule = '';
-    addTime = '';
-    addDuration = '';
     addDate = date || (view === 'day' ? weekAnchor : selected);
     addOpen = true;
-  }
-
-  function addEntry() {
-    if (!addTitle.trim()) return;
-    const payload = {
-      title: addTitle,
-      date: addDate || selected,
-      dueDate: addDate || selected,
-      moduleId: addModule || null,
-      time: addKind === 'exam' ? addTime : '',
-      durationMinutes: addKind === 'exam' && Number(addDuration) > 0 ? Number(addDuration) : null,
-    };
-    if (addKind === 'exam') {
-      createExam(payload);
-      toast('Prüfung erfasst');
-    } else {
-      createHomework(payload);
-      toast('Hausaufgabe erfasst');
-    }
-    addOpen = false;
   }
 
   function openSession(session) {
@@ -857,33 +829,16 @@
 </div>
 {/if}
 
-<Modal open={addOpen} title={addKind === 'exam' ? 'Neue Prüfung' : 'Neue Hausaufgabe'} on:close={() => (addOpen = false)}>
-  <div class="stack">
-    <div class="segmented" role="group" aria-label="Art des Eintrags">
-      <button class="seg" class:active={addKind === 'homework'} type="button" aria-pressed={addKind === 'homework'} on:click={() => (addKind = 'homework')}>Hausaufgabe</button>
-      <button class="seg" class:active={addKind === 'exam'} type="button" aria-pressed={addKind === 'exam'} on:click={() => (addKind = 'exam')}>Prüfung</button>
-    </div>
-    <label class="field"><span>Titel</span><input class="input" bind:value={addTitle} data-autofocus placeholder="Was ist zu tun?" /></label>
-    <label class="field"><span>{addKind === 'exam' ? 'Datum' : 'Fällig'}</span><DatePicker bind:value={addDate} required /></label>
-    {#if addKind === 'exam'}
-      <div class="two">
-        <label class="field"><span>Beginn (optional)</span><input class="input mono" type="time" bind:value={addTime} /></label>
-        <label class="field"><span>Dauer in Min</span><input class="input mono" type="number" min="5" max="600" step="5" bind:value={addDuration} placeholder="60" /></label>
-      </div>
-    {/if}
-    <label class="field">
-      <span>Modul</span>
-      <select class="select" bind:value={addModule}>
-        <option value="">Kein Modul</option>
-        {#each $appState.modules || [] as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
-      </select>
-    </label>
-  </div>
-  <svelte:fragment slot="footer">
-    <button class="btn btn-ghost" type="button" on:click={() => (addOpen = false)}>Abbrechen</button>
-    <button class="btn btn-primary" type="button" on:click={addEntry} disabled={!addTitle.trim()}>{addKind === 'exam' ? 'Prüfung erfassen' : 'Hausaufgabe erfassen'}</button>
-  </svelte:fragment>
-</Modal>
+<HomeworkDialog
+  open={addOpen && addKind === 'homework'}
+  initialDate={addDate}
+  on:close={() => (addOpen = false)}
+/>
+<ExamDialog
+  open={addOpen && addKind === 'exam'}
+  initialDate={addDate}
+  on:close={() => (addOpen = false)}
+/>
 
 {#if planOpen}
   <PlanSessionDialog open session={planSession} date={planDate} start={planStart} on:close={() => { planOpen = false; planSession = null; }} />

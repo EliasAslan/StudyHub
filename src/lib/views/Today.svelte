@@ -31,11 +31,10 @@
   import DayTimeline from '../components/DayTimeline.svelte';
   import LookAhead from '../components/LookAhead.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
-  import QuickCapture from '../components/QuickCapture.svelte';
   import Icon from '../components/Icon.svelte';
+  import { requestCapture } from '../stores/ui.js';
+  import { hint } from '../actions/hint.js';
 
-  let captureOpen = false;
-  let captureMode = 'homework';
   let plan = null; // { session, homeworkId, examId, date, start }
   let phoneTab = 'day'; // 'day' | 'ahead' | 'checklist'
 
@@ -77,8 +76,7 @@
   }
 
   function openCapture(mode) {
-    captureMode = mode;
-    captureOpen = true;
+    requestCapture(mode);
   }
 
   function planFromNow(candidate) {
@@ -118,7 +116,7 @@
           type="button"
           aria-pressed={focusOnly}
           aria-label={focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste zeigen'}
-          title={focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste'}
+          use:hint={{ text: focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste' }}
           on:click={() => updateSettings({ focusOnly: !focusOnly })}
         >
           <Icon name="essentials" size={17} />
@@ -144,7 +142,7 @@
           type="button"
           aria-pressed={focusOnly}
           aria-label={focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste zeigen'}
-          title={`${focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste'} (${focusShortcutLabel})`}
+          use:hint={{ text: focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste', shortcut: focusShortcutLabel }}
           on:click={() => updateSettings({ focusOnly: !focusOnly })}
         >
           <Icon name="essentials" size={16} />
@@ -357,7 +355,6 @@
   {/if}
 </div>
 
-<QuickCapture open={captureOpen} initialMode={captureMode} on:close={() => (captureOpen = false)} />
 {#if plan}
   <PlanSessionDialog
     open

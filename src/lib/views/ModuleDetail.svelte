@@ -5,17 +5,11 @@
     deleteTopic,
     createNote,
     createHomework,
-    createExam,
-    updateExam,
     deleteExam,
-    createLink,
-    updateLink,
     deleteLink,
-    updateModule,
     deleteModule,
     snapshotModule,
     restoreModuleSnapshot,
-    updateHomework,
     toggleHomework,
     deleteHomework,
     restoreEntity,
@@ -25,12 +19,11 @@
   import { route, navigate, modulePath, notePath } from '../router.js';
   import { todayKey, formatDate, relativeDayLabel, daysUntil } from '../data/dates.js';
   import { bodySegments, resolveLink } from '../data/wikiLinks.js';
+  import { parseCapture } from '../data/naturalDate.js';
   import {
     RECURRENCE_OPTIONS,
     recurrenceFromValue,
-    recurrenceValue,
   } from '../data/recurrence.js';
-  import { defaultLinkColor, LINK_KIND_COLORS } from '../data/entities.js';
   import { now as clockNow } from '../stores/clock.js';
   import { aiReady } from '../stores/ai.js';
   import { aiChat, describeAiError } from '../services/ai/client.js';
@@ -43,11 +36,13 @@
   import AiButton from '../components/AiButton.svelte';
   import AiDraft from '../components/AiDraft.svelte';
   import Modal from '../components/Modal.svelte';
+  import ExamDialog from '../components/ExamDialog.svelte';
+  import HomeworkDialog from '../components/HomeworkDialog.svelte';
+  import LinkDialog from '../components/LinkDialog.svelte';
+  import ModuleDialog from '../components/ModuleDialog.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import DatePicker from '../components/DatePicker.svelte';
-  import NumberStepper from '../components/NumberStepper.svelte';
-  import ColorPicker from '../components/ColorPicker.svelte';
 
   const tabs = [
     { id: 'overview', label: 'Übersicht' },
@@ -56,17 +51,6 @@
     { id: 'exams', label: 'Prüfungen' },
     { id: 'links', label: 'Links' },
     { id: 'files', label: 'Dateien' },
-  ];
-
-  const accents = [
-    { value: '#4f46e5', label: 'Indigo' },
-    { value: '#0f766e', label: 'Teal' },
-    { value: '#b45309', label: 'Bernstein' },
-    { value: '#be123c', label: 'Karmin' },
-    { value: '#7c3aed', label: 'Violett' },
-    { value: '#0369a1', label: 'Ozeanblau' },
-    { value: '#4d7c0f', label: 'Olivgrün' },
-    { value: '#9a3412', label: 'Kupfer' },
   ];
 
   let tab = 'overview';
@@ -80,39 +64,17 @@
 
   let hwTitle = '';
   let hwDue = todayKey();
+  let hwDueTouched = false;
   let hwRecurrence = 'none';
   let hwEditing = null;
-  let hwEditTitle = '';
-  let hwEditDue = '';
-  let hwEditRecurrence = 'none';
-  let hwEditDone = false;
 
   let examOpen = false;
-  let examTitle = '';
-  let examDate = todayKey();
   let examEditing = null;
-  let examEdit = {};
 
   let linkOpen = false;
-  let linkLabel = '';
-  let linkUrl = '';
-  let linkKind = 'custom';
-  let linkColor = defaultLinkColor('custom');
   let linkEditing = null;
 
-  const linkColorPresets = [
-    { value: LINK_KIND_COLORS.youtube, label: 'YouTube' },
-    { value: LINK_KIND_COLORS.teams, label: 'Teams' },
-    { value: LINK_KIND_COLORS.onenote, label: 'OneNote' },
-    { value: LINK_KIND_COLORS.website, label: 'Website' },
-    { value: '#0f766e', label: 'Teal' },
-    { value: '#4f46e5', label: 'Indigo' },
-  ];
-
   let editModuleOpen = false;
-  let editCode = '';
-  let editTitle = '';
-  let editAccent = '#4f46e5';
   let deleteOpen = false;
 
   let aiDraftOpen = false;
@@ -190,37 +152,25 @@
 
   function addHomework() {
     if (!hwTitle.trim() || !mod) return;
+    const w = parseCapture(hwTitle, $appState, new Date($clockNow), {
+      allow: { date: !hwDueTouched, time: false, module: false, estimate: true, important: true },
+    });
     createHomework({
       moduleId: mod.id,
-      title: hwTitle,
-      dueDate: hwDue || todayKey(),
+      title: w.title || hwTitle.trim(),
+      dueDate: (!hwDueTouched && w.dueDate) ? w.dueDate : (hwDue || todayKey()),
       recurrence: recurrenceFromValue(hwRecurrence),
+      estimateMinutes: w.estimateMinutes || null,
+      important: w.important,
     });
     hwTitle = '';
     hwDue = todayKey();
+    hwDueTouched = false;
     hwRecurrence = 'none';
   }
 
   function startHwEdit(hw) {
     hwEditing = hw;
-    hwEditTitle = hw.title;
-    hwEditDue = hw.dueDate || '';
-    hwEditRecurrence = recurrenceValue(hw.recurrence);
-    hwEditDone = !!hw.done;
-  }
-
-  function saveHwEdit() {
-    if (!hwEditing) return;
-    updateHomework(hwEditing.id, {
-      title: hwEditTitle.trim() || hwEditing.title,
-      dueDate: hwEditDue || null,
-      recurrence: recurrenceFromValue(
-        hwEditRecurrence,
-        hwEditing.recurrence?.seriesId || hwEditing.id,
-      ),
-      done: hwEditDone,
-    });
-    hwEditing = null;
   }
 
   function removeHw(hw) {
@@ -233,33 +183,12 @@
 
   function openExamCreate() {
     examEditing = null;
-    examTitle = '';
-    examDate = todayKey();
     examOpen = true;
   }
 
   function openExamEdit(exam) {
     examEditing = exam;
-    examEdit = { ...exam };
     examOpen = true;
-  }
-
-  function saveExam() {
-    if (examEditing) {
-      updateExam(examEditing.id, {
-        title: examEdit.title?.trim() || examEditing.title,
-        date: examEdit.date || '',
-        notes: examEdit.notes || '',
-        grade: examEdit.grade === '' || examEdit.grade === null ? null : Number(examEdit.grade),
-        gradeNote: examEdit.gradeNote || '',
-      });
-      toast('Prüfung gespeichert');
-    } else {
-      if (!examTitle.trim()) return;
-      createExam({ moduleId: mod.id, title: examTitle, date: examDate });
-      toast('Prüfung erfasst');
-    }
-    examOpen = false;
   }
 
   function removeExam(exam) {
@@ -272,35 +201,12 @@
 
   function openLinkCreate() {
     linkEditing = null;
-    linkLabel = '';
-    linkUrl = '';
-    linkKind = 'custom';
-    linkColor = defaultLinkColor('custom');
     linkOpen = true;
   }
 
   function openLinkEdit(link) {
     linkEditing = link;
-    linkLabel = link.label;
-    linkUrl = link.url;
-    linkKind = link.kind || 'custom';
-    linkColor = link.color || defaultLinkColor(link.kind || 'custom');
     linkOpen = true;
-  }
-
-  function saveLink() {
-    const label = linkLabel.trim();
-    const url = linkUrl.trim();
-    if (!label || !url) return;
-    if (!/^https?:\/\//i.test(url)) {
-      toast('Bitte eine vollständige URL angeben (https://…)');
-      return;
-    }
-    const color = String(linkColor || '').trim() || defaultLinkColor(linkKind);
-    if (linkEditing) updateLink(linkEditing.id, { label, url, kind: linkKind, color });
-    else createLink({ moduleId: mod.id, label, url, kind: linkKind, color });
-    linkOpen = false;
-    toast('Link gespeichert');
   }
 
   function removeLink(link) {
@@ -312,16 +218,7 @@
   }
 
   function openModuleEdit() {
-    editCode = mod.code || '';
-    editTitle = mod.title || '';
-    editAccent = mod.accent || '#4f46e5';
     editModuleOpen = true;
-  }
-
-  function saveModule() {
-    updateModule(mod.id, { code: editCode.trim(), title: editTitle.trim(), accent: editAccent });
-    editModuleOpen = false;
-    toast('Modul gespeichert');
   }
 
   function doDeleteModule() {
@@ -677,102 +574,34 @@
   on:retry={draftOverview}
 />
 
-<!-- Homework edit -->
-<Modal open={!!hwEditing} title="Hausaufgabe bearbeiten" on:close={() => (hwEditing = null)}>
-  <div class="stack">
-    <label class="field"><span>Titel</span><input class="input" bind:value={hwEditTitle} data-autofocus /></label>
-    <label class="field"><span>Fällig</span><DatePicker bind:value={hwEditDue} /></label>
-    <label class="field">
-      <span>Wiederholen</span>
-      <select class="select" bind:value={hwEditRecurrence}>
-        {#each RECURRENCE_OPTIONS as option (option.value)}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
-    </label>
-    <label class="check-row"><input type="checkbox" bind:checked={hwEditDone} /> Erledigt</label>
-  </div>
-  <svelte:fragment slot="footer">
-    <button class="btn btn-ghost" type="button" on:click={() => (hwEditing = null)}>Abbrechen</button>
-    <button class="btn btn-primary" type="button" on:click={saveHwEdit}>Speichern</button>
-  </svelte:fragment>
-</Modal>
+<!-- Unified entity dialogs -->
+<HomeworkDialog
+  open={!!hwEditing}
+  homework={hwEditing}
+  on:close={() => (hwEditing = null)}
+/>
 
-<!-- Exam create/edit -->
-<Modal open={examOpen} title={examEditing ? 'Prüfung bearbeiten' : 'Neue Prüfung'} on:close={() => (examOpen = false)}>
-  <div class="stack">
-    {#if examEditing}
-      <label class="field"><span>Titel</span><input class="input" bind:value={examEdit.title} data-autofocus /></label>
-      <label class="field"><span>Datum</span><DatePicker bind:value={examEdit.date} /></label>
-      <label class="field"><span>Notizen</span><textarea class="textarea" bind:value={examEdit.notes} rows="3"></textarea></label>
-      <div class="two">
-        <label class="field"><span>Note (1–6)</span><NumberStepper bind:value={examEdit.grade} min={1} max={6} step={0.5} label="Note (1–6)" /></label>
-        <label class="field"><span>Notiz zur Note</span><input class="input" bind:value={examEdit.gradeNote} /></label>
-      </div>
-    {:else}
-      <label class="field"><span>Titel</span><input class="input" bind:value={examTitle} data-autofocus /></label>
-      <label class="field"><span>Datum</span><DatePicker bind:value={examDate} /></label>
-    {/if}
-  </div>
-  <svelte:fragment slot="footer">
-    <button class="btn btn-ghost" type="button" on:click={() => (examOpen = false)}>Abbrechen</button>
-    <button class="btn btn-primary" type="button" on:click={saveExam}>Speichern</button>
-  </svelte:fragment>
-</Modal>
+<ExamDialog
+  open={examOpen}
+  exam={examEditing}
+  initialModuleId={mod?.id || ''}
+  lockModule={!examEditing}
+  on:close={() => (examOpen = false)}
+/>
 
-<!-- Link create/edit -->
-<Modal open={linkOpen} title={linkEditing ? 'Link bearbeiten' : 'Neuer Link'} on:close={() => (linkOpen = false)}>
-  <div class="stack">
-    <label class="field"><span>Bezeichnung</span><input class="input" bind:value={linkLabel} data-autofocus placeholder="z. B. Teams" /></label>
-    <label class="field"><span>URL</span><input class="input" bind:value={linkUrl} placeholder="https://…" /></label>
-    <label class="field">
-      <span>Art</span>
-      <select class="select" bind:value={linkKind} on:change={() => (linkColor = defaultLinkColor(linkKind))}>
-        <option value="teams">Teams</option>
-        <option value="onenote">OneNote</option>
-        <option value="website">Website</option>
-        <option value="youtube">YouTube</option>
-        <option value="custom">Andere</option>
-      </select>
-    </label>
-    <div class="field">
-      <span>Farbe</span>
-      <ColorPicker bind:value={linkColor} label="Eigene Farbe wählen" presets={linkColorPresets} />
-    </div>
-  </div>
-  <svelte:fragment slot="footer">
-    <button class="btn btn-ghost" type="button" on:click={() => (linkOpen = false)}>Abbrechen</button>
-    <button class="btn btn-primary" type="button" on:click={saveLink} disabled={!linkLabel.trim() || !linkUrl.trim()}>Speichern</button>
-  </svelte:fragment>
-</Modal>
+<LinkDialog
+  open={linkOpen}
+  link={linkEditing}
+  initialModuleId={mod?.id || ''}
+  lockModule={!linkEditing}
+  on:close={() => (linkOpen = false)}
+/>
 
-<!-- Module edit -->
-<Modal open={editModuleOpen} title="Modul bearbeiten" on:close={() => (editModuleOpen = false)}>
-  <div class="stack">
-    <label class="field"><span>Kürzel</span><input class="input" bind:value={editCode} /></label>
-    <label class="field"><span>Titel</span><input class="input" bind:value={editTitle} data-autofocus /></label>
-    <label class="field">
-      <span>Farbe</span>
-      <div class="swatches">
-        {#each accents as swatch (swatch.value)}
-          <button
-            class="swatch"
-            class:active={editAccent === swatch.value}
-            type="button"
-            style:--swatch={swatch.value}
-            aria-label={`Farbe ${swatch.label}`}
-            aria-pressed={editAccent === swatch.value}
-            on:click={() => (editAccent = swatch.value)}
-          ></button>
-        {/each}
-      </div>
-    </label>
-  </div>
-  <svelte:fragment slot="footer">
-    <button class="btn btn-ghost" type="button" on:click={() => (editModuleOpen = false)}>Abbrechen</button>
-    <button class="btn btn-primary" type="button" on:click={saveModule}>Speichern</button>
-  </svelte:fragment>
-</Modal>
+<ModuleDialog
+  open={editModuleOpen}
+  {mod}
+  on:close={() => (editModuleOpen = false)}
+/>
 
 <Modal open={deleteOpen} title="Modul löschen" on:close={() => (deleteOpen = false)}>
   <p>«{mod?.title || mod?.code}» und alle zugehörigen Inhalte werden entfernt. Hochgeladene Dateien werden endgültig gelöscht.</p>

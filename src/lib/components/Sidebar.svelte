@@ -366,7 +366,7 @@
   {#if $syncProblem}
     <a
       class="sync-alert"
-      href="#/settings"
+      href="#/settings/data"
       title={$syncProblem.title}
       aria-label={compact ? 'Sync fehlgeschlagen, Details in den Einstellungen' : undefined}
       use:closeDrawerOnNavigation

@@ -13,6 +13,7 @@
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { addDays, dateKey, daysUntil, isValidDateKey, pad2, parseDateKey, todayKey } from '../data/dates.js';
+  import { parseDatePhrase } from '../data/naturalDate.js';
   import { now as clockNow } from '../stores/clock.js';
   import Icon from './Icon.svelte';
 
@@ -74,20 +75,9 @@
     return `${wd} · ${rel}`;
   }
 
-  /** Accepts ISO, Swiss dd.mm.yyyy (year optional), and a few words. */
+  /** Accepts ISO, Swiss dd.mm[.yyyy], weekdays ("FR"), and relative phrases ("morgen", "nächste Woche"). */
   function parse(raw) {
-    const s = String(raw || '').trim().toLowerCase();
-    if (!s) return '';
-    if (s === 'heute') return todayKey();
-    if (s === 'morgen') return addDays(todayKey(), 1);
-    if (s === 'übermorgen') return addDays(todayKey(), 2);
-    if (isValidDateKey(s)) return s;
-    const m = /^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2}|\d{4})?)?$/.exec(s);
-    if (!m) return null;
-    let y = m[3] ? Number(m[3]) : new Date().getFullYear();
-    if (y < 100) y += 2000;
-    const key = `${y}-${pad2(Number(m[2]))}-${pad2(Number(m[1]))}`;
-    return isValidDateKey(key) ? key : null;
+    return parseDatePhrase(raw, nowDate);
   }
 
   function commit(key) {
@@ -297,7 +287,6 @@
   <input
     class="date-text"
     type="text"
-    inputmode="numeric"
     autocomplete="off"
     spellcheck="false"
     {id}

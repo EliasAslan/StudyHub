@@ -10,3 +10,10 @@ test-results/
 *.local
 .DS_Store
 Thumbs.db
+
+# Logs and local test output
+*.log
+e2e-out*.txt
+
+# Local editor / agent tool config
+.claude/

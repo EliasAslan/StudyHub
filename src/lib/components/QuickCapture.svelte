@@ -34,6 +34,7 @@
   import { SYSTEM_PROMPT } from '../data/aiContext.js';
   import AiDraft from './AiDraft.svelte';
   import { toast } from '../stores/toast.js';
+  import { requestCapture } from '../stores/ui.js';
 
   export let open = false;
   export let initialMode = 'note';
@@ -438,7 +439,14 @@
           aria-selected={mode === m}
           aria-controls="capture-panel"
           tabindex={mode === m ? 0 : -1}
-          on:click={() => (mode = m)}
+          on:click={() => {
+            if (m === 'homework') {
+              close();
+              requestCapture('homework');
+            } else {
+              mode = m;
+            }
+          }}
         >
           <Icon name={m === 'photo' ? 'photo' : m === 'homework' ? 'homework' : 'notes'} /> {m === 'homework' ? 'Hausaufgabe' : m === 'note' ? 'Notiz' : 'Foto'}
         </button>
