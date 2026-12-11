@@ -33,7 +33,6 @@
   export let linked = false;
   export let syncNow = () => {};
   export let onSignOut = () => {};
-  export let onTestAlert = () => {};
   /** Quits through the companion, which saves first. */
   export let onQuit = () => invoke('app_quit');
 
@@ -215,21 +214,11 @@
         <p class="note">Die Maus muss kurz auf der Notch ruhen. Wer nur vorbeifährt oder ein Fenster darüber zieht, öffnet nichts.</p>
       </section>
       <section>
-        <h3>Meldungen &amp; Dynamic Island</h3>
-        <label class="row switch"><span>Persönliche Erinnerungen (Anrufe, Aufgaben)</span><input type="checkbox" checked={prefs.notifyReminders} on:change={(e) => set({ notifyReminders: e.currentTarget.checked })} /></label>
-        <label class="row switch"><span>Vor Lektionen, Lernzeiten &amp; Prüfungen</span><input type="checkbox" checked={prefs.notifySessions} on:change={(e) => set({ notifySessions: e.currentTarget.checked })} /></label>
-        <label class="row switch"><span>Hinweis bei fälligen Hausaufgaben</span><input type="checkbox" checked={prefs.notifyHomework} on:change={(e) => set({ notifyHomework: e.currentTarget.checked })} /></label>
-        <label class="row switch"><span>Benachrichtigung am Ende einer Fokusrunde</span><input type="checkbox" checked={prefs.notifyTimer} on:change={(e) => set({ notifyTimer: e.currentTarget.checked })} /></label>
-        <label class="row switch"><span>Dezenter Hinweiston</span><input type="checkbox" checked={prefs.notifySound} on:change={(e) => set({ notifySound: e.currentTarget.checked })} /></label>
-        <label class="row switch"><span>Persönliche Erinnerungen auch bei Vollbild zeigen</span><input type="checkbox" checked={prefs.alertInFullscreen} on:change={(e) => set({ alertInFullscreen: e.currentTarget.checked })} /></label>
-        <div class="buttons">
-          <button class="btn btn-sm" type="button" on:click={onTestAlert}>Bubble testen</button>
-        </div>
-      </section>
-      <section>
         <h3>Windows</h3>
         <label class="row switch"><span>Mit Windows starten</span><input type="checkbox" checked={autostart} disabled={autostartBusy} on:change={toggleAutostart} /></label>
         <label class="row switch"><span>Kurz zeigen, wenn eine Runde endet oder etwas ansteht</span><input type="checkbox" checked={prefs.peek} on:change={(e) => set({ peek: e.currentTarget.checked })} /></label>
+        <label class="row switch"><span>Benachrichtigung am Ende einer Runde</span><input type="checkbox" checked={prefs.notifyTimer} on:change={(e) => set({ notifyTimer: e.currentTarget.checked })} /></label>
+        <label class="row switch"><span>Vor Lernzeiten und am Vorabend einer Prüfung</span><input type="checkbox" checked={prefs.notifySessions} on:change={(e) => set({ notifySessions: e.currentTarget.checked })} /></label>
         <p class="note">Bei Vollbild-Apps tritt die Notch zur Seite. Öffnen, ausblenden und beenden auch über das Symbol im Infobereich der Taskleiste.</p>
       </section>
     {:else if category === 'position'}

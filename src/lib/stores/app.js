@@ -14,8 +14,7 @@ import { normalizeRecurrence, nextInstanceToAdd } from '../data/recurrence.js';
 import { rewriteWikiTargets, norm as normNote } from '../data/wikiLinks.js';
 import { saveRestorePoint } from '../services/restorePoints.js';
 import { scheduleMirror, writeMirror } from '../services/mirror.js';
-import { ensureSession, ensureReminder, normalizeSubtasks } from '../data/entities.js';
-import { advanceRecurringReminder, nextReminderDue } from '../data/reminders.js';
+import { ensureSession, normalizeSubtasks } from '../data/entities.js';
 import { now as clockNow } from './clock.js';
 
 let saveTimer = null;
@@ -543,57 +542,6 @@ export function deleteChecklistItem(id) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Reminders                                                           */
-/* ------------------------------------------------------------------ */
-
-export function createReminder(data = {}) {
-  const title = String(data.title || '').trim();
-  if (!title) return null;
-  return commit((s) => {
-    const item = ensureReminder({
-      title,
-      note: String(data.note || '').trim(),
-      dueAt: data.dueAt || Date.now() + 30 * 60_000,
-      snoozedUntil: null,
-      category: data.category || 'personal',
-      repeat: data.repeat || 'none',
-      done: false,
-      doneAt: null,
-    });
-    return store.addEntity(s, 'reminders', item);
-  });
-}
-
-export function updateReminder(id, patch) {
-  return commit((s) => store.updateEntity(s, 'reminders', id, patch));
-}
-
-export function completeReminder(id) {
-  return commit((s) => {
-    const item = (s.reminders || []).find((r) => r.id === id);
-    if (!item) return null;
-    const nextDue = advanceRecurringReminder(item, Date.now());
-    if (nextDue) {
-      return store.updateEntity(s, 'reminders', id, { dueAt: nextDue, snoozedUntil: null, done: false, doneAt: null });
-    }
-    return store.updateEntity(s, 'reminders', id, { done: true, doneAt: Date.now(), snoozedUntil: null });
-  });
-}
-
-export function reopenReminder(id) {
-  return commit((s) => store.updateEntity(s, 'reminders', id, { done: false, doneAt: null, snoozedUntil: null }));
-}
-
-export function snoozeReminder(id, minutes = 10) {
-  const until = Date.now() + Math.max(1, Number(minutes) || 10) * 60_000;
-  return commit((s) => store.updateEntity(s, 'reminders', id, { snoozedUntil: until, done: false, doneAt: null }));
-}
-
-export function deleteReminder(id) {
-  return commit((s) => store.deleteWithTombstone(s, 'reminders', id));
-}
-
-/* ------------------------------------------------------------------ */
 /* Settings / backup                                                   */
 /* ------------------------------------------------------------------ */
 
@@ -700,12 +648,6 @@ export const todayChecklist = derived([appState, clockNow], ([$s, $ms]) => check
 export const deadlines = derived([appState, clockNow], ([$s, $ms]) => upcomingDeadlines($s, { now: new Date($ms) }));
 export const openHomework = derived(appState, ($s) => openHomeworkList($s));
 export const doneHomework = derived(appState, ($s) => doneHomeworkList($s));
-export const activeReminders = derived(appState, ($s) =>
-  ($s.reminders || []).filter((r) => !r.done).sort((a, b) => nextReminderDue(a) - nextReminderDue(b)),
-);
-export const dueRemindersNow = derived([activeReminders, clockNow], ([$list, $ms]) =>
-  $list.filter((r) => nextReminderDue(r) <= $ms),
-);
 export const recentNotes = derived(appState, ($s) =>
   [...($s.notes || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5),
 );
