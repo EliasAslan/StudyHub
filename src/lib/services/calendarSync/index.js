@@ -16,6 +16,7 @@ export const PROVIDERS = { google, outlook };
 const KEY = 'studyhub_calendar_links_v1';
 const BUSY_KEY = 'studyhub_calendar_busy_v1';
 const RANGE_DAYS = 60;
+const syncingProviders = new Set();
 
 function blank() {
   return { connected: false, calendarId: '', mapping: {}, lastPushAt: null, lastError: '', pending: false, needsConfirm: false, include: { sessions: true, exams: true, homework: true } };
@@ -59,6 +60,18 @@ calendarBusy.subscribe((v) => {
 
 function patch(providerId, next) {
   calendarLinks.update((all) => ({ ...all, [providerId]: { ...all[providerId], ...next } }));
+}
+
+/** Persist each successful remote operation so a later retry resumes safely. */
+function persistMappingEntry(providerId, uid, entry) {
+  const current = get(calendarLinks)[providerId]?.mapping || {};
+  patch(providerId, { mapping: { ...current, [uid]: entry } });
+}
+
+function removeMappingEntry(providerId, uid) {
+  const current = { ...(get(calendarLinks)[providerId]?.mapping || {}) };
+  delete current[uid];
+  patch(providerId, { mapping: current });
 }
 
 export function anyConnected() {
@@ -121,6 +134,9 @@ export async function syncProvider(providerId, getState, { interactive = false }
       return { needsAuth: true };
     }
   }
+  // Prevent manual sync, reconnect and debounced edits from racing each other.
+  if (syncingProviders.has(providerId)) return { busy: true };
+  syncingProviders.add(providerId);
   calendarSyncing.update((s) => ({ ...s, [providerId]: true }));
   try {
     const from = todayKey();
@@ -133,10 +149,15 @@ export async function syncProvider(providerId, getState, { interactive = false }
     for (const { ev, hash } of [...plan.create, ...plan.update]) {
       const remoteId = await provider.upsertEvent(link.calendarId, ev, mapping[ev.uid]?.remoteId || null);
       next[ev.uid] = { remoteId, hash, date: ev.date };
+      // Commit each mapping as soon as its remote event is confirmed. If a
+      // later event fails, retries can update completed events rather than
+      // creating them again (especially important for Outlook).
+      persistMappingEntry(providerId, ev.uid, next[ev.uid]);
     }
     for (const { uid, remoteId } of plan.remove) {
       await provider.deleteEvent(link.calendarId, remoteId);
       delete next[uid];
+      removeMappingEntry(providerId, uid);
     }
     patch(providerId, { mapping: next, lastPushAt: Date.now(), pending: false, lastError: '', needsConfirm: false });
     await refreshBusy(getState);
@@ -145,6 +166,7 @@ export async function syncProvider(providerId, getState, { interactive = false }
     patch(providerId, { pending: true, lastError: e?.message || 'Abgleich fehlgeschlagen.' });
     throw e;
   } finally {
+    syncingProviders.delete(providerId);
     calendarSyncing.update((s) => ({ ...s, [providerId]: false }));
   }
 }
