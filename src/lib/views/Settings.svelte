@@ -42,6 +42,7 @@
   import ColorPicker from '../components/ColorPicker.svelte';
   import SettingsLayout from '../components/SettingsLayout.svelte';
   import PlanningSettings from '../components/PlanningSettings.svelte';
+  import { calendarLinks, connectedProviders } from '../services/calendarSync/index.js';
   import { categoryForSection, categoryHref } from '../data/settingsNav.js';
   import { getPomodoroPrefs, subscribePomodoro, updatePomodoroPrefs, notificationStatus, requestNotificationPermission } from '../services/pomodoroEngine.js';
 
@@ -307,6 +308,8 @@
   /* ---------- Übersicht ---------- */
   const THEME_LABELS = { light: 'Hell', dark: 'Dunkel', system: 'System' };
   $: backupDue = settings.changeCount >= 25;
+  $: calendarNames = connectedProviders($calendarLinks).map((p) => (p === 'google' ? 'Google' : 'Outlook')).join(' + ');
+  $: calendarProblem = connectedProviders($calendarLinks).some((p) => $calendarLinks[p].lastError);
   $: overviewRows = [
     {
       id: 'appearance',
@@ -347,9 +350,12 @@
     {
       id: 'schedule',
       icon: 'calendar',
-      title: 'Stundenplan',
-      detail: lessons.length ? `${lessons.length} ${lessons.length === 1 ? 'Lektion' : 'Lektionen'} pro Woche` : 'Noch keine Lektionen',
-      tone: 'neutral',
+      title: 'Stundenplan & Kalender',
+      detail: [
+        lessons.length ? `${lessons.length} ${lessons.length === 1 ? 'Lektion' : 'Lektionen'} pro Woche` : 'Noch keine Lektionen',
+        calendarNames ? `${calendarNames} verbunden` : 'Kein Kalender verbunden',
+      ].join(' · '),
+      tone: calendarProblem ? 'error' : calendarNames ? 'ok' : 'neutral',
     },
     {
       id: 'notifications',

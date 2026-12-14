@@ -18,7 +18,7 @@ const BUSY_KEY = 'studyhub_calendar_busy_v1';
 const RANGE_DAYS = 60;
 
 function blank() {
-  return { connected: false, calendarId: '', mapping: {}, lastPushAt: null, lastError: '', pending: false, include: { sessions: true, exams: true, homework: true } };
+  return { connected: false, calendarId: '', mapping: {}, lastPushAt: null, lastError: '', pending: false, needsConfirm: false, include: { sessions: true, exams: true, homework: true } };
 }
 
 function load() {
@@ -111,7 +111,13 @@ export async function syncProvider(providerId, getState, { interactive = false }
     try {
       await provider.authorize({ interactive });
     } catch (e) {
-      patch(providerId, { pending: true, lastError: 'Verbindung abgelaufen. Bitte erneut verbinden.' });
+      // Google gives the browser no lasting sign-in: after a reload one click
+      // ("Jetzt abgleichen") confirms again. Outlook keeps a refresh token.
+      patch(providerId, {
+        pending: true,
+        lastError: interactive ? 'Anmeldung abgebrochen oder abgelaufen. Bitte erneut verbinden.' : '',
+        needsConfirm: !interactive,
+      });
       return { needsAuth: true };
     }
   }
@@ -132,7 +138,7 @@ export async function syncProvider(providerId, getState, { interactive = false }
       await provider.deleteEvent(link.calendarId, remoteId);
       delete next[uid];
     }
-    patch(providerId, { mapping: next, lastPushAt: Date.now(), pending: false, lastError: '' });
+    patch(providerId, { mapping: next, lastPushAt: Date.now(), pending: false, lastError: '', needsConfirm: false });
     await refreshBusy(getState);
     return { created: plan.create.length, updated: plan.update.length, removed: plan.remove.length };
   } catch (e) {
@@ -159,6 +165,29 @@ export async function refreshBusy() {
     } catch {}
   }
   calendarBusy.set({ fetchedAt: Date.now(), byDate: busyByDate(ranges, (d) => dateKey(d)) });
+}
+
+/** Connected providers, in display order. */
+export function connectedProviders(links = get(calendarLinks)) {
+  return Object.keys(PROVIDERS).filter((p) => links[p]?.connected);
+}
+
+/** How many Study Hub entries are mirrored into a provider's calendar. */
+export function mirroredCount(link) {
+  return Object.keys(link?.mapping || {}).length;
+}
+
+/** Sync every connected provider (from a click: may ask to sign in again). */
+export async function syncAll(getState, { interactive = true } = {}) {
+  const results = {};
+  for (const pid of connectedProviders()) {
+    try {
+      results[pid] = await syncProvider(pid, getState, { interactive });
+    } catch (e) {
+      results[pid] = { error: e?.message || 'Abgleich fehlgeschlagen.' };
+    }
+  }
+  return results;
 }
 
 let autoTimer = null;

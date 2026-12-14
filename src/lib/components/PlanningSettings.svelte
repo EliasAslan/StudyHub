@@ -105,24 +105,26 @@
 
 <section class="card section" id="settings-calendars" aria-labelledby="calendars-title">
   <div class="section-title">
-    <h2 id="calendars-title">Andere Kalender</h2>
+    <h2 id="calendars-title">Kalender verbinden</h2>
+    <span class="hint">Google Kalender und Outlook</span>
   </div>
+  <CalendarConnections />
   <div class="export">
+    <span class="export-icon" aria-hidden="true"><Icon name="download" size={16} /></span>
     <div class="setting-text">
-      <strong>Als Datei exportieren</strong>
-      <p>Eine .ics-Datei für Google Kalender, Outlook oder Apple Kalender. Erneutes Importieren aktualisiert dieselben Einträge.</p>
+      <strong>Oder als Datei</strong>
+      <p>Eine .ics-Datei für Google, Outlook oder Apple Kalender. Erneut importiert, aktualisiert sie dieselben Einträge.</p>
     </div>
     <div class="export-row">
       <select class="select" bind:value={exportRange} aria-label="Zeitraum">
-        <option value="14">Nächste 2 Wochen</option>
-        <option value="60">Nächste 2 Monate</option>
-        <option value="180">Nächstes halbes Jahr</option>
+        <option value="14">2 Wochen</option>
+        <option value="60">2 Monate</option>
+        <option value="180">Halbes Jahr</option>
       </select>
       <label class="check-row"><input type="checkbox" bind:checked={exportLessons} /> mit Lektionen</label>
-      <button class="btn" type="button" on:click={exportNow}><Icon name="download" size={15} /> Exportieren</button>
+      <button class="btn btn-sm" type="button" on:click={exportNow}>Exportieren</button>
     </div>
   </div>
-  <CalendarConnections />
 </section>
 
 <style>
@@ -207,16 +209,35 @@
   }
   .export {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding-bottom: var(--space-3);
-    margin-bottom: var(--space-3);
-    border-bottom: 1px solid var(--rule);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border: 1px dashed var(--rule-strong);
+    border-radius: var(--radius-3, 14px);
+  }
+  .export-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--surface-2);
+    color: var(--ink-2);
+  }
+  .export .setting-text {
+    flex: 1;
+    min-width: 220px;
   }
   .export-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
+  }
+  .export-row .select {
+    width: auto;
   }
 </style>

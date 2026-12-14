@@ -13,6 +13,7 @@
   import Icon from '../components/Icon.svelte';
   import { rowMenu } from '../stores/contextMenu.js';
   import WeekPlanner from '../components/WeekPlanner.svelte';
+  import CalendarSyncChip from '../components/CalendarSyncChip.svelte';
   import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import ExamDialog from '../components/ExamDialog.svelte';
@@ -596,6 +597,7 @@
       <h1>Kalender</h1>
     </div>
     <div class="head-actions">
+      <CalendarSyncChip />
       <div class="add-menu">
         <button class="btn btn-primary" type="button" aria-haspopup="menu" aria-expanded={menuOpen} on:click={() => (menuOpen = !menuOpen)}>
           <Icon name="plus" size={16} /> Eintrag erfassen
@@ -1244,6 +1246,9 @@
   /* ==================== SHARED & DESKTOP STYLES ==================== */
   .head-actions {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     gap: var(--space-2);
   }
   .add-menu {

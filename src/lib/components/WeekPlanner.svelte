@@ -40,6 +40,8 @@
 
   $: nowDate = new Date($clockNow);
   $: week = weekModel($planningState, anchor, nowDate);
+  // Busy times read from Google / Outlook, for the legend.
+  $: hasExternal = Object.values($planningState.externalBusy || {}).some((list) => list?.length);
   $: weekendHasContent = week.slice(5).some((d) => d.sessions.length || d.exams.length || d.due.length);
   $: showWeekend = $calendarPrefs.weekend === true || weekendHasContent;
   $: single = mode === 'day';
@@ -363,6 +365,7 @@
       <li><span class="sw exam" aria-hidden="true"></span>Prüfung</li>
       <li><span class="sw due" aria-hidden="true"></span>Hausaufgabe fällig</li>
       <li><span class="sw session" aria-hidden="true"></span>Lernzeit</li>
+      {#if hasExternal}<li><span class="sw external" aria-hidden="true"></span>Belegt (anderer Kalender)</li>{/if}
     </ul>
   <p class="keys muted small" id="planner-keys">
     <span class="hint-text">Ziehen verschiebt eine Lernzeit · Alt + Pfeile per Tastatur · Klick auf eine freie Stelle plant neue Lernzeit.</span>
@@ -749,6 +752,10 @@
   .sw.due {
     background: var(--ev-homework-bg);
     box-shadow: inset 2px 0 0 var(--ev-homework);
+  }
+  .sw.external {
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink-3) 30%, transparent) 0 3px, transparent 3px 6px);
+    box-shadow: 0 0 0 1px var(--rule);
   }
   .sw.session {
     background: var(--ev-session-bg);
