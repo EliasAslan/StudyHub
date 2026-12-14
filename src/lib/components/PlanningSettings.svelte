@@ -18,8 +18,25 @@
   let from = '';
   let to = '';
   let label = '';
-  let exportRange = '60';
+  // Export range: a preset counted from today, or a free from–to range.
+  const EXPORT_PRESETS = [
+    { value: '1', label: '1 Tag' },
+    { value: '7', label: '1 Woche' },
+    { value: '30', label: '1 Monat' },
+    { value: '182', label: 'Halbes Jahr' },
+    { value: '365', label: '1 Jahr' },
+    { value: 'custom', label: 'Eigener Zeitraum …' },
+  ];
+  let exportRange = '30';
+  let exportFrom = '';
+  let exportTo = '';
   let exportLessons = false;
+
+  $: if (exportRange === 'custom' && !exportFrom) {
+    exportFrom = todayKey();
+    exportTo = exportTo || addDays(exportFrom, 13);
+  }
+  $: customInvalid = exportRange === 'custom' && (!exportFrom || !exportTo || exportTo < exportFrom);
 
   function setWindow(key, value) {
     if (!/^\d{2}:\d{2}$/.test(value)) return;
@@ -48,8 +65,16 @@
   }
 
   function exportNow() {
-    const start = todayKey();
-    downloadIcs($appState, { from: start, to: addDays(start, Number(exportRange)), include: { lessons: exportLessons } });
+    let range;
+    if (exportRange === 'custom') {
+      if (customInvalid) return toast('Das Ende muss am oder nach dem Beginn liegen.');
+      range = { from: exportFrom, to: exportTo };
+    } else {
+      const start = todayKey();
+      // Inclusive: "1 Tag" is only today, "1 Woche" today plus six days.
+      range = { from: start, to: addDays(start, Number(exportRange) - 1) };
+    }
+    downloadIcs($appState, { ...range, include: { lessons: exportLessons } });
     toast('Kalenderdatei gespeichert');
   }
 </script>
@@ -117,13 +142,18 @@
     </div>
     <div class="export-row">
       <select class="select" bind:value={exportRange} aria-label="Zeitraum">
-        <option value="14">2 Wochen</option>
-        <option value="60">2 Monate</option>
-        <option value="180">Halbes Jahr</option>
+        {#each EXPORT_PRESETS as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
       </select>
       <label class="check-row"><input type="checkbox" bind:checked={exportLessons} /> mit Lektionen</label>
-      <button class="btn btn-sm" type="button" on:click={exportNow}>Exportieren</button>
+      <button class="btn btn-sm" type="button" on:click={exportNow} disabled={customInvalid}>Exportieren</button>
     </div>
+    {#if exportRange === 'custom'}
+      <div class="export-custom">
+        <label class="field"><span>Von</span><DatePicker bind:value={exportFrom} /></label>
+        <label class="field"><span>Bis</span><DatePicker bind:value={exportTo} /></label>
+        {#if customInvalid}<p class="custom-error">Das Ende muss am oder nach dem Beginn liegen.</p>{/if}
+      </div>
+    {/if}
   </div>
 </section>
 
@@ -268,6 +298,25 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
+  }
+  .export-custom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+    flex-basis: 100%;
+  }
+  .export-custom .field {
+    min-width: 150px;
+  }
+  .export-custom .field > span {
+    font-size: var(--text-xs);
+  }
+  .custom-error {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--danger);
+    font-size: var(--text-xs);
   }
   .export-row .select {
     width: auto;
