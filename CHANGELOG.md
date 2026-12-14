@@ -6,6 +6,42 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.11.0
+
+_14.12.2026_
+
+- **Kalender aufgeräumt (Teil 1 von 3):** Oben gibt es nur noch eine Leiste mit Vor/Zurück, Heute,
+  Zeitraum, Ansicht und «Erfassen». Die Seite ist in allen Ansichten gleich breit und nutzt den ganzen
+  Platz.
+- **Kalender füllt das Fenster:** Die Seite scrollt nicht mehr. Woche und Tag passen ihr Zeitraster
+  der Fensterhöhe an, der ganze Schultag ist auf einen Blick sichtbar.
+- **Neue Seitenleiste rechts:** Sie enthält einen Mini-Monat zum Springen, den gewählten Tag mit seinen
+  Einträgen und «Nächste Fristen». Ganz unten stehen die Kalender-Verbindung und der Export. Die Leiste
+  lässt sich mit dem Knopf oben ausblenden, auf schmalen Fenstern verschwindet sie von selbst.
+- **Keine Doppelungen mehr:** Die Fristen stehen nicht mehr unter jeder Ansicht und die Agenda zeigt
+  ihre Einträge nicht mehr zweimal. Die Pfeile ohne Funktion in der Agenda sind weg.
+- **Monat:** Alle Spalten sind gleich breit, die Wochen teilen sich die Höhe, pro Tag sind bis zu drei
+  Einträge zu sehen.
+- **Wochenende:** Die Tagesleiste blendet das Wochenende jetzt aus, wenn es auch die Woche tut.
+- **Schnell erfassen wie bei Google Kalender:** Ein Klick ins Raster öffnet direkt daneben eine kleine
+  Karte für eine Stunde. Wer mit der Maus zieht, legt die Länge gleich mit fest. Titel tippen, Art
+  wählen (Lernzeit, Hausaufgabe, Prüfung), optional Fach und Zeit anpassen, Enter speichert. Solange die
+  Karte offen ist, zeigt der Kalender den neuen Eintrag schon als Platzhalter. «Mehr Optionen» öffnet den
+  vollen Dialog mit allem, was schon eingetippt ist. Im Monat reicht ein Klick auf einen Tag.
+- **Bessere Auswahllisten beim Schnell erfassen:** Beginn und Ende wählt man aus einer eigenen Liste in
+  Viertelstunden, beim Ende steht die Dauer gleich daneben. Das Fach kommt mit seiner Farbe, das Datum
+  mit einem kleinen Kalender.
+- **Farben nach Fach (Teil 2 von 3):** Lektionen, Lernzeiten und Prüfungen tragen jetzt die Farbe ihres
+  Fachs, in Woche, Tag und Monat genauso wie in der Seitenleiste und bei den Modulen. Fächer ohne eigene
+  Farbe bekommen automatisch eine aus einer festen Palette. Prüfungen sind kräftiger eingefärbt.
+- **Ruhigerer Wochenplaner:** Die Legende unten ist weg. Statt «X h verplant» zeigt jeder Tag einen
+  schmalen Balken und wie viel Zeit noch frei ist. Feine Linien markieren die halben Stunden.
+- **Länge ziehen (Teil 3 von 3):** Am unteren Rand einer Lernzeit zieht man sie länger oder kürzer, in
+  Viertelstunden. Mit Alt + Shift + Pfeil hoch/runter geht das auch per Tastatur. Rückgängig ist möglich.
+- **Tastenkürzel im Kalender:** T springt zu heute, D, W, M und A wechseln zu Tag, Woche, Monat und
+  Agenda, J und K (oder die Pfeiltasten) blättern zurück und weiter, C öffnet «Schnell erfassen». Die
+  Kürzel stehen auch in der Hilfe unter ?.
+
 ## 2.10.1
 
 _14.12.2026_

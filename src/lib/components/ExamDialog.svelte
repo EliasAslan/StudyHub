@@ -19,6 +19,9 @@
   export let exam = null;
   export let initialDate = '';
   export let initialModuleId = '';
+  /** For a new exam: title and time typed elsewhere (calendar quick add). */
+  export let initialTitle = '';
+  export let initialTime = '';
   export let lockModule = false;
   export let focusOn = null;
 
@@ -41,10 +44,10 @@
 
   function blankForm() {
     return {
-      title: '',
+      title: initialTitle || '',
       moduleId: initialModuleId || '',
       date: initialDate || addDays(todayKey(), 7),
-      time: '',
+      time: initialTime || '',
       durationMinutes: '',
       notes: '',
       grade: '',
@@ -72,7 +75,7 @@
     } else {
       form = blankForm();
       dateTouched = Boolean(initialDate);
-      timeTouched = false;
+      timeTouched = Boolean(initialTime);
       moduleTouched = Boolean(initialModuleId || lockModule);
     }
     if (focusOn) {

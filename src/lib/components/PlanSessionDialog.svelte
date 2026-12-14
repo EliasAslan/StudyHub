@@ -22,6 +22,10 @@
   export let examId = null;
   export let date = '';
   export let start = '';
+  /** For a new session: what was typed in the calendar's quick add. */
+  export let initialTitle = '';
+  export let initialMinutes = 0;
+  export let moduleId = '';
 
   const dispatch = createEventDispatcher();
   const LENGTHS = [25, 45, 60, 90];
@@ -49,9 +53,9 @@
       time = session.start || '';
       minutes = session.minutes || 45;
     } else {
-      title = '';
+      title = initialTitle || '';
       day = date || todayKey();
-      minutes = hw?.estimateMinutes || (exam ? 60 : 45);
+      minutes = initialMinutes || hw?.estimateMinutes || (exam ? 60 : 45);
       time = start || firstFreeStart($planningState, day, minutes) || '';
     }
   }
@@ -75,7 +79,7 @@
       updateSession(session.id, patch);
       toast('Lernzeit aktualisiert');
     } else {
-      createSession({ ...patch, homeworkId: hw?.id || null, examId: exam?.id || null, title: linkedTitle || title.trim() });
+      createSession({ ...patch, homeworkId: hw?.id || null, examId: exam?.id || null, moduleId: moduleId || null, title: linkedTitle || title.trim() });
       toast('Lernzeit geplant');
     }
     dispatch('saved');

@@ -111,8 +111,6 @@ test.describe('Calendar', () => {
   test('day view, and every kind of entry has its own look and label', async ({ page }) => {
     await seed(page);
     await page.goto(`${BASE_URL}/#/calendar?view=week`);
-    const legend = page.getByRole('list', { name: 'Legende' });
-    for (const label of ['Lektion', 'Prüfung', 'Hausaufgabe fällig', 'Lernzeit']) await expect(legend).toContainText(label);
     await page.getByRole('button', { name: 'Tag', exact: true }).click();
     await expect(page.getByRole('group', { name: 'Tag der Woche wählen' })).toBeVisible();
     await page.getByRole('button', { name: 'Nächster Tag' }).click();
@@ -127,6 +125,97 @@ test.describe('Calendar', () => {
     await page.goto(`${BASE_URL}/#/calendar?view=month`);
     await page.getByRole('button', { name: 'Tag öffnen' }).click();
     await expect(page.getByRole('button', { name: 'Tag', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('the side panel: mini month, the chosen day and deadlines; it can be hidden', async ({ page }) => {
+    await seed(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE_URL}/#/calendar?view=month`);
+    const side = page.getByRole('complementary', { name: 'Kalender-Seitenleiste' });
+    await expect(side).toBeVisible();
+    await expect(side.getByRole('heading', { name: 'Nächste Fristen' })).toBeVisible();
+    await expect(side).toContainText('Aufgaben S. 84');
+    // A day in the mini month becomes the chosen day.
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const label = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(tomorrow);
+    await side.getByRole('group', { name: 'Datum wählen' }).getByRole('button', { name: new RegExp(`^${label}`) }).click();
+    await expect(side.locator('.day-panel')).toContainText('Funktionen');
+    // The page itself does not scroll: the calendar fills the window.
+    const scrolls = await page.evaluate(() => {
+      const el = document.querySelector('.main-wrap');
+      return el ? el.scrollHeight > el.clientHeight + 1 : false;
+    });
+    expect(scrolls).toBe(false);
+    await page.getByRole('button', { name: 'Seitenleiste zeigen' }).click();
+    await expect(side).toHaveCount(0);
+  });
+
+  test('quick add: drag in the week opens a card beside the pointer; Enter saves', async ({ page }) => {
+    await seed(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE_URL}/#/calendar?view=week`);
+    const col = page.locator('.planner .col').nth(2);
+    const box = (await col.boundingBox())!;
+    const y = box.y + box.height * 0.3;
+    await page.mouse.move(box.x + 30, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 30, y + 60, { steps: 6 });
+    await page.mouse.up();
+    const card = page.getByRole('dialog', { name: 'Schnell erfassen' });
+    await expect(card).toBeVisible();
+    await expect(card.getByRole('textbox', { name: 'Titel' })).toBeFocused();
+    await page.keyboard.type('Serie 8 rechnen');
+    await page.keyboard.press('Enter');
+    await expect(card).toHaveCount(0);
+    await expect(page.locator('.planner')).toContainText('Serie 8 rechnen');
+    // Saving is debounced; wait for the write.
+    await expect.poll(async () => ((await stored(page)).sessions || []).length).toBe(1);
+    const s = (await stored(page)).sessions;
+    expect(s[0].start).toMatch(/^\d{2}:\d{2}$/);
+    expect(s[0].minutes).toBeGreaterThan(15);
+  });
+
+  test('quick add: a click on a month day, then "Mehr Optionen" keeps the title', async ({ page }) => {
+    await seed(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE_URL}/#/calendar?view=month`);
+    await page.locator('.cal-page .grid .day').nth(15).click();
+    const card = page.getByRole('dialog', { name: 'Schnell erfassen' });
+    await expect(card).toBeVisible();
+    await page.keyboard.type('Vokabeln Unit 5');
+    await card.getByRole('button', { name: 'Mehr Optionen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Neue Hausaufgabe' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('textbox').first()).toHaveValue('Vokabeln Unit 5');
+  });
+
+  test('keyboard: D/W/M/A switch views, T goes to today, C opens quick add; typing is left alone', async ({ page }) => {
+    await seed(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE_URL}/#/calendar?view=week`);
+    await expect(page.locator('.planner')).toBeVisible();
+    await page.keyboard.press('m');
+    await expect(page.locator('.cal-page .grid .day').first()).toBeVisible();
+    await page.keyboard.press('d');
+    await expect(page.getByRole('button', { name: 'Tag', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('k');
+    await page.keyboard.press('t');
+    await page.keyboard.press('w');
+    await expect(page.locator('.planner')).toBeVisible();
+    await page.keyboard.press('c');
+    const card = page.getByRole('dialog', { name: 'Schnell erfassen' });
+    await expect(card).toBeVisible();
+    // Letters typed into the title stay in the title.
+    await page.keyboard.type('dwm');
+    await expect(card.getByRole('textbox', { name: 'Titel' })).toHaveValue('dwm');
+    await expect(page.locator('.planner')).toBeVisible();
+    // The subject is chosen from its own list.
+    await card.getByRole('button', { name: /^Fach:/ }).click();
+    const list = page.getByRole('listbox');
+    await expect(list).toBeVisible();
+    await list.getByRole('option').nth(1).click();
+    await expect(card.getByRole('button', { name: /^Fach:/ })).not.toHaveText(/Kein Fach/);
   });
 });
 

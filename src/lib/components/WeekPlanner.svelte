@@ -18,12 +18,17 @@
   import { calendarPrefs } from '../stores/viewPrefs.js';
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
+  import { moduleColorMap, moduleColor as colorOf } from '../data/moduleColors.js';
   import { planningState } from '../stores/planning.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
 
   export let anchor;
   /** 'week' or 'day' (only the anchor day, full width). */
   export let mode = 'week';
+  /** Fill the parent's height: the grid scales to fit and scrolls inside. */
+  export let fill = false;
+  /** A placeholder block while the quick add is open: {date, start, minutes}. */
+  export let ghost = null;
 
   const dispatch = createEventDispatcher();
   /*
@@ -32,7 +37,13 @@
    * gets more room (up to 1). The day view keeps its roomy 0.9.
    */
   let viewportHeight = typeof window === 'undefined' ? 900 : window.innerHeight;
-  $: PX = mode === 'day' ? 0.9 : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, range.end - range.start)));
+  let bodyHeight = 0;
+  $: PX =
+    fill && bodyHeight > 0
+      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, range.end - range.start)))
+      : mode === 'day'
+        ? 0.9
+        : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, range.end - range.start)));
   const SNAP = 15;
   const PAD = 10; // room above the first hour label
 
@@ -53,6 +64,7 @@
   $: hours = Array.from({ length: (range.end - range.start) / 60 + 1 }, (_, i) => range.start + i * 60);
   $: nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
   $: modules = new Map(($appState.modules || []).map((m) => [m.id, m]));
+  $: colors = moduleColorMap($appState.modules || []);
 
   function hourRange(state, wk) {
     let start = toMinutes(state.settings?.dayStartsAt) ?? 480;
@@ -87,10 +99,12 @@
     }
     const sessions = [];
     for (const se of state.sessions || []) {
-      const at = dragState?.id === se.id && dragState.moved ? dragState.preview : se;
+      const mine = dragState?.id === se.id && dragState.moved;
+      const at = mine && !dragState.resize ? dragState.preview : se;
       if (at.date !== day.key || !at.start) continue;
       const s = toMinutes(at.start);
-      sessions.push({ kind: 'session', id: se.id, start: s, end: s + (Number(se.minutes) || 30), title: se.title || 'Lernzeit', item: se, dragging: dragState?.id === se.id && dragState.moved });
+      const len = mine && dragState.resize ? dragState.minutes : Number(se.minutes) || 30;
+      sessions.push({ kind: 'session', id: se.id, start: s, end: s + len, title: se.title || 'Lernzeit', item: se, dragging: mine });
     }
     sessions.sort((a, b) => a.start - b.start);
     // Lanes for exams, sessions and calendar events; lessons stay full width underneath.
@@ -117,17 +131,18 @@
     return [...day.due.map((h) => ({ kind: 'due', key: `h-${h.id}`, item: h })), ...timed];
   }
 
-  function moduleColor(id) {
-    return modules.get(id)?.accent || 'var(--accent)';
+  function moduleColor(id, fallback = 'var(--accent)') {
+    return colorOf(colors, id, fallback);
   }
 
   // `px` is passed so the blocks redraw when the scale changes.
   function blockStyle(b, px = PX) {
     const top = (Math.max(b.start, range.start) - range.start) * px + PAD;
     const h = Math.max(20, (Math.min(b.end, range.end) - Math.max(b.start, range.start)) * px - 2);
-    if (b.kind === 'lesson') return `top:${top}px;height:${h}px;--c:${modules.get(b.item.moduleId)?.accent || 'var(--rule-strong)'};`;
+    if (b.kind === 'lesson') return `top:${top}px;height:${h}px;--c:${moduleColor(b.item.moduleId, 'var(--ink-3)')};`;
     const w = 100 / b.lanes;
-    return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--c:${moduleColor(b.item.moduleId)};`;
+    const fallback = b.kind === 'exam' ? 'var(--ev-exam)' : b.kind === 'external' ? 'var(--ink-3)' : 'var(--ev-session)';
+    return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--c:${moduleColor(b.item.moduleId, fallback)};`;
   }
 
   function timeRange(b) {
@@ -161,7 +176,10 @@
     if (event.button !== 0 || se.status !== 'planned') return;
     const target = event.currentTarget;
     const rect = target.getBoundingClientRect();
+    const resize = !!event.target.closest?.('.resize') && !!se.start;
     drag = {
+      resize,
+      top: rect.top,
       id: se.id,
       pointerId: event.pointerId,
       x0: event.clientX,
@@ -180,6 +198,15 @@
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (!drag.moved && Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0) < 5) return;
     drag.moved = true;
+    if (drag.resize) {
+      // Bottom edge: the length in 15-minute steps, at least 15 minutes.
+      const startMin = toMinutes(drag.from.start);
+      let len = Math.round((event.clientY - drag.top) / PX / SNAP) * SNAP;
+      len = Math.max(SNAP, Math.min(range.end - startMin, len));
+      drag.minutes = len;
+      drag = drag;
+      return;
+    }
     const col = columnAt(event.clientX);
     if (!col) return;
     const top = col.rect.top;
@@ -197,6 +224,13 @@
     drag = null;
     if (!d.moved) {
       dispatch('open', d.session);
+      return;
+    }
+    if (d.resize) {
+      const before = Number(d.session.minutes) || 30;
+      if (d.minutes === before) return;
+      updateSession(d.id, { minutes: d.minutes });
+      toast(`Dauer ${formatMinutes(d.minutes)}`, { action: { label: 'Rückgängig', fn: () => updateSession(d.id, { minutes: before }) } });
       return;
     }
     const { date, start } = d.preview;
@@ -219,6 +253,12 @@
       return;
     }
     if (!event.altKey || se.status !== 'planned') return;
+    if (event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      const len = Number(se.minutes) || 30;
+      updateSession(se.id, { minutes: Math.max(SNAP, len + (event.key === 'ArrowDown' ? SNAP : -SNAP)) });
+      return;
+    }
     let { date, start } = se;
     const m = toMinutes(start);
     if (event.key === 'ArrowUp' && m != null) start = fromMinutes(Math.max(0, m - SNAP));
@@ -230,21 +270,59 @@
     updateSession(se.id, { date, start });
   }
 
-  function emptyClick(event, day) {
-    if (drag) return;
-    if (event.target !== event.currentTarget) return;
-    const r = event.currentTarget.getBoundingClientRect();
-    let minute = range.start + (event.clientY - r.top - PAD) / PX;
-    minute = Math.floor(minute / SNAP) * SNAP;
-    dispatch('new', { date: day.key, start: fromMinutes(minute) });
+  /*
+   * Empty grid: press and drag (mouse) sizes a new block in 15-minute steps; a
+   * plain click or tap takes one hour. Either way the calendar opens its quick
+   * add beside the pointer.
+   */
+  let create = null; // {date, pointerId, y0, start, end, moved, touch}
+  function minuteAt(colEl, clientY) {
+    const r = colEl.getBoundingClientRect();
+    return range.start + (clientY - r.top - PAD) / PX;
   }
+  function createDown(event, day) {
+    if (drag || event.target !== event.currentTarget || event.button > 0) return;
+    const m = Math.max(range.start, Math.min(range.end - SNAP, Math.floor(minuteAt(event.currentTarget, event.clientY) / SNAP) * SNAP));
+    const touch = event.pointerType !== 'mouse';
+    create = { date: day.key, pointerId: event.pointerId, y0: event.clientY, start: m, end: m + 60, moved: false, touch };
+    if (!touch) {
+      event.preventDefault();
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+  }
+  function createMove(event) {
+    if (!create || create.touch || event.pointerId !== create.pointerId) return;
+    if (!create.moved && Math.abs(event.clientY - create.y0) < 6) return;
+    const m = Math.ceil(minuteAt(event.currentTarget, event.clientY) / SNAP) * SNAP;
+    create = { ...create, moved: true, end: Math.min(range.end, Math.max(create.start + SNAP, m)) };
+  }
+  function createUp(event) {
+    if (!create || event.pointerId !== create.pointerId) return;
+    const c = create;
+    create = null;
+    if (c.touch && Math.abs(event.clientY - c.y0) > 10) return; // that was a scroll
+    const minutes = c.moved ? c.end - c.start : 60;
+    dispatch('new', { date: c.date, start: fromMinutes(c.start), minutes, x: event.clientX, y: event.clientY });
+  }
+  function createKey(event, day) {
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    const r = event.currentTarget.getBoundingClientRect();
+    dispatch('new', { date: day.key, start: '', x: r.left + r.width / 2, y: r.top + 40 });
+  }
+  function ghostStyle(start, minutes, px = PX) {
+    const top = (Math.max(start, range.start) - range.start) * px + PAD;
+    const h = Math.max(18, minutes * px - 2);
+    return `top:${top}px;height:${h}px;`;
+  }
+  $: ghostStart = ghost?.start ? toMinutes(ghost.start) : null;
 
   onDestroy(() => (drag = null));
 </script>
 
 <svelte:window bind:innerHeight={viewportHeight} on:keydown={(e) => e.key === 'Escape' && drag && cancelDrag()} />
 
-<div class="planner" class:weekend={showWeekend} class:single style={`--cols:${days.length};`}>
+<div class="planner" class:weekend={showWeekend} class:single class:fill style={`--cols:${days.length};`}>
   <!-- Day heads + all-day strip -->
   <div class="heads">
     <div class="gutter" aria-hidden="true"></div>
@@ -259,8 +337,12 @@
         {#if day.freeDay}
           <span class="free-label">{day.freeDay.label || 'Frei'}</span>
         {:else if !day.isPast}
-          <span class="load" title="Geplante Lernzeit und freie Zeit an diesem Tag">
-            {day.load.plannedMinutes ? `${formatMinutes(day.load.plannedMinutes)} geplant · ` : ''}{formatMinutes(day.load.freeMinutes)} frei
+          <span
+            class="load"
+            title={`${day.load.plannedMinutes ? `${formatMinutes(day.load.plannedMinutes)} Lernzeit geplant · ` : ''}${formatMinutes(day.load.freeMinutes)} frei`}
+          >
+            <span class="load-bar" aria-hidden="true"><i style={`width:${Math.min(100, Math.round((100 * day.load.plannedMinutes) / Math.max(1, day.load.plannedMinutes + day.load.freeMinutes)))}%`}></i></span>
+            <span class="load-text">{formatMinutes(day.load.freeMinutes)} frei</span>
           </span>
         {/if}
         <div class="allday">
@@ -298,7 +380,7 @@
   <!-- Time grid -->
   <!-- Scrolls on its own; focusable so the keyboard can scroll it too. -->
   <!-- svelte-ignore a11y-no-noninteractive-tabindex -->
-  <div class="body" bind:this={bodyEl} tabindex="0" role="region" aria-label="Wochenraster">
+  <div class="body" bind:this={bodyEl} bind:clientHeight={bodyHeight} tabindex="0" role="region" aria-label="Wochenraster">
     <div class="gutter hours" style={`height:${height}px`} aria-hidden="true">
       {#each hours as h}
         <span class="hour mono" style={`top:${(h - range.start) * PX + PAD}px`}>{fromMinutes(h)}</span>
@@ -312,10 +394,25 @@
         class:free={!!day.freeDay}
         data-day={day.key}
         style={`height:${height}px`}
-        on:click={(e) => emptyClick(e, day)}
+        on:pointerdown={(e) => createDown(e, day)}
+        on:pointermove={createMove}
+        on:pointerup={createUp}
+        on:pointercancel={() => (create = null)}
+        on:keydown={(e) => createKey(e, day)}
       >
-        {#each hours as h}
+        {#if create && create.date === day.key && create.moved}
+          <div class="block ghost" style={ghostStyle(create.start, create.end - create.start, PX)} aria-hidden="true">
+            <span class="b-time mono">{fromMinutes(create.start)}–{fromMinutes(create.end)}</span>
+          </div>
+        {:else if ghost && ghost.date === day.key && ghostStart != null}
+          <div class="block ghost" style={ghostStyle(ghostStart, Number(ghost.minutes) || 60, PX)} aria-hidden="true">
+            <span class="b-title"><span class="bt">{ghost.title || '(Ohne Titel)'}</span></span>
+            <span class="b-time mono">{fromMinutes(ghostStart)}–{fromMinutes(ghostStart + (Number(ghost.minutes) || 60))}</span>
+          </div>
+        {/if}
+        {#each hours as h, hi}
           <span class="line" style={`top:${(h - range.start) * PX + PAD}px`} aria-hidden="true"></span>
+          {#if hi < hours.length - 1}<span class="line half" style={`top:${(h + 30 - range.start) * PX + PAD}px`} aria-hidden="true"></span>{/if}
         {/each}
         {#each blocksFor(day, $planningState, drag) as b (b.kind + b.id)}
           {#if b.kind === 'lesson'}
@@ -362,6 +459,7 @@
               <span class="b-title"><Icon name="plan" size={12} /><span class="bt">{b.title}</span></span>
               <span class="b-time mono">{timeRange(b)}</span>
               <span class="sr-only">, {sessionMetaText(b.item)}</span>
+              {#if b.item.status === 'planned'}<span class="resize" aria-hidden="true" title="Ziehen ändert die Dauer"></span>{/if}
             </button>
           {/if}
         {/each}
@@ -372,15 +470,8 @@
     {/each}
   </div>
   <div class="foot">
-    <ul class="legend" aria-label="Legende">
-      <li><span class="sw lesson" aria-hidden="true"></span>Lektion</li>
-      <li><span class="sw exam" aria-hidden="true"></span>Prüfung</li>
-      <li><span class="sw due" aria-hidden="true"></span>Hausaufgabe fällig</li>
-      <li><span class="sw session" aria-hidden="true"></span>Lernzeit</li>
-      {#if hasExternal}<li><span class="sw external" aria-hidden="true"></span>Termin aus Google/Outlook</li>{/if}
-    </ul>
   <p class="keys muted small" id="planner-keys">
-    <span class="hint-text">Ziehen verschiebt eine Lernzeit · Alt + Pfeile per Tastatur · Klick auf eine freie Stelle plant neue Lernzeit.</span>
+    <span class="hint-text">Ziehen verschiebt eine Lernzeit · unteren Rand ziehen ändert die Länge · Alt + Pfeile verschiebt, Alt + Umschalt + Pfeile ändert die Länge · Ziehen auf einer freien Stelle plant neu.</span>
     {#if !weekendHasContent && !single}
       <button class="link-btn" type="button" on:click={() => calendarPrefs.update((p) => ({ ...p, weekend: !p.weekend }))}>
         {$calendarPrefs.weekend ? 'Wochenende ausblenden' : 'Wochenende zeigen'}
@@ -484,6 +575,27 @@
     border-radius: 999px;
     background: var(--accent);
     color: var(--accent-ink);
+  }
+  .load {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .load-bar {
+    flex: 0 0 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface-3, color-mix(in srgb, var(--ink-3) 18%, transparent));
+    overflow: hidden;
+  }
+  .load-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ev-session);
+  }
+  .load-text {
+    white-space: nowrap;
   }
   .load,
   .free-label {
@@ -609,8 +721,12 @@
     left: 0;
     right: 0;
     border-top: 1px solid var(--rule);
-    opacity: 0.6;
+    opacity: 0.55;
     pointer-events: none;
+  }
+  .line.half {
+    border-top-style: dashed;
+    opacity: 0.25;
   }
   .block {
     position: absolute;
@@ -630,8 +746,8 @@
   .block.lesson {
     left: 0;
     right: 0;
-    background: var(--ev-lesson-bg);
-    box-shadow: inset 2px 0 0 var(--c);
+    background: color-mix(in srgb, var(--c) 10%, var(--surface));
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--c) 70%, transparent);
     color: var(--ink-2);
     border-radius: 0;
     pointer-events: none;
@@ -654,19 +770,34 @@
   .block.external .b-title {
     font-weight: 500;
   }
+  /* Exams stand out: stronger tint and a full outline in the subject colour. */
   .block.exam {
     z-index: 1;
-    background: var(--ev-exam-bg);
-    box-shadow: inset 3px 0 0 var(--ev-exam);
+    border: 1.5px solid var(--c);
+    background: color-mix(in srgb, var(--c) 26%, var(--surface));
+    box-shadow: var(--shadow-1);
   }
   .block.exam .b-title :global(svg) {
-    color: var(--ev-exam);
+    color: var(--c);
+  }
+  .block.ghost {
+    left: 2px;
+    right: 2px;
+    z-index: 4;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    box-shadow: var(--shadow-2, var(--shadow-1));
+    color: var(--accent-strong);
+    pointer-events: none;
+  }
+  .col {
+    cursor: cell;
   }
   .block.session {
     z-index: 2;
-    border: 1px solid color-mix(in srgb, var(--ev-session) 30%, transparent);
-    background: var(--ev-session-bg);
-    box-shadow: inset 3px 0 0 var(--ev-session), var(--shadow-1);
+    border: 1px solid color-mix(in srgb, var(--c) 32%, transparent);
+    background: color-mix(in srgb, var(--c) 17%, var(--surface));
+    box-shadow: inset 3px 0 0 var(--c), var(--shadow-1);
     cursor: grab;
     touch-action: none;
   }
@@ -695,6 +826,31 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .resize {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 7px;
+    cursor: ns-resize;
+  }
+  .resize::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    width: 18px;
+    height: 3px;
+    margin-left: -9px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c) 60%, transparent);
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+  .block.session:hover .resize::after,
+  .block.session.dragging .resize::after {
+    opacity: 1;
+  }
   .block.session:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
@@ -702,7 +858,7 @@
   .block.session.dragging {
     cursor: grabbing;
     opacity: 0.9;
-    box-shadow: inset 3px 0 0 var(--ev-session), var(--shadow-3);
+    box-shadow: inset 3px 0 0 var(--c), var(--shadow-3);
   }
   .block.session.conflict {
     box-shadow: inset 3px 0 0 var(--warn), 0 0 0 1px var(--warn);
@@ -745,46 +901,6 @@
     padding: 8px 12px;
     border-top: 1px solid var(--rule);
   }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    color: var(--ink-2);
-    font-size: var(--text-xs);
-  }
-  .legend li {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .sw {
-    width: 12px;
-    height: 10px;
-    border-radius: 3px;
-  }
-  .sw.lesson {
-    background: var(--ev-lesson-bg);
-    box-shadow: inset 2px 0 0 var(--rule-strong), 0 0 0 1px var(--rule);
-  }
-  .sw.exam {
-    background: var(--ev-exam-bg);
-    box-shadow: inset 2px 0 0 var(--ev-exam);
-  }
-  .sw.due {
-    background: var(--ev-homework-bg);
-    box-shadow: inset 2px 0 0 var(--ev-homework);
-  }
-  .sw.external {
-    background: color-mix(in srgb, var(--ink-3) 14%, var(--surface, #fff));
-    box-shadow: inset 2px 0 0 var(--ink-3), 0 0 0 1px var(--rule);
-  }
-  .sw.session {
-    background: var(--ev-session-bg);
-    box-shadow: inset 2px 0 0 var(--ev-session), 0 0 0 1px color-mix(in srgb, var(--ev-session) 30%, transparent);
-  }
   .keys {
     margin: 0;
     display: flex;
@@ -808,6 +924,34 @@
   }
   .single .body {
     max-height: none;
+  }
+  .planner.fill {
+    flex: 1;
+    min-height: 0;
+  }
+  .planner.fill .body {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  /* Filling the page: legend and weekend switch share one quiet line. */
+  .planner.fill .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .planner.fill .keys {
+    margin: 0;
+    font-size: var(--text-xs);
+  }
+  .planner.fill .hint-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
   @media (max-width: 760px) {
     .hint-text {
