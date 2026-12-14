@@ -3,6 +3,7 @@
    * Today as one line: lessons, timed exams, planned sessions, busy times from
    * other calendars and the free gaps between them. What is over folds away.
    */
+  import { openExternalEvent } from '../stores/externalEvent.js';
   import { appState } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { now as clockNow } from '../stores/clock.js';
@@ -57,6 +58,7 @@
 
   function openItem(item) {
     if (item.kind === 'session') onPlan(item.ref, '');
+    else if (item.kind === 'external' && item.ref?.eventId) openExternalEvent(item.ref);
     else if (onOpenItem) onOpenItem(item);
     else if (item.kind === 'exam') navigate(`/exams?id=${item.id}`);
     else navigate(`/calendar?date=${line.key}`);

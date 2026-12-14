@@ -411,7 +411,7 @@ export function todayTimeline(state, now = new Date()) {
     items.push({ kind: 'session', id: s.id, start, end: start + (Number(s.minutes) || 0), title: s.title || 'Lernzeit', detail: moduleCode(state, s.moduleId), moduleId: s.moduleId || null, done: s.status === 'done', ref: s });
   }
   for (const [i, b] of (state?.externalBusy?.[key] || []).entries()) {
-    if (b && b.end > b.start) items.push({ kind: 'external', id: `ext-${i}`, start: b.start, end: b.end, title: 'Belegt', detail: b.source || 'Kalender', moduleId: null });
+    if (b && b.end > b.start) items.push({ kind: 'external', id: `ext-${i}`, start: b.start, end: b.end, title: b.title || 'Belegt', detail: b.source || 'Kalender', moduleId: null, ref: b });
   }
   // Free gaps of the whole planning window (not just from now), so the line
   // reads the same all day; gaps that are over are marked past.

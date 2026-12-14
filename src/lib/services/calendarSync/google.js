@@ -3,7 +3,11 @@
  * browser, no backend). Scopes:
  *  - calendar.app.created: create the "Study Hub" calendar and manage only
  *    the events in calendars this app created,
- *  - calendar.freebusy: read busy times of the user's calendars (no titles).
+ *  - calendar.events: read the events of the main calendar with their
+ *    titles, and change or delete them from Study Hub,
+ *  - calendar.freebusy: fallback when events access was not granted.
+ * The access token lives for an hour; it is kept in sessionStorage so a
+ * reload within that hour needs no new sign-in.
  * Needs VITE_GOOGLE_CLIENT_ID (a Web OAuth client with this site's origin).
  */
 
@@ -15,6 +19,7 @@ const GIS_URL = 'https://accounts.google.com/gsi/client';
 const API = 'https://www.googleapis.com/calendar/v3';
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.app.created',
+  'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/calendar.freebusy',
 ].join(' ');
 
@@ -29,8 +34,26 @@ export function configured() {
   return !!clientId();
 }
 
+const TOKEN_KEY = 'studyhub_google_token_v1';
 let gisPromise = null;
-let token = null; // {value, expiresAt}
+let token = readStoredToken(); // {value, expiresAt}
+
+function readStoredToken() {
+  try {
+    const t = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null');
+    return t?.value && t.expiresAt > Date.now() ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeToken(t) {
+  token = t;
+  try {
+    if (t) sessionStorage.setItem(TOKEN_KEY, JSON.stringify(t));
+    else sessionStorage.removeItem(TOKEN_KEY);
+  } catch {}
+}
 
 function loadGis() {
   if (typeof window === 'undefined') return Promise.reject(new Error('Kein Browser.'));
@@ -71,7 +94,7 @@ export async function authorize({ interactive = true } = {}) {
           reject(Object.assign(new Error(resp?.error_description || 'Google hat den Zugriff nicht erlaubt.'), { code: resp?.error || 'AUTH' }));
           return;
         }
-        token = { value: resp.access_token, expiresAt: Date.now() + (Number(resp.expires_in) || 3600) * 1000 };
+        storeToken({ value: resp.access_token, expiresAt: Date.now() + (Number(resp.expires_in) || 3600) * 1000 });
         resolve(true);
       },
       error_callback: (err) => reject(Object.assign(new Error('Google-Anmeldung abgebrochen.'), { code: err?.type || 'POPUP' })),
@@ -86,7 +109,7 @@ export function signOut() {
       window.google.accounts.oauth2.revoke(token.value, () => {});
     } catch {}
   }
-  token = null;
+  storeToken(null);
 }
 
 async function api(path, { method = 'GET', body } = {}) {
@@ -98,6 +121,7 @@ async function api(path, { method = 'GET', body } = {}) {
   });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
+  if (res.status === 401) storeToken(null);
   if (!res.ok) throw Object.assign(new Error(data?.error?.message || `Google: Fehler ${res.status}`), { status: res.status });
   return data;
 }
@@ -166,4 +190,115 @@ export async function busy(timeMin, timeMax) {
     body: { timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString(), items: [{ id: 'primary' }] },
   });
   return (data?.calendars?.primary?.busy || []).map((b) => ({ start: b.start, end: b.end, source: 'Google' }));
+}
+
+/** All events of one calendar between two instants (recurring ones expanded). */
+async function listEvents(calendarId, timeMin, timeMax, { showDeleted = false } = {}) {
+  const out = [];
+  let pageToken = '';
+  for (let page = 0; page < 10; page++) {
+    const params = new URLSearchParams({
+      timeMin: timeMin.toISOString(),
+      timeMax: timeMax.toISOString(),
+      singleEvents: 'true',
+      maxResults: '250',
+      showDeleted: showDeleted ? 'true' : 'false',
+    });
+    if (pageToken) params.set('pageToken', pageToken);
+    const data = await api(`/calendars/${encodeURIComponent(calendarId)}/events?${params}`);
+    out.push(...(data?.items || []));
+    pageToken = data?.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  return out;
+}
+
+function declined(e) {
+  return (e.attendees || []).some((a) => a.self && a.responseStatus === 'declined');
+}
+
+/**
+ * Events of the main calendar with titles, for the planner. Timed events
+ * carry ISO start/end; all-day ones `date`/`endDate` (end exclusive).
+ */
+export async function externalEvents(timeMin, timeMax) {
+  let items;
+  try {
+    items = await listEvents('primary', timeMin, timeMax);
+  } catch (e) {
+    // Events access not granted (unticked on Google's consent page): busy times only.
+    if (e.status === 403 || e.status === 401) return { events: [], busy: await busy(timeMin, timeMax) };
+    throw e;
+  }
+  const events = items
+    .filter((e) => e.status !== 'cancelled' && !declined(e) && !e.extendedProperties?.private?.studyhubUid)
+    .map((e) => {
+      const allDay = !!e.start?.date;
+      return {
+        provider: 'google',
+        source: 'Google',
+        eventId: e.id,
+        calendarId: 'primary',
+        title: e.summary || '(Ohne Titel)',
+        allDay,
+        start: allDay ? e.start.date : e.start?.dateTime,
+        end: allDay ? e.end?.date : e.end?.dateTime,
+        date: allDay ? e.start.date : undefined,
+        endDate: allDay ? e.end?.date : undefined,
+        free: e.transparency === 'transparent',
+        recurring: !!e.recurringEventId,
+        editable: !e.organizer || e.organizer.self === true || !!e.guestsCanModify,
+        link: e.htmlLink || '',
+      };
+    });
+  return { events, busy: null };
+}
+
+/** Change title and time of an event in the main calendar. */
+export async function updateExternal(ev, { title, date, endDate, startIso, endIso, allDay }) {
+  const body = { summary: title };
+  if (allDay) {
+    body.start = { date };
+    body.end = { date: endDate };
+  } else {
+    body.start = { dateTime: startIso };
+    body.end = { dateTime: endIso };
+  }
+  await api(`/calendars/${encodeURIComponent(ev.calendarId || 'primary')}/events/${encodeURIComponent(ev.eventId)}`, { method: 'PATCH', body });
+}
+
+export async function deleteExternal(ev) {
+  await deleteEvent(ev.calendarId || 'primary', ev.eventId);
+}
+
+/**
+ * The mirrored events as they are now in the "Study Hub" calendar, with
+ * deleted ones marked `cancelled`. Keys are remote ids.
+ */
+export async function mirrorState(calendarId, timeMin, timeMax) {
+  const items = await listEvents(calendarId, timeMin, timeMax, { showDeleted: true });
+  const out = {};
+  for (const e of items) out[e.id] = mirrorShape(e);
+  return out;
+}
+
+function mirrorShape(e) {
+  const allDay = !!e.start?.date;
+  return {
+    cancelled: e.status === 'cancelled',
+    summary: e.summary || '',
+    allDay,
+    start: allDay ? e.start.date : e.start?.dateTime,
+    end: allDay ? e.end?.date : e.end?.dateTime,
+  };
+}
+
+/** One mirrored event (also when moved out of range or deleted). */
+export async function mirrorEvent(calendarId, remoteId) {
+  try {
+    return mirrorShape(await api(`/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(remoteId)}`));
+  } catch (e) {
+    if (e.status === 404 || e.status === 410) return { cancelled: true };
+    throw e;
+  }
 }

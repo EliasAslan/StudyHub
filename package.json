@@ -2,7 +2,7 @@
   "name": "study-hub",
   "private": true,
   "type": "module",
-  "version": "2.9.3",
+  "version": "2.10.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

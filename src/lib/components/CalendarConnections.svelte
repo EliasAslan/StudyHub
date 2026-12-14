@@ -70,10 +70,12 @@
     r?.needsAuth
       ? 'Bitte erneut verbinden'
       : r && !r.skipped && !r.offline
-        ? `Abgeglichen: ${r.created} neu, ${r.updated} geändert, ${r.removed} entfernt`
+        ? `Abgeglichen: ${r.created} neu, ${r.updated} geändert, ${r.removed} entfernt${r.pulledUpdates || r.pulledDeletes ? `; aus dem Kalender übernommen: ${r.pulledUpdates || 0} geändert, ${r.pulledDeletes || 0} gelöscht` : ''}`
         : 'Abgleich wartet auf eine Verbindung';
 
-  $: busyDays = Object.values($calendarBusy?.byDate || {}).reduce((n, list) => n + (list?.length || 0), 0);
+  $: busyDays =
+    Object.values($calendarBusy?.byDate || {}).reduce((n, list) => n + (list?.length || 0), 0) +
+    Object.values($calendarBusy?.allDay || {}).reduce((n, list) => n + (list?.length || 0), 0);
 </script>
 
 <div class="providers">
@@ -106,7 +108,7 @@
       {:else if !link.connected}
         <ul class="what">
           <li><Icon name="upload" size={14} /> Lernzeiten, Prüfungen und Fristen der nächsten 2 Monate landen im Kalender «Study Hub».</li>
-          <li><Icon name="clock" size={14} /> Belegte Zeiten aus deinen anderen Kalendern erscheinen im Wochenplaner (ohne Titel).</li>
+          <li><Icon name="clock" size={14} /> Termine aus deinem Hauptkalender erscheinen mit Titel im Planer. Ein Klick darauf ändert oder löscht sie direkt dort. Änderungen und Löschungen im «Study Hub»-Kalender kommen beim nächsten Abgleich zurück.</li>
         </ul>
         <button class="btn btn-primary connect" type="button" disabled={busy[pid]} on:click={() => run(pid, () => connect(pid, getState), `${provider.label} verbunden`)}>
           <Icon name="links" size={15} /> {busy[pid] ? 'Verbinde …' : `Mit ${provider.label} verbinden`}
@@ -115,7 +117,7 @@
         <dl class="facts">
           <div><dt>Zuletzt</dt><dd>{ago(link.lastPushAt, $clockNow)}</dd></div>
           <div><dt>Im Kalender</dt><dd>{mirroredCount(link)} {mirroredCount(link) === 1 ? 'Eintrag' : 'Einträge'}</dd></div>
-          <div><dt>Belegt gelesen</dt><dd>{busyDays} {busyDays === 1 ? 'Termin' : 'Termine'}</dd></div>
+          <div><dt>Termine gelesen</dt><dd>{busyDays} {busyDays === 1 ? 'Termin' : 'Termine'}</dd></div>
         </dl>
         {#if link.lastError}
           <p class="note err" role="alert"><Icon name="help" size={14} /> {link.lastError}</p>

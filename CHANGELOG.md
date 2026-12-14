@@ -6,6 +6,20 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.10.0
+
+_14.12.2026_
+
+- **Google Kalender in beide Richtungen:** Termine aus deinem Google-Kalender erscheinen im Planer
+  jetzt mit ihrem Titel statt nur als «Belegt», ganztägige oben beim Tag.
+- **Google-Termine bearbeiten:** Ein Klick auf so einen Termin öffnet ihn. Titel, Tag und Uhrzeit
+  lassen sich ändern, oder er wird gelöscht. Die Änderung landet direkt in Google.
+- **Löschen und Verschieben kommen zurück:** Wird ein Eintrag im Kalender «Study Hub» bei Google
+  gelöscht oder verschoben, übernimmt Study Hub das beim nächsten Abgleich (alle paar Minuten und
+  beim Zurückkehren zur Seite). Eine Änderung in Study Hub, die noch nicht abgeglichen ist, gewinnt.
+- Die Google-Anmeldung hält jetzt auch nach einem Neuladen der Seite (bis zu einer Stunde).
+- Beim ersten Abgleich fragt Google einmal neu nach Zugriff auf deine Termine.
+
 ## 2.9.3
 
 _14.12.2026_

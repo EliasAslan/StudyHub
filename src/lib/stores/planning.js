@@ -6,4 +6,4 @@ import { derived } from 'svelte/store';
 import { appState } from './app.js';
 import { calendarBusy } from '../services/calendarSync/index.js';
 
-export const planningState = derived([appState, calendarBusy], ([$s, $busy]) => ({ ...$s, externalBusy: $busy?.byDate || {} }));
+export const planningState = derived([appState, calendarBusy], ([$s, $busy]) => ({ ...$s, externalBusy: $busy?.byDate || {}, externalAllDay: $busy?.allDay || {} }));

@@ -241,3 +241,86 @@ export async function busy(timeMin, timeMax, ownCalendarId = '') {
     .filter((e) => !e.isCancelled && !e.isAllDay && e.showAs !== 'free' && !ownIds.has(e.id))
     .map((e) => ({ start: `${e.start.dateTime}Z`, end: `${e.end.dateTime}Z`, source: 'Outlook' }));
 }
+
+function graphShape(e) {
+  const allDay = !!e.isAllDay;
+  const iso = (t) => (t?.dateTime ? `${t.dateTime.replace(/\.\d+$/, '')}Z` : '');
+  return {
+    allDay,
+    start: allDay ? String(e.start?.dateTime || '').slice(0, 10) : iso(e.start),
+    end: allDay ? String(e.end?.dateTime || '').slice(0, 10) : iso(e.end),
+  };
+}
+
+/**
+ * Events from all calendars except Study Hub's own, with titles. Graph
+ * answers in UTC; all-day events keep their calendar dates.
+ */
+export async function externalEvents(timeMin, timeMax, ownCalendarId = '') {
+  const params = new URLSearchParams({
+    startDateTime: timeMin.toISOString(),
+    endDateTime: timeMax.toISOString(),
+    $select: 'subject,start,end,showAs,isAllDay,isCancelled,isOrganizer,webLink,responseStatus,seriesMasterId',
+    $top: '500',
+  });
+  const data = await api(`/me/calendarView?${params}`);
+  const own = ownCalendarId ? await api(`/me/calendars/${encodeURIComponent(ownCalendarId)}/calendarView?${params}`).catch(() => ({ value: [] })) : { value: [] };
+  const ownIds = new Set((own?.value || []).map((e) => e.id));
+  const events = (data?.value || [])
+    .filter((e) => !e.isCancelled && !ownIds.has(e.id) && e.responseStatus?.response !== 'declined')
+    .map((e) => {
+      const t = graphShape(e);
+      return {
+        provider: 'outlook',
+        source: 'Outlook',
+        eventId: e.id,
+        calendarId: '',
+        title: e.subject || '(Ohne Titel)',
+        allDay: t.allDay,
+        start: t.start,
+        end: t.end,
+        date: t.allDay ? t.start : undefined,
+        endDate: t.allDay ? t.end : undefined,
+        free: e.showAs === 'free',
+        recurring: !!e.seriesMasterId,
+        editable: e.isOrganizer !== false,
+        link: e.webLink || '',
+      };
+    });
+  return { events, busy: null };
+}
+
+export async function updateExternal(ev, { title, date, endDate, startIso, endIso, allDay }) {
+  const body = allDay
+    ? { subject: title, isAllDay: true, start: { dateTime: `${date}T00:00:00`, timeZone: 'UTC' }, end: { dateTime: `${endDate}T00:00:00`, timeZone: 'UTC' } }
+    : { subject: title, isAllDay: false, start: { dateTime: startIso.replace('Z', ''), timeZone: 'UTC' }, end: { dateTime: endIso.replace('Z', ''), timeZone: 'UTC' } };
+  await api(`/me/events/${encodeURIComponent(ev.eventId)}`, { method: 'PATCH', body });
+}
+
+export async function deleteExternal(ev) {
+  await deleteEvent('', ev.eventId);
+}
+
+/** Mirrored events as they are now; Graph drops deleted ones, see mirrorEvent. */
+export async function mirrorState(calendarId, timeMin, timeMax) {
+  const params = new URLSearchParams({
+    startDateTime: timeMin.toISOString(),
+    endDateTime: timeMax.toISOString(),
+    $select: 'subject,start,end,isAllDay,isCancelled',
+    $top: '500',
+  });
+  const data = await api(`/me/calendars/${encodeURIComponent(calendarId)}/calendarView?${params}`);
+  const out = {};
+  for (const e of data?.value || []) out[e.id] = { cancelled: !!e.isCancelled, summary: e.subject || '', ...graphShape(e) };
+  return out;
+}
+
+export async function mirrorEvent(_calendarId, remoteId) {
+  try {
+    const e = await api(`/me/events/${encodeURIComponent(remoteId)}?$select=subject,start,end,isAllDay,isCancelled`);
+    return { cancelled: !!e.isCancelled, summary: e.subject || '', ...graphShape(e) };
+  } catch (err) {
+    if (err.status === 404) return { cancelled: true };
+    throw err;
+  }
+}

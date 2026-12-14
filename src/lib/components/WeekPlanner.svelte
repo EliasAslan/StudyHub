@@ -19,6 +19,7 @@
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
   import { planningState } from '../stores/planning.js';
+  import { openExternalEvent } from '../stores/externalEvent.js';
 
   export let anchor;
   /** 'week' or 'day' (only the anchor day, full width). */
@@ -41,7 +42,8 @@
   $: nowDate = new Date($clockNow);
   $: week = weekModel($planningState, anchor, nowDate);
   // Busy times read from Google / Outlook, for the legend.
-  $: hasExternal = Object.values($planningState.externalBusy || {}).some((list) => list?.length);
+  $: hasExternal =
+    Object.values($planningState.externalBusy || {}).some((list) => list?.length) || Object.values($planningState.externalAllDay || {}).some((list) => list?.length);
   $: weekendHasContent = week.slice(5).some((d) => d.sessions.length || d.exams.length || d.due.length);
   $: showWeekend = $calendarPrefs.weekend === true || weekendHasContent;
   $: single = mode === 'day';
@@ -81,7 +83,7 @@
       out.push({ kind: 'exam', id: ex.id, start: s, end: s + (Number(ex.durationMinutes) || 60), title: ex.title, item: ex });
     }
     for (const [i, ext] of (state.externalBusy?.[day.key] || []).entries()) {
-      out.push({ kind: 'external', id: `ext-${i}`, start: ext.start, end: ext.end, title: `Belegt${ext.source ? ` (${ext.source})` : ''}`, item: {} });
+      out.push({ kind: 'external', id: `ext-${i}`, start: ext.start, end: ext.end, title: ext.title || `Belegt${ext.source ? ` (${ext.source})` : ''}`, sub: ext.source || '', item: ext });
     }
     const sessions = [];
     for (const se of state.sessions || []) {
@@ -91,9 +93,9 @@
       sessions.push({ kind: 'session', id: se.id, start: s, end: s + (Number(se.minutes) || 30), title: se.title || 'Lernzeit', item: se, dragging: dragState?.id === se.id && dragState.moved });
     }
     sessions.sort((a, b) => a.start - b.start);
-    // Lanes for exams + sessions; lessons stay full width underneath.
+    // Lanes for exams, sessions and calendar events; lessons stay full width underneath.
     const lanes = [];
-    for (const b of [...out.filter((x) => x.kind === 'exam'), ...sessions].sort((a, b2) => a.start - b2.start)) {
+    for (const b of [...out.filter((x) => x.kind === 'exam' || x.kind === 'external'), ...sessions].sort((a, b2) => a.start - b2.start)) {
       let lane = lanes.findIndex((end) => end <= b.start);
       if (lane < 0) {
         lane = lanes.length;
@@ -102,7 +104,7 @@
       b.lane = lane;
     }
     const laneCount = Math.max(1, lanes.length);
-    return [...out.filter((x) => x.kind === 'lesson' || x.kind === 'external'), ...out.filter((x) => x.kind === 'exam'), ...sessions].map((b) => ({ ...b, lanes: laneCount }));
+    return [...out.filter((x) => x.kind === 'lesson'), ...out.filter((x) => x.kind === 'external' || x.kind === 'exam'), ...sessions].map((b) => ({ ...b, lanes: laneCount }));
   }
 
   /** One day as a list: due homework first, then everything with a time in order. */
@@ -124,7 +126,6 @@
     const top = (Math.max(b.start, range.start) - range.start) * px + PAD;
     const h = Math.max(20, (Math.min(b.end, range.end) - Math.max(b.start, range.start)) * px - 2);
     if (b.kind === 'lesson') return `top:${top}px;height:${h}px;--c:${modules.get(b.item.moduleId)?.accent || 'var(--rule-strong)'};`;
-    if (b.kind === 'external') return `top:${top}px;height:${h}px;`;
     const w = 100 / b.lanes;
     return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--c:${moduleColor(b.item.moduleId)};`;
   }
@@ -263,6 +264,9 @@
           </span>
         {/if}
         <div class="allday">
+          {#each $planningState.externalAllDay?.[day.key] || [] as ext (ext.provider + ext.eventId)}
+            <button class="tag external" type="button" title={`${ext.title} · ${ext.source}`} on:click={() => openExternalEvent(ext)}><Icon name="calendar" size={12} /><span class="t">{ext.title}</span></button>
+          {/each}
           {#each day.exams.filter((e) => !e.time) as ex (ex.id)}
             <a class="tag exam" href={`#/exams?id=${ex.id}`} title={`Prüfung: ${ex.title}`}><Icon name="exams" size={12} /><span class="t">{ex.title}</span></a>
           {/each}
@@ -321,9 +325,17 @@
               {#if !single && b.sub && (b.end - b.start) * PX >= 50}<span class="b-time b-room">{b.sub}</span>{/if}
             </div>
           {:else if b.kind === 'external'}
-            <div class="block external" style={blockStyle(b, PX)} title={`${b.title} ${timeRange(b)}`}>
-              <span class="b-time mono">{b.title}</span>
-            </div>
+            <button
+              class="block external"
+              class:readonly={!b.item.eventId}
+              type="button"
+              style={blockStyle(b, PX)}
+              title={`${b.title} ${timeRange(b)}${b.sub ? ` · ${b.sub}` : ''}`}
+              on:click={() => openExternalEvent(b.item)}
+            >
+              <span class="b-title"><span class="bt">{b.title}</span></span>
+              <span class="b-time mono">{timeRange(b)}{b.sub ? ` · ${b.sub}` : ''}</span>
+            </button>
           {:else if b.kind === 'exam'}
             <a class="block exam" href={`#/exams?id=${b.id}`} style={blockStyle(b, PX)} title={`Prüfung: ${b.title} ${timeRange(b)}`}>
               <span class="b-title"><Icon name="exams" size={12} /><span class="bt">{b.title}</span></span>
@@ -365,7 +377,7 @@
       <li><span class="sw exam" aria-hidden="true"></span>Prüfung</li>
       <li><span class="sw due" aria-hidden="true"></span>Hausaufgabe fällig</li>
       <li><span class="sw session" aria-hidden="true"></span>Lernzeit</li>
-      {#if hasExternal}<li><span class="sw external" aria-hidden="true"></span>Belegt (anderer Kalender)</li>{/if}
+      {#if hasExternal}<li><span class="sw external" aria-hidden="true"></span>Termin aus Google/Outlook</li>{/if}
     </ul>
   <p class="keys muted small" id="planner-keys">
     <span class="hint-text">Ziehen verschiebt eine Lernzeit · Alt + Pfeile per Tastatur · Klick auf eine freie Stelle plant neue Lernzeit.</span>
@@ -544,6 +556,10 @@
     background: var(--ev-session-bg);
     touch-action: none;
   }
+  .tag.external {
+    background: color-mix(in srgb, var(--ink-3) 14%, var(--surface, #fff));
+    color: var(--ink-2);
+  }
   .tag:hover {
     filter: brightness(0.97);
   }
@@ -624,11 +640,19 @@
     font-weight: 500;
   }
   .block.external {
-    left: 0;
-    right: 0;
-    border-radius: 0;
-    pointer-events: none;
+    z-index: 1;
+    border: 0;
+    cursor: pointer;
+    color: var(--ink-2);
+    background: color-mix(in srgb, var(--ink-3) 14%, var(--surface, #fff));
+    box-shadow: inset 3px 0 0 var(--ink-3);
+  }
+  .block.external.readonly {
+    cursor: default;
     background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink-3) 14%, transparent) 0 6px, transparent 6px 12px);
+  }
+  .block.external .b-title {
+    font-weight: 500;
   }
   .block.exam {
     z-index: 1;
@@ -754,8 +778,8 @@
     box-shadow: inset 2px 0 0 var(--ev-homework);
   }
   .sw.external {
-    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink-3) 30%, transparent) 0 3px, transparent 3px 6px);
-    box-shadow: 0 0 0 1px var(--rule);
+    background: color-mix(in srgb, var(--ink-3) 14%, var(--surface, #fff));
+    box-shadow: inset 2px 0 0 var(--ink-3), 0 0 0 1px var(--rule);
   }
   .sw.session {
     background: var(--ev-session-bg);

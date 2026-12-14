@@ -1,8 +1,24 @@
 <script>
   import { onMount } from 'svelte';
   import { initRouter, route, navigate } from '../router.js';
-  import { appState, applyTheme, applyAccent, flush, updateSettings, logFocusMinutes, setSaveHandler, getState } from '../stores/app.js';
-  import { scheduleCalendarPush } from '../services/calendarSync/index.js';
+  import {
+    appState,
+    applyTheme,
+    applyAccent,
+    flush,
+    updateSettings,
+    logFocusMinutes,
+    setSaveHandler,
+    getState,
+    updateSession,
+    deleteSession,
+    updateExam,
+    deleteExam,
+    updateHomework,
+    deleteHomework,
+  } from '../stores/app.js';
+  import { scheduleCalendarPush, setCalendarActions, startCalendarAutoSync } from '../services/calendarSync/index.js';
+  import ExternalEventDialog from './ExternalEventDialog.svelte';
   import { initPomodoro, setFocusLogHandler } from '../services/pomodoroEngine.js';
   import Sidebar from './Sidebar.svelte';
   import TabBar from './TabBar.svelte';
@@ -244,6 +260,13 @@
     setFocusLogHandler(logFocusMinutes);
     // Keep connected calendars in step after local edits (quietly, token permitting).
     setSaveHandler(() => scheduleCalendarPush(getState));
+    // Edits and deletions made in Google/Outlook come back into Study Hub.
+    setCalendarActions({
+      session: { update: updateSession, remove: deleteSession },
+      exam: { update: updateExam, remove: deleteExam },
+      homework: { update: updateHomework, remove: deleteHomework },
+    });
+    const stopCalendarAuto = startCalendarAutoSync(getState);
     // And once after start: Outlook renews its sign-in by itself; Google waits
     // for one click on "Jetzt abgleichen" (the browser keeps no Google sign-in).
     scheduleCalendarPush(getState, 4000);
@@ -437,6 +460,7 @@
       stopCloud?.();
       stopRouter();
       stopRoute();
+      stopCalendarAuto();
       desktop.removeEventListener('change', onDesktop);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pagehide', onHide);
@@ -655,6 +679,7 @@
   </svelte:fragment>
 </Modal>
 
+<ExternalEventDialog />
 <Toast />
 <ContextMenuHost />
 

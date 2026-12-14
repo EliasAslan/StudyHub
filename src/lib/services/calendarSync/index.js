@@ -1,21 +1,35 @@
 /**
- * External calendars: one-way mirror of Study Hub into a "Study Hub"
- * calendar (Google first, then Outlook) and busy times read back for the
- * week planner. State per device in localStorage; the mirror is rebuilt
- * from Study Hub at any time, so nothing here is precious.
+ * External calendars, both ways:
+ *  - Study Hub entries are mirrored into a "Study Hub" calendar (Google,
+ *    Outlook). Edits and deletions made there come back into Study Hub on
+ *    the next sync; a Study Hub edit that is not pushed yet wins.
+ *  - Events of the main calendar are read with their titles and shown in
+ *    the planner; they can be changed or deleted from Study Hub.
+ * State per device in localStorage.
  */
 
 import { writable, get } from 'svelte/store';
 import * as google from './google.js';
 import * as outlook from './outlook.js';
-import { planPush, busyByDate } from './diff.js';
-import { buildEvents } from '../calendarExport.js';
+import { planPush, planPull, busyByDate, allDayByDate, remoteTimes, pushedShape, eventHash } from './diff.js';
+import { buildEvents, toInstant } from '../calendarExport.js';
 import { addDays, todayKey, dateKey } from '../../data/dates.js';
 
 export const PROVIDERS = { google, outlook };
 const KEY = 'studyhub_calendar_links_v1';
 const BUSY_KEY = 'studyhub_calendar_busy_v1';
 const RANGE_DAYS = 60;
+const PULL_GET_LIMIT = 25;
+const syncingProviders = new Set();
+
+/**
+ * How a sync changes Study Hub items (set by the app shell; keeps this
+ * module free of the app store): {session|exam|homework: {update, remove}}.
+ */
+let localActions = null;
+export function setCalendarActions(actions) {
+  localActions = actions;
+}
 
 function blank() {
   return { connected: false, calendarId: '', mapping: {}, lastPushAt: null, lastError: '', pending: false, needsConfirm: false, include: { sessions: true, exams: true, homework: true } };
@@ -33,17 +47,21 @@ function load() {
   }
 }
 
+function emptyBusy() {
+  return { fetchedAt: null, byDate: {}, allDay: {} };
+}
+
 function loadBusy() {
   try {
     const raw = JSON.parse(localStorage.getItem(BUSY_KEY) || 'null');
-    return raw && typeof raw === 'object' ? raw : { fetchedAt: null, byDate: {} };
+    return raw && typeof raw === 'object' ? { allDay: {}, ...raw } : emptyBusy();
   } catch {
-    return { fetchedAt: null, byDate: {} };
+    return emptyBusy();
   }
 }
 
 export const calendarLinks = writable(typeof localStorage === 'undefined' ? { google: blank(), outlook: blank() } : load());
-export const calendarBusy = writable(typeof localStorage === 'undefined' ? { fetchedAt: null, byDate: {} } : loadBusy());
+export const calendarBusy = writable(typeof localStorage === 'undefined' ? emptyBusy() : loadBusy());
 export const calendarSyncing = writable({ google: false, outlook: false });
 
 calendarLinks.subscribe((v) => {
@@ -88,7 +106,7 @@ export async function disconnect(providerId, { removeEvents = false } = {}) {
   }
   provider.signOut();
   calendarLinks.update((all) => ({ ...all, [providerId]: blank() }));
-  if (!anyConnected()) calendarBusy.set({ fetchedAt: null, byDate: {} });
+  if (!anyConnected()) calendarBusy.set(emptyBusy());
 }
 
 export function setInclude(providerId, include) {
@@ -121,50 +139,156 @@ export async function syncProvider(providerId, getState, { interactive = false }
       return { needsAuth: true };
     }
   }
+  // Manual sync, reconnect and debounced edits must not race each other.
+  if (syncingProviders.has(providerId)) return { busy: true };
+  syncingProviders.add(providerId);
   calendarSyncing.update((s) => ({ ...s, [providerId]: true }));
   try {
     const from = todayKey();
     const to = addDays(from, RANGE_DAYS);
+    let mapping = Object.fromEntries(Object.entries(link.mapping || {}).filter(([, m]) => !m.date || m.date >= from));
+    // 1. Changes made in the other calendar come back first.
+    const pulled = await pullMirror(providerId, provider, link, getState, mapping, { from, to });
+    mapping = pulled.mapping;
+    // 2. Then Study Hub is pushed (with whatever the pull changed).
     const events = buildEvents(getState(), { from, to, include: link.include });
-    // Only mirror what is ahead; keep mappings of past events out of "remove".
-    const mapping = Object.fromEntries(Object.entries(link.mapping || {}).filter(([, m]) => !m.date || m.date >= from));
     const plan = planPush(events, mapping);
     const next = { ...mapping };
     for (const { ev, hash } of [...plan.create, ...plan.update]) {
       const remoteId = await provider.upsertEvent(link.calendarId, ev, mapping[ev.uid]?.remoteId || null);
-      next[ev.uid] = { remoteId, hash, date: ev.date };
+      next[ev.uid] = { remoteId, hash, date: ev.date, pushed: pushedShape(ev) };
+      // Saved per event, so a retry after a failure updates instead of duplicating.
+      patch(providerId, { mapping: { ...next } });
     }
     for (const { uid, remoteId } of plan.remove) {
       await provider.deleteEvent(link.calendarId, remoteId);
       delete next[uid];
+      patch(providerId, { mapping: { ...next } });
     }
-    patch(providerId, { mapping: next, lastPushAt: Date.now(), pending: false, lastError: '', needsConfirm: false });
+    patch(providerId, { mapping: next, lastPushAt: Date.now(), pending: false, lastError: pulled.warning || '', needsConfirm: false });
     await refreshBusy(getState);
-    return { created: plan.create.length, updated: plan.update.length, removed: plan.remove.length };
+    return { created: plan.create.length, updated: plan.update.length, removed: plan.remove.length, pulledUpdates: pulled.updated, pulledDeletes: pulled.deleted };
   } catch (e) {
     patch(providerId, { pending: true, lastError: e?.message || 'Abgleich fehlgeschlagen.' });
     throw e;
   } finally {
+    syncingProviders.delete(providerId);
     calendarSyncing.update((s) => ({ ...s, [providerId]: false }));
   }
 }
 
-/** Busy times for the next weeks from every connected provider with a token. */
+/**
+ * Read the mirrored events back and apply edits/deletions made in the
+ * other calendar to Study Hub. Returns the mapping without deleted entries.
+ */
+async function pullMirror(providerId, provider, link, getState, mapping, { from, to }) {
+  const result = { mapping, updated: 0, deleted: 0, warning: '' };
+  if (!provider.mirrorState || !localActions || !link.calendarId || !Object.keys(mapping).length) return result;
+  const remoteRaw = await provider.mirrorState(link.calendarId, startOf(from), startOf(addDays(to, 1)));
+  // Events not in the range listing (moved far away, or deleted and dropped): ask one by one.
+  const missing = Object.values(mapping).filter((m) => m?.remoteId && !remoteRaw[m.remoteId]).slice(0, PULL_GET_LIMIT);
+  for (const m of missing) remoteRaw[m.remoteId] = await provider.mirrorEvent(link.calendarId, m.remoteId);
+  const remote = {};
+  for (const [id, r] of Object.entries(remoteRaw)) {
+    if (r.cancelled) remote[id] = { cancelled: true };
+    else {
+      const t = remoteTimes(r, (d) => dateKey(d));
+      if (t) remote[id] = { cancelled: false, summary: r.summary, ...t };
+    }
+  }
+  // Compare against everything mirrored, not only the next weeks.
+  const wide = () => buildEvents(getState(), { from: addDays(from, -400), to: addDays(to, 400), include: link.include });
+  const plan = planPull(wide(), mapping, remote);
+  // Safety: a vanished calendar must not empty Study Hub.
+  if (plan.deletes.length > 5 && plan.deletes.length > Object.keys(mapping).length / 2) {
+    result.warning = `${plan.deletes.length} Einträge fehlen im Kalender und wurden in Study Hub nicht gelöscht.`;
+    plan.deletes = [];
+  }
+  const next = { ...mapping };
+  for (const d of plan.deletes) {
+    localActions[d.kind]?.remove(d.id);
+    delete next[d.uid];
+    result.deleted++;
+  }
+  for (const u of plan.updates) {
+    localActions[u.kind]?.update(u.id, u.patch);
+    result.updated++;
+  }
+  if (plan.updates.length) {
+    const fresh = new Map(wide().map((ev) => [ev.uid, ev]));
+    for (const u of plan.updates) {
+      const ev = fresh.get(u.uid);
+      // The remote already shows this; remember it so the push skips it.
+      if (ev && next[u.uid]) next[u.uid] = { ...next[u.uid], hash: eventHash(ev), date: ev.date, pushed: pushedShape(ev) };
+    }
+  }
+  if (result.deleted || result.updated) patch(providerId, { mapping: next });
+  result.mapping = next;
+  return result;
+}
+
+function startOf(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** Events of the next weeks from every connected provider with a token. */
 export async function refreshBusy() {
   const links = get(calendarLinks);
   const from = new Date();
   from.setHours(0, 0, 0, 0);
   from.setDate(from.getDate() - 7);
   const to = new Date(from);
-  to.setDate(to.getDate() + 7 + 35);
-  const ranges = [];
+  to.setDate(to.getDate() + 7 + 42);
+  const timed = [];
+  const allDay = [];
+  let any = false;
   for (const [pid, provider] of Object.entries(PROVIDERS)) {
     if (!links[pid]?.connected || !provider.hasToken()) continue;
     try {
-      ranges.push(...(await provider.busy(from, to, links[pid].calendarId)));
+      if (provider.externalEvents) {
+        const { events, busy } = await provider.externalEvents(from, to, links[pid].calendarId);
+        for (const ev of events) (ev.allDay ? allDay : timed).push(ev);
+        if (busy) timed.push(...busy);
+      } else timed.push(...(await provider.busy(from, to, links[pid].calendarId)));
+      any = true;
     } catch {}
   }
-  calendarBusy.set({ fetchedAt: Date.now(), byDate: busyByDate(ranges, (d) => dateKey(d)) });
+  if (!any && get(calendarBusy).fetchedAt) return; // keep the last known events
+  calendarBusy.set({ fetchedAt: Date.now(), byDate: busyByDate(timed, (d) => dateKey(d)), allDay: allDayByDate(allDay, addDays) });
+}
+
+async function ensureToken(provider) {
+  if (!provider.hasToken()) await provider.authorize({ interactive: true });
+}
+
+/**
+ * Change an event of the other calendar from Study Hub. `next` is
+ * {title, date, startMin, endMin, allDay}; call from a click (may sign in).
+ */
+export async function updateExternalEvent(ev, next) {
+  const provider = PROVIDERS[ev?.provider];
+  if (!provider?.updateExternal) throw new Error('Dieser Termin kann hier nicht geändert werden.');
+  await ensureToken(provider);
+  const payload = { title: next.title, allDay: !!next.allDay };
+  if (next.allDay) {
+    payload.date = next.date;
+    payload.endDate = addDays(next.endDate && next.endDate > next.date ? addDays(next.endDate, -1) : next.date, 1);
+  } else {
+    payload.startIso = toInstant(next.date, next.startMin).toISOString();
+    payload.endIso = toInstant(next.date, next.endMin).toISOString();
+  }
+  await provider.updateExternal(ev, payload);
+  await refreshBusy();
+}
+
+/** Delete an event of the other calendar from Study Hub. */
+export async function deleteExternalEvent(ev) {
+  const provider = PROVIDERS[ev?.provider];
+  if (!provider?.deleteExternal) throw new Error('Dieser Termin kann hier nicht gelöscht werden.');
+  await ensureToken(provider);
+  await provider.deleteExternal(ev);
+  await refreshBusy();
 }
 
 /** Connected providers, in display order. */
@@ -200,4 +324,22 @@ export function scheduleCalendarPush(getState, delay = 8000) {
       if (get(calendarLinks)[pid]?.connected) syncProvider(pid, getState, { interactive: false }).catch(() => {});
     }
   }, delay);
+}
+
+/**
+ * Keep pulling changes made in the other calendar: every few minutes while
+ * the page is visible, and when it comes back to the front. Quiet: without
+ * a valid sign-in nothing pops up. Returns a stop function.
+ */
+export function startCalendarAutoSync(getState, everyMs = 3 * 60 * 1000) {
+  if (typeof window === 'undefined') return () => {};
+  const tick = () => {
+    if (document.visibilityState === 'visible') scheduleCalendarPush(getState, 0);
+  };
+  const timer = setInterval(tick, everyMs);
+  document.addEventListener('visibilitychange', tick);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', tick);
+  };
 }

@@ -108,7 +108,7 @@ export function busyBlocks(state, key, { ignoreSessionId = null } = {}) {
   }
   // Busy times from connected calendars (not stored; added by the planner).
   for (const [i, b] of (state?.externalBusy?.[key] || []).entries()) {
-    if (b && b.end > b.start) blocks.push({ kind: 'external', id: `ext-${i}`, start: b.start, end: b.end, source: b.source || '' });
+    if (b && b.end > b.start && !b.free) blocks.push({ kind: 'external', id: `ext-${i}`, start: b.start, end: b.end, source: b.source || '' });
   }
   return blocks.sort((a, b) => a.start - b.start);
 }

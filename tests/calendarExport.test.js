@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEvents, buildIcs, icsEscape, foldLine } from '../src/lib/services/calendarExport.js';
-import { planPush, eventHash, googleEventId, busyByDate } from '../src/lib/services/calendarSync/diff.js';
+import { planPush, eventHash, googleEventId, busyByDate, planPull, pushedShape, remoteTimes, allDayByDate } from '../src/lib/services/calendarSync/diff.js';
 import { dateKey } from '../src/lib/data/dates.js';
 import { normalizeState } from '../src/lib/data/entities.js';
 
@@ -88,7 +88,63 @@ describe('calendar mirror diff', () => {
     const start = new Date(2026, 11, 8, 22, 0).toISOString();
     const end = new Date(2026, 11, 9, 1, 30).toISOString();
     const byDate = busyByDate([{ start, end, source: 'Google' }], (d) => dateKey(d));
-    expect(byDate['2026-12-08']).toEqual([{ start: 1320, end: 1440, source: 'Google' }]);
-    expect(byDate['2026-12-09']).toEqual([{ start: 0, end: 90, source: 'Google' }]);
+    expect(byDate['2026-12-08']).toEqual([{ start: 1320, end: 1440, source: 'Google', startIso: start, endIso: end }]);
+    expect(byDate['2026-12-09']).toEqual([{ start: 0, end: 90, source: 'Google', startIso: start, endIso: end }]);
+  });
+});
+
+describe('two-way calendar sync', () => {
+  const ev = (over = {}) => ({ uid: 'session-s1@studyhub', kind: 'session', summary: 'Lernen: Mathe', description: '', date: '2026-12-15', startMin: 600, endMin: 660, allDay: false, ...over });
+  const mapped = (e) => ({ [e.uid]: { remoteId: 'r1', hash: eventHash(e), date: e.date, pushed: pushedShape(e) } });
+
+  it('deletes a Study Hub item whose event was deleted in the other calendar', () => {
+    const e = ev();
+    const plan = planPull([e], mapped(e), { r1: { cancelled: true } });
+    expect(plan.deletes).toEqual([{ uid: e.uid, kind: 'session', id: 's1' }]);
+  });
+
+  it('takes over a new time and title from the other calendar', () => {
+    const e = ev();
+    const plan = planPull([e], mapped(e), { r1: { cancelled: false, summary: 'Lernen: Analysis', date: '2026-12-16', startMin: 840, endMin: 930, allDay: false } });
+    expect(plan.updates).toEqual([{ uid: e.uid, kind: 'session', id: 's1', patch: { title: 'Analysis', date: '2026-12-16', start: '14:00', minutes: 90 } }]);
+  });
+
+  it('keeps a Study Hub edit that is not pushed yet', () => {
+    const e = ev();
+    const map = mapped(e);
+    const edited = ev({ startMin: 700, endMin: 760 });
+    const plan = planPull([edited], map, { r1: { cancelled: true } });
+    expect(plan.deletes).toEqual([]);
+  });
+
+  it('leaves unknown remote events alone and works with older mappings', () => {
+    const e = ev();
+    const map = { [e.uid]: { remoteId: 'r1', hash: eventHash(e), date: e.date } };
+    expect(planPull([e], map, {})).toEqual({ deletes: [], updates: [] });
+    const same = { r1: { cancelled: false, summary: e.summary, date: e.date, startMin: 600, endMin: 660, allDay: false } };
+    expect(planPull([e], map, same)).toEqual({ deletes: [], updates: [] });
+  });
+
+  it('moves a homework deadline and an exam', () => {
+    const hw = { uid: 'homework-h1@studyhub', kind: 'homework', summary: 'Fällig: Blatt 3', description: '', date: '2026-12-15', startMin: null, endMin: null, allDay: true };
+    const ex = { uid: 'exam-x1@studyhub', kind: 'exam', summary: 'Prüfung: Physik', description: '', date: '2026-12-18', startMin: 480, endMin: 540, allDay: false };
+    const map = { [hw.uid]: { remoteId: 'a', hash: eventHash(hw), pushed: pushedShape(hw) }, [ex.uid]: { remoteId: 'b', hash: eventHash(ex), pushed: pushedShape(ex) } };
+    const plan = planPull([hw, ex], map, {
+      a: { cancelled: false, summary: 'Fällig: Blatt 3', date: '2026-12-17', startMin: null, endMin: null, allDay: true },
+      b: { cancelled: false, summary: 'Prüfung: Physik', date: '2026-12-18', startMin: 510, endMin: 600, allDay: false },
+    });
+    expect(plan.updates).toEqual([
+      { uid: hw.uid, kind: 'homework', id: 'h1', patch: { dueDate: '2026-12-17' } },
+      { uid: ex.uid, kind: 'exam', id: 'x1', patch: { date: '2026-12-18', time: '08:30', durationMinutes: 90 } },
+    ]);
+  });
+
+  it('reads remote times in local time and spreads all-day events', () => {
+    const start = new Date(2026, 11, 15, 9, 15).toISOString();
+    const end = new Date(2026, 11, 15, 10, 0).toISOString();
+    expect(remoteTimes({ start, end, allDay: false }, (d) => dateKey(d))).toEqual({ date: '2026-12-15', startMin: 555, endMin: 600, allDay: false });
+    const add = (k, n) => dateKey(new Date(new Date(`${k}T12:00:00`).getTime() + n * 864e5));
+    const byDay = allDayByDate([{ title: 'Ferien', date: '2026-12-20', endDate: '2026-12-23' }], add);
+    expect(Object.keys(byDay)).toEqual(['2026-12-20', '2026-12-21', '2026-12-22']);
   });
 });

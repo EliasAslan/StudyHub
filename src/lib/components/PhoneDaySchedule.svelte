@@ -5,6 +5,7 @@
    * sessions at the top, followed by lessons, timed exams, study sessions (with
    * one-tap Focus start), external busy times, and tappable free-time slots.
    */
+  import { openExternalEvent } from '../stores/externalEvent.js';
   import { createEventDispatcher } from 'svelte';
   import { appState } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
@@ -115,9 +116,10 @@
           id: `ext-${i}`,
           start: b.start,
           end: b.end,
-          title: 'Belegt',
-          detail: b.source || 'Anderer Kalender',
+          title: b.title || 'Belegt',
+          detail: [b.source || 'Anderer Kalender', `${fromMinutes(b.start)}–${fromMinutes(b.end)}`].join(' · '),
           bar: 'var(--ink-3)',
+          ref: b,
         });
       }
     }
@@ -295,6 +297,14 @@
                   {item.detail}
                 </span>
               </a>
+            {:else if item.kind === 'external' && item.ref?.eventId}
+              <button class="block external-block clickable" type="button" style:--bar={item.bar} on:click={() => openExternalEvent(item.ref)}>
+                <span class="block-title">{item.title}</span>
+                <span class="block-sub">
+                  {#if item.now}<span class="live-tag">Jetzt</span>{/if}
+                  {item.detail}
+                </span>
+              </button>
             {:else}
               <div class="block {item.kind}-block" style:--bar={item.bar}>
                 <span class="block-title">{item.title}</span>
@@ -534,6 +544,14 @@
   }
   .external-block {
     background: var(--surface-2);
+  }
+  .external-block.clickable {
+    border: 0;
+    width: 100%;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
   }
   .exam-block {
     background: var(--ev-exam-bg);
