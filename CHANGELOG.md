@@ -6,6 +6,14 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.9.2
+
+_14.12.2026_
+
+- **Daten & Konto:** Die Karte «Datensicherheit» sieht jetzt aus wie die anderen Karten: Titel in
+  gleicher Grösse und Höhe, «Aktualisieren» bündig rechts und keine Lücke mehr zwischen Titel und
+  erstem Eintrag.
+
 ## 2.9.1
 
 _14.12.2026_

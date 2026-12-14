@@ -281,13 +281,18 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-1) var(--space-3);
+    margin-bottom: 2px;
   }
   .section-title h2 {
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: 1rem;
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
     color: var(--ink);
+  }
+  /* The refresh button sits flush right and does not make the title row taller. */
+  .section-title .btn {
+    margin: -6px -12px -6px 0;
   }
   .muted.small {
     margin: 0;
@@ -308,6 +313,10 @@
   }
   .row:first-child {
     border-top: 0;
+    padding-top: 0;
+  }
+  .row:last-child {
+    padding-bottom: 0;
   }
   .row.column {
     flex-direction: column;
