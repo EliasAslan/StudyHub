@@ -1,6 +1,6 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { appState } from '../stores/app.js';
+  import { appState, updateHomework, updateExam, updateSession } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { monthModel } from '../data/calendar.js';
   import { formatMonth, formatDate, todayKey, weekdayShort, relativeDayLabel, addDays, parseDateKey } from '../data/dates.js';
@@ -261,6 +261,54 @@
     return out;
   }
 
+  // Month: drag an entry onto another day (mouse or pen). A plain click still
+  // opens quick add on the day; a drag swallows that click.
+  let monthDrag = null;
+  let monthDropKey = '';
+  let swallowClick = false;
+  function entryDown(event, entry, fromKey) {
+    if (event.button !== 0 || event.pointerType === 'touch') return;
+    monthDrag = { entry, fromKey, x: event.clientX, y: event.clientY, moving: false };
+  }
+  function dayKeyAt(x, y) {
+    const el = typeof document !== 'undefined' ? document.elementFromPoint(x, y)?.closest?.('.cal-page .grid .day[data-key]') : null;
+    return el?.getAttribute('data-key') || '';
+  }
+  function monthDragMove(event) {
+    if (!monthDrag) return;
+    if (!monthDrag.moving && Math.hypot(event.clientX - monthDrag.x, event.clientY - monthDrag.y) < 6) return;
+    monthDrag.moving = true;
+    monthDrag = monthDrag;
+    monthDropKey = dayKeyAt(event.clientX, event.clientY);
+  }
+  function monthDragUp() {
+    if (!monthDrag) return;
+    const { entry, fromKey, moving } = monthDrag;
+    const to = monthDropKey;
+    monthDrag = null;
+    monthDropKey = '';
+    if (!moving) return;
+    swallowClick = true;
+    setTimeout(() => (swallowClick = false), 0);
+    if (!to || to === fromKey) return;
+    moveEntry(entry, fromKey, to);
+  }
+  function moveEntry(entry, from, to) {
+    const id = entry.id.slice(2);
+    const apply = (key) => {
+      if (entry.kind === 'hw') updateHomework(id, { dueDate: key });
+      else if (entry.kind === 'exam') updateExam(id, { date: key });
+      else updateSession(id, { date: key });
+    };
+    apply(to);
+    selected = to;
+    toast(`«${entry.title}» auf ${formatDate(to, 'short')} verschoben`, { action: { label: 'Rückgängig', fn: () => apply(from) } });
+  }
+  function dayClick(event, key) {
+    if (swallowClick) return;
+    monthQuick(event, key);
+  }
+
   /** Month cell on larger screens: up to two titles, then "+ n". */
   $: colors = moduleColorMap($appState.modules || []);
   function entriesFor(day) {
@@ -429,7 +477,7 @@
   }
 </script>
 
-<svelte:window on:click={(e) => menuOpen && !e.target.closest?.('.add-menu') && (menuOpen = false)} on:keydown={calendarKey} />
+<svelte:window on:click={(e) => menuOpen && !e.target.closest?.('.add-menu') && (menuOpen = false)} on:keydown={calendarKey} on:pointermove={monthDragMove} on:pointerup={monthDragUp} on:pointercancel={() => ((monthDrag = null), (monthDropKey = ''))} />
 
 {#if $mobileMode}
   <div class="page phone-cal">
@@ -851,9 +899,12 @@
               class:out={!isInMonth(day.key)}
               class:today={day.isToday}
               class:selected={selected === day.key}
+              class:drop={monthDrag?.moving && monthDropKey === day.key}
+              class:dragging={monthDrag?.moving}
+              data-key={day.key}
               type="button"
               aria-pressed={selected === day.key}
-              on:click={(e) => monthQuick(e, day.key)}
+              on:click={(e) => dayClick(e, day.key)}
               on:dblclick={() => (closeQuick(), openDay(day.key))}
               use:rowMenu={dayMenu(day.key)}
             >
@@ -863,7 +914,7 @@
               <span class="num mono" aria-hidden="true">{Number(day.key.slice(8, 10))}</span>
               <span class="entries" aria-hidden="true">
                 {#each entriesFor(day).slice(0, 3) as entry (entry.id)}
-                  <span class="entry {entry.kind}" style={`--c:${entry.color}`}>{#if entry.time}<b class="e-time mono">{entry.time}</b>{/if}{entry.title}</span>
+                  <span class="entry {entry.kind}" class:lifted={monthDrag?.moving && monthDrag.entry.id === entry.id} style={`--c:${entry.color}`} title="Ziehen, um den Tag zu ändern" on:pointerdown={(e) => entryDown(e, entry, day.key)}>{#if entry.time}<b class="e-time mono">{entry.time}</b>{/if}{entry.title}</span>
                 {/each}
                 {#if entriesFor(day).length > 3}<span class="more">+ {entriesFor(day).length - 3} weitere</span>{/if}
               </span>
@@ -2322,6 +2373,19 @@
     background: transparent;
     box-shadow: inset 2px 0 0 var(--c);
     color: var(--ink-2);
+  }
+  .cal-page .grid .day.dragging {
+    cursor: grabbing;
+  }
+  .cal-page .grid .day.drop {
+    background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent, #2563eb) 55%, transparent);
+  }
+  .cal-page .entry {
+    cursor: grab;
+  }
+  .cal-page .entry.lifted {
+    opacity: 0.45;
   }
   .e-time {
     margin-right: 5px;

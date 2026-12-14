@@ -190,6 +190,29 @@ test.describe('Calendar', () => {
     await expect(dialog.getByRole('textbox').first()).toHaveValue('Vokabeln Unit 5');
   });
 
+  test('month: drag an entry onto another day moves it; undo puts it back', async ({ page }) => {
+    await seed(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE_URL}/#/calendar?view=month`);
+    const entry = page.locator('.cal-page .grid .entry', { hasText: 'Aufgaben S. 84' });
+    const from = await entry.evaluate((el) => el.closest('.day')!.getAttribute('data-key'));
+    const days = page.locator('.cal-page .grid .day[data-key]');
+    const keys = await days.evaluateAll((els) => els.map((el) => el.getAttribute('data-key')!));
+    const to = keys[keys.indexOf(from!) + (keys.indexOf(from!) > 3 ? -2 : 2)];
+    const a = (await entry.boundingBox())!;
+    const b = (await page.locator(`.cal-page .grid .day[data-key="${to}"]`).boundingBox())!;
+    await page.mouse.move(a.x + 10, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+    await page.mouse.up();
+    // The drop is not also a click: no quick add card.
+    await expect(page.getByRole('dialog', { name: 'Schnell erfassen' })).toHaveCount(0);
+    await expect(page.locator(`.cal-page .grid .day[data-key="${to}"]`)).toContainText('Aufgaben S. 84');
+    await expect.poll(async () => (await stored(page)).homework.find((h: any) => h.id === 'hw-soon').dueDate).toBe(to);
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect.poll(async () => (await stored(page)).homework.find((h: any) => h.id === 'hw-soon').dueDate).toBe(from);
+  });
+
   test('keyboard: D/W/M/A switch views, T goes to today, C opens quick add; typing is left alone', async ({ page }) => {
     await seed(page);
     await page.setViewportSize({ width: 1366, height: 768 });

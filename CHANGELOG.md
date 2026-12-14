@@ -6,6 +6,15 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.11.2
+
+_14.12.2026_
+
+- **Monat: Einträge auf einen anderen Tag ziehen:** Hausaufgaben, Prüfungen und Lernzeiten lassen sich
+  in der Monatsansicht mit der Maus auf einen anderen Tag ziehen. Der Zieltag wird dabei markiert, danach
+  kann man es mit «Rückgängig» zurücknehmen. Ein normaler Klick auf einen Tag öffnet weiterhin «Schnell
+  erfassen».
+
 ## 2.11.1
 
 _14.12.2026_
