@@ -4,6 +4,18 @@ Jede Version hat einen Abschnitt `## X.Y.Z`. Der Release-Workflow
 (`.github/workflows/companion.yml`) setzt den Abschnitt der getaggten Version als Text des
 GitHub-Releases ein.
 
+## 1.3.3
+
+- **Sichere Updates:** Ein Update wird nur noch installiert, wenn seine Prüfsumme stimmt. Fehlt sie,
+  sagt die App das und verweist auf die Download-Seite.
+- **Schneller Hausaufgaben eintragen:** Im Schnell-Eintrag erscheint ein Häkchen-Knopf zum Speichern.
+- **Termine öffnen:** In der ausgeklappten Ansicht öffnet ein Klick auf Prüfung oder Hausaufgabe im
+  Tagesablauf die passende Seite in Study Hub; Lernzeit planen geht jetzt auch für Hausaufgaben.
+- **Einstellungen:** Position und Grösse ändern sich schon beim Ziehen der Regler; die Vorschau lässt
+  sich anklicken; Tastatur-Fokus ist überall sichtbar.
+- Ohne Cloud-Anmeldung startet die App ruhiger, und die Pause nach der Fokuszeit richtet sich nach
+  deinen Fokus-Einstellungen.
+
 ## 1.3.2
 
 - **Fokuszeit direkt beenden:** Die Pill hat neben Pause/Weiter einen Stop-Knopf.
