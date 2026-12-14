@@ -6,6 +6,17 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.9.1
+
+_14.12.2026_
+
+- **Einstellungen › Desktop-App:** Die Seite hat wieder die Einstellungs-Leiste (auf dem Handy den
+  Zurück-Link zu den Einstellungen).
+- **Daten & Konto:** Der Abschnitt «Datensicherheit» hat wieder sauberen Innenabstand und die
+  gleiche Schrift wie die übrigen Karten.
+- **GitHub:** Die Releases der Desktop-App heissen jetzt «Study Hub (Desktop-App) X.Y.Z» und zeigen
+  Datum und Text aus ihrem aktuellen Changelog.
+
 ## 2.9.0
 
 _14.12.2026_

@@ -1,0 +1,41 @@
+name: Desktop release notes
+
+# Keeps title and text of every existing desktop-app release ("companion-vX.Y.Z")
+# in step with desktop/companion/CHANGELOG.md. New releases are still made by
+# companion.yml with the installer; this only edits text, never assets.
+
+on:
+  push:
+    branches: ['main']
+    paths: ['desktop/companion/CHANGELOG.md', '.github/scripts/companion-notes.sh', '.github/workflows/companion-notes.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    name: Update release texts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Texts from the changelog
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          newest=""
+          for version in $(grep -E '^## [0-9]+\.[0-9]+\.[0-9]+$' desktop/companion/CHANGELOG.md | tr -d '\r' | cut -c4-); do
+            tag="companion-v$version"
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              echo "no release $tag yet"
+              continue
+            fi
+            newest="${newest:-$tag}"
+            bash .github/scripts/companion-notes.sh "$version" > notes.md
+            gh release edit "$tag" --title "Study Hub (Desktop-App) $version" --notes-file notes.md
+            echo "updated $tag"
+          done
+          # The newest desktop release stays "Latest" (the app's update check looks there).
+          if [ -n "$newest" ]; then gh release edit "$newest" --latest; fi

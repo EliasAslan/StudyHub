@@ -267,6 +267,33 @@
 </Modal>
 
 <style>
+  /* Same card layout as the other settings sections (Settings' styles are scoped). */
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: clamp(17px, 2.8vw, 26px);
+    scroll-margin-top: 110px;
+  }
+  .section-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+  }
+  .section-title h2 {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .muted.small {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
   .rows {
     display: flex;
     flex-direction: column;

@@ -7,6 +7,7 @@
   import { onMount } from 'svelte';
   import { fetchCompanionRelease, RELEASES_PAGE, formatBytes } from '../services/companionRelease.js';
   import Icon from '../components/Icon.svelte';
+  import SettingsLayout from '../components/SettingsLayout.svelte';
 
   let release = null;
   let state = 'loading'; // loading | ready | none | error
@@ -23,6 +24,8 @@
   const dateFmt = new Intl.DateTimeFormat('de-CH', { day: 'numeric', month: 'long', year: 'numeric' });
 </script>
 
+<div class="page">
+<SettingsLayout active="widget" heading={false} wide>
 <article class="desktop">
   <header class="hero">
     <p class="eyebrow">Study Hub für Windows</p>
@@ -117,6 +120,8 @@
     Du nutzt Seelen UI? Das bisherige <a href="#/settings/widget">Seelen-Widget</a> funktioniert weiter, die Desktop-App ersetzt es aber und braucht kein Seelen.
   </p>
 </article>
+</SettingsLayout>
+</div>
 
 <style>
   .desktop {
