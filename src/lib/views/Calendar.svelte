@@ -5,7 +5,7 @@
   import { monthModel } from '../data/calendar.js';
   import { formatMonth, formatDate, todayKey, weekdayShort, relativeDayLabel, addDays, parseDateKey } from '../data/dates.js';
   import { upcomingDeadlines } from '../data/deadlines.js';
-  import { weekKeys, agendaModel, formatMinutes, dayLoad, freeDayFor, lessonsOnDate } from '../data/planning.js';
+  import { weekKeys, agendaModel, formatMinutes, dayLoad, freeDayFor, lessonsOnDate, sessionConflicts, conflictText, examConflicts, examConflictText } from '../data/planning.js';
   import { lessonLabel } from '../data/schedule.js';
   import { toast } from '../stores/toast.js';
   import { calendarPrefs } from '../stores/viewPrefs.js';
@@ -194,6 +194,41 @@
   // Right-hand panel: mini month, the chosen day, next deadlines.
   $: wideEnough = winWidth >= 1100;
   $: sideOpen = wideEnough && $calendarPrefs.side !== false;
+  // The side panel's width: drag its left edge, or arrow keys on it.
+  const SIDE_MIN = 220;
+  const SIDE_MAX = 420;
+  const SIDE_DEFAULT = 264;
+  let sideResize = null;
+  $: sideWidth = Math.min(SIDE_MAX, Math.max(SIDE_MIN, Number($calendarPrefs.sideWidth) || SIDE_DEFAULT));
+  function setSideWidth(px) {
+    const next = Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, px)));
+    calendarPrefs.update((prefs) => ({ ...prefs, sideWidth: next }));
+  }
+  function sideResizeDown(event) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    sideResize = { x: event.clientX, width: sideWidth };
+    const move = (e) => setSideWidth(sideResize.width + (sideResize.x - e.clientX));
+    const up = () => {
+      sideResize = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }
+  function sideResizeKey(event) {
+    const step = event.shiftKey ? 40 : 16;
+    if (event.key === 'ArrowLeft') setSideWidth(sideWidth + step);
+    else if (event.key === 'ArrowRight') setSideWidth(sideWidth - step);
+    else if (event.key === 'Home') setSideWidth(SIDE_MIN);
+    else if (event.key === 'End') setSideWidth(SIDE_MAX);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
   function toggleSide() {
     calendarPrefs.update((prefs) => ({ ...prefs, side: prefs.side === false }));
   }
@@ -302,7 +337,18 @@
     };
     apply(to);
     selected = to;
-    toast(`«${entry.title}» auf ${formatDate(to, 'short')} verschoben`, { action: { label: 'Rückgängig', fn: () => apply(from) } });
+    // Same rules as the dialogs, checked on the saved item.
+    const state = $appState;
+    let warning = '';
+    if (entry.kind === 'exam') {
+      const exam = (state.exams || []).find((e) => e.id === id);
+      warning = exam ? examConflictText(examConflicts(state, exam)) : '';
+    } else if (entry.kind === 'session') {
+      const session = (state.sessions || []).find((x) => x.id === id);
+      warning = session ? conflictText(sessionConflicts(state, session)) : '';
+    }
+    const moved = `«${entry.title}» auf ${formatDate(to, 'short')} verschoben`;
+    toast(warning ? `${moved}. ${warning}.` : moved, { action: { label: 'Rückgängig', fn: () => apply(from) } });
   }
   function dayClick(event, key) {
     if (swallowClick) return;
@@ -856,7 +902,7 @@
     </div>
   </header>
 
-  <div class="cal-layout" class:with-side={sideOpen}>
+  <div class="cal-layout" class:with-side={sideOpen} style:--side-w={`${sideWidth}px`}>
   <div class="calendar card" class:fill-view={view !== 'agenda'}>
     {#if view === 'day'}
       <div class="strip" style={`--strip-cols:${stripDays.length}`} role="group" aria-label="Tag der Woche wählen">
@@ -958,7 +1004,24 @@
   </div>
 
   {#if sideOpen}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions -->
+      <div
+        class="side-resize"
+        class:active={sideResize}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Breite der Seitenleiste"
+        aria-valuemin={SIDE_MIN}
+        aria-valuemax={SIDE_MAX}
+        aria-valuenow={sideWidth}
+        tabindex="0"
+        title="Ziehen, um die Breite zu ändern (Doppelklick: Standard)"
+        on:pointerdown={sideResizeDown}
+        on:dblclick={() => setSideWidth(SIDE_DEFAULT)}
+        on:keydown={sideResizeKey}
+      ></div>
     <aside class="cal-side" aria-label="Kalender-Seitenleiste">
+
       <section class="mini" aria-labelledby="mini-title">
         <div class="mini-head">
           <h2 id="mini-title">{formatMonth(miniYear, miniMonth)}</h2>
@@ -2187,7 +2250,7 @@
     min-height: 0;
   }
   .cal-layout.with-side {
-    grid-template-columns: minmax(0, 1fr) 264px;
+    grid-template-columns: minmax(0, 1fr) var(--side-w, 264px);
   }
   .cal-page .calendar {
     display: flex;
@@ -2232,6 +2295,38 @@
     min-height: 0;
     overflow-y: auto;
     padding: 2px 2px 8px;
+  }
+  .cal-layout.with-side {
+    position: relative;
+  }
+  .side-resize {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: calc(var(--side-w, 264px) + 4px);
+    width: 8px;
+    cursor: col-resize;
+    border-radius: 4px;
+    touch-action: none;
+    z-index: 2;
+  }
+  .side-resize::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 2px;
+    border-radius: 1px;
+    background: transparent;
+  }
+  .side-resize:hover::after,
+  .side-resize.active::after,
+  .side-resize:focus-visible::after {
+    background: var(--accent);
+  }
+  .side-resize:focus-visible {
+    outline: none;
   }
   .mini-head,
   .side-head {

@@ -4,6 +4,8 @@
   import { rowMenu, copyText } from '../stores/contextMenu.js';
   import { toast } from '../stores/toast.js';
   import { formatDate, dateKey } from '../data/dates.js';
+  import { noteFavorites, toggleNoteFavorite } from '../stores/notes.js';
+  import Icon from './Icon.svelte';
 
   export let note;
   export let active = false;
@@ -23,12 +25,14 @@
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 120);
+  $: favorite = Array.isArray($noteFavorites) && $noteFavorites.includes(note.id);
   $: date = formatDate(dateKey(new Date(note.updatedAt || note.createdAt)), 'short');
 
   function menuItems() {
     const href = `${location.origin}${location.pathname}#${notePath(note.id)}`;
     return [
       { label: 'Öffnen', icon: 'notes', run: () => navigate(notePath(note.id)) },
+      { label: favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten', icon: 'star', run: () => toggleNoteFavorite(note.id) },
       { label: 'In neuem Tab öffnen', icon: 'website', run: () => window.open(href, '_blank', 'noopener') },
       { label: 'Link kopieren', icon: 'links', run: async () => toast((await copyText(href)) ? 'Link kopiert' : 'Kopieren nicht möglich') },
     ];
@@ -39,6 +43,7 @@
   <span class="row-top">
     <span class="row-type">{label}</span>
     {#if module}<span class="module">{module}</span>{/if}
+    {#if favorite}<span class="fav" title="Favorit"><Icon name="star" size={12} /><span class="sr-only">Favorit</span></span>{/if}
     <span class="date mono">{date}</span>
   </span>
   <span class="title">{note.title || 'Ohne Titel'}</span>
@@ -46,6 +51,13 @@
 </a>
 
 <style>
+  .fav {
+    display: inline-flex;
+    color: var(--warn);
+  }
+  .fav :global(svg) {
+    fill: currentColor;
+  }
   .row {
     display: flex;
     flex-direction: column;

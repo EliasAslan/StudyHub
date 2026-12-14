@@ -29,6 +29,7 @@
   import { route, replacePath } from '../router.js';
   import { formatMinutes } from '../data/planning.js';
   import { revealItem } from '../actions/reveal.js';
+  import DueSuggestions from '../components/DueSuggestions.svelte';
 
   const filters = persistedStore('studyhub_homework_filters', {
     programId: 'all',
@@ -82,7 +83,7 @@
     { key: 'tomorrow', label: 'Morgen' },
     { key: 'week', label: 'Diese Woche' },
     { key: 'later', label: 'Später' },
-    { key: 'none', label: 'Ohne Datum' },
+    { key: 'none', label: 'Eingang · ohne Datum' },
   ];
 
   function groupKey(hw, now) {
@@ -321,6 +322,14 @@
         </select>
       </label>
     </div>
+    <DueSuggestions
+      moduleId={moduleId || parsed?.moduleId || ''}
+      current={(!dueTouched && dueDate && parsed?.dueDate) || dueDate}
+      on:pick={(e) => {
+        dueDate = e.detail;
+        dueTouched = true;
+      }}
+    />
     <div id="homework-parse-hint" aria-live="polite">
       {#if parsed?.tokens?.some((t) => t.kind !== 'literal')}
         <SmartInputHints

@@ -87,7 +87,9 @@
   $: name = $route.name;
 
   $: examCount = ($appState.exams || []).filter((e) => e.date && e.date >= today).length;
-  $: noteCount = ($appState.notes || []).length;
+  $: todayEntries =
+    ($appState.exams || []).filter((e) => e.date === today).length +
+    ($appState.sessions || []).filter((x) => x.date === today && x.status === 'planned').length;
 
   // The four places used every day. Each glyph wears its kind's colour, the
   // same one it has in the calendar and on Today (see --ev-* in app.css).
@@ -95,7 +97,7 @@
     { key: 'today', href: '#/', label: 'Heute', icon: 'today', color: 'var(--accent)', count: dueNow, countLabel: 'fällig', active: name === 'today' },
     { key: 'homework', href: '#/homework', label: 'Hausaufgaben', icon: 'homework', color: 'var(--ev-homework)', count: openCount, countLabel: 'offen', active: name === 'homework' },
     { key: 'exams', href: '#/exams', label: 'Prüfungen', icon: 'exams', color: 'var(--ev-exam)', count: examCount, countLabel: 'geplant', active: name === 'exams' },
-    { key: 'notes', href: '#/notes', label: 'Notizen', icon: 'notes', color: 'var(--ink-3)', count: noteCount, countLabel: 'Notizen', active: name === 'notes' || name === 'note' },
+    { key: 'calendar', href: '#/calendar', label: 'Kalender', icon: 'calendar', color: 'var(--ev-session)', count: todayEntries, countLabel: 'heute', active: name === 'calendar' },
   ];
 
   // Opening a module from search/Today should bring its program into view.
@@ -329,9 +331,9 @@
     </div>
 
     {#if !compact}<p class="section-label">Werkzeuge</p>{:else}<span class="rail-rule" aria-hidden="true"></span>{/if}
-    <a class="nav-link" class:active={name === 'calendar'} href="#/calendar" aria-current={name === 'calendar' ? 'page' : undefined} use:hint={compact ? { text: 'Kalender' } : undefined}>
-      <Icon name="calendar" size={17} />
-      {#if !compact}<span>Kalender</span>{/if}
+    <a class="nav-link" class:active={name === 'notes' || name === 'note'} href="#/notes" aria-current={name === 'notes' || name === 'note' ? 'page' : undefined} use:hint={compact ? { text: 'Notizen' } : undefined}>
+      <Icon name="notes" size={17} />
+      {#if !compact}<span>Notizen</span>{/if}
     </a>
     <a class="nav-link" class:active={name === 'focus'} href="#/focus" aria-current={name === 'focus' ? 'page' : undefined} use:hint={compact ? { text: 'Fokus' } : undefined}>
       <Icon name="focus" size={17} />

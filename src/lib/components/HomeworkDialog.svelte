@@ -15,6 +15,7 @@
   import DatePicker from './DatePicker.svelte';
   import SmartInputHints from './SmartInputHints.svelte';
   import Icon from './Icon.svelte';
+  import DueSuggestions from './DueSuggestions.svelte';
 
   export let open = false;
   export let homework = null;
@@ -76,7 +77,8 @@
       important = false;
       done = false;
       steps = [];
-      dateTouched = Boolean(initialDate);
+      // A date from the context (calendar day) is a default: a date typed in the title still wins.
+      dateTouched = false;
       moduleTouched = Boolean(initialModuleId || lockModule);
       estimateTouched = false;
       importantTouched = false;
@@ -199,11 +201,20 @@
           on:change={() => (dateTouched = true)}
         />
       </div>
-      <label class="check-row no-date">
+      <label class="check-row no-date" title="Landet im Eingang und lässt sich später einplanen">
         <input type="checkbox" bind:checked={noDueDate} on:change={() => (dateTouched = true)} />
         <span>Ohne Datum</span>
       </label>
     </div>
+    <DueSuggestions
+      moduleId={(!homework && !moduleTouched && parsed?.moduleId) || moduleId}
+      current={noDueDate ? '' : (!homework && !dateTouched && parsed?.dueDate) || dueDate}
+      on:pick={(e) => {
+        dueDate = e.detail;
+        noDueDate = false;
+        dateTouched = true;
+      }}
+    />
 
     <div class="two">
       {#if !lockModule}

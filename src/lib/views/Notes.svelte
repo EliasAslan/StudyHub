@@ -5,6 +5,7 @@
   import { persistedStore } from '../stores/viewPrefs.js';
   import { extractTags } from '../data/markdown.js';
   import NoteListRow from '../components/NoteListRow.svelte';
+  import { noteFavorites } from '../stores/notes.js';
   import NoteDetail from './NoteDetail.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import KnowledgeSummary from '../components/KnowledgeSummary.svelte';
@@ -47,12 +48,15 @@
     .filter((n) => $filters.topicId === 'all' || n.topicId === $filters.topicId)
     .filter((n) => $filters.type === 'all' || n.type === $filters.type)
     .filter((n) => $filters.tag === 'all' || extractTags(n.body).includes($filters.tag))
+    .filter((n) => !$filters.favorites || favs.has(n.id))
     .filter((n) => {
       const q = $filters.query.toLowerCase().trim();
       if (!q) return true;
       return `${n.title} ${n.body}`.toLowerCase().includes(q);
     })
-    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    .sort((a, b) => Number(favs.has(b.id)) - Number(favs.has(a.id)) || (b.updatedAt || 0) - (a.updatedAt || 0));
+  $: favs = new Set(Array.isArray($noteFavorites) ? $noteFavorites : []);
+  $: favCount = allNotes.filter((n) => favs.has(n.id)).length;
 
   $: tagCounts = (() => {
     const map = new Map();
@@ -74,7 +78,8 @@
     $filters.moduleId !== 'all' ||
     $filters.topicId !== 'all' ||
     $filters.type !== 'all' ||
-    $filters.tag !== 'all';
+    $filters.tag !== 'all' ||
+    !!$filters.favorites;
 
   $: activeFilterCount =
     ($filters.moduleId !== 'all' ? 1 : 0) +
@@ -92,7 +97,7 @@
   }
 
   function resetFilters() {
-    filters.set({ moduleId: 'all', topicId: 'all', type: 'all', tag: 'all', query: '' });
+    filters.set({ moduleId: 'all', topicId: 'all', type: 'all', tag: 'all', query: '', favorites: false });
     if ($route.query.tag) replacePath('/notes');
   }
 
@@ -185,9 +190,14 @@
         {/if}
       </div>
 
-      {#if tagCounts.length}
+      {#if tagCounts.length || favCount}
         <div class="tags" aria-label="Nach Tag filtern">
-          <button class="chip" class:is-active={$filters.tag === 'all'} type="button" aria-pressed={$filters.tag === 'all'} on:click={() => setTag('all')}>Alle</button>
+          <button class="chip" class:is-active={$filters.tag === 'all' && !$filters.favorites} type="button" aria-pressed={$filters.tag === 'all' && !$filters.favorites} on:click={() => { setFilter({ favorites: false }); setTag('all'); }}>Alle</button>
+          {#if favCount}
+            <button class="chip" class:is-active={$filters.favorites} type="button" aria-pressed={!!$filters.favorites} title="Favoriten gelten auf diesem Gerät" on:click={() => setFilter({ favorites: !$filters.favorites })}>
+              <Icon name="star" size={12} /> Favoriten<span class="tag-count">{favCount}</span>
+            </button>
+          {/if}
           {#each tagCounts as [tag, count] (tag)}
             <button class="chip" class:is-active={$filters.tag === tag} type="button" aria-pressed={$filters.tag === tag} on:click={() => setTag(tag)}>
               #{tag}<span class="tag-count">{count}</span>

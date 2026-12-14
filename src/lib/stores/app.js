@@ -9,12 +9,12 @@ import { deleteAttachmentsForOwner, clearAllAttachments } from '../services/atta
 import { pickStartHere, openHomework as openHomeworkList, doneHomework as doneHomeworkList } from '../data/startHere.js';
 import { checklistForDay } from '../data/checklist.js';
 import { upcomingDeadlines } from '../data/deadlines.js';
-import { todayKey } from '../data/dates.js';
+import { todayKey, isValidDateKey } from '../data/dates.js';
 import { normalizeRecurrence, nextInstanceToAdd } from '../data/recurrence.js';
 import { rewriteWikiTargets, norm as normNote } from '../data/wikiLinks.js';
 import { saveRestorePoint } from '../services/restorePoints.js';
 import { scheduleMirror, writeMirror } from '../services/mirror.js';
-import { ensureSession, normalizeSubtasks } from '../data/entities.js';
+import { ensureSession, ensureExam, normalizeSubtasks, cleanTime } from '../data/entities.js';
 import { now as clockNow } from './clock.js';
 
 let saveTimer = null;
@@ -295,7 +295,7 @@ export function createHomework(data = {}) {
       moduleId: data.moduleId || null,
       topicId: data.topicId || null,
       title: String(data.title || '').trim(),
-      dueDate: data.dueDate || null,
+      dueDate: isValidDateKey(data.dueDate) ? data.dueDate : null,
       done: false,
       doneAt: null,
       recurrence: null,
@@ -308,7 +308,24 @@ export function createHomework(data = {}) {
   });
 }
 
-export function updateHomework(id, patch) {
+/**
+ * Dates are checked where they are saved, not only in the dialogs: a bad
+ * date from any caller (drag, AI, widget) is dropped instead of stored.
+ */
+function cleanDatePatch(patch, key, { allowEmpty }) {
+  if (!patch || !(key in patch)) return patch;
+  const value = patch[key];
+  if (value === null || value === '') {
+    if (allowEmpty) return { ...patch, [key]: key === 'dueDate' ? null : '' };
+  } else if (isValidDateKey(value)) {
+    return patch;
+  }
+  const { [key]: _dropped, ...rest } = patch;
+  return rest;
+}
+
+export function updateHomework(id, rawPatch) {
+  const patch = cleanDatePatch(rawPatch, 'dueDate', { allowEmpty: true });
   return commit((s) => {
     const before = (s.homework || []).find((h) => h.id === id);
     const wasDone = !!before?.done;
@@ -402,18 +419,24 @@ export function createExam(data = {}) {
       moduleId: data.moduleId || null,
       topicIds: Array.isArray(data.topicIds) ? data.topicIds : [],
       title: String(data.title || '').trim(),
-      date: data.date || '',
+      date: isValidDateKey(data.date) ? data.date : '',
       notes: String(data.notes || ''),
       grade: typeof data.grade === 'number' && Number.isFinite(data.grade) ? data.grade : null,
       gradeNote: String(data.gradeNote || ''),
-      time: typeof data.time === 'string' ? data.time : '',
+      time: cleanTime(data.time),
       durationMinutes: Number(data.durationMinutes) > 0 ? Math.round(Number(data.durationMinutes)) : null,
     }),
   );
 }
 
-export function updateExam(id, patch) {
-  return commit((s) => store.updateEntity(s, 'exams', id, patch));
+export function updateExam(id, rawPatch) {
+  const patch = cleanDatePatch(rawPatch, 'date', { allowEmpty: false });
+  if ('time' in patch) patch.time = cleanTime(patch.time);
+  return commit((s) => {
+    const entity = store.updateEntity(s, 'exams', id, patch);
+    if (entity) ensureExam(entity);
+    return entity;
+  });
 }
 
 export function deleteExam(id) {

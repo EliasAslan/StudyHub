@@ -109,3 +109,29 @@ describe('quick capture words & smart writing', () => {
     expect(parseClockTime('14.30', '', '')).toBeNull();
   });
 });
+
+describe('sentence-style quick entry', () => {
+  const st = { modules: [{ id: 'm1', code: 'FR', title: 'Französisch' }] };
+  const now = new Date('2026-12-14T10:00:00');
+
+  it('keeps softeners like "ca." or "ungefähr" out of the title', () => {
+    const a = parseCapture('Französisch Übungen für Freitag, ungefähr 30 Minuten', st, now);
+    expect(a).toMatchObject({ title: 'Übungen', dueDate: '2026-12-18', moduleId: 'm1', estimateMinutes: 30 });
+    expect(parseCapture('Vokabeln etwa 1 Stunde', st, now)).toMatchObject({ title: 'Vokabeln', estimateMinutes: 60 });
+    expect(parseCapture('Lesen ca. 45min', st, now)).toMatchObject({ title: 'Lesen', estimateMinutes: 45 });
+  });
+
+  it('reads FR as the module when another word already names the weekday, and still offers the date', () => {
+    const r = parseCapture('FR Übungen bis Freitag', st, now);
+    expect(r).toMatchObject({ title: 'Übungen', dueDate: '2026-12-18', moduleId: 'm1' });
+    const fr = r.tokens.find((t) => t.raw === 'FR');
+    expect(fr.ambiguous).toBe(true);
+    expect(fr.alternatives.map((o) => o.kind)).toContain('date');
+  });
+
+  it('still reads a lone FR as Friday, with the module one tap away', () => {
+    const r = parseCapture('FR Übungen', st, now);
+    expect(r.dueDate).toBe('2026-12-18');
+    expect(r.tokens[0].alternatives.some((o) => o.kind === 'module')).toBe(true);
+  });
+});

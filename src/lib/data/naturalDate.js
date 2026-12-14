@@ -70,6 +70,8 @@ const SUBJECT_ALIASES = {
 
 const DATE_PREFIXES = new Set(['bis', 'am', 'on', 'by', 'für', 'fuer']);
 const TIME_PREFIXES = new Set(['um', 'at', '@']);
+/** Words that soften a duration: "ca. 30 min", "etwa 1 Stunde". */
+const APPROX_WORDS = new Set(['ca', 'ca.', 'circa', 'zirka', 'etwa', 'ungefähr', 'ungefaehr', 'rund', 'ungef', 'about', 'approx', '~']);
 
 function pad2(n) {
   return String(n).padStart(2, '0');
@@ -578,6 +580,17 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
     }
   }
 
+  // A softener right before a duration belongs to it, not to the title.
+  const approxBefore = (i) => {
+    if (i < 1 || used[i - 1]) return false;
+    const prev = String(rawWords[i - 1]).toLowerCase().replace(/[,;:]+$/, '');
+    return APPROX_WORDS.has(prev) || APPROX_WORDS.has(prev.replace(/\.$/, ''));
+  };
+  // "FR Übungen bis Freitag": the plain weekday word is the date, so a word
+  // that could be either (FR) is more likely the module.
+  const plainWeekdayAt = (j) =>
+    !used[j] && WEEKDAY_MAP.has(cleanAt(j)) && !matchModuleToken(rawWords[j], modules);
+
   // Pass 4: Single-word tokens (weekdays, modules, durations, importance) with collision detection
   for (let i = 0; i < rawWords.length; i++) {
     if (used[i]) continue;
@@ -600,8 +613,11 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
         const isHours = /^(h|std|stunde)/.test(compact[2]);
         const mins = Math.round(isHours ? n * 60 : n);
         if (mins > 0 && mins <= 600) {
+          const approx = approxBefore(i);
+          const start = approx ? i - 1 : i;
+          const rawText = rawWords.slice(start, i + 1).join(' ');
           const opt = { id: 'estimate', kind: 'estimate', value: mins, label: formatDurationChip(mins) };
-          registerToken({ start: i, count: 1, rawText: raw, defaultOption: opt, alternatives: [opt] });
+          registerToken({ start, count: i + 1 - start, rawText, defaultOption: opt, alternatives: [opt] });
           continue;
         }
       }
@@ -612,9 +628,11 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
           const isHours = /^(std|stunde|hr|hour)/.test(nextW);
           const mins = Math.round(isHours ? n * 60 : n);
           if (mins > 0 && mins <= 600) {
-            const rawText = rawWords.slice(i, i + 2).join(' ');
+            const approx = approxBefore(i);
+            const start = approx ? i - 1 : i;
+            const rawText = rawWords.slice(start, i + 2).join(' ');
             const opt = { id: 'estimate', kind: 'estimate', value: mins, label: formatDurationChip(mins) };
-            registerToken({ start: i, count: 2, rawText, defaultOption: opt, alternatives: [opt] });
+            registerToken({ start, count: i + 2 - start, rawText, defaultOption: opt, alternatives: [opt] });
             continue;
           }
         }
@@ -643,11 +661,13 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
         continue;
       }
       // Ambiguous! Default to weekday (familiar FR → Freitag), but surface module as 1-click alternative.
+      // When another word already names a weekday, the module is the better guess.
+      const otherWeekday = rawWords.some((_, j) => j !== i && plainWeekdayAt(j));
       registerToken({
         start: i,
         count: 1,
         rawText: raw,
-        defaultOption: dateOpt,
+        defaultOption: otherWeekday ? modOpt : dateOpt,
         alternatives: [dateOpt, modOpt],
         ambiguous: true,
       });

@@ -8,12 +8,14 @@
   import { now as clockNow } from '../stores/clock.js';
   import { todayKey, addDays } from '../data/dates.js';
   import { parseCapture } from '../data/naturalDate.js';
+  import { examConflicts, examConflictText } from '../data/planning.js';
   import { toast } from '../stores/toast.js';
   import Modal from './Modal.svelte';
   import DatePicker from './DatePicker.svelte';
   import NumberStepper from './NumberStepper.svelte';
   import SmartInputHints from './SmartInputHints.svelte';
   import Icon from './Icon.svelte';
+  import DueSuggestions from './DueSuggestions.svelte';
 
   export let open = false;
   export let exam = null;
@@ -74,8 +76,9 @@
       moduleTouched = true;
     } else {
       form = blankForm();
-      dateTouched = Boolean(initialDate);
-      timeTouched = Boolean(initialTime);
+      // A date from the context (calendar day) is a default: a date typed in the title still wins.
+      dateTouched = false;
+      timeTouched = false;
       moduleTouched = Boolean(initialModuleId || lockModule);
     }
     if (focusOn) {
@@ -101,6 +104,7 @@
     : null;
 
   $: effectiveDate = (!exam && !dateTouched && parsed?.dueDate) ? parsed.dueDate : form.date;
+  $: dateWarning = effectiveDate ? examConflictText(examConflicts($appState, { id: exam?.id || '', date: effectiveDate })) : '';
   $: showResult = Boolean(exam) || Boolean(effectiveDate && effectiveDate <= today);
 
   function close() {
@@ -200,6 +204,15 @@
         <input class="input mono" type="number" min="15" max="360" step="15" bind:value={form.durationMinutes} placeholder="60" />
       </label>
     </div>
+    <DueSuggestions
+      moduleId={(!exam && !moduleTouched && parsed?.moduleId) || form.moduleId}
+      current={effectiveDate}
+      on:pick={(e) => {
+        form.date = e.detail;
+        dateTouched = true;
+      }}
+    />
+    {#if dateWarning}<p class="date-warning" role="status"><Icon name="help" size={14} /> {dateWarning}</p>{/if}
 
     <label class="field">
       <span>Vorbereitung <em>optional</em></span>
@@ -310,5 +323,13 @@
     .result-grid {
       grid-template-columns: 1fr;
     }
+  }
+  .date-warning {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: -4px 0 0;
+    font-size: var(--fs-sm, 13px);
+    color: var(--warn);
   }
 </style>

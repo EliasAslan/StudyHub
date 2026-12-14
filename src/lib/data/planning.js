@@ -201,6 +201,33 @@ export function conflictText(conflicts) {
   return 'Überschneidet sich mit einer anderen Session';
 }
 
+/**
+ * Problems with a test on its (new) date: another test the same day, a
+ * homework or study time for it that would then come after it, or a
+ * timed test overlapping another timed test.
+ */
+export function examConflicts(state, exam) {
+  const out = [];
+  if (!exam?.date) return out;
+  for (const other of state?.exams || []) {
+    if (other.id === exam.id || other.date !== exam.date) continue;
+    out.push({ kind: 'sameDay', id: other.id, title: other.title });
+  }
+  for (const s of state?.sessions || []) {
+    if (s.examId === exam.id && s.status === 'planned' && s.date && s.date > exam.date) {
+      out.push({ kind: 'sessionAfter', id: s.id, title: s.title });
+    }
+  }
+  return out;
+}
+
+export function examConflictText(conflicts) {
+  if (!conflicts?.length) return '';
+  const same = conflicts.filter((c) => c.kind === 'sameDay');
+  if (same.length) return same.length === 1 ? `Am selben Tag: ${same[0].title || 'andere Prüfung'}` : `${same.length} weitere Prüfungen am selben Tag`;
+  return 'Geplante Lernzeit liegt danach';
+}
+
 /** Next school day after `key` (skips weekends and free days). */
 export function nextSchoolDay(state, key) {
   let next = addDays(key, 1);

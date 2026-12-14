@@ -1,4 +1,5 @@
 <script>
+  import { noteFavorites, toggleNoteFavorite } from '../stores/notes.js';
   import { onDestroy, tick } from 'svelte';
   import {
     appState,
@@ -130,6 +131,7 @@
   $: index = $noteLinkIndex;
   $: outgoing = note ? outgoingLinks($appState, note.id, index) : [];
   $: back = note ? backlinks($appState, note.id) : [];
+  $: isFavorite = !!note && Array.isArray($noteFavorites) && $noteFavorites.includes(note.id);
   $: mentions = note ? unlinkedMentions($appState, note.id) : [];
   $: hasConnections = outgoing.length || back.length || mentions.length;
 
@@ -666,6 +668,17 @@
           <button class="seg" class:active={mode === 'edit'} type="button" aria-pressed={mode === 'edit'} on:click={() => (mode = 'edit')}>Schreiben</button>
           <button class="seg" class:active={mode === 'read'} type="button" aria-pressed={mode === 'read'} on:click={enterReadMode}>Lesen</button>
         </div>
+        {#if note}
+          <button
+            class="icon-btn fav-btn"
+            class:on={isFavorite}
+            type="button"
+            aria-pressed={isFavorite}
+            aria-label={isFavorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten'}
+            title={isFavorite ? 'Favorit (auf diesem Gerät)' : 'Zu Favoriten (auf diesem Gerät)'}
+            on:click={() => toggleNoteFavorite(note.id)}
+          ><Icon name="star" size={16} /></button>
+        {/if}
         <button class="icon-btn danger" type="button" aria-label="Notiz löschen" on:click={remove}><Icon name="trash" size={16} /></button>
       </div>
     </div>
@@ -1246,5 +1259,11 @@
   .mention-title:hover {
     color: var(--ink);
     text-decoration: underline;
+  }
+  .fav-btn.on {
+    color: var(--warn);
+  }
+  .fav-btn.on :global(svg) {
+    fill: currentColor;
   }
 </style>
