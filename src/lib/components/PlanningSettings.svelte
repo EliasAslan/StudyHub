@@ -128,8 +128,41 @@
 </section>
 
 <style>
+  /* Same card layout as the other settings sections. */
   .section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
     margin-bottom: var(--space-4);
+    scroll-margin-top: 110px;
+  }
+  .section-title {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 2px;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+  }
+  .section-title h2 {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .hint {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .muted.small {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .free-form .field > span {
+    font-size: var(--text-xs);
   }
   .setting-rows {
     display: flex;
@@ -161,7 +194,7 @@
   }
   .free-list {
     list-style: none;
-    margin: 0 0 var(--space-3);
+    margin: 0;
     padding: 0;
   }
   .free-list li {
@@ -212,7 +245,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-    margin-top: var(--space-4);
     padding: var(--space-3) var(--space-4);
     border: 1px dashed var(--rule-strong);
     border-radius: var(--radius-3, 14px);

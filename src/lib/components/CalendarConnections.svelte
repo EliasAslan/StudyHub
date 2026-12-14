@@ -19,11 +19,13 @@
   } from '../services/calendarSync/index.js';
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
+  import GoogleLogo from './brand/GoogleLogo.svelte';
+  import OutlookLogo from './brand/OutlookLogo.svelte';
 
   const ORDER = ['google', 'outlook'];
   const BRAND = {
-    google: { mark: 'G', tone: 'google', account: 'Google-Konto' },
-    outlook: { mark: 'O', tone: 'outlook', account: 'Outlook.com oder Microsoft 365' },
+    google: { account: 'Google-Konto' },
+    outlook: { account: 'Microsoft-Konto' },
   };
   const INCLUDE = [
     { key: 'sessions', label: 'Lernzeiten' },
@@ -82,15 +84,13 @@
     {@const st = link.connected ? status(pid, link, $calendarSyncing[pid]) : null}
     <article class="provider" class:connected={link.connected}>
       <header class="p-head">
-        <span class="mark {brand.tone}" aria-hidden="true">{brand.mark}</span>
+        <span class="mark" aria-hidden="true">{#if pid === 'google'}<GoogleLogo />{:else}<OutlookLogo size={24} />{/if}</span>
         <div class="p-title">
           <h3>{provider.label}</h3>
           <p>{brand.account}</p>
         </div>
         {#if st}
           <span class="status {st.tone}"><i aria-hidden="true"></i>{st.text}</span>
-        {:else if !provider.configured()}
-          <span class="status off"><i aria-hidden="true"></i>nicht freigeschaltet</span>
         {/if}
       </header>
 
@@ -180,18 +180,11 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     border-radius: 10px;
-    color: #fff;
-    font-weight: 700;
-    font-size: 17px;
-  }
-  .mark.google {
-    background: linear-gradient(135deg, #4285f4 0%, #34a853 55%, #fbbc05 100%);
-  }
-  .mark.outlook {
-    background: linear-gradient(135deg, #0a64d6 0%, #28a8ea 100%);
+    background: #fff;
+    box-shadow: 0 0 0 1px var(--rule);
   }
   .p-title {
     flex: 1;
