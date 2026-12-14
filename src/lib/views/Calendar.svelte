@@ -17,6 +17,7 @@
   import CalendarSyncChip from '../components/CalendarSyncChip.svelte';
   import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
+  import QuickAdd from '../components/QuickAdd.svelte';
   import ExamDialog from '../components/ExamDialog.svelte';
   import HomeworkDialog from '../components/HomeworkDialog.svelte';
   import { mobileMode } from '../stores/mobile.js';
@@ -45,6 +46,57 @@
   let planSession = null;
   let planDate = '';
   let planStart = '';
+  let planTitle = '';
+  let planMinutes = 0;
+  let planModule = '';
+  let addTitle = '';
+  let addModule = '';
+  let addTime = '';
+
+  // Quick add beside the pointer (Google-Calendar style).
+  let quick = null; // {x, y, date, start, minutes, kind}
+  let quickDraft = null;
+  $: ghost = quick && quickDraft && quickDraft.kind !== 'homework' && quickDraft.start ? quickDraft : null;
+  function gridNew(detail) {
+    if (detail?.x == null) {
+      planNew(detail);
+      return;
+    }
+    menuOpen = false;
+    quickDraft = null;
+    quick = { x: detail.x, y: detail.y, date: detail.date, start: detail.start || '', minutes: detail.minutes || 60, kind: 'session' };
+  }
+  function monthQuick(event, key) {
+    selected = key;
+    const r = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX || r.left + r.width / 2;
+    const y = event.clientY || r.top + 20;
+    quickDraft = null;
+    quick = { x, y, date: key, start: '', minutes: 60, kind: 'homework' };
+  }
+  function closeQuick() {
+    quick = null;
+    quickDraft = null;
+  }
+  function quickMore(d) {
+    closeQuick();
+    if (d.kind === 'session') {
+      planSession = null;
+      planDate = d.date;
+      planStart = d.start || '';
+      planTitle = d.title;
+      planMinutes = d.minutes;
+      planModule = d.moduleId || '';
+      planOpen = true;
+      return;
+    }
+    addKind = d.kind;
+    addDate = d.date;
+    addTitle = d.title;
+    addModule = d.moduleId || '';
+    addTime = d.kind === 'exam' ? d.start || '' : '';
+    addOpen = true;
+  }
 
   // A view from the address (?view=) wins once; Svelte orders this before "view".
   let routeView = null;
@@ -298,6 +350,9 @@
     }
     addKind = kind;
     addDate = date || (view === 'day' ? weekAnchor : selected);
+    addTitle = '';
+    addModule = '';
+    addTime = '';
     addOpen = true;
   }
 
@@ -309,6 +364,9 @@
   }
 
   function planNew({ date, start }) {
+    planTitle = '';
+    planMinutes = 0;
+    planModule = '';
     planSession = null;
     planDate = date;
     planStart = start || '';
@@ -730,10 +788,10 @@
         {/each}
       </div>
       <div class="day-body" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
-        <WeekPlanner mode="day" fill anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} />
+        <WeekPlanner mode="day" fill {ghost} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => gridNew(e.detail)} />
       </div>
     {:else if view === 'week'}
-      <WeekPlanner fill anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+      <WeekPlanner fill {ghost} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => gridNew(e.detail)} on:day={(e) => openDay(e.detail)} />
     {:else if view === 'month'}
       <div class="weekdays" aria-hidden="true">
         {#each weekdayLabels as label}<span>{label}</span>{/each}
@@ -748,8 +806,8 @@
               class:selected={selected === day.key}
               type="button"
               aria-pressed={selected === day.key}
-              on:click={() => (selected = day.key)}
-              on:dblclick={() => openDay(day.key)}
+              on:click={(e) => monthQuick(e, day.key)}
+              on:dblclick={() => (closeQuick(), openDay(day.key))}
               use:rowMenu={dayMenu(day.key)}
             >
               <span class="sr-only">
@@ -915,16 +973,35 @@
 <HomeworkDialog
   open={addOpen && addKind === 'homework'}
   initialDate={addDate}
+  initialTitle={addTitle}
+  initialModuleId={addModule}
   on:close={() => (addOpen = false)}
 />
 <ExamDialog
   open={addOpen && addKind === 'exam'}
   initialDate={addDate}
+  initialTitle={addTitle}
+  initialTime={addTime}
+  initialModuleId={addModule}
   on:close={() => (addOpen = false)}
 />
 
+{#if quick}
+  <QuickAdd
+    x={quick.x}
+    y={quick.y}
+    date={quick.date}
+    start={quick.start}
+    minutes={quick.minutes}
+    kind={quick.kind}
+    on:draft={(e) => (quickDraft = e.detail)}
+    on:close={closeQuick}
+    on:more={(e) => quickMore(e.detail)}
+  />
+{/if}
+
 {#if planOpen}
-  <PlanSessionDialog open session={planSession} date={planDate} start={planStart} on:close={() => { planOpen = false; planSession = null; }} />
+  <PlanSessionDialog open session={planSession} date={planDate} start={planStart} initialTitle={planTitle} initialMinutes={planMinutes} moduleId={planModule} on:close={() => { planOpen = false; planSession = null; }} />
 {/if}
 
 <style>

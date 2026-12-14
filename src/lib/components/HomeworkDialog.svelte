@@ -20,6 +20,8 @@
   export let homework = null;
   export let initialDate = '';
   export let initialModuleId = '';
+  /** For a new item: a title typed elsewhere (calendar quick add). */
+  export let initialTitle = '';
   export let lockModule = false;
 
   const dispatch = createEventDispatcher();
@@ -65,7 +67,7 @@
       estimateTouched = true;
       importantTouched = true;
     } else {
-      title = '';
+      title = initialTitle || '';
       dueDate = initialDate || defaultDueDate();
       noDueDate = false;
       moduleId = initialModuleId || '';

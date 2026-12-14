@@ -152,6 +152,45 @@ test.describe('Calendar', () => {
     await page.getByRole('button', { name: 'Seitenleiste zeigen' }).click();
     await expect(side).toHaveCount(0);
   });
+
+  test('quick add: drag in the week opens a card beside the pointer; Enter saves', async ({ page }) => {
+    await seed(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE_URL}/#/calendar?view=week`);
+    const col = page.locator('.planner .col').nth(2);
+    const box = (await col.boundingBox())!;
+    const y = box.y + box.height * 0.3;
+    await page.mouse.move(box.x + 30, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 30, y + 60, { steps: 6 });
+    await page.mouse.up();
+    const card = page.getByRole('dialog', { name: 'Schnell erfassen' });
+    await expect(card).toBeVisible();
+    await expect(card.getByRole('textbox', { name: 'Titel' })).toBeFocused();
+    await page.keyboard.type('Serie 8 rechnen');
+    await page.keyboard.press('Enter');
+    await expect(card).toHaveCount(0);
+    await expect(page.locator('.planner')).toContainText('Serie 8 rechnen');
+    // Saving is debounced; wait for the write.
+    await expect.poll(async () => ((await stored(page)).sessions || []).length).toBe(1);
+    const s = (await stored(page)).sessions;
+    expect(s[0].start).toMatch(/^\d{2}:\d{2}$/);
+    expect(s[0].minutes).toBeGreaterThan(15);
+  });
+
+  test('quick add: a click on a month day, then "Mehr Optionen" keeps the title', async ({ page }) => {
+    await seed(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE_URL}/#/calendar?view=month`);
+    await page.locator('.cal-page .grid .day').nth(15).click();
+    const card = page.getByRole('dialog', { name: 'Schnell erfassen' });
+    await expect(card).toBeVisible();
+    await page.keyboard.type('Vokabeln Unit 5');
+    await card.getByRole('button', { name: 'Mehr Optionen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Neue Hausaufgabe' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('textbox').first()).toHaveValue('Vokabeln Unit 5');
+  });
 });
 
 test.describe('Homework', () => {

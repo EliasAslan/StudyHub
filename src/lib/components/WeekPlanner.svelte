@@ -26,6 +26,8 @@
   export let mode = 'week';
   /** Fill the parent's height: the grid scales to fit and scrolls inside. */
   export let fill = false;
+  /** A placeholder block while the quick add is open: {date, start, minutes}. */
+  export let ghost = null;
 
   const dispatch = createEventDispatcher();
   /*
@@ -238,14 +240,52 @@
     updateSession(se.id, { date, start });
   }
 
-  function emptyClick(event, day) {
-    if (drag) return;
-    if (event.target !== event.currentTarget) return;
-    const r = event.currentTarget.getBoundingClientRect();
-    let minute = range.start + (event.clientY - r.top - PAD) / PX;
-    minute = Math.floor(minute / SNAP) * SNAP;
-    dispatch('new', { date: day.key, start: fromMinutes(minute) });
+  /*
+   * Empty grid: press and drag (mouse) sizes a new block in 15-minute steps; a
+   * plain click or tap takes one hour. Either way the calendar opens its quick
+   * add beside the pointer.
+   */
+  let create = null; // {date, pointerId, y0, start, end, moved, touch}
+  function minuteAt(colEl, clientY) {
+    const r = colEl.getBoundingClientRect();
+    return range.start + (clientY - r.top - PAD) / PX;
   }
+  function createDown(event, day) {
+    if (drag || event.target !== event.currentTarget || event.button > 0) return;
+    const m = Math.max(range.start, Math.min(range.end - SNAP, Math.floor(minuteAt(event.currentTarget, event.clientY) / SNAP) * SNAP));
+    const touch = event.pointerType !== 'mouse';
+    create = { date: day.key, pointerId: event.pointerId, y0: event.clientY, start: m, end: m + 60, moved: false, touch };
+    if (!touch) {
+      event.preventDefault();
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+  }
+  function createMove(event) {
+    if (!create || create.touch || event.pointerId !== create.pointerId) return;
+    if (!create.moved && Math.abs(event.clientY - create.y0) < 6) return;
+    const m = Math.ceil(minuteAt(event.currentTarget, event.clientY) / SNAP) * SNAP;
+    create = { ...create, moved: true, end: Math.min(range.end, Math.max(create.start + SNAP, m)) };
+  }
+  function createUp(event) {
+    if (!create || event.pointerId !== create.pointerId) return;
+    const c = create;
+    create = null;
+    if (c.touch && Math.abs(event.clientY - c.y0) > 10) return; // that was a scroll
+    const minutes = c.moved ? c.end - c.start : 60;
+    dispatch('new', { date: c.date, start: fromMinutes(c.start), minutes, x: event.clientX, y: event.clientY });
+  }
+  function createKey(event, day) {
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    const r = event.currentTarget.getBoundingClientRect();
+    dispatch('new', { date: day.key, start: '', x: r.left + r.width / 2, y: r.top + 40 });
+  }
+  function ghostStyle(start, minutes, px = PX) {
+    const top = (Math.max(start, range.start) - range.start) * px + PAD;
+    const h = Math.max(18, minutes * px - 2);
+    return `top:${top}px;height:${h}px;`;
+  }
+  $: ghostStart = ghost?.start ? toMinutes(ghost.start) : null;
 
   onDestroy(() => (drag = null));
 </script>
@@ -320,8 +360,22 @@
         class:free={!!day.freeDay}
         data-day={day.key}
         style={`height:${height}px`}
-        on:click={(e) => emptyClick(e, day)}
+        on:pointerdown={(e) => createDown(e, day)}
+        on:pointermove={createMove}
+        on:pointerup={createUp}
+        on:pointercancel={() => (create = null)}
+        on:keydown={(e) => createKey(e, day)}
       >
+        {#if create && create.date === day.key && create.moved}
+          <div class="block ghost" style={ghostStyle(create.start, create.end - create.start, PX)} aria-hidden="true">
+            <span class="b-time mono">{fromMinutes(create.start)}–{fromMinutes(create.end)}</span>
+          </div>
+        {:else if ghost && ghost.date === day.key && ghostStart != null}
+          <div class="block ghost" style={ghostStyle(ghostStart, Number(ghost.minutes) || 60, PX)} aria-hidden="true">
+            <span class="b-title"><span class="bt">{ghost.title || '(Ohne Titel)'}</span></span>
+            <span class="b-time mono">{fromMinutes(ghostStart)}–{fromMinutes(ghostStart + (Number(ghost.minutes) || 60))}</span>
+          </div>
+        {/if}
         {#each hours as h}
           <span class="line" style={`top:${(h - range.start) * PX + PAD}px`} aria-hidden="true"></span>
         {/each}
@@ -669,6 +723,19 @@
   }
   .block.exam .b-title :global(svg) {
     color: var(--ev-exam);
+  }
+  .block.ghost {
+    left: 2px;
+    right: 2px;
+    z-index: 4;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    box-shadow: var(--shadow-2, var(--shadow-1));
+    color: var(--accent-strong);
+    pointer-events: none;
+  }
+  .col {
+    cursor: cell;
   }
   .block.session {
     z-index: 2;

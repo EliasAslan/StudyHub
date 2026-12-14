@@ -23,6 +23,11 @@ _14.12.2026_
 - **Monat:** Alle Spalten sind gleich breit, die Wochen teilen sich die Höhe, pro Tag sind bis zu drei
   Einträge zu sehen.
 - **Wochenende:** Die Tagesleiste blendet das Wochenende jetzt aus, wenn es auch die Woche tut.
+- **Schnell erfassen wie bei Google Kalender:** Ein Klick ins Raster öffnet direkt daneben eine kleine
+  Karte für eine Stunde. Wer mit der Maus zieht, legt die Länge gleich mit fest. Titel tippen, Art
+  wählen (Lernzeit, Hausaufgabe, Prüfung), optional Fach und Zeit anpassen, Enter speichert. Solange die
+  Karte offen ist, zeigt der Kalender den neuen Eintrag schon als Platzhalter. «Mehr Optionen» öffnet den
+  vollen Dialog mit allem, was schon eingetippt ist. Im Monat reicht ein Klick auf einen Tag.
 
 ## 2.10.1
 

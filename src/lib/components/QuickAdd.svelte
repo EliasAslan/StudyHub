@@ -1,0 +1,283 @@
+<script>
+  /**
+   * Calendar quick add: a small card beside the pointer, like Google Calendar.
+   * Type a title, pick what it is, Enter saves. "Mehr Optionen" hands the
+   * draft to the full dialog.
+   */
+  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { appState, createSession, createHomework, createExam } from '../stores/app.js';
+  import { formatDate } from '../data/dates.js';
+  import { toMinutes, fromMinutes, formatMinutes } from '../data/planning.js';
+  import { toast } from '../stores/toast.js';
+  import Icon from './Icon.svelte';
+
+  /** Where the pointer was, in viewport pixels. */
+  export let x = 0;
+  export let y = 0;
+  export let date = '';
+  /** 'HH:MM' or '' (no time: a whole-day entry). */
+  export let start = '';
+  export let minutes = 60;
+  export let kind = 'session';
+
+  const dispatch = createEventDispatcher();
+  const KINDS = [
+    { id: 'session', label: 'Lernzeit', icon: 'plan' },
+    { id: 'homework', label: 'Hausaufgabe', icon: 'homework' },
+    { id: 'exam', label: 'Prüfung', icon: 'exams' },
+  ];
+  const LENGTHS = [30, 45, 60, 90, 120];
+
+  let title = '';
+  let moduleId = '';
+  let card;
+  let titleInput;
+  let left = x;
+  let top = y;
+
+  $: modules = $appState.modules || [];
+  $: startMin = toMinutes(start);
+  $: endLabel = startMin != null ? fromMinutes(Math.min(24 * 60, startMin + (Number(minutes) || 60))) : '';
+  $: lengths = LENGTHS.includes(Number(minutes)) ? LENGTHS : [...LENGTHS, Number(minutes)].sort((a, b) => a - b);
+  $: canSave = !!title.trim() && !!date;
+  // Tell the calendar what to draw as a placeholder.
+  $: dispatch('draft', { kind, title, date, start, minutes: Number(minutes) || 60 });
+
+  onMount(async () => {
+    await tick();
+    place();
+    titleInput?.focus();
+  });
+
+  /** Beside the pointer, flipped and clamped so the card stays on screen. */
+  function place() {
+    if (!card) return;
+    const w = card.offsetWidth;
+    const h = card.offsetHeight;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let l = x + 16;
+    if (l + w > vw - 12) l = x - w - 16;
+    left = Math.max(12, Math.min(l, vw - w - 12));
+    top = Math.max(12, Math.min(y - 40, vh - h - 12));
+  }
+
+  function close() {
+    dispatch('close');
+  }
+
+  function save() {
+    if (!canSave) return;
+    const t = title.trim();
+    if (kind === 'session') {
+      createSession({ title: t, date, start: start || '', minutes: Number(minutes) || 60, moduleId: moduleId || null });
+      toast('Lernzeit geplant');
+    } else if (kind === 'homework') {
+      createHomework({ title: t, dueDate: date, moduleId: moduleId || null });
+      toast('Hausaufgabe erfasst');
+    } else {
+      createExam({ title: t, date, time: start || '', durationMinutes: start ? Number(minutes) || 60 : null, moduleId: moduleId || null });
+      toast('Prüfung erfasst');
+    }
+    dispatch('saved');
+    close();
+  }
+
+  function more() {
+    dispatch('more', { kind, title: title.trim(), date, start, minutes: Number(minutes) || 60, moduleId });
+  }
+
+  function onKey(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === 'Enter' && !event.shiftKey && event.target.tagName !== 'BUTTON' && event.target.tagName !== 'SELECT') {
+      event.preventDefault();
+      save();
+    }
+  }
+
+  function outside(event) {
+    if (card && !card.contains(event.target)) close();
+  }
+</script>
+
+<svelte:window on:pointerdown|capture={outside} on:resize={place} />
+
+<!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
+<div
+  class="quick"
+  bind:this={card}
+  role="dialog"
+  aria-label="Schnell erfassen"
+  style={`left:${left}px;top:${top}px;`}
+  on:keydown={onKey}
+>
+  <div class="q-top">
+    <button class="icon-btn q-close" type="button" aria-label="Schliessen" on:click={close}><Icon name="x" size={16} /></button>
+  </div>
+  <input
+    class="q-title"
+    bind:this={titleInput}
+    bind:value={title}
+    type="text"
+    placeholder="Titel hinzufügen"
+    aria-label="Titel"
+    maxlength="200"
+  />
+  <div class="q-kinds" role="group" aria-label="Art">
+    {#each KINDS as k (k.id)}
+      <button class="q-kind" class:active={kind === k.id} type="button" aria-pressed={kind === k.id} on:click={() => (kind = k.id)}>
+        <Icon name={k.icon} size={14} /> {k.label}
+      </button>
+    {/each}
+  </div>
+
+  <div class="q-row">
+    <Icon name="clock" size={16} />
+    <div class="q-when">
+      <span class="q-date">{formatDate(date, 'short')}</span>
+      {#if kind === 'homework'}
+        <span class="muted">fällig</span>
+      {:else if start}
+        <input class="q-time mono" type="time" step="900" bind:value={start} aria-label="Beginn" />
+        <span class="muted">–</span>
+        <span class="mono">{endLabel}</span>
+        <select class="q-len" bind:value={minutes} aria-label="Dauer">
+          {#each lengths as len}<option value={len}>{formatMinutes(len)}</option>{/each}
+        </select>
+      {:else}
+        <span class="muted">{kind === 'exam' ? 'ganztags' : 'ohne Uhrzeit'}</span>
+      {/if}
+    </div>
+  </div>
+
+  {#if modules.length}
+    <div class="q-row">
+      <Icon name="modules" size={16} />
+      <select class="q-module" bind:value={moduleId} aria-label="Fach">
+        <option value="">Kein Fach</option>
+        {#each modules as m (m.id)}<option value={m.id}>{m.title || m.code}</option>{/each}
+      </select>
+    </div>
+  {/if}
+
+  <div class="q-actions">
+    <button class="btn btn-sm btn-ghost" type="button" on:click={more}>Mehr Optionen</button>
+    <button class="btn btn-sm btn-primary" type="button" disabled={!canSave} on:click={save}>Speichern</button>
+  </div>
+</div>
+
+<style>
+  .quick {
+    position: fixed;
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 360px;
+    max-width: calc(100vw - 24px);
+    padding: 8px 14px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--shadow-3, 0 12px 32px rgb(0 0 0 / 0.18));
+    animation: q-in 120ms var(--ease-out, ease-out);
+  }
+  @keyframes q-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+  .q-top {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 -8px -6px 0;
+  }
+  .q-close {
+    width: 28px;
+    height: 28px;
+    color: var(--ink-3);
+  }
+  .q-title {
+    width: 100%;
+    padding: 4px 0 6px;
+    border: 0;
+    border-bottom: 2px solid var(--rule);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 500;
+    outline: none;
+  }
+  .q-title:focus {
+    border-bottom-color: var(--accent);
+  }
+  .q-kinds {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .q-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .q-kind:hover {
+    background: var(--surface-2);
+  }
+  .q-kind.active {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .q-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink-3);
+  }
+  .q-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink);
+    font-size: var(--text-sm);
+  }
+  .q-date {
+    font-weight: 600;
+  }
+  .q-time,
+  .q-len,
+  .q-module {
+    padding: 3px 6px;
+    border: 1px solid var(--rule);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-sm);
+  }
+  .q-module {
+    flex: 1;
+    min-width: 0;
+  }
+  .q-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+  }
+</style>
