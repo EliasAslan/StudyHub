@@ -6,6 +6,16 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.9.3
+
+_14.12.2026_
+
+- **Dialoge:** Ein mit der Tastatur geöffneter Dialog schliesst wieder mit einem einzigen Esc. Bisher
+  lag der Fokus auf dem Schliessen-Knopf, und das erste Esc blendete nur dessen Hinweis aus.
+- **Layout «Klassisch»:** Bei eingeklappter Sidebar lassen sich die Symbole (auch Einstellungen)
+  wieder anklicken. Die Seite lag darüber.
+- Die automatischen Browser-Tests laufen wieder durch.
+
 ## 2.9.2
 
 _14.12.2026_

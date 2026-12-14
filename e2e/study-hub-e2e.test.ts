@@ -43,7 +43,7 @@ test.describe('Study Hub v2 — Core Flows', () => {
 
   test('Dev-only token gallery is not shipped', async ({ page }) => {
     await page.goto(`${BASE_URL}/#/tokens`);
-    await expect(page.locator('#checklist-title')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Heute', level: 1 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Tokens', exact: true })).toHaveCount(0);
   });
 
@@ -78,9 +78,12 @@ test.describe('Study Hub v2 — Core Flows', () => {
   test('Create exam with Swiss grade 1–6 in .5 steps', async ({ page }) => {
     await page.goto(`${BASE_URL}/#/exams`);
     await page.locator('.page-head').getByRole('button', { name: 'Prüfung erfassen' }).click();
-    await page.getByPlaceholder('z. B. LB1 Webapplikation').fill('Prüfung M294');
-    await page.getByLabel('Datum').fill('2026-11-12');
-    await page.getByLabel('Note (1–6, halbe Schritte)').fill('5.5');
+    const dialog = page.getByRole('dialog', { name: 'Neue Prüfung' });
+    await dialog.getByLabel('Titel').fill('Prüfung M294');
+    // A past date shows the result fields.
+    await dialog.getByLabel('Datum').fill('12.11.2026');
+    await dialog.getByLabel('Datum').press('Tab');
+    await dialog.getByLabel('Note (1–6, halbe Schritte)').fill('5.5');
     await page.getByLabel('Notiz zur Note').fill('gut');
     await page.getByRole('dialog').getByRole('button', { name: 'Erfassen', exact: true }).click();
     await expect(page.locator('text=Prüfung M294')).toBeVisible();
@@ -89,12 +92,25 @@ test.describe('Study Hub v2 — Core Flows', () => {
   });
 
   test('Checklist renders and toggles', async ({ page }) => {
+    // An empty app shows "Los geht's" on Heute; with data the checklist is there.
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'studyhub_v1',
+        JSON.stringify({
+          schemaVersion: 1,
+          homework: [{ id: 'hw-1', moduleId: null, topicId: null, title: 'Aufgabe 3 lösen', dueDate: '2026-11-20', done: false, recurrence: null }],
+          exams: [],
+          checklistItems: [{ id: 'studied', text: 'studiert heute', kind: 'studied', order: 0 }],
+          checklist: { date: null, checked: {} },
+        }),
+      );
+    });
     await page.goto(BASE_URL);
     await expect(page.locator('#checklist-title')).toBeVisible();
-    const chips = page.locator('.chip');
-    if ((await chips.count()) > 0) {
-      await chips.first().click();
-    }
+    const item = page.locator('.checklist .item-toggle').first();
+    await expect(item).toHaveAttribute('aria-pressed', 'false');
+    await item.click();
+    await expect(item).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('Focus timer starts and pauses', async ({ page }) => {
@@ -268,9 +284,10 @@ test.describe('Study Hub v2 — Core Flows', () => {
     });
     await page.goto(`${BASE_URL}/#/`);
     await page.keyboard.press('h');
-    const title = page.getByPlaceholder(/Auftrag 4/);
+    const dialog = page.getByRole('dialog', { name: 'Neue Hausaufgabe' });
+    const title = dialog.getByLabel('Titel');
     await title.fill('M294 Blatt 5 morgen 45min');
-    await expect(page.locator('#capture-words')).toContainText('M294');
+    await expect(dialog).toContainText('M294');
     await title.press('Enter');
     await expect
       .poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('studyhub_v1') || '{}').homework || []).length))

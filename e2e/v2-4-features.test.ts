@@ -115,7 +115,7 @@ test.describe('Phone mode', () => {
     await page.goto(BASE_URL);
     await page.getByRole('button', { name: 'Schnellaktionen' }).click();
     await page.getByRole('dialog', { name: 'Schnellaktionen' }).getByRole('button', { name: 'Hausaufgabe', exact: true }).click();
-    await expect(page.getByRole('dialog').getByRole('tab', { name: 'Hausaufgabe' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Neue Hausaufgabe' }).getByLabel('Titel')).toBeVisible();
   });
 
   test('Aufgaben switches between homework and exams; Mehr reaches the rest', async ({ page }) => {

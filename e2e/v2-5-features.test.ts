@@ -81,10 +81,13 @@ test.describe('Phone mode', () => {
     await expect(page.getByRole('button', { name: 'Tag', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const strip = page.getByRole('group', { name: 'Tag der Woche wählen' });
     await expect(strip.getByRole('button')).toHaveCount(7);
-    const title = page.locator('.cal-nav h2');
+    // The arrows move the strip by a week; the label names the chosen day.
+    const title = page.locator('.phone-day-label');
+    await expect(title).toContainText('heute');
     const before = await title.textContent();
-    await page.getByRole('button', { name: 'Nächster Tag' }).click();
+    await page.getByRole('button', { name: 'Nächste Woche' }).click();
     await expect(title).not.toHaveText(before || '');
+    await expect(title).not.toContainText('heute');
     await page.getByRole('button', { name: 'Heute', exact: true }).click();
     await expect(title).toContainText('heute');
   });

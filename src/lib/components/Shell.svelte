@@ -1027,6 +1027,10 @@
     .app.collapsed .main-wrap {
       left: var(--frame-gap);
     }
+    /* Classic collapsed keeps its icon rail; the page must not cover it. */
+    :global(:root[data-layout='classic']) .app.collapsed .main-wrap {
+      left: var(--sidebar-w-collapsed);
+    }
     /* Focus mode takes the whole window. */
     :global(body.pomodoro-immersive) .main-wrap {
       inset: 0;
