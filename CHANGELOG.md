@@ -6,6 +6,29 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.12.0
+
+_14.12.2026_
+
+- **Kalender in der Hauptnavigation:** Der Kalender steht jetzt oben bei Heute, Hausaufgaben und
+  Prüfungen; die Notizen sind unter «Werkzeuge» gerutscht. Die Seitenleiste im Kalender lässt sich am
+  linken Rand breiter oder schmaler ziehen (auch mit den Pfeiltasten, Doppelklick stellt sie zurück).
+- **Konflikte beim Verschieben:** Wer im Monat eine Prüfung auf einen Tag mit einer anderen Prüfung
+  zieht, bekommt das im Hinweis gesagt; bei Lernzeiten steht dort eine Überschneidung. «Rückgängig»
+  bleibt. Auch im Prüfungs-Dialog erscheint ein Hinweis, wenn am selben Tag schon eine Prüfung ist.
+- **Datum aus dem Stundenplan:** Hausaufgaben und Prüfungen schlagen «Nächste FR-Lektion» und «Nächster
+  Schultag» vor. Übernommen wird ein Vorschlag erst, wenn man ihn antippt.
+- **Satz-Eingabe genauer:** «FR Übungen bis Freitag ca. 30 min» wird zu Modul FR, Freitag und 30 Minuten;
+  Wörter wie «ca.», «etwa» oder «ungefähr» landen nicht mehr im Titel. Ein im Titel getipptes Datum
+  gewinnt jetzt auch dann, wenn der Dialog aus einem Kalendertag geöffnet wurde.
+- **Eingang:** Hausaufgaben ohne Datum stehen in der Gruppe «Eingang · ohne Datum» und lassen sich später
+  einplanen.
+- **Sicherer speichern:** Ungültige Daten oder Uhrzeiten werden beim Speichern abgefangen, egal ob sie
+  aus einem Dialog, vom Ziehen, vom Assistenten oder vom Widget kommen.
+- **Notizen:** Favoriten mit dem Stern (gelten auf diesem Gerät), zuerst in der Liste und mit eigenem
+  Filter. Der Lesemodus zeigt nur noch den Text, ohne Typ-, Modul- und Themenfelder.
+- **Fokus auf dem Handy:** Der Ring ist kleiner, «Fokus starten» ist ohne Scrollen sichtbar.
+
 ## 2.11.2
 
 _14.12.2026_

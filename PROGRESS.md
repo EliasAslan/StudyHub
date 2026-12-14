@@ -1,6 +1,6 @@
 # Study Hub – Überarbeitung (Stand 14.12.2026)
 
-Branch `claude/project-thread-2miqt3`, Basis main `40713c1` (2.11.2). Nicht veröffentlicht, keine Versionsnummer erhöht.
+Basis main `40713c1` (2.11.2). Auf Wunsch des Nutzers als Website 2.12.0 veröffentlicht (Desktop-App unverändert).
 
 ## Phase 0 – Bestand und Baseline
 - Baseline vor Änderungen: 469 Unit-Tests grün, 100 E2E-Tests grün, Build ohne Warnungen.
@@ -29,4 +29,3 @@ Branch `claude/project-thread-2miqt3`, Basis main `40713c1` (2.11.2). Nicht ver�
 ## Offen / nächste Schritte
 - iPhone SE (667 px hoch): «Fokus starten» liegt noch knapp unter der Leiste.
 - Notizkopf auf dem Handy bricht um («gespeichert …» und Knöpfe zweizeilig).
-- Bei Veröffentlichung: Website 2.12.0 mit Eintrag in CHANGELOG.md und `changelog.js`, GitHub-Release «Study Hub (Webseite) 2.12.0». Desktop-App unverändert.
