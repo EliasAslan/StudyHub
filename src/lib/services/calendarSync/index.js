@@ -129,8 +129,9 @@ export async function syncProvider(providerId, getState, { interactive = false }
     try {
       await provider.authorize({ interactive });
     } catch (e) {
-      // Google gives the browser no lasting sign-in: after a reload one click
-      // ("Jetzt abgleichen") confirms again. Outlook keeps a refresh token.
+      // No lasting sign-in stored (or it was revoked): one click on
+      // "Jetzt abgleichen" signs in again. Normally Google and Outlook renew
+      // quietly with their refresh token.
       patch(providerId, {
         pending: true,
         lastError: interactive ? 'Anmeldung abgebrochen oder abgelaufen. Bitte erneut verbinden.' : '',

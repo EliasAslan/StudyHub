@@ -56,8 +56,13 @@ In Vercel unter **Project → Settings → Environment Variables** (Production u
 
 ```
 VITE_GOOGLE_CLIENT_ID=123456789-abc….apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-…
 VITE_MS_CLIENT_ID=00000000-0000-0000-0000-000000000000
 ```
+
+`GOOGLE_CLIENT_SECRET` hat bewusst kein `VITE_` davor: Es bleibt auf dem Server (Funktion
+`api/google-token.js`) und landet nie im Browser. Ohne Secret funktioniert Google weiter, aber die
+Anmeldung hält dann nur eine Stunde.
 
 Danach neu deployen: Vite baut die Werte beim Build ein. Lokal stehen dieselben Zeilen in
 `.env.local`; diese Datei wird nicht eingecheckt.
@@ -67,9 +72,9 @@ Danach neu deployen: Vite baut die Werte beim Build ein. Lokal stehen dieselben 
 - **Abgleich**: nach Änderungen in Study Hub (8 s Verzögerung), beim Start der Seite und mit
   «Jetzt abgleichen».
 - **Outlook** erneuert die Anmeldung selbst (Refresh-Token, verschlüsselt im Browser).
-- **Google** gibt Browser-Apps keine dauerhafte Anmeldung.
-  - Nach einem Neuladen zeigt die Karte «kurz bestätigen».
-  - Ein Klick auf «Jetzt abgleichen» erneuert die Anmeldung. Meist geht das ohne erneute Eingabe.
+- **Google** erneuert die Anmeldung mit gesetztem `GOOGLE_CLIENT_SECRET` selbst (Refresh-Token,
+  verschlüsselt im Browser). Im Testmodus der Google-App läuft ein Refresh-Token nach 7 Tagen ab:
+  dann neu verbinden, oder unter Audience «Publish app».
 - **Trennen** lässt die Einträge im Kalender «Study Hub» stehen.
 - **Trennen und Einträge löschen** entfernt sie.
 - Die Verbindung gilt pro Gerät und Browser.

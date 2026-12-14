@@ -6,6 +6,14 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.10.1
+
+_14.12.2026_
+
+- **Google Kalender bleibt angemeldet:** Nach dem einmaligen Verbinden erneuert Study Hub die
+  Google-Anmeldung jetzt still im Hintergrund. Kein Anmelde-Fenster mehr bei jedem Abgleich und auch
+  nicht nach dem Neuladen der Seite. Nach dem Update einmal neu mit Google verbinden.
+
 ## 2.10.0
 
 _14.12.2026_

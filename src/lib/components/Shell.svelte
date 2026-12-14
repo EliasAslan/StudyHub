@@ -267,8 +267,7 @@
       homework: { update: updateHomework, remove: deleteHomework },
     });
     const stopCalendarAuto = startCalendarAutoSync(getState);
-    // And once after start: Outlook renews its sign-in by itself; Google waits
-    // for one click on "Jetzt abgleichen" (the browser keeps no Google sign-in).
+    // And once after start: both renew their sign-in in the background.
     scheduleCalendarPush(getState, 4000);
     initPomodoro();
     offerMirrorRecovery();
