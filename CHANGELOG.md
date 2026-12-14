@@ -6,6 +6,17 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.11.1
+
+_14.12.2026_
+
+- **Kein «Ansicht nicht geladen» mehr nach Updates:** War die Seite schon offen, während eine neue
+  Version erschien, fand sie beim Wechsel auf eine andere Seite deren alte Dateien nicht mehr. Jetzt
+  übernimmt Study Hub das Update beim nächsten Seitenwechsel von selbst, und fehlt doch einmal eine
+  Datei, lädt die Seite einmal automatisch neu.
+- **Fehlerkarte hilft weiter:** Klappt das Laden wirklich nicht (z. B. ohne Internet), bietet die Karte
+  jetzt «Neu laden» statt «Zu Heute».
+
 ## 2.11.0
 
 _14.12.2026_

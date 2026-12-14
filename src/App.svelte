@@ -5,6 +5,7 @@
   import { applyWidgetActions } from './lib/services/widgetActions.js';
   import Shell from './lib/components/Shell.svelte';
   import EmptyState from './lib/components/EmptyState.svelte';
+  import { loadView, hasPendingUpdate } from './lib/services/appUpdate.js';
 
   // Automatic widget snapshot saving (M2): re-save when the snapshot-relevant
   // slices of the state change, or once a day so day-shifted deadlines refresh.
@@ -49,8 +50,14 @@
     viewPromise = null;
     navigate('/');
   } else if (key !== currentKey) {
-    currentKey = key;
-    viewPromise = loaders[key] ? loaders[key]() : null;
+    if (currentKey !== null && hasPendingUpdate()) {
+      // A new version took over while this tab was open: load it on this page
+      // switch, so we never ask for chunks of the old version.
+      location.reload();
+    } else {
+      currentKey = key;
+      viewPromise = loaders[key] ? loadView(loaders[key]) : null;
+    }
   }
 </script>
 
@@ -67,9 +74,9 @@
     {:catch}
       <EmptyState
         title="Ansicht nicht geladen"
-        text="Bitte lade die Seite neu."
-        actionLabel="Zu Heute"
-        action={() => navigate('/')}
+        text="Prüfe deine Internetverbindung und lade die Seite neu."
+        actionLabel="Neu laden"
+        action={() => location.reload()}
       />
     {/await}
   {:else}
