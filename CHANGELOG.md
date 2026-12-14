@@ -59,7 +59,140 @@ _04.12.2026_
 
 _02.12.2026_
 
-- **Heute neu:** zeigt den nächsten Schritt, den Tagesablauf und die kommenden Tage.
-- **Handy-Modus** mit eigener Navigation; Kalender mit Tagesansicht, passt auf Laptop und Handy.
-- Ruhigere Hausaufgaben-Liste, ein Seitentitel pro Seite, Farben je Art in der Seitenleiste.
+- **Kalender mit Tagesansicht;** der Kalender passt auf Laptop und Handy.
+- Korrekturen im Handy-Modus, ruhigere Hausaufgaben-Liste.
+- Ein Seitentitel pro Seite, Farben je Art in der Seitenleiste.
 - Download-Seite für die Windows-App.
+
+## 2.4.0
+
+_02.12.2026_
+
+- **Heute zeigt den nächsten Schritt:** ein Vorschlag mit Begründung, dazu «Fokus starten»,
+  «Erledigt», «Andere wählen» und «Nicht jetzt».
+- **Tagesablauf und Demnächst:** Lektionen, Prüfungen, Lernzeiten und freie Lücken mit Jetzt-Linie;
+  die nächsten sieben Tage zeigen nur, was eine Entscheidung braucht.
+- **Handy-Modus** (pro Gerät): schwebende Leiste, Schnellaktionen, Wischen bei Hausaufgaben
+  (rechts erledigt, links morgen).
+- **Windows-App:** erste Version der Desktop-App.
+
+## 2.3.0
+
+_01.12.2026_
+
+- **Lernzeiten planen:** geplante Arbeitszeit getrennt vom Abgabedatum; Hausaufgaben bekommen
+  «Wichtig», eine Schätzung, Teilaufgaben und «Verschieben»; Prüfungen eine Uhrzeit und Dauer.
+- **Wochenplaner im Kalender:** Stundenplan im Hintergrund, Lernzeiten ziehen, freie Zeit pro Tag,
+  Konflikt-Warnungen, dazu Monats- und Agenda-Ansicht; freie Tage und Lernzeit-Fenster in den
+  Einstellungen.
+- **Fokus:** Timer-Längen, lange Pause und automatisches Weiterlaufen werden jetzt wirklich
+  verwendet; drei Timer-Looks.
+- **Schnell erfassen** liest Datum, Modul, Schätzung und «!» aus dem Titel.
+- Widget direkt mit der Webseite verbunden, ohne Kopieren und Einfügen.
+
+## 2.2.0
+
+_30.11.2026_
+
+- **Zwei Layouts:** Zen und Klassisch, pro Gerät wählbar.
+- **Heute neu gestaltet:** Begrüssung, Sieben-Tage-Leiste, «Jetzt dran»-Karte mit Erledigen und
+  «Auf morgen».
+- **Neue Datumsauswahl** überall: «heute», «morgen» oder Schweizer Datum tippen, Kalender per Tastatur.
+- **Farben:** neun Akzentfarben, ruhigere Grautöne, neu gezeichnete Icons; Menüs im macOS-Stil.
+- **Einstellungen** als Seiten mit Übersicht; die Suche findet auch Einstellungen.
+- Fehler beim Cloud-Abgleich behoben, damit keine Änderungen verloren gehen.
+- Das Desktop-Widget (Seelen UI) wird zur Insel am Bildschirmrand.
+
+## 2.1.4
+
+_29.11.2026_
+
+- **Eigene Farben** für Links und eine wählbare Akzentfarbe.
+- **Fokus-Timer** mit Fortschrittsanzeige und klarerem Laufzustand.
+- Erstes Desktop-Widget für Seelen UI mit Fokus und Aufgaben.
+
+## 2.1.3
+
+_22.11.2026_
+
+- **Cloud mit Neon:** einfachere Anmeldung, Daten auf allen Geräten.
+- **Heute-Checkliste:** heute erledigte Hausaufgaben bleiben sichtbar, ganze Zeilen anklickbar.
+- Bessere Navigation, Fokus-Ansicht und Barrierefreiheit.
+
+## 2.1.2
+
+_16.11.2026_
+
+- **Stundenplan bearbeiten:** schnell hinzufügen, Rückgängig und Hinweise bei Überschneidungen.
+- Einklappbarer Fuss der Seitenleiste; Tastaturkürzel in den Einstellungen.
+
+## 2.1.1
+
+_11.11.2026_
+
+- **Neues Design** für die ganze Seite: Heute, Formulare, Notizen, Module, Prüfungen, Kalender,
+  Links, Fokus und Einstellungen; Löschen lässt sich rückgängig machen.
+- **Notizen** mit eigenem Arbeitsbereich und Wiki-Links.
+- Vollbild-Knopf, schnellere KI-Aktionen.
+- Export eines Snapshots für Desktop-Widgets.
+
+## 2.1.0
+
+_08.11.2026_
+
+- **Modul-Übersichten,** wiederkehrende Hausaufgaben und lokale KI.
+- Module klappen automatisch ein.
+
+## 2.0.0
+
+_06.11.2026_
+
+- **Komplett neu gebaut** mit Svelte: schneller, als App installierbar (PWA) und mit Cloud-Abgleich.
+- **Erinnerungen** per E-Mail und eine Erinnerung ans Backup.
+- **Pomodoro-Statistik** und Verlauf der Fokuszeiten.
+- Neue Navigation auf dem Handy.
+
+## 1.6.0
+
+_02.11.2026_
+
+- **Prüfungen:** zusammengeführte Abläufe und übersichtlichere Navigation.
+
+## 1.5.0
+
+_01.11.2026_
+
+- **Pomodoro-Timer** für die ganze Seite und ein eigener Fokus-Raum.
+
+## 1.4.0
+
+_25.10.2026_
+
+- **Wiederholen:** eine Warteschlange für Stoff, der wiederholt werden sollte.
+
+## 1.3.0
+
+_18.10.2026_
+
+- **Navigation nach Wahl:** mehrere Layouts, auch nach Kontext; bessere Navigation auf dem Handy.
+- Cloud-Abgleich in die Navigation integriert.
+
+## 1.2.0
+
+_15.10.2026_
+
+- **PDF-Import mit lokaler KI:** Module aus einem PDF anlegen, im Hintergrund.
+- Handy-Navigation mit Tabs und Seitenleiste mit Abzeichen.
+
+## 1.1.0
+
+_11.10.2026_
+
+- **Cloud-Abgleich mit Supabase:** sicheres Hoch- und Herunterladen mit Prüfung.
+- Statusverlauf und deutsche Fehlermeldungen beim Abgleich.
+
+## 1.0.0
+
+_08.10.2026_
+
+- **Erste Version** von EMVs Study Hub.
