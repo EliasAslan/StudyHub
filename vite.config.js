@@ -22,7 +22,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
         navigateFallback: '/index.html',
         // The widget preview and install file are real files, not app routes.
-        navigateFallbackDenylist: [new RegExp('^/seelen/'), new RegExp('^/oauth-callback'), new RegExp('^/widget-bridge')],
+        navigateFallbackDenylist: [new RegExp('^/seelen/'), new RegExp('^/oauth-callback'), new RegExp('^/widget-bridge'), new RegExp('^/datenschutz'), new RegExp('^/nutzungsbedingungen')],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
