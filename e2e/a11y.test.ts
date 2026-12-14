@@ -237,6 +237,12 @@ test.describe('Study Hub v2.1 — accessibility', () => {
       route.fulfill({ json: { capabilities: ['completion'] } }),
     );
     await page.route('http://localhost:11434/api/chat', async (route) => {
+      // Like Ollama: one JSON object unless the request asks for a stream.
+      // The first question may still go out with tools before /api/show answered.
+      if (!route.request().postDataJSON()?.stream) {
+        await route.fulfill({ json: { message: { role: 'assistant', content: 'Ruhige Antwort. Fertig.' }, done: true } });
+        return;
+      }
       const body =
         `${JSON.stringify({ message: { content: 'Ruhige Antwort.' }, done: false })}\n` +
         `${JSON.stringify({ message: { content: ' Fertig.' }, done: true })}\n`;

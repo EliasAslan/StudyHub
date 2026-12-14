@@ -62,7 +62,12 @@
       close();
     });
     queueMicrotask(() => {
-      const target = dialog.querySelector('[data-autofocus]') || dialog.querySelector('button, input, textarea, select, a[href]');
+      // Not the close button: its tooltip would take the first Esc, so
+      // keyboard users had to press Esc twice. Fall back to the dialog.
+      const target =
+        dialog.querySelector('[data-autofocus]') ||
+        dialog.querySelector('.modal-body :is(button, input, textarea, select, a[href]):not([disabled])') ||
+        dialog;
       target?.focus?.();
     });
   }
