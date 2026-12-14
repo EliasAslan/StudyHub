@@ -633,6 +633,9 @@
   .focus-toggle { flex:none; }
   /* Phone: the title and an icon-sized Vollbild button share one line. */
   :global([data-phone]) .focus-intro { display:none; }
+  /* Phone: a smaller ring so "Fokus starten" sits above the dock without scrolling. */
+  :global([data-phone]) .timer-card:not(.theme-calm) .ring-wrap { width: min(64vw, clamp(170px, 100dvh - 620px, 240px)); }
+  :global([data-phone]) .timer-card:not(.theme-calm):not(.theme-digits) .clock { font-size: clamp(2.4rem, 11vw, 3.2rem); }
   :global([data-phone]) .focus-head { flex-direction:row; align-items:center; }
   .focus-mode .focus-head, .focus-mode .prefs, .focus-mode :global(.pomodoro-stats) { display:none; }
   .focus-mode {

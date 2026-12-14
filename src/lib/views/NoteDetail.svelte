@@ -683,6 +683,8 @@
       </div>
     </div>
 
+    <!-- Reading mode stays clean: type, module and topic are edited while writing. -->
+    {#if mode === 'edit'}
     <div class="meta-grid">
       <label class="field">
         <span>Typ</span>
@@ -708,6 +710,7 @@
         </select>
       </label>
     </div>
+    {/if}
 
     {#if mode === 'edit'}
       <input
