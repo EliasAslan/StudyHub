@@ -7,6 +7,7 @@
     restoreModuleSnapshot,
   } from '../stores/app.js';
   import { navigate, modulePath } from '../router.js';
+  import { moduleColorMap } from '../data/moduleColors.js';
   import { toast } from '../stores/toast.js';
   import Modal from '../components/Modal.svelte';
   import ModuleDialog from '../components/ModuleDialog.svelte';
@@ -20,6 +21,7 @@
   let editing = null;
   let confirmDelete = null;
 
+  $: moduleColors = moduleColorMap($appState.modules || []);
   $: programs = $appState.programs || [];
   $: grouped = $modulesByProgram;
 
@@ -105,7 +107,7 @@
           <div class="module-grid">
             {#each mods as mod (mod.id)}
               {@const c = counts(mod)}
-              <article class="module-card" style:--mod={mod.accent} use:rowMenu={moduleMenu(mod)}>
+              <article class="module-card" style:--mod={moduleColors.get(mod.id) || mod.accent} use:rowMenu={moduleMenu(mod)}>
                 <a class="module-link" href="#{modulePath(mod.id)}">
                   <span class="mod-code"><i aria-hidden="true"></i>{mod.code || '—'}</span>
                   <h3>{mod.title || 'Ohne Titel'}</h3>

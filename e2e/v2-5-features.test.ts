@@ -111,8 +111,6 @@ test.describe('Calendar', () => {
   test('day view, and every kind of entry has its own look and label', async ({ page }) => {
     await seed(page);
     await page.goto(`${BASE_URL}/#/calendar?view=week`);
-    const legend = page.getByRole('list', { name: 'Legende' });
-    for (const label of ['Lektion', 'Prüfung', 'Hausaufgabe fällig', 'Lernzeit']) await expect(legend).toContainText(label);
     await page.getByRole('button', { name: 'Tag', exact: true }).click();
     await expect(page.getByRole('group', { name: 'Tag der Woche wählen' })).toBeVisible();
     await page.getByRole('button', { name: 'Nächster Tag' }).click();
@@ -190,6 +188,34 @@ test.describe('Calendar', () => {
     const dialog = page.getByRole('dialog', { name: 'Neue Hausaufgabe' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('textbox').first()).toHaveValue('Vokabeln Unit 5');
+  });
+
+  test('keyboard: D/W/M/A switch views, T goes to today, C opens quick add; typing is left alone', async ({ page }) => {
+    await seed(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE_URL}/#/calendar?view=week`);
+    await expect(page.locator('.planner')).toBeVisible();
+    await page.keyboard.press('m');
+    await expect(page.locator('.cal-page .grid .day').first()).toBeVisible();
+    await page.keyboard.press('d');
+    await expect(page.getByRole('button', { name: 'Tag', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('k');
+    await page.keyboard.press('t');
+    await page.keyboard.press('w');
+    await expect(page.locator('.planner')).toBeVisible();
+    await page.keyboard.press('c');
+    const card = page.getByRole('dialog', { name: 'Schnell erfassen' });
+    await expect(card).toBeVisible();
+    // Letters typed into the title stay in the title.
+    await page.keyboard.type('dwm');
+    await expect(card.getByRole('textbox', { name: 'Titel' })).toHaveValue('dwm');
+    await expect(page.locator('.planner')).toBeVisible();
+    // The subject is chosen from its own list.
+    await card.getByRole('button', { name: /^Fach:/ }).click();
+    const list = page.getByRole('listbox');
+    await expect(list).toBeVisible();
+    await list.getByRole('option').nth(1).click();
+    await expect(card.getByRole('button', { name: /^Fach:/ })).not.toHaveText(/Kein Fach/);
   });
 });
 

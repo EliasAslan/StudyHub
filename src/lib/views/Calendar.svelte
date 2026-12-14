@@ -21,6 +21,7 @@
   import ExamDialog from '../components/ExamDialog.svelte';
   import HomeworkDialog from '../components/HomeworkDialog.svelte';
   import { mobileMode } from '../stores/mobile.js';
+  import { moduleColorMap, moduleColor as colorOf } from '../data/moduleColors.js';
   import { now as clockNow } from '../stores/clock.js';
 
   const VIEWS = [
@@ -261,11 +262,14 @@
   }
 
   /** Month cell on larger screens: up to two titles, then "+ n". */
+  $: colors = moduleColorMap($appState.modules || []);
   function entriesFor(day) {
     return [
-      ...day.exams.map((e) => ({ kind: 'exam', id: `e-${e.id}`, title: e.title })),
-      ...day.sessions.map((s) => ({ kind: 'session', id: `s-${s.id}`, title: s.title || 'Lernzeit' })),
-      ...day.homework.map((h) => ({ kind: 'hw', id: `h-${h.id}`, title: h.title })),
+      ...day.exams.map((e) => ({ kind: 'exam', id: `e-${e.id}`, title: e.title, time: e.time || '', color: colorOf(colors, e.moduleId, 'var(--ev-exam)') })),
+      ...[...day.sessions]
+        .sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')))
+        .map((s) => ({ kind: 'session', id: `s-${s.id}`, title: s.title || 'Lernzeit', time: s.start || '', color: colorOf(colors, s.moduleId, 'var(--ev-session)') })),
+      ...day.homework.map((h) => ({ kind: 'hw', id: `h-${h.id}`, title: h.title, time: '', color: colorOf(colors, h.moduleId, 'var(--ev-homework)') })),
     ];
   }
 
@@ -342,6 +346,49 @@
     };
   }
 
+  // Notion-style keys on the desktop calendar. They stay quiet while typing,
+  // while a dialog or menu is open, and right after G (G then M/A moves away).
+  let lastKey = '';
+  let lastKeyAt = 0;
+  function calendarKey(event) {
+    const prevKey = lastKey;
+    const prevAt = lastKeyAt;
+    lastKey = event.key;
+    lastKeyAt = Date.now();
+    if ($mobileMode || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const t = event.target;
+    if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+    if (addOpen || planOpen || quick || menuOpen) return;
+    if (typeof document !== 'undefined' && document.querySelector('[role="dialog"], .focus-mode, [role="listbox"]')) return;
+    if (prevKey.toLowerCase() === 'g' && Date.now() - prevAt < 1200) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const views = { d: 'day', w: 'week', m: 'month', a: 'agenda' };
+    if (views[key]) {
+      event.preventDefault();
+      setView(views[key]);
+    } else if (key === 't') {
+      event.preventDefault();
+      goToday();
+    } else if (view !== 'agenda' && (key === 'j' || key === 'ArrowLeft')) {
+      event.preventDefault();
+      shift(-1);
+    } else if (view !== 'agenda' && (key === 'k' || key === 'ArrowRight')) {
+      event.preventDefault();
+      shift(1);
+    } else if (key === 'c') {
+      event.preventDefault();
+      keyQuick();
+    }
+  }
+  function keyQuick() {
+    const r = pageEl?.querySelector('.cal-layout')?.getBoundingClientRect();
+    const x = r ? r.left + r.width / 2 - 190 : 200;
+    const y = r ? r.top + 80 : 160;
+    const date = view === 'day' ? weekAnchor : view === 'week' ? (weekDays.includes(today) ? today : weekDays[0]) : selected;
+    quickDraft = null;
+    quick = { x, y, date, start: '', minutes: 60, kind: view === 'month' || view === 'agenda' ? 'homework' : 'session' };
+  }
+
   function openAdd(kind = 'homework', date = null) {
     menuOpen = false;
     if (kind === 'session') {
@@ -382,7 +429,7 @@
   }
 </script>
 
-<svelte:window on:click={(e) => menuOpen && !e.target.closest?.('.add-menu') && (menuOpen = false)} />
+<svelte:window on:click={(e) => menuOpen && !e.target.closest?.('.add-menu') && (menuOpen = false)} on:keydown={calendarKey} />
 
 {#if $mobileMode}
   <div class="page phone-cal">
@@ -816,7 +863,7 @@
               <span class="num mono" aria-hidden="true">{Number(day.key.slice(8, 10))}</span>
               <span class="entries" aria-hidden="true">
                 {#each entriesFor(day).slice(0, 3) as entry (entry.id)}
-                  <span class="entry {entry.kind}">{entry.title}</span>
+                  <span class="entry {entry.kind}" style={`--c:${entry.color}`}>{#if entry.time}<b class="e-time mono">{entry.time}</b>{/if}{entry.title}</span>
                 {/each}
                 {#if entriesFor(day).length > 3}<span class="more">+ {entriesFor(day).length - 3} weitere</span>{/if}
               </span>
@@ -2260,5 +2307,25 @@
   }
   .side-foot .btn {
     margin-left: -8px;
+  }
+
+  /* Month (desktop): pills in the subject colour, with the time first. */
+  .cal-page .entry {
+    background: color-mix(in srgb, var(--c) 15%, var(--surface));
+    box-shadow: inset 2px 0 0 var(--c);
+  }
+  .cal-page .entry.exam {
+    background: color-mix(in srgb, var(--c) 26%, var(--surface));
+    box-shadow: inset 0 0 0 1px var(--c);
+  }
+  .cal-page .entry.hw {
+    background: transparent;
+    box-shadow: inset 2px 0 0 var(--c);
+    color: var(--ink-2);
+  }
+  .e-time {
+    margin-right: 5px;
+    font-weight: 600;
+    color: var(--ink-2);
   }
 </style>

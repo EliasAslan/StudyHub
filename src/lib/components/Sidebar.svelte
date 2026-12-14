@@ -4,6 +4,7 @@
   import { aiReady } from '../stores/ai.js';
   import { openPalette, requestCaptureMenu, syncProblem } from '../stores/ui.js';
   import { route, navigate, modulePath } from '../router.js';
+  import { moduleColorMap } from '../data/moduleColors.js';
   import { persistedStore, layoutPref } from '../stores/viewPrefs.js';
   import { todayKey } from '../data/dates.js';
   import Icon from './Icon.svelte';
@@ -42,6 +43,7 @@
     };
   });
 
+  $: moduleColors = moduleColorMap($appState.modules || []);
   $: modules = $appState.modules || [];
   $: programs = $appState.programs || [];
   $: currentProgramId = $appState.settings.currentProgramId || programs[0]?.id;
@@ -298,7 +300,7 @@
             {#if compact}
               <span class="rail-code">{mod.code || mod.title?.slice(0, 2)}</span>
             {:else}
-              <span class="mod-dot" style:--dot={mod.accent || currentProgram?.accent} aria-hidden="true"></span>
+              <span class="mod-dot" style:--dot={moduleColors.get(mod.id) || currentProgram?.accent} aria-hidden="true"></span>
               <span class="module-title">{mod.title || mod.code}</span>
               {#if mod.code && mod.title}<span class="module-code">{mod.code}</span>{/if}
             {/if}

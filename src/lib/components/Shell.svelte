@@ -670,6 +670,12 @@
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>M</kbd></span><span>Zu Modulen</span></div>
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>F</kbd></span><span>Zu Fokus</span></div>
     <div class="shortcut-row"><span><kbd>Alt</kbd> + Pfeile</span><span>Lernzeit im Wochenplaner verschieben</span></div>
+    <div class="shortcut-row"><span><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd></span><span>Lernzeit kürzer oder länger</span></div>
+    <div class="shortcut-row shortcut-head"><span>Im Kalender</span><span></span></div>
+    <div class="shortcut-row"><span><kbd>T</kbd></span><span>Heute</span></div>
+    <div class="shortcut-row"><span><kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>A</kbd></span><span>Tag, Woche, Monat, Agenda</span></div>
+    <div class="shortcut-row"><span><kbd>J</kbd>/<kbd>K</kbd> oder <kbd>←</kbd>/<kbd>→</kbd></span><span>Zurück, weiter</span></div>
+    <div class="shortcut-row"><span><kbd>C</kbd></span><span>Schnell erfassen</span></div>
     <div class="shortcut-row"><span><kbd>?</kbd></span><span>Diese Hilfe</span></div>
     <div class="shortcut-row"><span><kbd>Esc</kbd></span><span>Schliessen</span></div>
   </div>
@@ -1011,6 +1017,11 @@
     gap: var(--space-3);
     font-size: var(--text-sm);
     color: var(--ink-2);
+  }
+  .shortcut-head {
+    margin-top: 8px;
+    font-weight: 650;
+    color: var(--ink-2, inherit);
   }
   .shortcut-row kbd {
     padding: 1px 5px;

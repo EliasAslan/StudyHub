@@ -10,6 +10,9 @@
   import { toMinutes, fromMinutes, formatMinutes } from '../data/planning.js';
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
+  import Picker from './Picker.svelte';
+  import DatePicker from './DatePicker.svelte';
+  import { moduleColorMap } from '../data/moduleColors.js';
 
   /** Where the pointer was, in viewport pixels. */
   export let x = 0;
@@ -26,7 +29,7 @@
     { id: 'homework', label: 'Hausaufgabe', icon: 'homework' },
     { id: 'exam', label: 'Prüfung', icon: 'exams' },
   ];
-  const LENGTHS = [30, 45, 60, 90, 120];
+  const TIMES = Array.from({ length: 96 }, (_, i) => fromMinutes(i * 15));
 
   let title = '';
   let moduleId = '';
@@ -36,9 +39,21 @@
   let top = y;
 
   $: modules = $appState.modules || [];
+  $: colorMap = moduleColorMap(modules);
   $: startMin = toMinutes(start);
-  $: endLabel = startMin != null ? fromMinutes(Math.min(24 * 60, startMin + (Number(minutes) || 60))) : '';
-  $: lengths = LENGTHS.includes(Number(minutes)) ? LENGTHS : [...LENGTHS, Number(minutes)].sort((a, b) => a - b);
+  $: startOptions = [{ value: '', label: kind === 'exam' ? 'Ganztags' : 'Ohne Uhrzeit' }, ...TIMES.map((t) => ({ value: t, label: t }))];
+  // End times like Google: every 15 minutes after the start, with the length.
+  $: endOptions =
+    startMin == null
+      ? []
+      : Array.from({ length: Math.min(32, Math.floor((24 * 60 - startMin) / 15)) }, (_, i) => {
+          const len = (i + 1) * 15;
+          return { value: len, label: fromMinutes(startMin + len), hint: formatMinutes(len) };
+        });
+  $: moduleOptions = [
+    { value: '', label: 'Kein Fach', color: 'var(--rule-strong)' },
+    ...modules.map((m) => ({ value: m.id, label: m.title || m.code || 'Fach', color: colorMap.get(m.id) })),
+  ];
   $: canSave = !!title.trim() && !!date;
   // Tell the calendar what to draw as a placeholder.
   $: dispatch('draft', { kind, title, date, start, minutes: Number(minutes) || 60 });
@@ -92,13 +107,15 @@
       event.preventDefault();
       event.stopPropagation();
       close();
-    } else if (event.key === 'Enter' && !event.shiftKey && event.target.tagName !== 'BUTTON' && event.target.tagName !== 'SELECT') {
+    } else if (event.key === 'Enter' && !event.shiftKey && event.target.tagName === 'INPUT' && event.target.classList.contains('q-title')) {
       event.preventDefault();
       save();
     }
   }
 
   function outside(event) {
+    // The date popover lives on <body>; it belongs to this card.
+    if (event.target.closest?.('.popover[aria-label="Datum wählen"]')) return;
     if (card && !card.contains(event.target)) close();
   }
 </script>
@@ -137,18 +154,15 @@
   <div class="q-row">
     <Icon name="clock" size={16} />
     <div class="q-when">
-      <span class="q-date">{formatDate(date, 'short')}</span>
+      <div class="q-date"><DatePicker bind:value={date} required ariaLabel="Datum" /></div>
       {#if kind === 'homework'}
         <span class="muted">fällig</span>
-      {:else if start}
-        <input class="q-time mono" type="time" step="900" bind:value={start} aria-label="Beginn" />
-        <span class="muted">–</span>
-        <span class="mono">{endLabel}</span>
-        <select class="q-len" bind:value={minutes} aria-label="Dauer">
-          {#each lengths as len}<option value={len}>{formatMinutes(len)}</option>{/each}
-        </select>
       {:else}
-        <span class="muted">{kind === 'exam' ? 'ganztags' : 'ohne Uhrzeit'}</span>
+        <Picker bind:value={start} options={startOptions} ariaLabel="Beginn" />
+        {#if start}
+          <span class="muted" aria-hidden="true">–</span>
+          <Picker bind:value={minutes} options={endOptions} ariaLabel="Ende" />
+        {/if}
       {/if}
     </div>
   </div>
@@ -156,10 +170,7 @@
   {#if modules.length}
     <div class="q-row">
       <Icon name="modules" size={16} />
-      <select class="q-module" bind:value={moduleId} aria-label="Fach">
-        <option value="">Kein Fach</option>
-        {#each modules as m (m.id)}<option value={m.id}>{m.title || m.code}</option>{/each}
-      </select>
+      <Picker bind:value={moduleId} options={moduleOptions} ariaLabel="Fach" dots wide />
     </div>
   {/if}
 
@@ -176,7 +187,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    width: 360px;
+    width: 384px;
     max-width: calc(100vw - 24px);
     padding: 8px 14px 14px;
     border: 1px solid var(--rule);
@@ -257,22 +268,15 @@
     font-size: var(--text-sm);
   }
   .q-date {
-    font-weight: 600;
+    width: 132px;
   }
-  .q-time,
-  .q-len,
-  .q-module {
-    padding: 3px 6px;
-    border: 1px solid var(--rule);
-    border-radius: 7px;
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
+  .q-date :global(input),
+  .q-date :global(button) {
+    min-height: 30px;
     font-size: var(--text-sm);
   }
-  .q-module {
-    flex: 1;
-    min-width: 0;
+  .q-when {
+    flex-wrap: nowrap;
   }
   .q-actions {
     display: flex;
