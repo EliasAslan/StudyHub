@@ -208,7 +208,7 @@ test.describe('Desktop companion (browser preview)', () => {
     // Idle: only the notch; one fixed window for notch, pill and expanded.
     const notch = page.locator('.notch');
     await expect(notch).toBeVisible();
-    await expect.poll(() => page.evaluate(() => (window as any).__companionPreview.geometry.at(-1)?.width)).toBe(448);
+    await expect.poll(() => page.evaluate(() => (window as any).__companionPreview.geometry.at(-1)?.width)).toBe(488);
     const box = (await page.locator('#app').boundingBox())!;
     const lastHit = () => page.evaluate(() => (window as any).__companionPreview.hit.at(-1));
     expect((await lastHit()).height).toBeLessThan(30);
@@ -226,7 +226,7 @@ test.describe('Desktop companion (browser preview)', () => {
     const hit = await lastHit();
     expect(hit.height).toBeLessThan(box.height);
     expect(hit.width).toBeLessThan(box.width);
-    expect(hit.width).toBeGreaterThanOrEqual(400);
+    expect(hit.width).toBeGreaterThanOrEqual(440);
 
     // Capture with the same words as Study Hub.
     const input = page.getByRole('textbox', { name: 'Hausaufgabe erfassen' });
@@ -267,7 +267,7 @@ test.describe('Desktop companion (browser preview)', () => {
     await pill.getByRole('button', { name: /Öffnen/ }).click();
     await page.getByRole('button', { name: 'Panel öffnen' }).click();
     await expect(page.getByRole('heading', { name: 'Aufgaben' })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => (window as any).__companionPreview.geometry.at(-1)?.width)).toBe(940);
+    await expect.poll(() => page.evaluate(() => (window as any).__companionPreview.geometry.at(-1)?.width)).toBe(1060);
     await page.getByRole('button', { name: 'Einstellungen' }).click();
     await expect(page.getByText('Mit Windows starten')).toBeVisible();
     await page.getByRole('button', { name: 'Verkleinern' }).click();

@@ -62,8 +62,8 @@
       <Icon name="settings" size={15} /> Einstellungen{#if $update.state === 'available' || $update.state === 'manual'}<i class="upd-dot" aria-label="Update verfügbar"></i>{/if}
     </button>
     <button class="tool" type="button" on:click={() => openWeb()}><Icon name="website" size={15} /> Im Browser</button>
-    <button class="icon" type="button" on:click={onOverview} aria-label="Übersicht" title="Übersicht"><Icon name="compress" size={16} /></button>
-    <button class="icon" type="button" on:click={onCollapse} aria-label="Verkleinern" title="Verkleinern (Esc)"><Icon name="minus" size={16} /></button>
+    <button class="icon" type="button" on:click={onOverview} aria-label="Übersicht" title="Übersicht"><Icon name="compress" size={17} /></button>
+    <button class="icon" type="button" on:click={onCollapse} aria-label="Verkleinern" title="Verkleinern (Esc)"><Icon name="minus" size={17} /></button>
   </header>
 
   {#if view === 'settings'}
@@ -74,16 +74,16 @@
     <div class="sign-in-wrap"><SignIn {cloud} {cloudState} {onSignedIn} /></div>
   {:else}
     <div class="grid">
-      <section class="col">
-        <TimerPanel />
+      <section class="col side">
+        <div class="group timer-group"><TimerPanel /></div>
         <div class="sub">
           <h2>Checkliste</h2>
-          <Checklist
+          <div class="group"><Checklist
             items={ownItems}
             on:toggle={(e) => toggleChecklistItem(e.detail)}
             on:add={(e) => addChecklistItem(e.detail)}
             on:remove={(e) => deleteChecklistItem(e.detail.id)}
-          />
+          /></div>
         </div>
       </section>
       <section class="col">
@@ -94,16 +94,16 @@
         <NowCard showTimer={false} onOpenFocus={() => {}} onPlan={(c) => (plan = c?.kind === 'exam' ? { examId: c.id } : c?.kind === 'homework' ? { homeworkId: c.id } : {})} />
         <div class="sub">
           <h2>Tagesablauf</h2>
-          <DayTimeline compact onStarted={() => {}} onOpenItem={() => openWeb('#/calendar')} onPlan={(session, start) => (plan = session ? { session } : { start })} />
+          <div class="group"><DayTimeline compact onStarted={() => {}} onOpenItem={() => openWeb('#/calendar')} onPlan={(session, start) => (plan = session ? { session } : { start })} /></div>
         </div>
         <div class="sub">
           <h2>Demnächst</h2>
-          <LookAhead limit={4} onOpen={(path) => openWeb(`#${path}`)} onPlan={(p) => (plan = p)} />
+          <div class="group"><LookAhead limit={4} onOpen={(path) => openWeb(`#${path}`)} onPlan={(p) => (plan = p)} /></div>
         </div>
       </section>
       <section class="col tasks">
         <h2>Aufgaben</h2>
-        <div class="task-scroll"><TaskList days={7} limit={14} onPlan={(p) => (plan = p)} /></div>
+        <div class="task-scroll group list"><TaskList days={7} limit={14} onPlan={(p) => (plan = p)} /></div>
         <QuickAdd />
       </section>
     </div>
@@ -123,13 +123,14 @@
 {/if}
 
 <style>
+  /* A macOS-like window: toolbar, a sidebar for the timer, grouped blocks. */
   .surface {
     position: absolute;
     inset: 8px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: 14px;
     background: var(--c-surface);
     /* A hairline edge so it reads against any window, then the shadow. */
     box-shadow: 0 0 0 1px var(--rule), var(--c-shadow);
@@ -138,37 +139,41 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 48px;
-    padding: 0 10px 0 16px;
+    min-height: 56px;
+    padding: 0 12px 0 20px;
     border-bottom: 1px solid var(--rule);
-    background: var(--chrome);
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     font-family: var(--font-display);
-    font-size: var(--text-sm);
-    font-weight: 650;
+    font-size: var(--text-base);
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
   .mark {
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
     background: var(--accent);
     color: var(--accent-ink);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
   }
   .sync {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-left: 6px;
-    color: var(--ink-3);
+    margin-left: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--c-fill);
+    color: var(--ink-2);
     font-size: var(--text-xs);
+    font-weight: 600;
   }
   .sync i {
     width: 7px;
@@ -180,6 +185,7 @@
     background: var(--ok);
   }
   .sync.warn {
+    background: color-mix(in srgb, var(--warn) 16%, transparent);
     color: var(--warn);
   }
   .sync.warn i {
@@ -192,16 +198,18 @@
   .tool {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    min-height: 30px;
-    padding: 0 10px;
+    gap: 7px;
+    min-height: 34px;
+    padding: 0 14px;
     border: 0;
-    border-radius: 8px;
-    background: none;
-    color: var(--ink-2);
+    border-radius: 999px;
+    background: var(--c-fill);
+    color: var(--ink);
     font: inherit;
     font-size: var(--text-sm);
+    font-weight: 550;
     cursor: pointer;
+    transition: background-color 120ms ease;
   }
   .upd-dot {
     width: 7px;
@@ -209,26 +217,28 @@
     border-radius: 50%;
     background: var(--accent);
   }
-  .tool:hover,
+  .tool:hover {
+    background: var(--c-fill-hover);
+  }
   .tool.on {
-    background: var(--chrome-hover);
-    color: var(--ink);
+    background: var(--accent);
+    color: var(--accent-ink);
   }
   .icon {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     border: 0;
-    border-radius: 8px;
-    background: none;
-    color: var(--ink-2);
+    border-radius: 50%;
+    background: var(--c-fill);
+    color: var(--ink);
     cursor: pointer;
+    transition: background-color 120ms ease;
   }
   .icon:hover {
-    background: var(--chrome-hover);
-    color: var(--ink);
+    background: var(--c-fill-hover);
   }
   .tool:focus-visible,
   .icon:focus-visible {
@@ -238,39 +248,58 @@
   .grid {
     display: grid;
     flex: 1;
-    grid-template-columns: 250px minmax(0, 1fr) 270px;
+    grid-template-columns: minmax(250px, 290px) minmax(0, 1fr) minmax(270px, 330px);
     min-height: 0;
   }
   .col {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 22px;
     min-width: 0;
     min-height: 0;
-    padding: 18px;
+    padding: 22px;
     overflow-y: auto;
   }
   .col + .col {
     border-left: 1px solid var(--rule);
   }
+  /* The timer column reads as a sidebar. */
+  .side {
+    background: var(--c-fill);
+  }
   h2 {
-    font-size: var(--text-sm);
-    font-weight: 650;
+    padding: 0 4px;
+    font-size: var(--text-base);
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
   .sub {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
+  .group {
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: var(--c-group);
+    box-shadow: inset 0 0 0 1px var(--c-group-edge);
+  }
+  .group.list {
+    padding: 4px 6px;
+  }
+  .timer-group {
+    padding: 18px;
+  }
   .day-head h1 {
     font-family: var(--font-display);
-    font-size: var(--text-lg);
-    font-weight: 650;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
   .day-head p {
-    margin-top: 2px;
+    margin-top: 4px;
     color: var(--ink-2);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     line-height: 1.5;
   }
   .tasks {
@@ -282,21 +311,32 @@
     min-height: 0;
     overflow-y: auto;
   }
+  .tasks > :global(.quick) {
+    min-height: 44px;
+    border-radius: 22px;
+    background: var(--c-group);
+    border-color: var(--c-group-edge);
+  }
   .settings-wrap,
   .sign-in-wrap {
     flex: 1;
     min-height: 0;
-    padding: 20px 24px;
+    padding: 24px 28px;
     overflow-y: auto;
   }
   .sign-in-wrap {
-    max-width: 420px;
+    max-width: 440px;
     margin: 0 auto;
   }
   .col :global(.now) {
-    padding: 16px 18px 14px;
+    padding: 20px 22px 18px;
+    border-radius: 18px;
+    border-color: var(--c-group-edge);
+    background: var(--c-group);
+    box-shadow: none;
   }
   .col :global(.now .title) {
-    font-size: 1.1875rem;
+    font-size: 1.375rem;
+    letter-spacing: -0.015em;
   }
 </style>

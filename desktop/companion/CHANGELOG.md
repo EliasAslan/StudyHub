@@ -4,6 +4,24 @@ Jede Version hat einen Abschnitt `## X.Y.Z` mit dem Datum darunter (`_TT.MM.JJJJ
 (`.github/workflows/companion.yml`) setzt den Abschnitt der getaggten Version als Text des
 GitHub-Releases ein.
 
+## 1.4.0
+
+_14.12.2026_
+
+- **Besser lesbar:** Grössere Schrift und kräftigere Grautöne. Nebentexte wie Fach, Datum oder
+  «Seit gestern überfällig» sind jetzt auf jedem Hintergrund klar zu lesen, im dunklen wie im hellen
+  Aussehen.
+- **Mehr Platz:** Kurzansicht, ausgeklappte Ansicht und Panel sind grösser, mit mehr Abstand zwischen
+  den Bereichen. Nichts klebt mehr aneinander.
+- **Neues Design im Apple-Stil:** Abschnitte liegen in abgerundeten Blöcken, Knöpfe sind runde
+  Kapseln, die Ecken weicher, die Überschriften grösser.
+- **Grosse Ansicht (Panel):** Der Timer steht in einer eigenen Seitenleiste, Checkliste, Tagesablauf,
+  Demnächst und Aufgaben in klaren Blöcken. Das Panel ist breiter und passt sich kleineren
+  Bildschirmen an, statt unter die Taskleiste zu ragen.
+- **Kurzansicht beim Darüberfahren:** Grössere Schrift, ein Pfeil zeigt, dass ein Klick mehr öffnet,
+  und die ganze Zeile hellt sich unter der Maus auf. Sie erscheint mit einer weichen Bewegung. Läuft
+  der Timer, sind Pause und Stop grosse runde Knöpfe; eine freie Runde heisst jetzt «Freie Runde».
+
 ## 1.3.4
 
 _14.12.2026_

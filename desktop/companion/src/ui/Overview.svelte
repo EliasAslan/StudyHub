@@ -49,8 +49,8 @@
       <h1 class="date">{dayFmt.format(nowDate)}</h1>
       <p class="kind" class:warn={context.overloaded}>{context.overloaded ? 'Voller Tag' : context.title}</p>
     </div>
-    <button class="icon" type="button" on:click={onPanel} aria-label="Panel öffnen" title="Grosse Ansicht"><Icon name="expand" size={16} /></button>
-    <button class="icon" type="button" on:click={onCollapse} aria-label="Verkleinern" title="Verkleinern (Esc)"><Icon name="minus" size={16} /></button>
+    <button class="icon" type="button" on:click={onPanel} aria-label="Panel öffnen" title="Grosse Ansicht"><Icon name="expand" size={17} /></button>
+    <button class="icon" type="button" on:click={onCollapse} aria-label="Verkleinern" title="Verkleinern (Esc)"><Icon name="minus" size={17} /></button>
   </header>
 
   <div class="body">
@@ -61,11 +61,11 @@
       {#if show.expandedNext !== false}<NowCard onOpenFocus={onPanel} openFocusLabel="Panel" onPlan={(c) => (plan = c?.kind === 'exam' ? { examId: c.id } : c?.kind === 'homework' ? { homeworkId: c.id } : {})} />{/if}
       {#if show.expandedDay !== false}<section>
         <h2>Tagesablauf</h2>
-        <DayTimeline compact onStarted={() => {}} onOpenItem={(item) => openWeb(item?.kind === 'exam' ? '#/exams' : item?.kind === 'homework' ? '#/homework' : '#/calendar')} onPlan={(session, start) => (plan = session ? { session } : { start })} />
+        <div class="group"><DayTimeline compact onStarted={() => {}} onOpenItem={(item) => openWeb(item?.kind === 'exam' ? '#/exams' : item?.kind === 'homework' ? '#/homework' : '#/calendar')} onPlan={(session, start) => (plan = session ? { session } : { start })} /></div>
       </section>{/if}
       {#if show.expandedDue !== false}<section>
         <h2>Fällig in drei Tagen</h2>
-        <TaskList days={3} limit={6} onPlan={(p) => (plan = p)} />
+        <div class="group list"><TaskList days={3} limit={6} onPlan={(p) => (plan = p)} /></div>
       </section>{/if}
     {/if}
   </div>
@@ -93,25 +93,25 @@
     display: flex;
     align-items: center;
     position: relative;
-    gap: 2px;
-    padding: 16px 8px 8px 16px;
+    gap: 6px;
+    padding: 22px 14px 4px 20px;
     cursor: default;
   }
   /* Marks the header as the place to click to fold the view. */
   .grip {
     position: absolute;
-    top: 6px;
+    top: 7px;
     left: 50%;
-    width: 32px;
-    height: 4px;
-    border-radius: 2px;
+    width: 36px;
+    height: 5px;
+    border-radius: 3px;
     background: var(--ink-3);
-    opacity: 0.35;
+    opacity: 0.45;
     transform: translateX(-50%);
     transition: opacity 120ms ease;
   }
   .head:hover .grip {
-    opacity: 0.7;
+    opacity: 0.8;
   }
   .titles {
     flex: 1;
@@ -119,35 +119,40 @@
   }
   .date {
     font-family: var(--font-display);
-    font-size: var(--text-lg);
-    font-weight: 650;
-    letter-spacing: -0.01em;
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
   }
   .kind {
+    margin-top: 2px;
     color: var(--ink-2);
     font-size: var(--text-sm);
+    font-weight: 500;
   }
   .kind.warn {
     color: var(--warn);
     font-weight: 600;
   }
+  /* Round buttons, like Apple's controls. */
   .icon {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     border: 0;
-    border-radius: 6px;
-    background: none;
-    color: var(--ink-2);
-  }
-  .icon:hover {
+    border-radius: 50%;
     background: var(--c-fill);
     color: var(--ink);
+    cursor: pointer;
+    transition: background-color 120ms ease, transform 120ms ease;
+  }
+  .icon:hover {
+    background: var(--c-fill-hover);
   }
   .icon:active {
-    background: var(--c-fill-hover);
+    transform: scale(0.94);
   }
   .icon:focus-visible {
     outline: 2px solid var(--accent);
@@ -157,36 +162,60 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 18px;
+    gap: 22px;
     min-height: 0;
-    padding: 0 16px 16px;
+    padding: 0 18px 20px;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
   .context {
-    margin-top: -4px;
+    margin: -2px 2px 0;
     color: var(--ink-2);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     line-height: 1.5;
   }
   section {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
+  /* Section label above its group, as in Apple's grouped lists. */
   h2 {
-    font-size: var(--text-sm);
-    font-weight: 650;
+    padding: 0 4px;
+    color: var(--ink);
+    font-size: var(--text-base);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .group {
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: var(--c-group);
+    box-shadow: inset 0 0 0 1px var(--c-group-edge);
+  }
+  .group.list {
+    padding: 4px 6px;
   }
   .foot {
-    padding: 10px 12px 12px;
-    border-top: 1px solid var(--rule);
+    padding: 12px 16px 16px;
   }
-  /* The shared "Jetzt" card, a little tighter in a narrow window. */
+  .foot > :global(.quick) {
+    min-height: 46px;
+    border-radius: 23px;
+    padding: 0 8px 0 14px;
+    background: var(--c-group);
+    border-color: var(--c-group-edge);
+  }
+  /* The shared "Jetzt" card as one grouped block. */
   .body :global(.now) {
-    padding: 16px 16px 14px;
+    padding: 18px 18px 16px;
+    border-radius: 18px;
+    border-color: var(--c-group-edge);
+    background: var(--c-group);
+    box-shadow: none;
   }
   .body :global(.now .title) {
-    font-size: 1.125rem;
+    font-size: 1.25rem;
+    letter-spacing: -0.015em;
   }
 </style>

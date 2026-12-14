@@ -267,11 +267,13 @@ fn area_for(window: &WebviewWindow, name: Option<&str>) -> Option<Area> {
 /// factor gives the same logical size at the same edge.
 fn place(window: &WebviewWindow, p: &Placement) -> Result<(i32, i32, u32, u32, u64), String> {
     let area = area_for(window, p.monitor.as_deref()).ok_or("no monitor")?;
-    let (ax, ay, aw) = (area.work.0, area.work.1, area.work.2 as i32);
+    let (ax, ay, aw, ah) = (area.work.0, area.work.1, area.work.2 as i32, area.work.3 as i32);
     let scale = area.scale;
-    let w = (p.width * scale).round() as i32;
-    let h = (p.height * scale).round() as i32;
     let m = (p.margin * scale).round() as i32;
+    // Never larger than the work area (a small screen or a high scale):
+    // the panel then fits instead of reaching under the taskbar.
+    let w = ((p.width * scale).round() as i32).min((aw - 2 * m).max(1));
+    let h = ((p.height * scale).round() as i32).min((ah - 2 * m).max(1));
     let offset = (p.offset * scale).round() as i32;
     let x = match p.align.as_str() {
         "right" => ax + aw - w - m,

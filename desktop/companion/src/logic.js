@@ -42,8 +42,8 @@ export const SIZE_PRESETS = Object.freeze({
 });
 
 /** Pill and expanded: fixed sizes, logical px. */
-const PILL = { width: 340, height: 42 };
-const EXPANDED = { width: 400, height: 560 };
+const PILL = { width: 388, height: 54 };
+const EXPANDED = { width: 440, height: 624 };
 /** Island: distance from the screen edge. */
 const ISLAND_GAP = 7;
 /** Concave corners of the notch look, each side. */
@@ -214,7 +214,7 @@ export const SHAPES = Object.freeze(shapesFor(normalizePrefs({})));
 /** Window size per state, logical px (the stage is wider at the right, see CAPTION_CLEAR). */
 export const MODES = Object.freeze({
   stage: { width: EXPANDED.width + 2 * SIDE, height: EXPANDED.height + SHADOW },
-  panel: { width: 940, height: 640 },
+  panel: { width: 1060, height: 720 },
 });
 
 function stageSize(prefs) {
@@ -304,13 +304,14 @@ export function islandContent({ state, timer, now = new Date(), linked = true, p
   if (!linked) return { kind: 'setup', title: 'Study Hub verbinden', detail: 'Einmal anmelden', value: '', tone: 'quiet' };
   const nowMs = now.getTime();
   if (timer && show.pillTimer !== false) {
-    const title = linkTitle(state, timer.link) || (timer.phase === PHASE.work ? 'Fokus' : 'Pause');
+    const linked = linkTitle(state, timer.link);
+    const title = linked || (timer.phase === PHASE.work ? 'Freie Runde' : 'Pause');
     if (timer.status === STATUS.workDone) return { kind: 'timer-done', title: 'Runde geschafft', detail: title, value: '', tone: 'accent' };
     if (timer.status === STATUS.breakDone) return { kind: 'timer-done', title: 'Pause vorbei', detail: 'Nächste Runde?', value: '', tone: 'accent' };
     return {
       kind: 'timer',
       title,
-      detail: timer.status === STATUS.paused ? 'Pausiert' : timer.phase === PHASE.work ? 'Fokus' : 'Pause',
+      detail: timer.status === STATUS.paused ? 'Pausiert' : timer.phase === PHASE.work ? 'Fokuszeit läuft' : 'Pause läuft',
       value: formatClock(remainingMs(timer, nowMs)),
       progress: progressPct(timer, nowMs) / 100,
       paused: timer.status === STATUS.paused,

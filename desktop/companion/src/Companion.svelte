@@ -20,7 +20,7 @@
    * with the user's account like any other device. No second source of truth.
    */
   import { onMount } from 'svelte';
-  import { fade } from 'svelte/transition';
+  import { fade, scale } from 'svelte/transition';
   import { invoke, listen, isNative } from './native.js';
   import {
     PREFS_KEY,
@@ -500,7 +500,7 @@
             {#if attention}<span class="notch-dot"></span>{/if}
           </button>
         {:else if mode === 'pill'}
-          <div class="layer" in:fade={{ duration: ms(anim.contentMs), delay: ms(anim.contentDelay) }} out:fade={{ duration: ms(60) }}>
+          <div class="layer" in:scale={{ start: 0.96, opacity: 0, duration: ms(anim.contentMs + 40), delay: ms(anim.contentDelay) }} out:fade={{ duration: ms(60) }}>
             <Pill {linked} {timer} {nowDate} show={prefs.content} onExpand={() => send({ type: 'click', target: 'pill' })} />
           </div>
         {:else}
@@ -580,10 +580,10 @@
     box-shadow: var(--c-outline);
   }
   .state-pill .shape {
-    --r: 20px;
+    --r: 27px;
   }
   .state-expanded .shape {
-    --r: 24px;
+    --r: 30px;
   }
   /* Island: a capsule below the edge, rounded all round. */
   .style-island .shape {
@@ -594,7 +594,7 @@
     box-shadow: var(--c-outline), 0 1px 3px rgb(0 0 0 / 0.25);
   }
   .style-island.state-pill .shape {
-    --r: 21px;
+    --r: 27px;
   }
 
   /*
