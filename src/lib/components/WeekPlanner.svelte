@@ -24,6 +24,8 @@
   export let anchor;
   /** 'week' or 'day' (only the anchor day, full width). */
   export let mode = 'week';
+  /** Fill the parent's height: the grid scales to fit and scrolls inside. */
+  export let fill = false;
 
   const dispatch = createEventDispatcher();
   /*
@@ -32,7 +34,13 @@
    * gets more room (up to 1). The day view keeps its roomy 0.9.
    */
   let viewportHeight = typeof window === 'undefined' ? 900 : window.innerHeight;
-  $: PX = mode === 'day' ? 0.9 : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, range.end - range.start)));
+  let bodyHeight = 0;
+  $: PX =
+    fill && bodyHeight > 0
+      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, range.end - range.start)))
+      : mode === 'day'
+        ? 0.9
+        : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, range.end - range.start)));
   const SNAP = 15;
   const PAD = 10; // room above the first hour label
 
@@ -244,7 +252,7 @@
 
 <svelte:window bind:innerHeight={viewportHeight} on:keydown={(e) => e.key === 'Escape' && drag && cancelDrag()} />
 
-<div class="planner" class:weekend={showWeekend} class:single style={`--cols:${days.length};`}>
+<div class="planner" class:weekend={showWeekend} class:single class:fill style={`--cols:${days.length};`}>
   <!-- Day heads + all-day strip -->
   <div class="heads">
     <div class="gutter" aria-hidden="true"></div>
@@ -298,7 +306,7 @@
   <!-- Time grid -->
   <!-- Scrolls on its own; focusable so the keyboard can scroll it too. -->
   <!-- svelte-ignore a11y-no-noninteractive-tabindex -->
-  <div class="body" bind:this={bodyEl} tabindex="0" role="region" aria-label="Wochenraster">
+  <div class="body" bind:this={bodyEl} bind:clientHeight={bodyHeight} tabindex="0" role="region" aria-label="Wochenraster">
     <div class="gutter hours" style={`height:${height}px`} aria-hidden="true">
       {#each hours as h}
         <span class="hour mono" style={`top:${(h - range.start) * PX + PAD}px`}>{fromMinutes(h)}</span>
@@ -808,6 +816,34 @@
   }
   .single .body {
     max-height: none;
+  }
+  .planner.fill {
+    flex: 1;
+    min-height: 0;
+  }
+  .planner.fill .body {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  /* Filling the page: legend and weekend switch share one quiet line. */
+  .planner.fill .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .planner.fill .keys {
+    margin: 0;
+    font-size: var(--text-xs);
+  }
+  .planner.fill .hint-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
   @media (max-width: 760px) {
     .hint-text {

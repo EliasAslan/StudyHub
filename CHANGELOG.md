@@ -6,6 +6,24 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.11.0
+
+_14.12.2026_
+
+- **Kalender aufgeräumt (Teil 1 von 3):** Oben gibt es nur noch eine Leiste mit Vor/Zurück, Heute,
+  Zeitraum, Ansicht und «Erfassen». Die Seite ist in allen Ansichten gleich breit und nutzt den ganzen
+  Platz.
+- **Kalender füllt das Fenster:** Die Seite scrollt nicht mehr. Woche und Tag passen ihr Zeitraster
+  der Fensterhöhe an, der ganze Schultag ist auf einen Blick sichtbar.
+- **Neue Seitenleiste rechts:** Sie enthält einen Mini-Monat zum Springen, den gewählten Tag mit seinen
+  Einträgen und «Nächste Fristen». Ganz unten stehen die Kalender-Verbindung und der Export. Die Leiste
+  lässt sich mit dem Knopf oben ausblenden, auf schmalen Fenstern verschwindet sie von selbst.
+- **Keine Doppelungen mehr:** Die Fristen stehen nicht mehr unter jeder Ansicht und die Agenda zeigt
+  ihre Einträge nicht mehr zweimal. Die Pfeile ohne Funktion in der Agenda sind weg.
+- **Monat:** Alle Spalten sind gleich breit, die Wochen teilen sich die Höhe, pro Tag sind bis zu drei
+  Einträge zu sehen.
+- **Wochenende:** Die Tagesleiste blendet das Wochenende jetzt aus, wenn es auch die Woche tut.
+
 ## 2.10.1
 
 _14.12.2026_

@@ -128,6 +128,30 @@ test.describe('Calendar', () => {
     await page.getByRole('button', { name: 'Tag öffnen' }).click();
     await expect(page.getByRole('button', { name: 'Tag', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
+
+  test('the side panel: mini month, the chosen day and deadlines; it can be hidden', async ({ page }) => {
+    await seed(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE_URL}/#/calendar?view=month`);
+    const side = page.getByRole('complementary', { name: 'Kalender-Seitenleiste' });
+    await expect(side).toBeVisible();
+    await expect(side.getByRole('heading', { name: 'Nächste Fristen' })).toBeVisible();
+    await expect(side).toContainText('Aufgaben S. 84');
+    // A day in the mini month becomes the chosen day.
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const label = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(tomorrow);
+    await side.getByRole('group', { name: 'Datum wählen' }).getByRole('button', { name: new RegExp(`^${label}`) }).click();
+    await expect(side.locator('.day-panel')).toContainText('Funktionen');
+    // The page itself does not scroll: the calendar fills the window.
+    const scrolls = await page.evaluate(() => {
+      const el = document.querySelector('.main-wrap');
+      return el ? el.scrollHeight > el.clientHeight + 1 : false;
+    });
+    expect(scrolls).toBe(false);
+    await page.getByRole('button', { name: 'Seitenleiste zeigen' }).click();
+    await expect(side).toHaveCount(0);
+  });
 });
 
 test.describe('Homework', () => {

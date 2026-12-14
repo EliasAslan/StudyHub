@@ -1,4 +1,5 @@
 <script>
+  import { onMount, tick } from 'svelte';
   import { appState } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { monthModel } from '../data/calendar.js';
@@ -113,7 +114,63 @@
     }
   }
 
+  // Desktop: the page fills the window; only the calendar scrolls inside.
+  let pageEl;
+  let pageHeight = 0;
+  let winWidth = typeof window === 'undefined' ? 1280 : window.innerWidth;
+  function measure() {
+    winWidth = window.innerWidth;
+    if (!pageEl) return;
+    const scroller = pageEl.closest('.main-wrap');
+    const fixedFrame = scroller && getComputedStyle(scroller).position === 'fixed';
+    if (!fixedFrame || winWidth < 900) {
+      pageHeight = 0;
+      return;
+    }
+    const top = pageEl.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    const pad = (parseFloat(getComputedStyle(pageEl.closest('main') || pageEl.parentElement).paddingBottom) || 0) + (parseFloat(getComputedStyle(scroller).paddingBottom) || 0);
+    pageHeight = Math.max(480, Math.floor(scroller.clientHeight - top - pad));
+  }
+  onMount(() => {
+    tick().then(measure);
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  });
+  $: if (pageEl && !$mobileMode) tick().then(measure);
+
+  // Right-hand panel: mini month, the chosen day, next deadlines.
+  $: wideEnough = winWidth >= 1100;
+  $: sideOpen = wideEnough && $calendarPrefs.side !== false;
+  function toggleSide() {
+    calendarPrefs.update((prefs) => ({ ...prefs, side: prefs.side === false }));
+  }
+  let miniOffset = 0;
+  $: miniDate = new Date(year, month + miniOffset, 1);
+  $: miniYear = miniDate.getFullYear();
+  $: miniMonth = miniDate.getMonth();
+  $: miniPrefix = `${miniYear}-${String(miniMonth + 1).padStart(2, '0')}`;
+  $: miniWeeks = monthModel(miniYear, miniMonth, $appState, todayNow);
+  $: sideKey = view === 'month' ? selected : weekAnchor;
+  $: sideHomework = ($appState.homework || []).filter((h) => h.dueDate === sideKey);
+  $: sideExams = ($appState.exams || []).filter((e) => e.date === sideKey);
+  $: sideSessions = ($appState.sessions || []).filter((s) => s.date === sideKey).sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')));
+  $: sideLessons = lessonsOnDate($planningState, sideKey);
+  function pickDate(key) {
+    jumpTo(key);
+  }
+
+  // Weekend: one rule for the week grid and the day strip.
+  $: weekendBusy = weekDays.slice(5).some(
+    (key) =>
+      ($appState.exams || []).some((e) => e.date === key) ||
+      ($appState.homework || []).some((h) => !h.done && h.dueDate === key) ||
+      ($appState.sessions || []).some((s) => s.date === key),
+  );
+  $: showWeekend = $calendarPrefs.weekend === true || weekendBusy || weekDays.slice(5).includes(weekAnchor);
+  $: stripDays = showWeekend ? strip : strip.slice(0, 5);
+
   function jumpTo(key) {
+    miniOffset = 0;
     weekAnchor = key;
     selected = key;
     const d = parseDateKey(key);
@@ -174,6 +231,7 @@
   }
 
   function shift(delta) {
+    miniOffset = 0;
     if (view === 'day') {
       jumpTo(addDays(weekAnchor, delta));
       return;
@@ -210,6 +268,7 @@
   }
 
   function goToday() {
+    miniOffset = 0;
     const d = new Date();
     year = d.getFullYear();
     month = d.getMonth();
@@ -591,16 +650,47 @@
     </section>
   </div>
 {:else}
-<div class="page" class:wide={view === 'week' || view === 'day'}>
-  <header class="page-head">
-    <div>
-      <h1>Kalender</h1>
+<div class="page cal-page" bind:this={pageEl} style={pageHeight ? `height:${pageHeight}px` : ''}>
+  <h1 class="sr-only">Kalender</h1>
+  <header class="cal-bar">
+    <div class="bar-left">
+      {#if view !== 'agenda'}
+        <div class="nav-pair">
+          <button class="nav-btn" type="button" aria-label={prevLabel} title={prevLabel} on:click={() => shift(-1)}><Icon name="chevronLeft" size={17} /></button>
+          <button class="nav-btn" type="button" aria-label={nextLabel} title={nextLabel} on:click={() => shift(1)}><Icon name="chevronRight" size={17} /></button>
+        </div>
+      {/if}
+      <button class="btn btn-sm today-btn" class:away={isAwayFromToday} type="button" on:click={goToday}>Heute</button>
+      <h2 class="period" aria-live="polite">
+        {#if view === 'day'}{dayTitle}{#if ['heute', 'morgen', 'gestern'].includes(dayRelative)} <span class="kw">{dayRelative}</span>{/if}
+        {:else if view === 'week'}{weekTitle} <span class="kw">KW {weekNumber}</span>
+        {:else if view === 'month'}{formatMonth(year, month)}
+        {:else}Nächste 14 Tage{/if}
+      </h2>
     </div>
-    <div class="head-actions">
-      <CalendarSyncChip />
+    <div class="bar-right">
+      <div class="segmented views" role="group" aria-label="Ansicht">
+        {#each VIEWS as v (v.id)}
+          <button class="seg" class:active={view === v.id} type="button" aria-pressed={view === v.id} on:click={() => setView(v.id)}>{v.label}</button>
+        {/each}
+      </div>
+      {#if !sideOpen}<CalendarSyncChip />{/if}
+      {#if wideEnough}
+        <button
+          class="icon-btn side-toggle"
+          class:active={sideOpen}
+          type="button"
+          aria-pressed={sideOpen}
+          aria-label="Seitenleiste zeigen"
+          title={sideOpen ? 'Seitenleiste ausblenden' : 'Seitenleiste zeigen'}
+          on:click={toggleSide}
+        >
+          <Icon name="sidebar" size={17} />
+        </button>
+      {/if}
       <div class="add-menu">
-        <button class="btn btn-primary" type="button" aria-haspopup="menu" aria-expanded={menuOpen} on:click={() => (menuOpen = !menuOpen)}>
-          <Icon name="plus" size={16} /> Eintrag erfassen
+        <button class="btn btn-primary btn-sm" type="button" aria-label="Eintrag erfassen" aria-haspopup="menu" aria-expanded={menuOpen} on:click={() => (menuOpen = !menuOpen)}>
+          <Icon name="plus" size={15} /> Erfassen
         </button>
         {#if menuOpen}
           <div class="menu" role="menu">
@@ -613,31 +703,11 @@
     </div>
   </header>
 
-  <div class="calendar card">
-    <div class="cal-head">
-      <div class="cal-nav">
-        <button class="nav-btn" type="button" aria-label={prevLabel} on:click={() => shift(-1)} disabled={view === 'agenda'}><Icon name="chevronLeft" size={18} /></button>
-        <button class="nav-btn" type="button" aria-label={nextLabel} on:click={() => shift(1)} disabled={view === 'agenda'}><Icon name="chevronRight" size={18} /></button>
-        <h2 aria-live="polite">
-          {#if view === 'day'}{dayTitle}{#if ['heute', 'morgen', 'gestern'].includes(dayRelative)} <span class="kw muted">{dayRelative}</span>{/if}
-          {:else if view === 'week'}{weekTitle} <span class="kw muted">KW {weekNumber}</span>
-          {:else if view === 'month'}{formatMonth(year, month)}
-          {:else}Nächste 14 Tage{/if}
-        </h2>
-      </div>
-      <div class="cal-actions">
-        <button class="btn btn-sm today-btn" type="button" on:click={goToday}>Heute</button>
-        <div class="segmented views" role="group" aria-label="Ansicht">
-          {#each VIEWS as v (v.id)}
-            <button class="seg" class:active={view === v.id} type="button" aria-pressed={view === v.id} on:click={() => setView(v.id)}>{v.label}</button>
-          {/each}
-        </div>
-      </div>
-    </div>
-
+  <div class="cal-layout" class:with-side={sideOpen}>
+  <div class="calendar card" class:fill-view={view !== 'agenda'}>
     {#if view === 'day'}
-      <div class="strip" role="group" aria-label="Tag der Woche wählen">
-        {#each strip as d (d.key)}
+      <div class="strip" style={`--strip-cols:${stripDays.length}`} role="group" aria-label="Tag der Woche wählen">
+        {#each stripDays as d (d.key)}
           <button
             class="strip-day"
             class:today={d.isToday}
@@ -660,19 +730,15 @@
         {/each}
       </div>
       <div class="day-body" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
-        <WeekPlanner mode="day" anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} />
+        <WeekPlanner mode="day" fill anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} />
       </div>
     {:else if view === 'week'}
-      <WeekPlanner anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+      <WeekPlanner fill anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
     {:else if view === 'month'}
-      <p class="overview">
-        Im {monthName}: {monthEntries.homework} {monthEntries.homework === 1 ? 'offene Hausaufgabe' : 'offene Hausaufgaben'},
-        {monthEntries.exams} {monthEntries.exams === 1 ? 'Prüfung' : 'Prüfungen'}{#if monthEntries.sessions}, {monthEntries.sessions} {monthEntries.sessions === 1 ? 'Lernzeit' : 'Lernzeiten'}{/if}
-      </p>
       <div class="weekdays" aria-hidden="true">
         {#each weekdayLabels as label}<span>{label}</span>{/each}
       </div>
-      <div class="grid">
+      <div class="grid" style={`--rows:${weeks.length}`}>
         {#each weeks as week, wi (wi)}
           {#each week as day (day.key)}
             <button
@@ -691,18 +757,10 @@
               </span>
               <span class="num mono" aria-hidden="true">{Number(day.key.slice(8, 10))}</span>
               <span class="entries" aria-hidden="true">
-                {#each entriesFor(day).slice(0, 2) as entry (entry.id)}
+                {#each entriesFor(day).slice(0, 3) as entry (entry.id)}
                   <span class="entry {entry.kind}">{entry.title}</span>
                 {/each}
-                {#if entriesFor(day).length > 2}<span class="more">+ {entriesFor(day).length - 2} weitere</span>{/if}
-              </span>
-              <span class="marks" aria-hidden="true">
-                {#each marksFor(day) as mark (mark.kind)}
-                  <span class="mark {mark.kind}" title={mark.label}>
-                    <Icon name={mark.icon} size={12} />
-                    <span class="mark-count">{mark.count}</span>
-                  </span>
-                {/each}
+                {#if entriesFor(day).length > 3}<span class="more">+ {entriesFor(day).length - 3} weitere</span>{/if}
               </span>
             </button>
           {/each}
@@ -743,91 +801,114 @@
     {/if}
   </div>
 
-  {#if view === 'month'}
-    <section class="day-panel" aria-labelledby="day-title">
-      <div class="section-title">
-        <h2 id="day-title">{formatDate(selected, 'long')}</h2>
-        <div class="day-tools">
-          <span class="muted small">{relativeDayLabel(selected)}</span>
-          <button class="btn btn-sm" type="button" on:click={() => openDay(selected)}>Tag öffnen</button>
-          <div class="view-switch" role="group" aria-label="Ansicht wählen">
-            <button type="button" class:active={$calendarPrefs.agenda === 'list'} aria-pressed={$calendarPrefs.agenda === 'list'} title="Liste" aria-label="Als Liste anzeigen" on:click={() => setAgenda('list')}><Icon name="menu" size={14} /></button>
-            <button type="button" class:active={$calendarPrefs.agenda === 'grid'} aria-pressed={$calendarPrefs.agenda === 'grid'} title="Raster" aria-label="Als Raster anzeigen" on:click={() => setAgenda('grid')}><Icon name="modules" size={14} /></button>
+  {#if sideOpen}
+    <aside class="cal-side" aria-label="Kalender-Seitenleiste">
+      <section class="mini" aria-labelledby="mini-title">
+        <div class="mini-head">
+          <h2 id="mini-title">{formatMonth(miniYear, miniMonth)}</h2>
+          <div class="mini-nav">
+            <button class="icon-btn" type="button" aria-label="Vorheriger Monat in der Übersicht" on:click={() => (miniOffset -= 1)}><Icon name="chevronLeft" size={15} /></button>
+            <button class="icon-btn" type="button" aria-label="Nächster Monat in der Übersicht" on:click={() => (miniOffset += 1)}><Icon name="chevronRight" size={15} /></button>
           </div>
         </div>
-      </div>
-      {#if selectedHomework.length || selectedExams.length || selectedSessions.length}
-        <div class="card list" class:grid={$calendarPrefs.agenda === 'grid'}>
-          {#each selectedExams as exam (exam.id)}
-            <a class="item" href={`#/exams?id=${exam.id}`}>
-              <span class="kind exam" title="Prüfung"><Icon name="exams" size={15} /><span class="sr-only">Prüfung:</span></span>
-              <span class="item-title">{exam.title}</span>
-              {#if moduleCode(exam.moduleId)}<span class="muted small">{moduleCode(exam.moduleId)}</span>{/if}
-            </a>
-          {/each}
-          {#each selectedSessions as se (se.id)}
-            <button class="item as-btn" class:done={se.status !== 'planned'} type="button" on:click={() => openSession(se)}>
-              <span class="kind session" title="Lernzeit"><Icon name="plan" size={15} /><span class="sr-only">Lernzeit:</span></span>
-              <span class="item-title">{se.title || 'Lernzeit'}</span>
-              <span class="muted small mono">{se.start || ''} {formatMinutes(se.minutes)}</span>
-            </button>
-          {/each}
-          {#each selectedHomework as hw (hw.id)}
-            <a class="item" href={`#/homework?id=${hw.id}`} class:done={hw.done}>
-              <span class="kind hw" title="Hausaufgabe"><Icon name="homework" size={15} /><span class="sr-only">Hausaufgabe:</span></span>
-              <span class="item-title">{hw.title}</span>
-              {#if hw.done}<span class="muted small">erledigt</span>{/if}
-            </a>
+        <div class="mini-grid" role="group" aria-label="Datum wählen">
+          {#each weekdayLabels as label}<span class="mini-wd" aria-hidden="true">{label.slice(0, 2)}</span>{/each}
+          {#each miniWeeks as wk, wi (wi)}
+            {#each wk as day (day.key)}
+              <button
+                class="mini-day"
+                class:out={day.key.slice(0, 7) !== miniPrefix}
+                class:today={day.isToday}
+                class:focus={day.key === sideKey}
+                class:in-range={view === 'week' && weekDays.includes(day.key)}
+                type="button"
+                aria-label={`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}`}
+                aria-current={day.key === sideKey ? 'date' : undefined}
+                on:click={() => pickDate(day.key)}
+              >
+                {Number(day.key.slice(8))}
+                {#if day.exams.length || day.homework.length || day.sessions.length}
+                  <i class="mini-dot" class:exam={day.exams.length > 0} aria-hidden="true"></i>
+                {/if}
+              </button>
+            {/each}
           {/each}
         </div>
-      {:else}
-        <div class="empty-day">
-          <p class="muted">Nichts an diesem Tag.</p>
-          <div class="empty-actions">
-            <button class="btn btn-sm" type="button" on:click={() => openAdd('session', selected)}>Lernzeit</button>
-            <button class="btn btn-sm" type="button" on:click={() => openAdd('homework')}>Hausaufgabe</button>
-            <button class="btn btn-sm" type="button" on:click={() => openAdd('exam')}>Prüfung</button>
-          </div>
-        </div>
-      {/if}
-    </section>
-  {/if}
+      </section>
 
-  <section aria-labelledby="deadlines-title">
-    <div class="section-title">
-      <h2 id="deadlines-title">Nächste Fristen</h2>
-      <div class="day-tools">
-        {#if view !== 'month'}
-          <div class="view-switch" role="group" aria-label="Darstellung der Fristen">
-            <button type="button" class:active={$calendarPrefs.agenda === 'list'} aria-pressed={$calendarPrefs.agenda === 'list'} title="Liste" aria-label="Als Liste anzeigen" on:click={() => setAgenda('list')}><Icon name="menu" size={14} /></button>
-            <button type="button" class:active={$calendarPrefs.agenda === 'grid'} aria-pressed={$calendarPrefs.agenda === 'grid'} title="Raster" aria-label="Als Raster anzeigen" on:click={() => setAgenda('grid')}><Icon name="modules" size={14} /></button>
+      {#if view !== 'day'}
+        <section class="day-panel side-sec" aria-labelledby="day-title">
+          <div class="side-head">
+            <h2 id="day-title">{formatDate(sideKey, 'long')}</h2>
+            {#if relativeDayLabel(sideKey, todayNow)}<span class="muted small">{relativeDayLabel(sideKey, todayNow)}</span>{/if}
           </div>
-        {/if}
+          {#if sideExams.length || sideSessions.length || sideHomework.length}
+            <div class="side-list">
+              {#each sideExams as exam (exam.id)}
+                <a class="item" href={`#/exams?id=${exam.id}`}>
+                  <span class="kind exam" title="Prüfung"><Icon name="exams" size={15} /><span class="sr-only">Prüfung:</span></span>
+                  <span class="item-title">{exam.title}</span>
+                  <span class="muted small mono">{exam.time || moduleCode(exam.moduleId)}</span>
+                </a>
+              {/each}
+              {#each sideSessions as se (se.id)}
+                <button class="item as-btn" class:done={se.status !== 'planned'} type="button" on:click={() => openSession(se)}>
+                  <span class="kind session" title="Lernzeit"><Icon name="plan" size={15} /><span class="sr-only">Lernzeit:</span></span>
+                  <span class="item-title">{se.title || 'Lernzeit'}</span>
+                  <span class="muted small mono">{se.start || formatMinutes(se.minutes)}</span>
+                </button>
+              {/each}
+              {#each sideHomework as hw (hw.id)}
+                <a class="item" href={`#/homework?id=${hw.id}`} class:done={hw.done}>
+                  <span class="kind hw" title="Hausaufgabe"><Icon name="homework" size={15} /><span class="sr-only">Hausaufgabe:</span></span>
+                  <span class="item-title">{hw.title}</span>
+                  <span class="muted small">{hw.done ? 'erledigt' : 'fällig'}</span>
+                </a>
+              {/each}
+            </div>
+          {:else}
+            <p class="muted small side-empty">{sideLessons.length ? `${sideLessons.length} ${sideLessons.length === 1 ? 'Lektion' : 'Lektionen'}, sonst nichts geplant.` : 'Nichts geplant.'}</p>
+          {/if}
+          <div class="side-actions">
+            <button class="btn btn-sm" type="button" on:click={() => openDay(sideKey)}>Tag öffnen</button>
+            <button class="btn btn-sm btn-ghost" type="button" on:click={() => openAdd('session', sideKey)}><Icon name="plus" size={13} /> Lernzeit</button>
+          </div>
+        </section>
+      {/if}
+
+      {#if view !== 'agenda'}
+        <section class="side-sec" aria-labelledby="deadlines-title">
+          <div class="side-head">
+            <h2 id="deadlines-title">Nächste Fristen</h2>
+          </div>
+          {#if deadlines.length}
+            <div class="side-list">
+              {#each deadlines as d (d.kind + d.item.id)}
+                <a class="item" href={`#/${d.kind === 'exam' ? 'exams' : 'homework'}?id=${d.item.id}`}>
+                  <span class="kind" class:exam={d.kind === 'exam'} class:hw={d.kind !== 'exam'} title={d.kind === 'exam' ? 'Prüfung' : 'Hausaufgabe'}>
+                    <Icon name={d.kind === 'exam' ? 'exams' : 'homework'} size={15} />
+                    <span class="sr-only">{d.kind === 'exam' ? 'Prüfung:' : 'Hausaufgabe:'}</span>
+                  </span>
+                  <span class="item-title">{d.item.title}</span>
+                  <span class="rel small" class:overdue={d.days < 0} title={formatDate(d.date, 'long')}>{relativeDayLabel(d.date, todayNow) || formatDate(d.date, 'short')}</span>
+                </a>
+              {/each}
+            </div>
+          {:else}
+            <p class="muted small side-empty">Keine offenen Fristen.</p>
+          {/if}
+        </section>
+      {/if}
+
+      <div class="side-foot">
+        <CalendarSyncChip />
         <button class="btn btn-sm btn-ghost" type="button" on:click={exportWeek} title="Diese Woche als .ics-Datei für andere Kalender">
           <Icon name="download" size={14} /> Woche exportieren
         </button>
       </div>
-    </div>
-    {#if deadlines.length}
-      <div class="card list" class:grid={$calendarPrefs.agenda === 'grid'}>
-        {#each deadlines as d (d.kind + d.item.id)}
-          <a class="item" href={`#/${d.kind === 'exam' ? 'exams' : 'homework'}?id=${d.item.id}`}>
-            <span class="kind" class:exam={d.kind === 'exam'} class:hw={d.kind !== 'exam'} title={d.kind === 'exam' ? 'Prüfung' : 'Hausaufgabe'}>
-              <Icon name={d.kind === 'exam' ? 'exams' : 'homework'} size={15} />
-              <span class="sr-only">{d.kind === 'exam' ? 'Prüfung:' : 'Hausaufgabe:'}</span>
-            </span>
-            <span class="item-title">{d.item.title}</span>
-            <span class="when small">
-              <span class="mono">{formatDate(d.date, 'short')}</span>
-              <span class="rel" class:overdue={d.days < 0}>{relativeDayLabel(d.date)}</span>
-            </span>
-          </a>
-        {/each}
-      </div>
-    {:else}
-      <p class="muted small">Keine offenen Fristen.</p>
-    {/if}
-  </section>
+    </aside>
+  {/if}
+  </div>
 </div>
 {/if}
 
@@ -851,10 +932,6 @@
     display: flex;
     flex-direction: column;
     gap: clamp(14px, 2vw, 20px);
-    max-width: 960px;
-  }
-  .page.wide {
-    max-width: 1240px;
   }
 
   /* ==================== PHONE CALENDAR REDESIGN ==================== */
@@ -1848,5 +1925,263 @@
     .day {
       min-height: 76px;
     }
+  }
+
+  /* ==================== DESKTOP: one bar, calendar + side panel ==================== */
+  /* The calendar uses the whole frame width, not the reading width of other pages. */
+  :global(main:has(.cal-page)) {
+    width: 100%;
+    max-width: none;
+  }
+  @media (min-width: 900px) {
+    :global(.main-wrap:has(.cal-page)) {
+      padding-bottom: 0;
+    }
+    :global(main:has(.cal-page)) {
+      padding-bottom: var(--space-5, 20px);
+    }
+  }
+  .cal-page {
+    gap: 12px;
+    min-height: 0;
+  }
+  .cal-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+  .bar-left,
+  .bar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .bar-left {
+    flex: 1 1 auto;
+  }
+  .nav-pair {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .cal-bar .nav-btn {
+    width: 32px;
+    height: 32px;
+    border-color: transparent;
+    background: transparent;
+  }
+  .cal-bar .nav-btn:hover {
+    background: var(--surface-2);
+  }
+  .today-btn.away {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+    color: var(--accent-strong);
+  }
+  .period {
+    margin: 0 0 0 4px;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .period .kw {
+    margin-left: 4px;
+    font-family: var(--font-body, inherit);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--ink-3);
+    letter-spacing: 0;
+  }
+  .side-toggle {
+    color: var(--ink-3);
+  }
+  .side-toggle.active {
+    color: var(--accent-strong);
+    background: var(--accent-soft);
+  }
+  .cal-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+  }
+  .cal-layout.with-side {
+    grid-template-columns: minmax(0, 1fr) 264px;
+  }
+  .cal-page .calendar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .cal-page .calendar:not(.fill-view) {
+    overflow-y: auto;
+  }
+  .cal-page .day-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .strip {
+    grid-template-columns: repeat(var(--strip-cols, 7), minmax(0, 1fr));
+  }
+  /* Month: equal columns, rows share the height. */
+  .cal-page .weekdays,
+  .cal-page .grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .cal-page .grid {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: repeat(var(--rows, 6), minmax(64px, 1fr));
+    overflow-y: auto;
+  }
+  .cal-page .day {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .cal-page .entries {
+    min-width: 0;
+  }
+  /* Side panel */
+  .cal-side {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 2px 2px 8px;
+  }
+  .mini-head,
+  .side-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .mini-head {
+    align-items: center;
+  }
+  .mini-head h2,
+  .side-head h2 {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 650;
+  }
+  .mini-nav {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .mini-nav .icon-btn {
+    width: 28px;
+    height: 28px;
+  }
+  .mini-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 1px;
+  }
+  .mini-wd {
+    padding: 2px 0 4px;
+    text-align: center;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  .mini-day {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .mini-day:hover {
+    background: var(--surface-2);
+  }
+  .mini-day.out {
+    color: var(--ink-3);
+  }
+  .mini-day.in-range {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border-radius: 0;
+  }
+  .mini-day.focus {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 650;
+    border-radius: 8px;
+  }
+  .mini-day.today {
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 650;
+    border-radius: 8px;
+  }
+  .mini-dot {
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: var(--ev-session);
+  }
+  .mini-dot.exam {
+    background: var(--ev-exam);
+  }
+  .mini-day.today .mini-dot {
+    background: var(--accent-ink);
+  }
+  .side-sec {
+    display: flex;
+    flex-direction: column;
+  }
+  .side-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0 -8px;
+  }
+  .side-list .item {
+    min-height: 34px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: var(--text-sm);
+  }
+  .side-empty {
+    margin: 2px 0 0;
+  }
+  .side-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .side-foot {
+    margin-top: auto;
+    padding-top: 4px;
+  }
+  .side-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .side-foot .btn {
+    margin-left: -8px;
   }
 </style>
