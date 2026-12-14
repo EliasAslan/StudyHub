@@ -25,6 +25,7 @@
     formatTimeLeft,
   } from '../logic.js';
   import { update, checkForUpdates, installUpdate, updateBusy } from '../updates.js';
+  import ChangelogView from '../../../../src/lib/components/ChangelogView.svelte';
 
   export let prefs;
   export let updatePrefs;
@@ -44,6 +45,7 @@
     { id: 'motion', label: 'Animation' },
     { id: 'content', label: 'Inhalt' },
     { id: 'updates', label: 'Updates' },
+    { id: 'news', label: 'Was ist neu' },
     { id: 'more', label: 'Konto & App' },
   ];
   const HOVER_LABELS = { quick: 'Sofort', normal: 'Normal', deliberate: 'Bewusst' };
@@ -418,7 +420,7 @@
         <p class="note">Beim Start und alle sechs Stunden. Installiert wird nur, wenn du es bestätigst. Updates kommen von den GitHub-Releases von Study Hub; ein unvollständiger oder beschädigter Download wird nicht installiert.</p>
         <div class="buttons"><button class="btn btn-sm btn-ghost" type="button" on:click={() => invoke('open_external', { url: DOWNLOAD_PAGE })}>Download-Seite</button></div>
       </section>
-    {:else}
+    {:else if category === 'more'}
       <section>
         <h3>Konto</h3>
         {#if linked}
@@ -444,11 +446,19 @@
       </section>
       <section>
         <h3>Version {info.version || ''}</h3>
-        <div class="buttons"><button class="btn btn-sm" type="button" on:click={() => (category = 'updates')}>Updates …</button></div>
+        <div class="buttons">
+          <button class="btn btn-sm" type="button" on:click={() => (category = 'updates')}>Updates …</button>
+          <button class="btn btn-sm btn-ghost" type="button" on:click={() => (category = 'news')}>Was ist neu</button>
+        </div>
       </section>
       <section>
         <div class="buttons"><button class="btn btn-sm btn-ghost danger" type="button" on:click={onQuit}>Study Hub beenden</button></div>
         <p class="note">Beendet die App ganz. Mit Windows startet sie wieder, wenn das eingeschaltet ist.</p>
+      </section>
+    {:else if category === 'news'}
+      <section>
+        <h3>Was ist neu</h3>
+        <ChangelogView initial="app" appVersion={info.version || ''} openLink={(url) => invoke('open_external', { url }).catch(() => {})} />
       </section>
     {/if}
   </div>

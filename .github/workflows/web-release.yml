@@ -1,0 +1,51 @@
+name: Website release
+
+# Every version in CHANGELOG.md ("## X.Y.Z") gets a GitHub release "vX.Y.Z"
+# with its section as text. Runs when CHANGELOG.md changes on main: a version
+# whose tag already exists is released at that tag, a new one at this commit.
+# The website itself deploys from main (Vercel); this only records versions.
+# Not marked "latest", so the desktop app's releases keep that place.
+
+on:
+  push:
+    branches: ['main']
+    paths: ['CHANGELOG.md', '.github/workflows/web-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release notes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Releases for new versions
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Oldest first, so the releases list in version order.
+          for version in $(grep -E '^## [0-9]+\.[0-9]+\.[0-9]+$' CHANGELOG.md | tr -d '\r' | cut -c4- | tac); do
+            tag="v$version"
+            if gh release view "$tag" >/dev/null 2>&1; then continue; fi
+            # The version's section without its date line; wrapped lines joined.
+            section=$(awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md | tr -d '\r' | grep -v -e '^_[0-9.]*_$' -e '^$' | awk 'NR>1 && /^  +/{sub(/^ +/," ");printf "%s",$0;next} {if(NR>1)print "";printf "%s",$0} END{print ""}')
+            date=$(awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on && /^_[0-9.]*_/{gsub(/_/,"");print;exit}' CHANGELOG.md | tr -d '\r')
+            {
+              echo "### Neu in Study Hub $version${date:+ ($date)}"
+              echo "$section"
+              echo
+              echo 'Die Webseite ist schon aktuell: https://em-vs-study-hub.vercel.app'
+            } > notes.md
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              gh release create "$tag" --verify-tag --title "Study Hub (Webseite) $version" --notes-file notes.md --latest=false
+            else
+              gh release create "$tag" --target "$GITHUB_SHA" --title "Study Hub (Webseite) $version" --notes-file notes.md --latest=false
+            fi
+            echo "released $tag"
+          done

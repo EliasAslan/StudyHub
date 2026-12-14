@@ -14,6 +14,7 @@ export const SETTINGS_CATEGORIES = [
   { id: 'widget', label: 'Desktop-App', icon: 'monitor', hint: 'Download für Windows', sections: ['settings-desktop-widgets'], href: '#/desktop' },
   { id: 'ai', label: 'KI-Assistent', icon: 'sparkle', hint: 'Anbieter, Modell, Schlüssel', sections: ['settings-ai'] },
   { id: 'data', label: 'Daten & Konto', icon: 'database', hint: 'Cloud, Backup, Zurücksetzen', sections: ['settings-cloud', 'settings-data', 'settings-safety', 'settings-reset'] },
+  { id: 'changelog', label: 'Was ist neu', icon: 'star', hint: 'Versionen von Webseite und Desktop-App', sections: ['settings-changelog'] },
 ];
 
 export const SETTINGS_CATEGORY_IDS = SETTINGS_CATEGORIES.map((c) => c.id);

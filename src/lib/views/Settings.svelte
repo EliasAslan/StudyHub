@@ -42,6 +42,8 @@
   import ColorPicker from '../components/ColorPicker.svelte';
   import SettingsLayout from '../components/SettingsLayout.svelte';
   import PlanningSettings from '../components/PlanningSettings.svelte';
+  import ChangelogView from '../components/ChangelogView.svelte';
+  import { WEB_VERSION, WEB_CHANGELOG } from '../data/changelogs.js';
   import { calendarLinks, connectedProviders } from '../services/calendarSync/index.js';
   import { categoryForSection, categoryHref } from '../data/settingsNav.js';
   import { getPomodoroPrefs, subscribePomodoro, updatePomodoroPrefs, notificationStatus, requestNotificationPermission } from '../services/pomodoroEngine.js';
@@ -377,6 +379,13 @@
       title: 'KI-Assistent',
       detail: ai.enabled ? `An · ${ai.model || 'kein Modell'}` : 'Aus',
       tone: ai.enabled ? ($aiHealth.kind === 'error' ? 'error' : 'ok') : 'neutral',
+    },
+    {
+      id: 'changelog',
+      icon: 'star',
+      title: 'Was ist neu',
+      detail: `Version ${WEB_VERSION}${WEB_CHANGELOG[0]?.date ? ` vom ${WEB_CHANGELOG[0].date}` : ''}`,
+      tone: 'neutral',
     },
   ];
   $: navStatus = {
@@ -1284,6 +1293,10 @@
     </div>
     <p class="muted small">Löscht alle Daten und Dateien auf diesem Gerät. Exportiere vorher ein Backup.</p>
     <button class="btn btn-danger" type="button" on:click={() => (resetOpen = true)}>Alles löschen</button>
+  </section>
+  {:else if category === 'changelog'}
+  <section class="card section" id="settings-changelog" aria-label="Was ist neu">
+    <ChangelogView />
   </section>
   {/if}
 </SettingsLayout>

@@ -1,10 +1,19 @@
 # Study Hub für Windows: Änderungen
 
-Jede Version hat einen Abschnitt `## X.Y.Z`. Der Release-Workflow
+Jede Version hat einen Abschnitt `## X.Y.Z` mit dem Datum darunter (`_TT.MM.JJJJ_`). Der Release-Workflow
 (`.github/workflows/companion.yml`) setzt den Abschnitt der getaggten Version als Text des
 GitHub-Releases ein.
 
+## 1.3.4
+
+_14.12.2026_
+
+- **Was ist neu:** In den Einstellungen zeigt «Was ist neu» alle Versionen der Desktop-App und der
+  Webseite; neuere App-Versionen sind als «neu verfügbar» markiert.
+
 ## 1.3.3
+
+_14.12.2026_
 
 - **Sichere Updates:** Ein Update wird nur noch installiert, wenn seine Prüfsumme stimmt. Fehlt sie,
   sagt die App das und verweist auf die Download-Seite.
@@ -18,6 +27,8 @@ GitHub-Releases ein.
 
 ## 1.3.2
 
+_07.12.2026_
+
 - **Fokuszeit direkt beenden:** Die Pill hat neben Pause/Weiter einen Stop-Knopf.
 - In der ausgeklappten Ansicht steht neben „Pausieren“ jetzt „Beenden“; die Fokusminuten bis dahin
   zählen trotzdem, und eine kurze Meldung sagt, wie viele es waren.
@@ -25,6 +36,8 @@ GitHub-Releases ein.
   und öffnet das grosse Panel.
 
 ## 1.3.1
+
+_07.12.2026_
 
 - **Besserer Fokus-Timer:** Eine Runde endet pünktlich, auch wenn das Fenster versteckt ist.
 - **Ruhezustand zählt nicht als Fokus:** Geht der PC schlafen, hält der Timer an genau diesem
@@ -35,6 +48,8 @@ GitHub-Releases ein.
   einem automatischen Start und die Zahl der geschafften Runden.
 
 ## 1.3.0
+
+_07.12.2026_
 
 - **Updates direkt in der App:** Einstellungen → Updates zeigt neue Versionen mit Beschreibung.
   Ein Klick lädt, prüft und installiert das Update; die App startet danach neu.
@@ -47,11 +62,15 @@ GitHub-Releases ein.
 
 ## 1.2.4
 
+_07.12.2026_
+
 - Die Rechtsklick-Menüs teilt sich die App jetzt mit der Webseite, die dieselben Menüs und
   Hover-Aktionen bekommen hat.
 - Kleine Korrekturen an den Mausaktionen in der Aufgabenliste.
 
 ## 1.2.3
+
+_07.12.2026_
 
 - **Mehr mit der Maus:** Beim Darüberfahren zeigt eine Aufgabe schnelle Knöpfe (morgen,
   wichtig, mehr).
@@ -61,16 +80,22 @@ GitHub-Releases ein.
 
 ## 1.2.2
 
+_07.12.2026_
+
 - Die Desktop-App behält ihr eigenes Farbschema. Das Design der Webseite überschreibt es nicht
   mehr.
 
 ## 1.2.1
+
+_04.12.2026_
 
 - Heller Modus mit sichtbarem Rand, damit die App auch auf hellen Hintergründen klar abgesetzt
   ist.
 - Prüfungen: die nächste Prüfung zuerst, ein einfacheres Formular mit Notizen zur Vorbereitung.
 
 ## 1.2.0
+
+_03.12.2026_
 
 - **Notch oder Insel:** zwei Formen in mehreren Grössen, mit Rand, Hintergrund und Akzentfarbe;
   dunkel, OLED-Schwarz oder hell.
@@ -84,15 +109,21 @@ GitHub-Releases ein.
 
 ## 1.1.1
 
+_02.12.2026_
+
 - Die Notch sitzt immer oben, frei von den Fenster-Knöpfen.
 - Fokus-Timer überarbeitet; Heute passt auf grosse Monitore.
 
 ## 1.1.0
 
+_02.12.2026_
+
 - **Notch am oberen Bildschirmrand** mit Pill, ausgeklappter Ansicht und grossem Panel.
 - Blendet sich über Vollbild-Apps aus; die Notch bleibt auf dunklen Fenstern sichtbar.
 
 ## 1.0.0
+
+_02.12.2026_
 
 - Erste Version der Study-Hub-App für Windows: Heute auf einen Blick mit nächstem Schritt,
   Tagesablauf und den kommenden Tagen, mit demselben Konto wie die Webseite.

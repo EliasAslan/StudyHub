@@ -2,8 +2,13 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+
+// The website's version (package.json), shown next to its changelog.
+const webVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 export default defineConfig({
+  define: { __WEB_VERSION__: JSON.stringify(webVersion) },
   plugins: [
     svelte(),
     VitePWA({
