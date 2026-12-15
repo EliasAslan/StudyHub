@@ -1,5 +1,6 @@
 <script>
   import { noteFavorites, toggleNoteFavorite } from '../stores/notes.js';
+  import LiveEditor from '../components/LiveEditor.svelte';
   import { onDestroy, tick } from 'svelte';
   import {
     appState,
@@ -41,7 +42,26 @@
   let type = 'note';
   let moduleId = '';
   let topicId = '';
+  /** 'edit' = live preview, 'read' = reading, 'source' = plain Markdown. */
   let mode = 'edit';
+  let liveApi = null;
+  // Not a $: statement: loadNote() sets mode from inside another reactive block,
+  // which would leave a derived value one tick behind.
+
+  /** Put the cursor into the note text, in whichever editor is showing. */
+  function focusBody(pos = null) {
+    if (mode === 'edit' && liveApi) {
+      liveApi.focus();
+      if (pos != null) liveApi.setCaret(pos);
+    } else if (bodyEl) {
+      bodyEl.focus();
+      if (pos != null) bodyEl.setSelectionRange(pos, pos);
+    }
+  }
+  function bodyCaret() {
+    if (mode === 'edit' && liveApi) return liveApi.getCaret();
+    return bodyEl?.selectionStart ?? body.length;
+  }
   let dirty = false;
   let titleDirty = false;
   let saveTimer = null;
@@ -102,10 +122,7 @@
     const marker = body.indexOf('- ');
     const caret = marker >= 0 ? marker + 2 : Math.max(0, body.indexOf('\n\n') + 2);
     scheduleSave();
-    tick().then(() => {
-      bodyEl?.focus();
-      bodyEl?.setSelectionRange(caret, caret);
-    });
+    tick().then(() => focusBody(caret));
   }
 
   /* ---------------------------------------------------------------- */
@@ -478,10 +495,24 @@
   }
 
   function updateSuggestions(event) {
-    if (mode !== 'edit') return;
+    if (mode !== 'source') return;
     const el = event.target;
-    const value = el.value;
-    const caret = el.selectionStart ?? value.length;
+    suggestAt(el.value, el.selectionStart ?? el.value.length, () => caretPoint(el, el.value, el.selectionStart ?? el.value.length));
+  }
+
+  /** Live editor: same suggestions, placed at the editor's caret. */
+  function liveSuggest(caret) {
+    if (mode !== 'edit' || !liveApi) return;
+    suggestAt(body, caret, () => {
+      const c = liveApi.caretCoords();
+      const wrap = editorWrapEl?.getBoundingClientRect();
+      if (!c || !wrap) return { x: 0, y: 0 };
+      return { x: Math.max(0, Math.min(c.left - wrap.left, wrap.width - 280)), y: c.bottom - wrap.top + 6 };
+    });
+  }
+  let editorWrapEl = null;
+
+  function suggestAt(value, caret, pointFn) {
     const before = value.slice(0, caret);
     const open = before.lastIndexOf('[[');
     if (open < 0) {
@@ -501,23 +532,20 @@
       suggestOpen = false;
       return;
     }
-    const point = caretPoint(el, value, caret);
+    const point = pointFn();
     suggestPos = { top: point.y, left: point.x };
     suggestOpen = true;
   }
 
   function insertSuggestion(item) {
-    if (!item || !bodyEl) return;
-    const caret = bodyEl.selectionStart ?? body.length;
+    if (!item) return;
+    const caret = bodyCaret();
     const next = `${body.slice(0, suggestStart)}[[${item.insert}]]${body.slice(caret)}`;
     const position = suggestStart + item.insert.length + 4;
     body = next;
     suggestOpen = false;
     scheduleSave();
-    tick().then(() => {
-      bodyEl?.focus();
-      bodyEl?.setSelectionRange(position, position);
-    });
+    tick().then(() => focusBody(position));
   }
 
   function onBodyKeydown(event) {
@@ -553,11 +581,11 @@
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === 'e') {
       event.preventDefault();
-      if (mode === 'edit') {
+      if (mode !== 'read') {
         enterReadMode();
       } else {
         mode = 'edit';
-        tick().then(() => bodyEl?.focus());
+        tick().then(() => focusBody());
       }
       return;
     }
@@ -664,9 +692,10 @@
             </div>
           </details>
         {/if}
-        <div class="segmented" role="group" aria-label="Ansicht" style:--seg-index={mode === 'edit' ? 0 : 1}>
-          <button class="seg" class:active={mode === 'edit'} type="button" aria-pressed={mode === 'edit'} on:click={() => (mode = 'edit')}>Schreiben</button>
+        <div class="segmented" role="group" aria-label="Ansicht" style:--seg-index={mode === 'edit' ? 0 : mode === 'read' ? 1 : 2}>
+          <button class="seg" class:active={mode === 'edit'} type="button" aria-pressed={mode === 'edit'} title="Markdown wird beim Schreiben formatiert" on:click={() => (mode = 'edit')}>Schreiben</button>
           <button class="seg" class:active={mode === 'read'} type="button" aria-pressed={mode === 'read'} on:click={enterReadMode}>Lesen</button>
+          <button class="seg" class:active={mode === 'source'} type="button" aria-pressed={mode === 'source'} title="Reines Markdown bearbeiten" on:click={() => ((suggestOpen = false), (mode = 'source'))}>Quelltext</button>
         </div>
         {#if note}
           <button
@@ -684,7 +713,7 @@
     </div>
 
     <!-- Reading mode stays clean: type, module and topic are edited while writing. -->
-    {#if mode === 'edit'}
+    {#if mode !== 'read'}
     <div class="meta-grid">
       <label class="field">
         <span>Typ</span>
@@ -712,7 +741,7 @@
     </div>
     {/if}
 
-    {#if mode === 'edit'}
+    {#if mode !== 'read'}
       <input
         class="title-input"
         bind:this={titleEl}
@@ -735,7 +764,19 @@
           </div>
         </details>
       {/if}
-      <div class="editor-wrap">
+      <div class="editor-wrap" bind:this={editorWrapEl}>
+        {#if mode === 'edit'}
+          <LiveEditor
+            bind:value={body}
+            bind:api={liveApi}
+            label="Notiztext"
+            placeholder="Schreib los… # Überschrift, **fett**, - Liste, [[Andere Notiz]] verlinkt."
+            onKeydown={(e) => (onBodyKeydown(e), e.defaultPrevented)}
+            on:input={(e) => { liveSuggest(e.detail.caret); scheduleSave(); }}
+            on:caret={(e) => suggestOpen && liveSuggest(e.detail.caret)}
+            on:blur={() => (suggestOpen = false)}
+          />
+        {:else}
         <textarea
           bind:this={bodyEl}
           class="body-input"
@@ -747,6 +788,7 @@
           on:keydown={onBodyKeydown}
           on:blur={() => (suggestOpen = false)}
         ></textarea>
+        {/if}
 
         {#if suggestOpen}
           <div class="suggest" role="listbox" aria-label="Links vorschlagen" style={`top:${suggestPos.top}px; left:${suggestPos.left}px`}>
@@ -915,7 +957,7 @@
   .segmented {
     position: relative;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     height: 34px;
     padding: 2px;
     border: 0;
@@ -930,7 +972,7 @@
     top: 2px;
     bottom: 2px;
     left: 2px;
-    width: calc(50% - 2px);
+    width: calc((100% - 4px) / 3);
     border-radius: 7px;
     background: var(--surface);
     box-shadow: 0 0 0 0.5px var(--frame-edge), 0 1px 3px rgb(0 0 0 / 0.1);

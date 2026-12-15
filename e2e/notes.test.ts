@@ -98,7 +98,8 @@ test.describe('Study Hub — notes', () => {
     await templates.locator('summary').click();
     await templates.getByRole('button', { name: 'Fehler' }).click();
 
-    await expect(page.getByLabel('Notiztext')).toHaveValue(/## Was ist passiert/);
+    // The live editor hides the Markdown marks, so check the text itself.
+    await expect(page.getByLabel('Notiztext')).toContainText('Was ist passiert');
     await expect(page.locator('.type')).toHaveText('Fehler');
     await expect(templates).toHaveCount(0);
   });
