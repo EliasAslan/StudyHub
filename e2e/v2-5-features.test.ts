@@ -75,9 +75,12 @@ test.describe('Phone mode', () => {
     await expect(page.getByRole('dialog', { name: 'Befehlspalette' })).toHaveCount(0);
   });
 
-  test('calendar opens on the day, with the week as a strip', async ({ page }) => {
+  test('calendar opens on the agenda; the day view has the week as a strip', async ({ page }) => {
     await seed(page);
     await page.goto(`${BASE_URL}/#/calendar`);
+    // Phone: what comes up first (2.13).
+    await expect(page.getByRole('button', { name: 'Agenda', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Tag', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Tag', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const strip = page.getByRole('group', { name: 'Tag der Woche wählen' });
     await expect(strip.getByRole('button')).toHaveCount(7);

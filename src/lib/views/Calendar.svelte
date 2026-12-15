@@ -1,14 +1,15 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { appState, updateHomework, updateExam, updateSession } from '../stores/app.js';
+  import { appState, updateHomework, updateExam, updateSession, openHomework, toggleHomework } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { monthModel } from '../data/calendar.js';
   import { formatMonth, formatDate, todayKey, weekdayShort, relativeDayLabel, addDays, parseDateKey } from '../data/dates.js';
   import { upcomingDeadlines } from '../data/deadlines.js';
-  import { weekKeys, agendaModel, formatMinutes, dayLoad, freeDayFor, lessonsOnDate, sessionConflicts, conflictText, examConflicts, examConflictText } from '../data/planning.js';
+  import { weekKeys, agendaModel, formatMinutes, dayLoad, freeDayFor, lessonsOnDate } from '../data/planning.js';
   import { lessonLabel } from '../data/schedule.js';
   import { toast } from '../stores/toast.js';
   import { calendarPrefs } from '../stores/viewPrefs.js';
+  import { moveToDate } from '../services/calendarMoves.js';
   import { route, replacePath } from '../router.js';
   import { downloadIcs } from '../services/calendarExport.js';
   import Icon from '../components/Icon.svelte';
@@ -18,6 +19,7 @@
   import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import QuickAdd from '../components/QuickAdd.svelte';
+  import EventPeek from '../components/EventPeek.svelte';
   import ExamDialog from '../components/ExamDialog.svelte';
   import HomeworkDialog from '../components/HomeworkDialog.svelte';
   import { mobileMode } from '../stores/mobile.js';
@@ -104,7 +106,7 @@
   // Phones start on the day, larger screens on the week.
   $: todayNow = new Date($clockNow);
   $: today = todayKey(todayNow);
-  $: view = routeView || (VIEWS.some((v) => v.id === $calendarPrefs.view) ? $calendarPrefs.view : $mobileMode ? 'day' : 'week');
+  $: view = routeView || (VIEWS.some((v) => v.id === $calendarPrefs.view) ? $calendarPrefs.view : $mobileMode ? 'agenda' : 'week');
   $: weeks = monthModel(year, month, $appState, todayNow);
   $: selectedHomework = ($appState.homework || []).filter((h) => h.dueDate === selected);
   $: selectedExams = ($appState.exams || []).filter((e) => e.date === selected);
@@ -329,26 +331,32 @@
     moveEntry(entry, fromKey, to);
   }
   function moveEntry(entry, from, to) {
+    const kind = entry.kind === 'hw' ? 'homework' : entry.kind;
+    if (moveToDate(kind, entry.id.slice(2), to).ok) selected = to;
+  }
+  // Phone agenda: overdue work first, and homework ticks off with one tap.
+  $: overdue = $openHomework.filter((h) => h.dueDate && h.dueDate < todayKey(new Date($clockNow)));
+  function tick1(hw) {
+    toggleHomework(hw.id);
+    toast(`«${hw.title}» erledigt`, { action: { label: 'Rückgängig', fn: () => toggleHomework(hw.id) } });
+  }
+  function entryClick(event, entry) {
+    event.stopPropagation();
+    if (swallowClick) return;
     const id = entry.id.slice(2);
-    const apply = (key) => {
-      if (entry.kind === 'hw') updateHomework(id, { dueDate: key });
-      else if (entry.kind === 'exam') updateExam(id, { date: key });
-      else updateSession(id, { date: key });
-    };
-    apply(to);
-    selected = to;
-    // Same rules as the dialogs, checked on the saved item.
-    const state = $appState;
-    let warning = '';
-    if (entry.kind === 'exam') {
-      const exam = (state.exams || []).find((e) => e.id === id);
-      warning = exam ? examConflictText(examConflicts(state, exam)) : '';
-    } else if (entry.kind === 'session') {
-      const session = (state.sessions || []).find((x) => x.id === id);
-      warning = session ? conflictText(sessionConflicts(state, session)) : '';
+    if (entry.kind === 'session') {
+      const session = ($appState.sessions || []).find((x) => x.id === id);
+      if (session) openSession(session);
+      return;
     }
-    const moved = `«${entry.title}» auf ${formatDate(to, 'short')} verschoben`;
-    toast(warning ? `${moved}. ${warning}.` : moved, { action: { label: 'Rückgängig', fn: () => apply(from) } });
+    openPeek({ kind: entry.kind === 'hw' ? 'homework' : 'exam', id, x: event.clientX, y: event.clientY });
+  }
+  /** Links to a homework or test inside the calendar open the quick view instead. */
+  function peekLink(event, kind, id) {
+    event.preventDefault();
+    const r = event.currentTarget.getBoundingClientRect();
+    const keyboard = event.detail === 0;
+    openPeek({ kind, id, x: keyboard ? r.left : event.clientX, y: keyboard ? r.top + 20 : event.clientY });
   }
   function dayClick(event, key) {
     if (swallowClick) return;
@@ -472,7 +480,18 @@
     } else if (key === 'c') {
       event.preventDefault();
       keyQuick();
+    } else if ((view === 'day' || view === 'week') && (key === '+' || key === '=' || key === '-')) {
+      event.preventDefault();
+      zoomBy(key === '-' ? -1 : 1);
     }
+  }
+  // Time density in day and week: 100 % fits the school day; more shows
+  // fewer hours, taller, and the grid scrolls.
+  const ZOOMS = [1, 1.25, 1.5, 2, 3];
+  $: zoom = ZOOMS.includes(Number($calendarPrefs.zoom)) ? Number($calendarPrefs.zoom) : 1;
+  function zoomBy(step) {
+    const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + step));
+    calendarPrefs.update((prefs) => ({ ...prefs, zoom: ZOOMS[i] }));
   }
   function keyQuick() {
     const r = pageEl?.querySelector('.cal-layout')?.getBoundingClientRect();
@@ -497,7 +516,35 @@
     addOpen = true;
   }
 
+  // Quick view of a homework or test, beside where it was clicked.
+  let peek = null;
+  let editHomework = null;
+  let editExam = null;
+  let planHomeworkId = null;
+  let planExamId = null;
+  function openPeek(detail) {
+    quick = null;
+    peek = detail;
+  }
+  function peekEdit({ kind, item }) {
+    if (kind === 'exam') editExam = item;
+    else editHomework = item;
+  }
+  function peekPlan({ kind, item }) {
+    planHomeworkId = kind === 'homework' ? item.id : null;
+    planExamId = kind === 'exam' ? item.id : null;
+    planTitle = '';
+    planMinutes = kind === 'homework' ? Number(item.estimateMinutes) || 0 : 0;
+    planModule = item.moduleId || '';
+    planSession = null;
+    planDate = '';
+    planStart = '';
+    planOpen = true;
+  }
+
   function openSession(session) {
+    planHomeworkId = null;
+    planExamId = null;
     planSession = session;
     planDate = '';
     planStart = '';
@@ -505,6 +552,8 @@
   }
 
   function planNew({ date, start }) {
+    planHomeworkId = null;
+    planExamId = null;
     planTitle = '';
     planMinutes = 0;
     planModule = '';
@@ -664,7 +713,7 @@
           />
         {:else}
           <div class="phone-cal-card">
-            <WeekPlanner mode="day" anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} />
+            <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} mode="day" anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} />
           </div>
         {/if}
       </div>
@@ -679,7 +728,7 @@
             <Icon name="chevronRight" size={18} />
           </button>
         </div>
-        <WeekPlanner anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+        <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
       </div>
     {:else if view === 'month'}
       <div class="phone-cal-card">
@@ -741,7 +790,7 @@
         {#if selectedHomework.length || selectedExams.length || selectedSessions.length || selectedLessons.length}
           <div class="phone-sel-list">
             {#each selectedExams as exam (exam.id)}
-              <a class="item" href={`#/exams?id=${exam.id}`}>
+              <a class="item" href={`#/exams?id=${exam.id}`} on:click={(e) => peekLink(e, 'exam', exam.id)}>
                 <span class="kind exam" title="Prüfung"><Icon name="exams" size={16} /><span class="sr-only">Prüfung:</span></span>
                 <span class="item-title">{exam.title}</span>
                 {#if exam.time || moduleCode(exam.moduleId)}<span class="muted small mono">{exam.time || moduleCode(exam.moduleId)}</span>{/if}
@@ -755,7 +804,7 @@
               </button>
             {/each}
             {#each selectedHomework as hw (hw.id)}
-              <a class="item" href={`#/homework?id=${hw.id}`} class:done={hw.done}>
+              <a class="item" href={`#/homework?id=${hw.id}`} on:click={(e) => peekLink(e, 'homework', hw.id)} class:done={hw.done}>
                 <span class="kind hw" title="Hausaufgabe"><Icon name="homework" size={16} /><span class="sr-only">Hausaufgabe:</span></span>
                 <span class="item-title">{hw.title}</span>
                 {#if hw.done}<span class="muted small">erledigt</span>{/if}
@@ -783,6 +832,19 @@
       </section>
     {:else}
       <div class="phone-cal-card">
+        {#if overdue.length}
+          <div class="phone-agenda-top overdue-top">
+            <span>Überfällig · {overdue.length}</span>
+          </div>
+          <ul class="ag-items overdue-list">
+            {#each overdue as hw (hw.id)}
+              <li class="ag-check-row">
+                <button class="ag-check" type="button" aria-label={`${hw.title} erledigt`} on:click={() => tick1(hw)}><Icon name="check" size={14} /></button>
+                <a class="item" href={`#/homework?id=${hw.id}`} on:click={(e) => peekLink(e, 'homework', hw.id)}><span class="item-title">{hw.title}</span><span class="when small late">{relativeDayLabel(hw.dueDate)}</span></a>
+              </li>
+            {/each}
+          </ul>
+        {/if}
         <div class="phone-agenda-top">
           <span>Nächste 14 Tage</span>
         </div>
@@ -796,7 +858,7 @@
               </div>
               <ul class="ag-items">
                 {#each day.exams as ex (ex.id)}
-                  <li><a class="item" href={`#/exams?id=${ex.id}`}><span class="kind exam"><Icon name="exams" size={16} /></span><span class="item-title">{ex.title}</span><span class="when small mono">{ex.time || ''}</span></a></li>
+                  <li><a class="item" href={`#/exams?id=${ex.id}`} on:click={(e) => peekLink(e, 'exam', ex.id)}><span class="kind exam"><Icon name="exams" size={16} /></span><span class="item-title">{ex.title}</span><span class="when small mono">{ex.time || ''}</span></a></li>
                 {/each}
                 {#each day.sessions as se (se.id)}
                   <li>
@@ -808,7 +870,10 @@
                   </li>
                 {/each}
                 {#each day.due as hw (hw.id)}
-                  <li><a class="item" href={`#/homework?id=${hw.id}`}><span class="kind hw"><Icon name="homework" size={16} /></span><span class="item-title">{hw.title}</span><span class="when small">fällig</span></a></li>
+                  <li class="ag-check-row">
+                    <button class="ag-check" type="button" aria-label={`${hw.title} erledigt`} on:click={() => tick1(hw)}><Icon name="check" size={14} /></button>
+                    <a class="item" href={`#/homework?id=${hw.id}`} on:click={(e) => peekLink(e, 'homework', hw.id)}><span class="item-title">{hw.title}</span><span class="when small">fällig</span></a>
+                  </li>
                 {/each}
                 {#if !day.exams.length && !day.sessions.length && !day.due.length}
                   <li class="muted small ag-empty">{day.lessons.length ? `${day.lessons.length} Lektionen, sonst nichts geplant.` : 'Nichts geplant.'}</li>
@@ -873,6 +938,13 @@
           <button class="seg" class:active={view === v.id} type="button" aria-pressed={view === v.id} on:click={() => setView(v.id)}>{v.label}</button>
         {/each}
       </div>
+      {#if view === 'day' || view === 'week'}
+        <div class="zoom" role="group" aria-label="Zeitachse zoomen">
+          <button class="icon-btn" type="button" aria-label="Verkleinern" title="Verkleinern (−)" disabled={zoom === ZOOMS[0]} on:click={() => zoomBy(-1)}><Icon name="minus" size={15} /></button>
+          <button class="zoom-val mono" type="button" title="Auf den Schultag einpassen" aria-label={`Zoom ${Math.round(zoom * 100)} %, zurücksetzen`} on:click={() => calendarPrefs.update((p) => ({ ...p, zoom: 1 }))}>{Math.round(zoom * 100)} %</button>
+          <button class="icon-btn" type="button" aria-label="Vergrössern" title="Vergrössern (+)" disabled={zoom === ZOOMS[ZOOMS.length - 1]} on:click={() => zoomBy(1)}><Icon name="plus" size={15} /></button>
+        </div>
+      {/if}
       {#if !sideOpen}<CalendarSyncChip />{/if}
       {#if wideEnough}
         <button
@@ -929,10 +1001,10 @@
         {/each}
       </div>
       <div class="day-body" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
-        <WeekPlanner mode="day" fill {ghost} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => gridNew(e.detail)} />
+        <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} mode="day" fill {ghost} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => gridNew(e.detail)} />
       </div>
     {:else if view === 'week'}
-      <WeekPlanner fill {ghost} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => gridNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+      <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} fill {ghost} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => gridNew(e.detail)} on:day={(e) => openDay(e.detail)} />
     {:else if view === 'month'}
       <div class="weekdays" aria-hidden="true">
         {#each weekdayLabels as label}<span>{label}</span>{/each}
@@ -960,7 +1032,7 @@
               <span class="num mono" aria-hidden="true">{Number(day.key.slice(8, 10))}</span>
               <span class="entries" aria-hidden="true">
                 {#each entriesFor(day).slice(0, 3) as entry (entry.id)}
-                  <span class="entry {entry.kind}" class:lifted={monthDrag?.moving && monthDrag.entry.id === entry.id} style={`--c:${entry.color}`} title="Ziehen, um den Tag zu ändern" on:pointerdown={(e) => entryDown(e, entry, day.key)}>{#if entry.time}<b class="e-time mono">{entry.time}</b>{/if}{entry.title}</span>
+                  <span class="entry {entry.kind}" class:lifted={monthDrag?.moving && monthDrag.entry.id === entry.id} style={`--c:${entry.color}`} title="Ziehen, um den Tag zu ändern" role="button" tabindex="-1" on:click={(e) => entryClick(e, entry)} on:keydown={(e) => e.key === 'Enter' && entryClick(e, entry)} on:pointerdown={(e) => entryDown(e, entry, day.key)}>{#if entry.time}<b class="e-time mono">{entry.time}</b>{/if}{entry.title}</span>
                 {/each}
                 {#if entriesFor(day).length > 3}<span class="more">+ {entriesFor(day).length - 3} weitere</span>{/if}
               </span>
@@ -979,7 +1051,7 @@
             </div>
             <ul class="ag-items">
               {#each day.exams as ex (ex.id)}
-                <li><a class="item" href={`#/exams?id=${ex.id}`}><span class="kind exam"><Icon name="exams" size={15} /></span><span class="item-title">{ex.title}</span><span class="when small mono">{ex.time || ''}</span></a></li>
+                <li><a class="item" href={`#/exams?id=${ex.id}`} on:click={(e) => peekLink(e, 'exam', ex.id)}><span class="kind exam"><Icon name="exams" size={15} /></span><span class="item-title">{ex.title}</span><span class="when small mono">{ex.time || ''}</span></a></li>
               {/each}
               {#each day.sessions as se (se.id)}
                 <li>
@@ -991,7 +1063,7 @@
                 </li>
               {/each}
               {#each day.due as hw (hw.id)}
-                <li><a class="item" href={`#/homework?id=${hw.id}`}><span class="kind hw"><Icon name="homework" size={15} /></span><span class="item-title">{hw.title}</span><span class="when small">fällig</span></a></li>
+                <li><a class="item" href={`#/homework?id=${hw.id}`} on:click={(e) => peekLink(e, 'homework', hw.id)}><span class="kind hw"><Icon name="homework" size={15} /></span><span class="item-title">{hw.title}</span><span class="when small">fällig</span></a></li>
               {/each}
               {#if !day.exams.length && !day.sessions.length && !day.due.length}
                 <li class="muted small ag-empty">{day.lessons.length ? `${day.lessons.length} Lektionen, sonst nichts geplant.` : 'Nichts geplant.'}</li>
@@ -1064,7 +1136,7 @@
           {#if sideExams.length || sideSessions.length || sideHomework.length}
             <div class="side-list">
               {#each sideExams as exam (exam.id)}
-                <a class="item" href={`#/exams?id=${exam.id}`}>
+                <a class="item" href={`#/exams?id=${exam.id}`} on:click={(e) => peekLink(e, 'exam', exam.id)}>
                   <span class="kind exam" title="Prüfung"><Icon name="exams" size={15} /><span class="sr-only">Prüfung:</span></span>
                   <span class="item-title">{exam.title}</span>
                   <span class="muted small mono">{exam.time || moduleCode(exam.moduleId)}</span>
@@ -1078,7 +1150,7 @@
                 </button>
               {/each}
               {#each sideHomework as hw (hw.id)}
-                <a class="item" href={`#/homework?id=${hw.id}`} class:done={hw.done}>
+                <a class="item" href={`#/homework?id=${hw.id}`} on:click={(e) => peekLink(e, 'homework', hw.id)} class:done={hw.done}>
                   <span class="kind hw" title="Hausaufgabe"><Icon name="homework" size={15} /><span class="sr-only">Hausaufgabe:</span></span>
                   <span class="item-title">{hw.title}</span>
                   <span class="muted small">{hw.done ? 'erledigt' : 'fällig'}</span>
@@ -1147,6 +1219,14 @@
   on:close={() => (addOpen = false)}
 />
 
+{#if peek}
+  {#key peek.kind + peek.id + peek.x + peek.y}
+    <EventPeek kind={peek.kind} id={peek.id} x={peek.x} y={peek.y} on:close={() => (peek = null)} on:edit={(e) => peekEdit(e.detail)} on:plan={(e) => peekPlan(e.detail)} />
+  {/key}
+{/if}
+<HomeworkDialog open={!!editHomework} homework={editHomework} on:close={() => (editHomework = null)} />
+<ExamDialog open={!!editExam} exam={editExam} on:close={() => (editExam = null)} />
+
 {#if quick}
   <QuickAdd
     x={quick.x}
@@ -1162,7 +1242,7 @@
 {/if}
 
 {#if planOpen}
-  <PlanSessionDialog open session={planSession} date={planDate} start={planStart} initialTitle={planTitle} initialMinutes={planMinutes} moduleId={planModule} on:close={() => { planOpen = false; planSession = null; }} />
+  <PlanSessionDialog open session={planSession} homeworkId={planHomeworkId} examId={planExamId} date={planDate} start={planStart} initialTitle={planTitle} initialMinutes={planMinutes} moduleId={planModule} on:close={() => { planOpen = false; planSession = null; planHomeworkId = null; planExamId = null; }} />
 {/if}
 
 <style>
@@ -1539,9 +1619,56 @@
     padding-top: 0;
     padding-left: 4px;
   }
-  .phone-agenda .item {
+  .phone-agenda .item,
+  .overdue-list .item {
     min-height: 46px;
     border-radius: 10px;
+  }
+  .ag-check-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .ag-check-row .item {
+    flex: 1;
+    min-width: 0;
+    padding-left: 2px;
+  }
+  .ag-check {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: transparent;
+    cursor: pointer;
+  }
+  .ag-check::before {
+    content: '';
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--ev-homework);
+    border-radius: 50%;
+  }
+  .ag-check {
+    position: relative;
+  }
+  .ag-check:active {
+    color: var(--ev-homework);
+  }
+  .overdue-top {
+    color: var(--warn);
+  }
+  .overdue-list {
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+  }
+  .late {
+    color: var(--warn);
   }
 
   .phone-deadlines {
@@ -2298,6 +2425,27 @@
   }
   .cal-layout.with-side {
     position: relative;
+  }
+  .zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .zoom .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .zoom-val {
+    min-width: 48px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font-size: 12px;
+    cursor: pointer;
   }
   .side-resize {
     position: absolute;

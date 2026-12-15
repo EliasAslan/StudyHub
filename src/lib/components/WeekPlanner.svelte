@@ -21,6 +21,7 @@
   import { moduleColorMap, moduleColor as colorOf } from '../data/moduleColors.js';
   import { planningState } from '../stores/planning.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
+  import { moveToDate } from '../services/calendarMoves.js';
 
   export let anchor;
   /** 'week' or 'day' (only the anchor day, full width). */
@@ -29,6 +30,11 @@
   export let fill = false;
   /** A placeholder block while the quick add is open: {date, start, minutes}. */
   export let ghost = null;
+  /**
+   * In the calendar: homework and tests open a quick view ("peek" event)
+   * instead of their page, and can be dragged onto another day.
+   */
+  export let peekable = false;
 
   const dispatch = createEventDispatcher();
   /*
@@ -38,9 +44,10 @@
    */
   let viewportHeight = typeof window === 'undefined' ? 900 : window.innerHeight;
   let bodyHeight = 0;
+  $: zoom = fill && [1, 1.25, 1.5, 2, 3].includes(Number($calendarPrefs.zoom)) ? Number($calendarPrefs.zoom) : 1;
   $: PX =
     fill && bodyHeight > 0
-      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, range.end - range.start)))
+      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, range.end - range.start))) * zoom
       : mode === 'day'
         ? 0.9
         : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, range.end - range.start)));
@@ -317,17 +324,73 @@
   }
   $: ghostStart = ghost?.start ? toMinutes(ghost.start) : null;
 
+  // Homework and tests: drag onto another day (mouse or pen); a plain click opens the quick view.
+  let tagDrag = null;
+  let tagDropKey = '';
+  let lastPeekAt = 0;
+  function tagDown(event, kind, item, fromKey) {
+    if (!peekable || event.button !== 0) return;
+    if (event.pointerType === 'touch') return;
+    event.stopPropagation();
+    tagDrag = { kind, item, fromKey, x: event.clientX, y: event.clientY, moving: false };
+  }
+  function dayKeyAt(x, y) {
+    const el = typeof document !== 'undefined' ? document.elementFromPoint(x, y)?.closest?.('.planner [data-day]') : null;
+    return el?.getAttribute('data-day') || '';
+  }
+  function tagMove(event) {
+    if (!tagDrag) return;
+    if (!tagDrag.moving && Math.hypot(event.clientX - tagDrag.x, event.clientY - tagDrag.y) < 6) return;
+    tagDrag.moving = true;
+    tagDrag = tagDrag;
+    tagDropKey = dayKeyAt(event.clientX, event.clientY);
+  }
+  function tagUp(event) {
+    if (!tagDrag) return;
+    const { kind, item, fromKey, moving } = tagDrag;
+    const to = tagDropKey;
+    tagDrag = null;
+    tagDropKey = '';
+    if (!moving) {
+      lastPeekAt = Date.now();
+      dispatch('peek', { kind, id: item.id, x: event.clientX, y: event.clientY });
+      return;
+    }
+    if (to && to !== fromKey) moveToDate(kind, item.id, to);
+  }
+  function tagClick(event, kind, item) {
+    if (!peekable) return;
+    event.preventDefault();
+    // The mouse already opened it on pointerup; touch and keyboard open it here.
+    if (Date.now() - lastPeekAt < 500) return;
+    const r = event.currentTarget.getBoundingClientRect();
+    const keyboard = event.detail === 0;
+    dispatch('peek', { kind, id: item.id, x: keyboard ? r.right : event.clientX, y: keyboard ? r.top + 20 : event.clientY });
+  }
+  function tagKey(event, kind, item, fromKey) {
+    if (!peekable || !event.altKey || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    moveToDate(kind, item.id, addDays(fromKey, event.key === 'ArrowLeft' ? -1 : 1));
+  }
+
   onDestroy(() => (drag = null));
 </script>
 
-<svelte:window bind:innerHeight={viewportHeight} on:keydown={(e) => e.key === 'Escape' && drag && cancelDrag()} />
+<svelte:window
+  bind:innerHeight={viewportHeight}
+  on:keydown={(e) => e.key === 'Escape' && (drag ? cancelDrag() : tagDrag && ((tagDrag = null), (tagDropKey = '')))}
+  on:pointermove={tagMove}
+  on:pointerup={tagUp}
+  on:pointercancel={() => ((tagDrag = null), (tagDropKey = ''))}
+/>
 
 <div class="planner" class:weekend={showWeekend} class:single class:fill style={`--cols:${days.length};`}>
   <!-- Day heads + all-day strip -->
   <div class="heads">
     <div class="gutter" aria-hidden="true"></div>
     {#each days as day (day.key)}
-      <div class="head" class:today={day.isToday} class:past={day.isPast}>
+      <div class="head" class:today={day.isToday} class:past={day.isPast} class:drop={tagDrag?.moving && tagDropKey === day.key} data-day={day.key}>
         {#if !single}
           <div class="date">
             <span class="wd">{weekdayShort(parseDateKey(day.key))}</span>
@@ -350,10 +413,29 @@
             <button class="tag external" type="button" title={`${ext.title} · ${ext.source}`} on:click={() => openExternalEvent(ext)}><Icon name="calendar" size={12} /><span class="t">{ext.title}</span></button>
           {/each}
           {#each day.exams.filter((e) => !e.time) as ex (ex.id)}
-            <a class="tag exam" href={`#/exams?id=${ex.id}`} title={`Prüfung: ${ex.title}`}><Icon name="exams" size={12} /><span class="t">{ex.title}</span></a>
+            <a
+              class="tag exam"
+              class:lifted={tagDrag?.moving && tagDrag.item.id === ex.id}
+              href={`#/exams?id=${ex.id}`}
+              title={peekable ? `Prüfung: ${ex.title} · ziehen, um den Tag zu ändern` : `Prüfung: ${ex.title}`}
+              on:pointerdown={(e) => tagDown(e, 'exam', ex, day.key)}
+              on:click={(e) => tagClick(e, 'exam', ex)}
+              on:keydown={(e) => tagKey(e, 'exam', ex, day.key)}
+              draggable="false"
+            ><Icon name="exams" size={12} /><span class="t">{ex.title}</span></a>
           {/each}
           {#each day.due as hw (hw.id)}
-            <a class="tag due" class:imp={hw.important} href={`#/homework?id=${hw.id}`} title={`Fällig: ${hw.title}`}><Icon name="check" size={12} /><span class="t">{hw.title}</span>{#if single}<span class="tag-note">fällig</span>{/if}</a>
+            <a
+              class="tag due"
+              class:imp={hw.important}
+              class:lifted={tagDrag?.moving && tagDrag.item.id === hw.id}
+              href={`#/homework?id=${hw.id}`}
+              title={peekable ? `Fällig: ${hw.title} · ziehen, um das Datum zu ändern` : `Fällig: ${hw.title}`}
+              on:pointerdown={(e) => tagDown(e, 'homework', hw, day.key)}
+              on:click={(e) => tagClick(e, 'homework', hw)}
+              on:keydown={(e) => tagKey(e, 'homework', hw, day.key)}
+              draggable="false"
+            ><Icon name="check" size={12} /><span class="t">{hw.title}</span>{#if single}<span class="tag-note">fällig</span>{/if}</a>
           {/each}
           {#each day.sessions.filter((s) => !s.start) as se (se.id)}
             <button
@@ -390,6 +472,7 @@
       <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
       <div
         class="col"
+        class:drop={tagDrag?.moving && tagDropKey === day.key}
         class:today={day.isToday}
         class:free={!!day.freeDay}
         data-day={day.key}
@@ -434,7 +517,17 @@
               <span class="b-time mono">{timeRange(b)}{b.sub ? ` · ${b.sub}` : ''}</span>
             </button>
           {:else if b.kind === 'exam'}
-            <a class="block exam" href={`#/exams?id=${b.id}`} style={blockStyle(b, PX)} title={`Prüfung: ${b.title} ${timeRange(b)}`}>
+            <a
+              class="block exam"
+              class:lifted={tagDrag?.moving && tagDrag.item.id === b.id}
+              href={`#/exams?id=${b.id}`}
+              style={blockStyle(b, PX)}
+              title={peekable ? `Prüfung: ${b.title} ${timeRange(b)} · ziehen, um den Tag zu ändern` : `Prüfung: ${b.title} ${timeRange(b)}`}
+              on:pointerdown={(e) => tagDown(e, 'exam', b.item, day.key)}
+              on:click={(e) => tagClick(e, 'exam', b.item)}
+              on:keydown={(e) => tagKey(e, 'exam', b.item, day.key)}
+              draggable="false"
+            >
               <span class="b-title"><Icon name="exams" size={12} /><span class="bt">{b.title}</span></span>
               <span class="b-time mono">Prüfung · {timeRange(b)}</span>
             </a>
@@ -502,9 +595,9 @@
           {#each listItems(day) as it (it.key)}
             <li>
               {#if it.kind === 'exam'}
-                <a class="wl-item exam" href={`#/exams?id=${it.item.id}`}><span class="mono">{it.item.time || 'ganztags'}</span><span class="wl-t">{it.item.title}</span><span class="wl-k">Prüfung</span></a>
+                <a class="wl-item exam" href={`#/exams?id=${it.item.id}`} on:click={(e) => peekable && (e.preventDefault(), dispatch('peek', { kind: 'exam', id: it.item.id, x: e.clientX, y: e.clientY }))}><span class="mono">{it.item.time || 'ganztags'}</span><span class="wl-t">{it.item.title}</span><span class="wl-k">Prüfung</span></a>
               {:else if it.kind === 'due'}
-                <a class="wl-item due" href={`#/homework?id=${it.item.id}`}><span class="mono">fällig</span><span class="wl-t">{it.item.title}</span><span class="wl-k">Hausaufgabe</span></a>
+                <a class="wl-item due" href={`#/homework?id=${it.item.id}`} on:click={(e) => peekable && (e.preventDefault(), dispatch('peek', { kind: 'homework', id: it.item.id, x: e.clientX, y: e.clientY }))}><span class="mono">fällig</span><span class="wl-t">{it.item.title}</span><span class="wl-k">Hausaufgabe</span></a>
               {:else if it.kind === 'session'}
                 <button class="wl-item session" class:done={it.item.status !== 'planned'} type="button" on:click={() => dispatch('open', it.item)}>
                   <span class="mono">{it.item.start || 'offen'}</span><span class="wl-t">{it.item.title || 'Lernzeit'}</span><span class="wl-k">{formatMinutes(it.item.minutes)}</span>
@@ -1126,5 +1219,12 @@
     .week-list {
       display: block;
     }
+  }
+  .head.drop,
+  .col.drop {
+    background: var(--accent-soft);
+  }
+  .lifted {
+    opacity: 0.45;
   }
 </style>
