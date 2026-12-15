@@ -27,6 +27,22 @@
   $: later = upcoming.slice(1);
   $: graded = exams.filter((e) => typeof e.grade === 'number');
   $: average = graded.length ? graded.reduce((sum, e) => sum + e.grade, 0) / graded.length : null;
+  // Plain average per module, the same rule as the overall "Schnitt" above.
+  $: byModule = gradesByModule(graded, modules);
+  function gradesByModule(list, _modules) {
+    return Object.values(
+      list.reduce((acc, e) => {
+        const key = e.moduleId || '';
+        const entry = (acc[key] ||= { key, label: moduleLabel(e) || 'Ohne Modul', sum: 0, count: 0 });
+        entry.sum += e.grade;
+        entry.count += 1;
+        return acc;
+      }, {}),
+    )
+      .map((m) => ({ ...m, avg: m.sum / m.count }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'de'));
+  }
+  $: ungraded = past.filter((e) => e.date && typeof e.grade !== 'number').length;
 
   // Open homework per module, shown with each upcoming exam.
   $: openByModule = ($appState.homework || []).reduce((acc, h) => {
@@ -122,6 +138,10 @@
         },
       },
     });
+  }
+
+  function fmtAvg(value) {
+    return value.toFixed(2).replace(/0$/, '');
   }
 
   function gradeLabel(grade) {
@@ -268,6 +288,22 @@
           <span class="avg">Schnitt <strong class="mono">{average.toFixed(2).replace(/0$/, '')}</strong></span>
         {/if}
       </div>
+      {#if byModule.length > 1 || ungraded}
+        <div class="grade-summary" aria-label="Noten nach Modul">
+          {#if byModule.length > 1}
+            {#each byModule as m (m.key)}
+              <span class="mod-avg">
+                <span class="mod-name">{m.label}</span>
+                <strong class="mono {gradeBand(m.avg)}">{fmtAvg(m.avg)}</strong>
+                <span class="mod-count">{m.count === 1 ? '1 Note' : `${m.count} Noten`}</span>
+              </span>
+            {/each}
+          {/if}
+          {#if ungraded}
+            <span class="mod-avg missing">{ungraded === 1 ? '1 Prüfung' : `${ungraded} Prüfungen`} noch ohne Note</span>
+          {/if}
+        </div>
+      {/if}
       <div class="card list">
         {#each past as exam (exam.id)}
           {@const dm = formatDayMonth(exam.date)}
@@ -605,6 +641,36 @@
   .grade.bad {
     background: var(--danger-soft);
     color: var(--danger);
+  }
+  .grade-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .mod-avg {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: var(--text-sm);
+  }
+  .mod-avg .mod-name {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .mod-avg strong.good {
+    color: var(--ok);
+  }
+  .mod-avg strong.bad {
+    color: var(--danger);
+  }
+  .mod-avg .mod-count,
+  .mod-avg.missing {
+    color: var(--ink-3);
   }
   .add-grade {
     flex: none;

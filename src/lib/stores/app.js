@@ -14,7 +14,7 @@ import { normalizeRecurrence, nextInstanceToAdd } from '../data/recurrence.js';
 import { rewriteWikiTargets, norm as normNote } from '../data/wikiLinks.js';
 import { saveRestorePoint } from '../services/restorePoints.js';
 import { scheduleMirror, writeMirror } from '../services/mirror.js';
-import { ensureSession, ensureExam, normalizeSubtasks, cleanTime } from '../data/entities.js';
+import { ensureSession, ensureExam, normalizeSubtasks, cleanTime, MAX_SUBTASKS } from '../data/entities.js';
 import { now as clockNow } from './clock.js';
 
 let saveTimer = null;
@@ -362,6 +362,22 @@ export function toggleSubtask(homeworkId, subtaskId) {
     const hw = (s.homework || []).find((h) => h.id === homeworkId);
     if (!hw) return null;
     hw.subtasks = normalizeSubtasks(hw.subtasks).map((st) => (st.id === subtaskId ? { ...st, done: !st.done } : st));
+    hw.updatedAt = Date.now();
+    return hw;
+  });
+}
+
+/** Append one step to a homework (inline in the list). Returns the homework or null. */
+export function addSubtask(homeworkId, text) {
+  const clean = String(text || '').trim();
+  if (!clean) return null;
+  return commit((s) => {
+    const hw = (s.homework || []).find((h) => h.id === homeworkId);
+    if (!hw) return null;
+    const list = normalizeSubtasks(hw.subtasks);
+    if (list.length >= MAX_SUBTASKS) return null;
+    list.push({ id: `st-${Date.now().toString(36)}-${list.length}`, text: clean.slice(0, 200), done: false });
+    hw.subtasks = list;
     hw.updatedAt = Date.now();
     return hw;
   });

@@ -637,6 +637,13 @@
   :global([data-phone]) .timer-card:not(.theme-calm) .ring-wrap { width: min(64vw, clamp(170px, 100dvh - 620px, 240px)); }
   :global([data-phone]) .timer-card:not(.theme-calm):not(.theme-digits) .clock { font-size: clamp(2.4rem, 11vw, 3.2rem); }
   :global([data-phone]) .focus-head { flex-direction:row; align-items:center; }
+  /* Short phones (iPhone SE): smaller ring and tighter spacing keep "Fokus starten" above the dock. */
+  @media (max-height: 700px) {
+    :global([data-phone]) .timer-card:not(.theme-calm) .ring-wrap { width: min(56vw, 132px); }
+    :global([data-phone]) .timer-card:not(.theme-calm):not(.theme-digits) .clock { font-size: 2.1rem; }
+    :global([data-phone]) .timer-card:not(.focus-mode .timer-card) { gap: var(--space-2); padding: var(--space-3); }
+    :global([data-phone]) .duration .chip { min-height: 34px; }
+  }
   .focus-mode .focus-head, .focus-mode .prefs, .focus-mode :global(.pomodoro-stats) { display:none; }
   .focus-mode {
     position:fixed; inset:0; z-index:1000; width:100vw; height:100dvh; max-width:none;

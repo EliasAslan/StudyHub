@@ -6,6 +6,33 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.13.0
+
+_15.12.2026_
+
+- **Kalender: Schnellansicht:** Ein Klick auf eine Hausaufgabe oder Prüfung öffnet eine kleine Karte
+  direkt daneben (auf dem Handy von unten) mit Datum, Schritten und den wichtigsten Aktionen:
+  Erledigt, Fokus, Lernzeit planen, Bearbeiten, Verschieben und Löschen mit «Rückgängig».
+- **Kalender: Ziehen in Woche und Tag:** Hausaufgaben und Prüfungen lassen sich auch in der Wochen- und
+  Tagesansicht auf einen anderen Tag ziehen (oder mit Alt+Pfeil verschieben), mit Konflikt-Hinweis und
+  «Rückgängig». Lektionen bleiben fest.
+- **Kalender: Zoom:** Mit «+» und «−» (oder den Tasten) wird die Zeitachse grösser oder kleiner; der Wert
+  bleibt gespeichert.
+- **Kalender auf dem Handy:** Startet jetzt in der Agenda. Überfällige Aufgaben stehen oben, jede Aufgabe
+  lässt sich mit einem Tipp abhaken.
+- **Notizen: Live-Vorschau:** Beim Schreiben wird Markdown direkt formatiert (Überschriften, fett, Listen,
+  Zitate, Code). Die Zeichen erscheinen nur in der Zeile, in der man gerade schreibt. Kästchen lassen sich
+  im Text abhaken. Neu gibt es drei Ansichten: Schreiben, Lesen und Quelltext (reines Markdown).
+- **Hausaufgaben: Schritte direkt hinzufügen:** In der aufgeklappten Schrittliste (oder über «Schritt
+  hinzufügen» im Menü) kommt ein neuer Schritt ohne Dialog dazu. Ist der letzte Schritt erledigt, bietet
+  Study Hub an, die Aufgabe abzuhaken.
+- **Prüfungen: Noten pro Modul:** Unter «Vorbei» steht der Schnitt pro Modul und wie viele Prüfungen
+  noch keine Note haben.
+- **Einstellungen:** Die Übersicht hat jetzt dieselbe Reihenfolge und dieselben Namen wie die
+  Navigation links.
+- **Kleine Handys:** «Fokus starten» liegt auch auf dem iPhone SE über der Leiste, und der Kopf einer
+  Notiz bricht nicht mehr unschön um.
+
 ## 2.12.0
 
 _14.12.2026_

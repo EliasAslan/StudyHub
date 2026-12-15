@@ -229,6 +229,7 @@
           </div>
           <button class="btn btn-sm btn-ghost p-row" type="button" on:click={plan}><Icon name="plan" size={14} /> Lernzeit planen</button>
         {/if}
+        <button class="btn btn-sm btn-ghost p-row" type="button" on:click={() => { close(); navigate(`/homework?id=${item.id}`); }}><Icon name="homework" size={14} /> In den Hausaufgaben zeigen</button>
       {:else}
         <p class="p-label">Verschieben</p>
         <div class="p-chips">

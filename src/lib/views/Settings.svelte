@@ -312,6 +312,7 @@
   $: backupDue = settings.changeCount >= 25;
   $: calendarNames = connectedProviders($calendarLinks).map((p) => (p === 'google' ? 'Google' : 'Outlook')).join(' + ');
   $: calendarProblem = connectedProviders($calendarLinks).some((p) => $calendarLinks[p].lastError);
+  // Same order and names as the settings sidebar, so a row leads where it says.
   $: overviewRows = [
     {
       id: 'appearance',
@@ -319,6 +320,44 @@
       title: 'Darstellung',
       detail: `${THEME_LABELS[settings.theme] || 'System'} · ${currentAccent.label} · ${$layoutPref.mode === 'classic' ? 'Klassisch' : 'Zen'}`,
       tone: 'neutral',
+    },
+    {
+      id: 'study',
+      icon: 'focus',
+      title: 'Lernen',
+      detail: `${roundMinutes} Min pro Runde · Ton ${focusPrefs.sound === false ? 'aus' : 'an'}`,
+      tone: 'neutral',
+    },
+    {
+      id: 'schedule',
+      icon: 'calendar',
+      title: 'Stundenplan & Kalender',
+      detail: [
+        lessons.length ? `${lessons.length} ${lessons.length === 1 ? 'Lektion' : 'Lektionen'} pro Woche` : 'Noch keine Lektionen',
+        calendarNames ? `${calendarNames} verbunden` : 'Kein Kalender verbunden',
+      ].join(' · '),
+      tone: calendarProblem ? 'error' : calendarNames ? 'ok' : 'neutral',
+    },
+    {
+      id: 'notifications',
+      icon: 'bell',
+      title: 'Benachrichtigungen',
+      detail: 'E-Mail-Versand noch nicht verfügbar',
+      tone: 'neutral',
+    },
+    {
+      id: 'widget',
+      icon: 'monitor',
+      title: 'Desktop-App',
+      detail: 'Für Windows · Heute, Timer und Erinnerungen',
+      tone: 'neutral',
+    },
+    {
+      id: 'ai',
+      icon: 'sparkle',
+      title: 'KI-Assistent',
+      detail: ai.enabled ? `An · ${ai.model || 'kein Modell'}` : 'Aus',
+      tone: ai.enabled ? ($aiHealth.kind === 'error' ? 'error' : 'ok') : 'neutral',
     },
     {
       id: 'data',
@@ -341,44 +380,6 @@
       detail: backupDue ? `${settings.changeCount} Änderungen seit dem letzten Backup` : `Zuletzt: ${lastExport}`,
       tone: backupDue && !signedIn ? 'warn' : 'neutral',
       action: { label: busy ? 'Exportiert…' : 'Exportieren', fn: doExport, disabled: busy },
-    },
-    {
-      id: 'study',
-      icon: 'focus',
-      title: 'Fokus',
-      detail: `${roundMinutes} Min pro Runde · Ton ${focusPrefs.sound === false ? 'aus' : 'an'}`,
-      tone: 'neutral',
-    },
-    {
-      id: 'schedule',
-      icon: 'calendar',
-      title: 'Stundenplan & Kalender',
-      detail: [
-        lessons.length ? `${lessons.length} ${lessons.length === 1 ? 'Lektion' : 'Lektionen'} pro Woche` : 'Noch keine Lektionen',
-        calendarNames ? `${calendarNames} verbunden` : 'Kein Kalender verbunden',
-      ].join(' · '),
-      tone: calendarProblem ? 'error' : calendarNames ? 'ok' : 'neutral',
-    },
-    {
-      id: 'notifications',
-      icon: 'bell',
-      title: 'Erinnerungen',
-      detail: 'E-Mail-Versand noch nicht verfügbar',
-      tone: 'neutral',
-    },
-    {
-      id: 'widget',
-      icon: 'monitor',
-      title: 'Desktop-App',
-      detail: 'Für Windows · Heute, Timer und Erinnerungen',
-      tone: 'neutral',
-    },
-    {
-      id: 'ai',
-      icon: 'sparkle',
-      title: 'KI-Assistent',
-      detail: ai.enabled ? `An · ${ai.model || 'kein Modell'}` : 'Aus',
-      tone: ai.enabled ? ($aiHealth.kind === 'error' ? 'error' : 'ok') : 'neutral',
     },
     {
       id: 'changelog',

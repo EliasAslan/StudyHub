@@ -953,6 +953,27 @@
     justify-content: flex-end;
     gap: var(--space-2);
   }
+  /* Narrow screens: status on its own line, the view switch gets the full width below. */
+  @media (max-width: 600px) {
+    .note-head {
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+    .head-meta {
+      white-space: nowrap;
+    }
+    .head-actions {
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+    .head-actions .segmented {
+      flex: 1;
+    }
+    .head-actions .seg {
+      padding: 0 4px;
+      font-size: var(--text-xs);
+    }
+  }
   /* macOS segmented control: equal segments, a thumb that slides. */
   .segmented {
     position: relative;

@@ -1,4 +1,4 @@
-# Study Hub – Überarbeitung (Stand 14.12.2026)
+# Study Hub – Überarbeitung (Stand 15.12.2026)
 
 Basis main `40713c1` (2.11.2). Auf Wunsch des Nutzers als Website 2.12.0 veröffentlicht (Desktop-App unverändert).
 
@@ -16,16 +16,29 @@ Basis main `40713c1` (2.11.2). Auf Wunsch des Nutzers als Website 2.12.0 veröff
 - **Fokus (Handy):** kleinerer Ring, «Fokus starten» ohne Scrollen sichtbar (iPhone 13, Pixel 7).
 
 ## Entscheidungen und Abweichungen
-- Handy-Kalender startet weiter in der Tagesansicht (heutiger Ablauf + Wochenstreifen, so gewünscht und per E2E abgesichert); Agenda ist ein Tipp entfernt.
+- (Runde 1, in Runde 2 geändert) Handy-Kalender startet weiter in der Tagesansicht (heutiger Ablauf + Wochenstreifen, so gewünscht und per E2E abgesichert); Agenda ist ein Tipp entfernt.
 - Favoriten nur auf dem Gerät: Die Cloud-Tabelle `notes` hat keine Spalte dafür; eine Schema-Änderung bei Neon wäre nötig.
-- Live-Vorschau beim Schreiben nicht gebaut: bräuchte einen Editor wie CodeMirror (grosse Abhängigkeit) und würde `[[`-Autovervollständigung und Autosave neu verdrahten. Schreiben (Quelltext) + Lesen bleiben.
-- Prüfungen und Lektionen bleiben in der Wochenansicht nicht ziehbar; Prüfungen lassen sich im Monat verschieben (mit Konfliktmeldung).
+- (Runde 1, in Runde 2 umgesetzt) Live-Vorschau beim Schreiben nicht gebaut: bräuchte einen Editor wie CodeMirror (grosse Abhängigkeit) und würde `[[`-Autovervollständigung und Autosave neu verdrahten. Schreiben (Quelltext) + Lesen bleiben.
+- (Runde 1, Prüfungen in Runde 2 ziehbar) Prüfungen und Lektionen bleiben in der Wochenansicht nicht ziehbar; Prüfungen lassen sich im Monat verschieben (mit Konfliktmeldung).
 
 ## Prüfung
 - Unit: 476/476 grün (neu: `tests/saveBoundary.test.js`, Satz-Erkennung in `tests/naturalDate.test.js`).
 - E2E: 107/107 grün (neu: `e2e/v2-12-overhaul.test.ts` mit Navigation, Seitenleiste, Lektionsvorschlag, Satz-Eingabe, Prüfungskonflikt im Dialog und beim Ziehen inkl. Rückgängig, Favoriten).
 - Rundgang mit Testdaten Desktop 1440×900 und iPhone 13: keine JS-Fehler.
 
+## Runde 2 (15.12.2026, Website 2.13.0)
+Abgleich Punkt für Punkt mit dem Auftrag; was in Runde 1 fehlte oder bewusst ausgelassen war, ist jetzt umgesetzt.
+- **Kalender:** Schnellansicht (`components/EventPeek.svelte`) statt Sprung auf eine andere Seite; Ziehen von Hausaufgaben/Prüfungen in Woche und Tag (`WeekPlanner.svelte`, Alt+Pfeil per Tastatur); gemeinsame Verschiebe-Logik mit Konflikt-Hinweis und Rückgängig in `services/calendarMoves.js` (auch vom Monat genutzt); Zoom der Zeitachse (`calendarPrefs.zoom`).
+- **Handy-Kalender:** startet jetzt in der Agenda (Überfällig oben, Abhaken mit einem Tipp). Damit ist die Entscheidung aus Runde 1 geändert; der E2E-Test wurde angepasst.
+- **Notizen:** Live-Vorschau mit CodeMirror 6 (`services/liveEditor.js`, `components/LiveEditor.svelte`): eigener Markdown-Sprachaufsatz mit `@lezer/markdown` statt `lang-markdown` (spart ~190 KB, kein HTML-Parser). Der Editor lädt erst beim Öffnen einer Notiz, ist vorab im Offline-Cache, und bis er geladen ist (oder falls Laden scheitert) gibt es ein normales Textfeld. `[[`-Vorschläge, Autosave und Strg+E laufen über dieselben Funktionen wie vorher. Drei Ansichten: Schreiben, Lesen, Quelltext.
+- **Übrige Seiten:** Hausaufgaben: Schritt direkt in der Liste hinzufügen (`addSubtask` in `stores/app.js`), Angebot zum Abhaken nach dem letzten Schritt. Prüfungen: Schnitt pro Modul und «noch ohne Note» (gleiche Rechnung wie der bestehende Schnitt, kein neues Notensystem). Einstellungen: Übersicht in Reihenfolge und Namen der Navigation. Fokus und Notizkopf auf kleinen Handys (320×568) korrigiert. Heute und die Fokus-Einrichtung geprüft und so gelassen.
+- **Bugfix nebenbei:** `writing` in `NoteDetail.svelte` war ein `$:`-Wert, der nach `loadNote()` einen Takt hinterherhinkte; jetzt direkt aus `mode` abgeleitet.
+
+## Prüfung (Runde 2)
+- Unit: 476/476 grün. Typprüfung (`svelte-check`): 0 Fehler.
+- E2E: 115/115 grün (neu: `e2e/v2-13-complete.test.ts` mit Schnellansicht, Ziehen in der Woche, Zoom, Live-Editor inkl. Kästchen, Schritte, Noten pro Modul, Handy-Agenda, Fokus auf iPhone SE). Angepasst: Kalender-Link-Test (öffnet jetzt die Schnellansicht), Vorlagen-Test (Live-Editor).
+- Rundgang Desktop 1440×900, iPhone 13 und iPhone SE: keine JS-Fehler.
+
 ## Offen / nächste Schritte
-- iPhone SE (667 px hoch): «Fokus starten» liegt noch knapp unter der Leiste.
-- Notizkopf auf dem Handy bricht um («gespeichert …» und Knöpfe zweizeilig).
+- Favoriten bleiben nur auf dem Gerät (Cloud-Schema hat keine Spalte).
+- Lektionen sind im Kalender absichtlich nicht ziehbar (kommen aus dem Stundenplan).

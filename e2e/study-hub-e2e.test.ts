@@ -239,7 +239,11 @@ test.describe('Study Hub v2 — Core Flows', () => {
     await page.goto(`${BASE_URL}/#/calendar`);
     await expect(page.locator('.planner').getByRole('link', { name: /Kalender Aufgabe/ })).toBeVisible();
     await page.getByRole('button', { name: 'Monat', exact: true }).click();
+    // A click opens the quick view; from there the homework page is one step away.
     await page.locator('.day-panel').getByRole('link', { name: /Kalender Aufgabe/ }).click();
+    const peek = page.getByRole('dialog', { name: /Kalender Aufgabe/ });
+    await peek.getByRole('button', { name: 'Mehr' }).click();
+    await peek.getByRole('button', { name: 'In den Hausaufgaben zeigen' }).click();
     await expect(page).toHaveURL(/#\/homework$/);
     await expect(page.locator('[data-item-id="hw-cal"]')).toBeVisible();
   });

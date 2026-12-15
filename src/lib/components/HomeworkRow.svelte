@@ -1,6 +1,8 @@
 <script>
   import { createEventDispatcher } from 'svelte';
-  import { appState, moduleTitle, updateHomework, toggleSubtask } from '../stores/app.js';
+  import { appState, moduleTitle, updateHomework, toggleSubtask, addSubtask } from '../stores/app.js';
+  import { tick } from 'svelte';
+  import { MAX_SUBTASKS } from '../data/entities.js';
   import { formatDate, relativeDayLabel, daysUntil, addDays, todayKey } from '../data/dates.js';
   import { swipe } from '../actions/swipe.js';
   import { mobileMode } from '../stores/mobile.js';
@@ -31,6 +33,27 @@
   $: steps = subtaskCount(hw);
   $: nextSession = hw.done ? null : nextSessionFor($appState, 'homework', hw.id, now);
   let stepsOpen = false;
+  let newStep = '';
+  let stepInput;
+
+  /** Tick a step; when it was the last open one, offer to finish the homework. */
+  function tickStep(st) {
+    const before = subtaskCount(hw);
+    toggleSubtask(hw.id, st.id);
+    if (!st.done && !hw.done && before.done + 1 === before.total) {
+      toast('Alle Schritte erledigt', { action: { label: 'Aufgabe abhaken', fn: () => dispatch('toggle', hw) } });
+    }
+  }
+
+  function addStep() {
+    if (addSubtask(hw.id, newStep)) newStep = '';
+  }
+
+  async function openSteps() {
+    stepsOpen = true;
+    await tick();
+    stepInput?.focus();
+  }
   let planOpen = false;
   let moveOpen = false;
   let actionsOpen = false;
@@ -73,6 +96,7 @@
         { label: 'Auf morgen', icon: 'move', disabled: hw.dueDate === addDays(todayKey(now), 1), run: postpone },
         { label: 'Verschieben…', icon: 'calendar', run: () => (moveOpen = true) },
         { label: hw.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren', icon: 'star', run: toggleImportant },
+        { label: 'Schritt hinzufügen', icon: 'plus', disabled: steps.total >= MAX_SUBTASKS, run: openSteps },
       );
     }
     items.push(
@@ -201,16 +225,31 @@
     </button>
   {/if}
 </div>
-{#if stepsOpen && steps.total}
+{#if stepsOpen}
   <ul class="step-list" id={stepsId}>
-    {#each hw.subtasks as st (st.id)}
+    {#each hw.subtasks || [] as st (st.id)}
       <li>
         <label class="step" class:done={st.done}>
-          <input type="checkbox" checked={st.done} on:change={() => toggleSubtask(hw.id, st.id)} />
+          <input type="checkbox" checked={st.done} on:change={() => tickStep(st)} />
           <span>{st.text}</span>
         </label>
       </li>
     {/each}
+    {#if !hw.done && steps.total < MAX_SUBTASKS}
+      <li>
+        <form class="step-add" on:submit|preventDefault={addStep}>
+          <input
+            class="step-input"
+            bind:this={stepInput}
+            bind:value={newStep}
+            placeholder="Schritt hinzufügen…"
+            aria-label={`Schritt zu ${hw.title} hinzufügen`}
+            maxlength="200"
+            on:keydown={(e) => e.key === 'Escape' && !newStep && (stepsOpen = false)}
+          />
+        </form>
+      </li>
+    {/if}
   </ul>
 {/if}
 </div>
@@ -225,6 +264,7 @@
         <button type="button" on:click={() => sheetAction(postpone)}><Icon name="move" size={18} />Auf morgen</button>
         <button type="button" on:click={() => sheetAction(() => (moveOpen = true))}><Icon name="calendar" size={18} />Verschieben…</button>
         <button type="button" on:click={() => sheetAction(() => updateHomework(hw.id, { important: !hw.important }))}><Icon name="star" size={18} />{hw.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren'}</button>
+        {#if steps.total < MAX_SUBTASKS}<button type="button" on:click={() => sheetAction(openSteps)}><Icon name="plus" size={18} />Schritt hinzufügen</button>{/if}
       {/if}
       <button type="button" on:click={() => sheetAction(() => dispatch('edit', hw))}><Icon name="edit" size={18} />Bearbeiten</button>
       <button type="button" class="danger" on:click={() => sheetAction(() => dispatch('delete', hw))}><Icon name="trash" size={18} />Löschen</button>
@@ -543,6 +583,27 @@
     min-height: 32px;
     font-size: var(--text-sm);
     cursor: pointer;
+  }
+  .step-add {
+    display: flex;
+    min-height: 32px;
+    align-items: center;
+  }
+  .step-input {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 6px;
+    border: 1px dashed var(--rule);
+    border-radius: var(--radius-soft, 6px);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-sm);
+  }
+  .step-input:focus {
+    outline: none;
+    border-style: solid;
+    border-color: var(--accent);
   }
   .step.done span {
     color: var(--ink-3);
