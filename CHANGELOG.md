@@ -6,6 +6,16 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.13.1
+
+_15.12.2026_
+
+- **Datenschutz und Nutzungsbedingungen verlinkt:** Beide Seiten sind jetzt in der App erreichbar,
+  unten in der Übersicht der Einstellungen, beim Anmelden und beim Erstellen eines Kontos sowie bei
+  der Kalender-Verbindung. Sie öffnen sich in einem neuen Tab.
+- **Kalender-Verbindung:** Der Hinweis unter Google und Outlook stimmt wieder: Verschiebst oder löschst
+  du einen Eintrag im Kalender «Study Hub», übernimmt Study Hub das beim nächsten Abgleich.
+
 ## 2.13.0
 
 _15.12.2026_

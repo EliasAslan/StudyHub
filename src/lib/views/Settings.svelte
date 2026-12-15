@@ -694,6 +694,7 @@
         </li>
       {/each}
     </ul>
+    <p class="legal-links"><a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><span aria-hidden="true">·</span><a href="/nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a></p>
   </section>
   {:else if category === 'appearance'}
   <section class="card section compact-section" id="settings-theme" aria-labelledby="theme-title">
@@ -1183,6 +1184,9 @@
               {authBusy ? 'Bitte warten…' : authMode === 'signin' ? 'Anmelden' : 'Konto erstellen'}
             </button>
           </form>
+          <p class="legal-note">
+            {authMode === 'signup' ? 'Mit dem Konto gelten die' : 'Es gelten die'} <a href="/nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a>. Wie deine Daten verarbeitet werden, steht im <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a>.
+          </p>
           {#if authMode === 'signin'}
             <button class="text-button" type="button" on:click={requestPasswordReset} disabled={authBusy || !authEmail.trim()}>Passwort vergessen?</button>
             <button class="text-button auth-switch" type="button" on:click={() => setAuthMode('signup')}>Konto erstellen</button>
@@ -3161,5 +3165,29 @@
     .live-preview {
       grid-template-columns: 70px minmax(0, 1fr);
     }
+  }
+  .legal-links {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin: var(--space-3, 12px) 0 0;
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+  }
+  .legal-links a,
+  .legal-note a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .legal-links a:hover,
+  .legal-note a:hover {
+    color: var(--ink, inherit);
+  }
+  .legal-note {
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: 1.45;
+    color: var(--ink-3);
   }
 </style>

@@ -152,7 +152,7 @@
     </article>
   {/each}
 </div>
-<p class="foot">Study Hub schreibt nur in seinen eigenen Kalender «Study Hub». Änderungen dort werden beim nächsten Abgleich überschrieben; deine anderen Termine bleiben unberührt.</p>
+<p class="foot">Study Hub schreibt nur in seinen eigenen Kalender «Study Hub». Verschiebst oder löschst du dort einen Eintrag, übernimmt Study Hub das beim nächsten Abgleich; deine anderen Termine bleiben unberührt. Was beim Verbinden mit deinen Kalenderdaten passiert, steht im <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a>.</p>
 
 <style>
   .providers {
@@ -253,6 +253,11 @@
   }
   .foot {
     margin-top: var(--space-3);
+  }
+  .foot a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .tech summary {
     color: var(--ink-3);
