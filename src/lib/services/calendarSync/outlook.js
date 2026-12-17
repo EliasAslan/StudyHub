@@ -204,7 +204,7 @@ function nextDay(key) {
   return dt.toISOString().slice(0, 10);
 }
 
-/** Graph has no client-chosen ids: update when known, otherwise create. */
+/** Graph has no client-chosen event ids: update when known, otherwise create. */
 export async function upsertEvent(calendarId, ev, remoteId = null) {
   if (remoteId) {
     try {
@@ -214,7 +214,14 @@ export async function upsertEvent(calendarId, ev, remoteId = null) {
       if (e.status !== 404) throw e;
     }
   }
-  const created = await api(`/me/calendars/${encodeURIComponent(calendarId)}/events`, { method: 'POST', body: body(ev) });
+  if (!ev?.uid) throw new Error('Outlook-Ereignis hat keine stabile Study-Hub-ID.');
+  // Microsoft Graph uses transactionId to deduplicate retried POST requests.
+  // This matters when the server creates an event but the response is lost:
+  // the next sync can safely retry without creating a second calendar entry.
+  const created = await api(`/me/calendars/${encodeURIComponent(calendarId)}/events`, {
+    method: 'POST',
+    body: { ...body(ev), transactionId: String(ev.uid) },
+  });
   return created.id;
 }
 
