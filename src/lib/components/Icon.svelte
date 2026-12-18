@@ -1,7 +1,7 @@
 <script>
   export let name = 'dot';
   export let size = 18;
-  export let stroke = 1.75;
+  export let stroke = 1.5;
   export let label = '';
 
   const paths = {

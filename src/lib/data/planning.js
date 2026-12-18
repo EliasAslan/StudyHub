@@ -367,3 +367,34 @@ export function dayPlan(state, now = new Date()) {
     schoolOver: lessons.length > 0 && lessonsLeft === 0,
   };
 }
+
+/**
+ * Single source of truth for weekend visibility across the week grid and day strip.
+ * Shows Sat/Sun when the preference is on, when any weekend day has content, or
+ * when the currently focused day is itself on the weekend.
+ */
+export function shouldShowWeekend(weekDayKeys, state, weekendPref = false, activeKey = '') {
+  if (weekendPref === true) return true;
+  const weekend = (weekDayKeys || []).slice(5);
+  if (!weekend.length) return false;
+  if (activeKey && weekend.includes(activeKey)) return true;
+  return weekend.some(
+    (key) =>
+      (state?.exams || []).some((e) => e.date === key) ||
+      (state?.homework || []).some((h) => !h.done && h.dueDate === key) ||
+      (state?.sessions || []).some((s) => s.date === key && s.status !== 'skipped'),
+  );
+}
+
+/**
+ * Precompute conflicts for a set of sessions once per reactive update instead of
+ * running sessionConflicts() inside the template loop for every rendered block.
+ */
+export function sessionConflictMap(state, sessions = state?.sessions || []) {
+  const map = new Map();
+  for (const se of sessions) {
+    if (!se || !se.id) continue;
+    map.set(se.id, se.status === 'planned' ? sessionConflicts(state, se) : []);
+  }
+  return map;
+}

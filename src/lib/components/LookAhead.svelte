@@ -116,37 +116,38 @@
   .ahead {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
   .days {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 2px;
+    gap: 4px;
   }
   .day {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
+    gap: 4px;
     min-width: 0;
-    padding: 6px 0 7px;
-    border-radius: 10px;
+    padding: 8px 0;
+    border-radius: var(--radius-medium);
     color: var(--ink);
     text-decoration: none;
-    transition: background var(--motion-quick);
+    transition: background-color var(--motion-quick);
   }
   .day:hover {
     background: var(--surface-2);
     color: var(--ink);
   }
   .wd {
-    color: var(--ink-2);
+    color: var(--ink-3);
     font-size: var(--text-xs);
     font-weight: 500;
   }
   .dn {
-    font-size: var(--text-base);
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
   }
@@ -168,12 +169,13 @@
   }
   .free {
     color: var(--ink-3);
-    font-size: var(--text-xs);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
   }
   .day.tight .free {
     color: var(--warn);
-    font-weight: 650;
+    font-weight: 500;
   }
   .day.off .dn {
     color: var(--ink-3);
@@ -187,23 +189,25 @@
   }
   .row {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: 52px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-height: 48px;
-    padding: 6px 0;
+    padding: 8px 0;
   }
   .row + .row {
     border-top: 1px solid var(--rule);
   }
   .when {
-    color: var(--ink-2);
-    font-size: var(--text-sm);
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
     font-variant-numeric: tabular-nums;
   }
   .main {
     display: flex;
     flex-direction: column;
+    gap: 2px;
     min-width: 0;
   }
   .title {
@@ -213,14 +217,14 @@
     min-width: 0;
     overflow: hidden;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .dot {
     flex: none;
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
   }
   .text {
@@ -234,14 +238,14 @@
     min-height: 32px;
     padding: 0 12px;
     border: 1px solid var(--rule);
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
     background: var(--surface);
     color: var(--ink);
     font: inherit;
     font-size: var(--text-sm);
-    font-weight: 550;
+    font-weight: 500;
     cursor: pointer;
-    transition: background var(--motion-quick), border-color var(--motion-quick);
+    transition: background-color var(--motion-quick), border-color var(--motion-quick);
   }
   .row-btn:hover {
     border-color: var(--rule-strong);

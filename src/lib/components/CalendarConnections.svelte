@@ -166,12 +166,12 @@
     gap: 12px;
     padding: var(--space-4);
     border: 1px solid var(--rule);
-    border-radius: var(--radius-3, 14px);
+    border-radius: var(--radius-large);
     background: var(--surface);
   }
   .provider.connected {
     border-color: var(--rule-strong);
-    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 64px);
+    background: var(--surface);
   }
   .p-head {
     display: flex;
@@ -182,9 +182,9 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-medium);
     background: #fff;
     box-shadow: 0 0 0 1px var(--rule);
   }
@@ -194,8 +194,8 @@
   }
   h3 {
     margin: 0;
-    font-size: var(--text-base, 15px);
-    font-weight: 650;
+    font-size: var(--text-base);
+    font-weight: 500;
   }
   .p-title p {
     margin: 1px 0 0;

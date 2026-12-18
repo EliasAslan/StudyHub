@@ -883,7 +883,7 @@
   .brand-word {
     font-family: var(--font-display);
     font-size: 1rem;
-    font-weight: 650;
+    font-weight: 600;
     letter-spacing: -0.015em;
   }
   .brand-mark {
@@ -892,11 +892,11 @@
     width: 24px;
     height: 24px;
     flex: none;
-    border-radius: 7px;
+    border-radius: var(--radius-small);
     background: var(--accent);
     color: var(--accent-ink);
     font-size: 0.75rem;
-    font-weight: 800;
+    font-weight: 600;
   }
   .icon-btn {
     display: grid;
@@ -1077,6 +1077,22 @@
     }
     main {
       padding: var(--space-6) var(--space-6) var(--space-8);
+    }
+    /* Full-bleed workspace pages (e.g. Calendar) occupy the floating frame edge-to-edge. */
+    .main-wrap:has(:global(.cal-page)) {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 0;
+      overflow: hidden;
+    }
+    .main-wrap:has(:global(.cal-page)) main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: none;
+      min-height: 0;
+      padding: 0;
     }
     .fab {
       bottom: calc(var(--space-5) + var(--frame-gap));

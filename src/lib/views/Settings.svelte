@@ -2144,9 +2144,9 @@
     gap: 8px;
     width: fit-content;
     color: var(--accent-strong);
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.01em;
   }
   .status-pip {
     width: 8px;
@@ -2169,15 +2169,15 @@
   .benefit-icon {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     flex: none;
-    border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--rule));
-    border-radius: 11px;
-    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-medium);
+    background: var(--surface);
     color: var(--accent-strong);
-    font-size: 1.05rem;
-    font-weight: 700;
+    font-size: 1rem;
+    font-weight: 500;
   }
   .auth-card {
     justify-content: center;
@@ -2226,7 +2226,7 @@
   .auth-form .field > span:first-child {
     color: var(--ink);
     font-size: var(--text-xs);
-    font-weight: 680;
+    font-weight: 500;
   }
   .auth-form .input {
     min-height: 47px;
@@ -2323,10 +2323,10 @@
     width: 32px;
     height: 32px;
     flex: none;
-    border-radius: 10px;
+    border-radius: var(--radius-medium);
     background: var(--accent-soft);
     color: var(--accent-strong);
-    font-weight: 800;
+    font-weight: 600;
   }
   .sync-dashboard {
     overflow: hidden;

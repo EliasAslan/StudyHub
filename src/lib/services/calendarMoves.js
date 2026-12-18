@@ -57,3 +57,54 @@ export function moveToDate(kind, id, toKey, { silent = false } = {}) {
   }
   return { ok: true, from, warning };
 }
+
+/**
+ * Move a session or exam to a specific date and time slot (or clear the time for all-day).
+ * Homework is strictly date-based and will only ever update `dueDate`, ignoring `start`/`minutes`.
+ * Lessons belong to the timetable and are never moved here.
+ */
+export function moveToSlot(kind, id, { date, start = '', minutes = null, silent = false } = {}) {
+  if (!FIELD[kind] || !isValidDateKey(date)) return { ok: false };
+  if (kind === 'homework') return moveToDate('homework', id, date, { silent });
+  const item = find(kind, id);
+  if (!item) return { ok: false };
+
+  if (kind === 'session') {
+    const before = { date: item.date || '', start: item.start || '', minutes: Number(item.minutes) || 30 };
+    const patch = { date, start: start || '' };
+    if (minutes != null && Number.isFinite(Number(minutes))) patch.minutes = Math.max(15, Math.round(Number(minutes)));
+    if (patch.date === before.date && patch.start === before.start && (patch.minutes == null || patch.minutes === before.minutes)) {
+      return { ok: false, from: before };
+    }
+    updateSession(id, patch);
+    const warning = moveWarning('session', id);
+    if (!silent) {
+      const when = `${formatDate(date, 'short')}${patch.start ? ` ${patch.start}` : ''}`;
+      toast(warning ? `Verschoben · ${warning}` : `Verschoben auf ${when}`, {
+        action: { label: 'Rückgängig', fn: () => updateSession(id, before) },
+      });
+    }
+    return { ok: true, from: before, warning };
+  }
+
+  if (kind === 'exam') {
+    const before = { date: item.date || '', time: item.time || '', durationMinutes: item.durationMinutes ?? null };
+    const patch = { date, time: start || '' };
+    if (minutes != null && Number.isFinite(Number(minutes))) patch.durationMinutes = Math.max(15, Math.round(Number(minutes)));
+    if (patch.date === before.date && patch.time === before.time && (patch.durationMinutes == null || patch.durationMinutes === before.durationMinutes)) {
+      return { ok: false, from: before };
+    }
+    updateExam(id, patch);
+    const warning = moveWarning('exam', id);
+    if (!silent) {
+      const when = `${formatDate(date, 'short')}${patch.time ? ` ${patch.time}` : ' (ganztags)'}`;
+      const msg = `«${item.title || 'Prüfung'}» auf ${when} verschoben`;
+      toast(warning ? `${msg}. ${warning}.` : msg, {
+        action: { label: 'Rückgängig', fn: () => updateExam(id, before) },
+      });
+    }
+    return { ok: true, from: before, warning };
+  }
+
+  return { ok: false };
+}

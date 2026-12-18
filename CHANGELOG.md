@@ -6,6 +6,23 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.14.0
+
+_17.12.2026_
+
+- **Ruhigeres Erscheinungsbild (Schweizer Studio-Graphit):** Überarbeitete helle und dunkle
+  Graustufen mit feinen Trennlinien, Graphite Ink als ruhiger Standard-Akzent sowie harmonisierte
+  Akzentfarben in den Einstellungen mit sauberem Kontrast.
+- **Eigene Typografie, auch offline:** IBM Plex Sans für Texte und IBM Plex Mono für Uhrzeiten,
+  Dauern, Modulcodes (wie `M294`), Kalenderwochen (`KW`) und Zähler — lokal eingebunden, damit die
+  Schrift auch ohne Internet unverändert bleibt.
+- **Heute, Kalender und Fokus verfeinert:** Einheitliche 4-px-Abstände, feinere 1,5-px-Icons,
+  ruhigere Überschriftengewichte, eine klare Jetzt-Markierung mit Punkt im Tagesablauf sowie ein
+  ruhigerer Fokus-Timer ohne Leuchteffekt.
+- **Wochenkopf im Kalender korrigiert:** Die Anzeige der freien Zeit (`frei`) überlappt in der
+  Wochenansicht nicht mehr in die nächste Tagesspalte, und Aktionen in der «Als Nächstes»-Karte
+  brechen auf schmaleren Fenstern sauber um.
+
 ## 2.13.1
 
 _15.12.2026_

@@ -9,10 +9,12 @@
    * their module colour, exams red, homework amber, study time raised in
    * the accent colour.
    */
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import { appState, updateSession } from '../stores/app.js';
+  import { startFocusOn } from '../services/focusStart.js';
+  import { navigate } from '../router.js';
   import { lessonLabel as lessonLabelFor } from '../data/schedule.js';
-  import { weekModel, toMinutes, fromMinutes, formatMinutes, sessionConflicts, conflictText, busyBlocks } from '../data/planning.js';
+  import { weekModel, toMinutes, fromMinutes, formatMinutes, sessionConflicts, conflictText, busyBlocks, shouldShowWeekend, sessionConflictMap } from '../data/planning.js';
   import { formatDate, weekdayShort, parseDateKey, addDays } from '../data/dates.js';
   import { now as clockNow } from '../stores/clock.js';
   import { calendarPrefs } from '../stores/viewPrefs.js';
@@ -21,7 +23,24 @@
   import { moduleColorMap, moduleColor as colorOf } from '../data/moduleColors.js';
   import { planningState } from '../stores/planning.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
-  import { moveToDate } from '../services/calendarMoves.js';
+  import { moveToDate, moveToSlot } from '../services/calendarMoves.js';
+  import {
+    computeResizeSlot,
+    computeCreateSlot,
+    computeMoveSlot,
+    autoScrollDelta,
+    snapshotColumns,
+    findColumnInSnapshot,
+  } from './calendar/calendarDrag.js';
+  import {
+    ZOOM_MIN,
+    ZOOM_MAX,
+    clampZoom,
+    computeZoomAnchor,
+    computeNextZoom,
+    computeAnchoredScrollTop,
+    detectHorizontalSwipe,
+  } from './calendar/calendarZoom.js';
 
   export let anchor;
   /** 'week' or 'day' (only the anchor day, full width). */
@@ -44,13 +63,80 @@
    */
   let viewportHeight = typeof window === 'undefined' ? 900 : window.innerHeight;
   let bodyHeight = 0;
-  $: zoom = fill && [1, 1.25, 1.5, 2, 3].includes(Number($calendarPrefs.zoom)) ? Number($calendarPrefs.zoom) : 1;
-  $: PX =
+  let liveZoom = null; // Ephemeral float during Ctrl+Wheel/pinch; persisted on settle.
+  let zoomCommitTimer = 0;
+  let lastSwipeAt = 0;
+  let wheelBoundEl = null;
+
+  $: storedZoom = fill && Number.isFinite(Number($calendarPrefs.zoom)) ? clampZoom($calendarPrefs.zoom) : 1;
+  $: zoom = fill ? (liveZoom ?? storedZoom) : 1;
+  $: basePX =
     fill && bodyHeight > 0
-      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, range.end - range.start))) * zoom
+      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, range.end - range.start)))
       : mode === 'day'
         ? 0.9
         : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, range.end - range.start)));
+  $: PX = fill ? basePX * zoom : basePX;
+
+  function onGridWheel(event) {
+    if (!fill || !bodyEl) return;
+    // Ctrl + Wheel / trackpad pinch => continuous vertical density zoom anchored to pointer.
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      const rect = bodyEl.getBoundingClientRect();
+      const cursorY = event.clientY - rect.top;
+      const oldPx = PX;
+      const anchorMin = computeZoomAnchor({
+        scrollTop: bodyEl.scrollTop,
+        cursorY,
+        pad: PAD,
+        oldPxPerMin: oldPx,
+        rangeStart: range.start,
+      });
+      const current = liveZoom ?? storedZoom;
+      const next = computeNextZoom(current, event.deltaY, { min: ZOOM_MIN, max: ZOOM_MAX });
+      if (next === current) return;
+      liveZoom = next;
+      dispatch('zoomLive', next);
+      const newPx = basePX * next;
+      const targetScroll = computeAnchoredScrollTop({
+        anchorMin,
+        rangeStart: range.start,
+        newPxPerMin: newPx,
+        pad: PAD,
+        cursorY,
+      });
+      tick().then(() => {
+        requestAnimationFrame(() => {
+          if (bodyEl) bodyEl.scrollTop = targetScroll;
+        });
+      });
+      clearTimeout(zoomCommitTimer);
+      zoomCommitTimer = setTimeout(() => {
+        const committed = liveZoom;
+        liveZoom = null;
+        dispatch('zoomLive', null);
+        if (committed != null) calendarPrefs.update((prefs) => ({ ...prefs, zoom: committed }));
+      }, 220);
+      return;
+    }
+
+    // Intentional horizontal trackpad swipe => shift period with inertia cooldown.
+    if (bodyEl.scrollWidth <= bodyEl.clientWidth + 2) {
+      const dir = detectHorizontalSwipe(event.deltaX, event.deltaY, 22);
+      if (dir !== 0 && Date.now() - lastSwipeAt > 420) {
+        lastSwipeAt = Date.now();
+        event.preventDefault();
+        dispatch('shift', dir);
+      }
+    }
+  }
+
+  $: if (bodyEl !== wheelBoundEl) {
+    if (wheelBoundEl) wheelBoundEl.removeEventListener('wheel', onGridWheel);
+    wheelBoundEl = bodyEl;
+    if (wheelBoundEl) wheelBoundEl.addEventListener('wheel', onGridWheel, { passive: false });
+  }
   const SNAP = 15;
   const PAD = 10; // room above the first hour label
 
@@ -62,8 +148,10 @@
   // Busy times read from Google / Outlook, for the legend.
   $: hasExternal =
     Object.values($planningState.externalBusy || {}).some((list) => list?.length) || Object.values($planningState.externalAllDay || {}).some((list) => list?.length);
-  $: weekendHasContent = week.slice(5).some((d) => d.sessions.length || d.exams.length || d.due.length);
-  $: showWeekend = $calendarPrefs.weekend === true || weekendHasContent;
+  $: weekDayKeys = week.map((d) => d.key);
+  $: showWeekend = shouldShowWeekend(weekDayKeys, $appState, $calendarPrefs.weekend, anchor);
+  $: weekendHasContent = shouldShowWeekend(weekDayKeys, $appState, false, '');
+  $: conflictsBySession = sessionConflictMap($planningState, $planningState.sessions || []);
   $: single = mode === 'day';
   $: days = single ? week.filter((d) => d.key === anchor) : showWeekend ? week : week.slice(0, 5);
   $: range = hourRange($planningState, week);
@@ -88,7 +176,7 @@
   }
 
   /** Timed blocks of one day with lanes so overlapping blocks sit side by side. */
-  function blocksFor(day, state, dragState) {
+  function blocksFor(day, state) {
     const out = [];
     for (const l of day.lessons) {
       const s = toMinutes(l.start);
@@ -106,12 +194,10 @@
     }
     const sessions = [];
     for (const se of state.sessions || []) {
-      const mine = dragState?.id === se.id && dragState.moved;
-      const at = mine && !dragState.resize ? dragState.preview : se;
-      if (at.date !== day.key || !at.start) continue;
-      const s = toMinutes(at.start);
-      const len = mine && dragState.resize ? dragState.minutes : Number(se.minutes) || 30;
-      sessions.push({ kind: 'session', id: se.id, start: s, end: s + len, title: se.title || 'Lernzeit', item: se, dragging: mine });
+      if (se.date !== day.key || !se.start) continue;
+      const s = toMinutes(se.start);
+      const len = Number(se.minutes) || 30;
+      sessions.push({ kind: 'session', id: se.id, start: s, end: s + len, title: se.title || 'Lernzeit', item: se });
     }
     sessions.sort((a, b) => a.start - b.start);
     // Lanes for exams, sessions and calendar events; lessons stay full width underneath.
@@ -167,90 +253,293 @@
     return `${se.title || 'Lernzeit'}${se.start ? `, ${se.start}` : ''}${extra ? ` · ${extra}` : ''}`;
   }
 
-  /* ---------- drag ---------- */
+  /* ---------- GPU-composited direct manipulation (zero per-frame re-renders) ---------- */
 
-  function columnAt(x) {
-    const cols = bodyEl?.querySelectorAll('[data-day]');
-    if (!cols) return null;
-    for (const col of cols) {
-      const r = col.getBoundingClientRect();
-      if (x >= r.left && x <= r.right) return { key: col.dataset.day, rect: r };
+  let scrollRaf = 0;
+  let dragRaf = 0;
+  let lastPointerY = 0;
+  let lastPointerX = 0;
+  let draggingId = null; // Toggled ONCE on drag start & ONCE on drag end to dim origin block.
+  let dragOverlayEl;
+  let dragTitleEl;
+  let dragTimeEl;
+  let dragOverlayActive = false;
+
+  // Hover time-snap guide (pure DOM ref transforms, zero Svelte re-renders).
+  let hoverGuideEl;
+  let hoverTimeEl;
+  let hoverColEl = null;
+
+  function onColHoverMove(event) {
+    if (drag || create || tagDrag || event.pointerType !== 'mouse' || event.target !== event.currentTarget) {
+      hideHoverGuide();
+      return;
     }
-    return null;
+    if (!bodyEl || !hoverGuideEl || !hoverTimeEl) return;
+    const colRect = event.currentTarget.getBoundingClientRect();
+    const rawMin = range.start + (event.clientY - colRect.top - PAD) / PX;
+    const snapped = Math.max(range.start, Math.min(range.end - SNAP, Math.floor(rawMin / SNAP) * SNAP));
+    const y = (snapped - range.start) * PX + PAD;
+    hoverColEl = event.currentTarget;
+    hoverGuideEl.style.opacity = '1';
+    hoverGuideEl.style.transform = `translate3d(0, ${y}px, 0)`;
+    hoverTimeEl.textContent = fromMinutes(snapped);
+    hoverTimeEl.style.opacity = '1';
+    hoverTimeEl.style.transform = `translate3d(0, ${y}px, 0)`;
+  }
+
+  function hideHoverGuide() {
+    hoverColEl = null;
+    if (hoverGuideEl) hoverGuideEl.style.opacity = '0';
+    if (hoverTimeEl) hoverTimeEl.style.opacity = '0';
+  }
+
+  function quickCompleteSession(event, se) {
+    event.stopPropagation();
+    const prev = se.status;
+    updateSession(se.id, { status: 'done' });
+    toast(`«${se.title || 'Lernzeit'}» erledigt`, {
+      action: { label: 'Rückgängig', fn: () => updateSession(se.id, { status: prev }) },
+    });
+  }
+
+  function quickFocusSession(event, se) {
+    event.stopPropagation();
+    const result = startFocusOn({ kind: 'session', id: se.id });
+    toast(result === 'busy' ? 'Gerade läuft eine Pause' : 'Fokus gestartet');
+    navigate('/focus');
+  }
+
+  function stopAutoScroll() {
+    if (scrollRaf) {
+      cancelAnimationFrame(scrollRaf);
+      scrollRaf = 0;
+    }
+  }
+
+  function stepAutoScroll() {
+    scrollRaf = 0;
+    if ((!drag && !create) || !bodyEl) return;
+    const vr = bodyEl.getBoundingClientRect();
+    const delta = autoScrollDelta(lastPointerY, vr.top, vr.bottom);
+    if (!delta) return;
+    const prev = bodyEl.scrollTop;
+    bodyEl.scrollTop += delta;
+    if (bodyEl.scrollTop !== prev) {
+      if (drag && drag.moved) scheduleDragOverlay(lastPointerX, lastPointerY);
+      if (create && create.moved) updateCreatePosition(lastPointerY);
+      scrollRaf = requestAnimationFrame(stepAutoScroll);
+    }
+  }
+
+  function ensureAutoScroll() {
+    if (!scrollRaf && (drag || create)) {
+      scrollRaf = requestAnimationFrame(stepAutoScroll);
+    }
+  }
+
+  function paintDragOverlay() {
+    dragRaf = 0;
+    if (!drag || !drag.moved || !bodyEl || !dragOverlayEl) return;
+    const scrollDelta = (bodyEl.scrollTop || 0) - drag.scrollStart;
+    const originCol = drag.cols.find((c) => c.key === drag.from.date) || drag.cols[0];
+    let targetCol = originCol;
+    let startMin = drag.origStart;
+    let minutes = drag.minutes;
+    let allDay = false;
+
+    if (drag.resize) {
+      const pointerMin = range.start + (lastPointerY - (originCol?.top ?? 0) + scrollDelta - PAD) / PX;
+      const next = computeResizeSlot({
+        edge: drag.resizeEdge,
+        origStart: drag.origStart,
+        origEnd: drag.origEnd,
+        pointerMin,
+        rangeStart: range.start,
+        rangeEnd: range.end,
+        snap: SNAP,
+      });
+      startMin = next.start;
+      minutes = next.minutes;
+      drag.preview = { date: drag.from.date, start: fromMinutes(startMin) };
+      drag.minutes = minutes;
+    } else {
+      targetCol = findColumnInSnapshot(drag.cols, lastPointerX) || originCol;
+      if (!targetCol) return;
+      const inside = lastPointerY >= targetCol.top - 8;
+      allDay = !inside;
+      startMin = computeMoveSlot({
+        pointerY: lastPointerY,
+        grabOffset: drag.grab,
+        colTop: targetCol.top,
+        scrollDelta,
+        pad: PAD,
+        pxPerMin: PX,
+        duration: drag.minutes,
+        rangeStart: range.start,
+        rangeEnd: range.end,
+        snap: SNAP,
+      });
+      drag.preview = { date: targetCol.key, start: inside ? fromMinutes(startMin) : '' };
+    }
+
+    const colX = targetCol.left - drag.bodyLeft + 3;
+    const colW = Math.max(48, targetCol.right - targetCol.left - 6);
+    const topY = allDay ? 2 : (Math.max(startMin, range.start) - range.start) * PX + PAD;
+    const h = allDay ? 28 : Math.max(22, minutes * PX - 2);
+
+    dragOverlayEl.style.setProperty('--c', drag.color);
+    dragOverlayEl.style.width = `${colW}px`;
+    dragOverlayEl.style.height = `${h}px`;
+    dragOverlayEl.style.transform = `translate3d(${colX}px, ${topY}px, 0) scale(1.012)`;
+    dragOverlayEl.style.opacity = '1';
+    dragOverlayEl.dataset.kind = drag.kind;
+    if (dragTitleEl) dragTitleEl.textContent = drag.title;
+    if (dragTimeEl) dragTimeEl.textContent = allDay ? 'Ohne Uhrzeit' : `${fromMinutes(startMin)}–${fromMinutes(startMin + minutes)}`;
+  }
+
+  function scheduleDragOverlay(clientX, clientY) {
+    lastPointerX = clientX;
+    lastPointerY = clientY;
+    if (!dragRaf) dragRaf = requestAnimationFrame(paintDragOverlay);
+  }
+
+  function clearDragOverlay() {
+    if (dragRaf) {
+      cancelAnimationFrame(dragRaf);
+      dragRaf = 0;
+    }
+    dragOverlayActive = false;
+    draggingId = null;
+    if (dragOverlayEl) {
+      dragOverlayEl.style.opacity = '0';
+      dragOverlayEl.style.transform = 'translate3d(-9999px, 0, 0)';
+    }
   }
 
   function startDrag(event, se) {
     if (event.button !== 0 || se.status !== 'planned') return;
+    if (event.target.closest?.('.b-quick')) return;
+    hideHoverGuide();
     const target = event.currentTarget;
     const rect = target.getBoundingClientRect();
-    const resize = !!event.target.closest?.('.resize') && !!se.start;
+    const bodyRect = bodyEl?.getBoundingClientRect();
+    const resizeTop = !!event.target.closest?.('.resize-top') && !!se.start;
+    const resizeBottom = !!event.target.closest?.('.resize-bottom') && !!se.start;
+    const resizeEdge = resizeTop ? 'top' : resizeBottom ? 'bottom' : null;
+    const startMin = se.start ? toMinutes(se.start) : null;
+    const len = Number(se.minutes) || 30;
     drag = {
-      resize,
-      top: rect.top,
+      kind: 'session',
+      resize: !!resizeEdge,
+      resizeEdge,
+      origStart: startMin ?? range.start,
+      origEnd: (startMin ?? range.start) + len,
       id: se.id,
+      title: se.title || 'Lernzeit',
+      color: moduleColor(se.moduleId, 'var(--ev-session)'),
       pointerId: event.pointerId,
       x0: event.clientX,
       y0: event.clientY,
       moved: false,
       grab: se.start ? event.clientY - rect.top : 10,
-      from: { date: se.date, start: se.start },
-      preview: { date: se.date, start: se.start },
-      minutes: Number(se.minutes) || 30,
+      scrollStart: bodyEl?.scrollTop || 0,
+      bodyLeft: bodyRect?.left || 0,
+      cols: snapshotColumns(bodyEl),
+      from: { date: se.date, start: se.start || '' },
+      preview: { date: se.date, start: se.start || '' },
+      minutes: len,
       session: se,
     };
     target.setPointerCapture?.(event.pointerId);
   }
 
-  function moveDrag(event) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    if (!drag.moved && Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0) < 5) return;
-    drag.moved = true;
-    if (drag.resize) {
-      // Bottom edge: the length in 15-minute steps, at least 15 minutes.
-      const startMin = toMinutes(drag.from.start);
-      let len = Math.round((event.clientY - drag.top) / PX / SNAP) * SNAP;
-      len = Math.max(SNAP, Math.min(range.end - startMin, len));
-      drag.minutes = len;
-      drag = drag;
+  function startExamDrag(event, ex) {
+    if (event.button !== 0 || event.pointerType === 'touch') return;
+    if (!ex.time) {
+      tagDown(event, 'exam', ex, ex.date);
       return;
     }
-    const col = columnAt(event.clientX);
-    if (!col) return;
-    const top = col.rect.top;
-    let minute = range.start + (event.clientY - drag.grab - top - PAD) / PX;
-    minute = Math.round(minute / SNAP) * SNAP;
-    minute = Math.max(range.start, Math.min(range.end - drag.minutes, minute));
-    const inside = event.clientY >= top - 8;
-    drag.preview = { date: col.key, start: inside ? fromMinutes(minute) : '' };
-    drag = drag;
+    hideHoverGuide();
+    const target = event.currentTarget;
+    const rect = target.getBoundingClientRect();
+    const bodyRect = bodyEl?.getBoundingClientRect();
+    const len = Number(ex.durationMinutes) || 60;
+    drag = {
+      kind: 'exam',
+      resize: false,
+      resizeEdge: null,
+      origStart: toMinutes(ex.time) ?? range.start,
+      origEnd: (toMinutes(ex.time) ?? range.start) + len,
+      id: ex.id,
+      title: ex.title || 'Prüfung',
+      color: moduleColor(ex.moduleId, 'var(--ev-exam)'),
+      pointerId: event.pointerId,
+      x0: event.clientX,
+      y0: event.clientY,
+      moved: false,
+      grab: event.clientY - rect.top,
+      scrollStart: bodyEl?.scrollTop || 0,
+      bodyLeft: bodyRect?.left || 0,
+      cols: snapshotColumns(bodyEl),
+      from: { date: ex.date, start: ex.time },
+      preview: { date: ex.date, start: ex.time },
+      minutes: len,
+      exam: ex,
+    };
+    target.setPointerCapture?.(event.pointerId);
+    event.stopPropagation();
+  }
+
+  function moveDrag(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    lastPointerX = event.clientX;
+    lastPointerY = event.clientY;
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0) < 5) return;
+      drag.moved = true;
+      draggingId = drag.id;
+      dragOverlayActive = true;
+    }
+    scheduleDragOverlay(event.clientX, event.clientY);
+    ensureAutoScroll();
   }
 
   function endDrag(event) {
     if (!drag || event.pointerId !== drag.pointerId) return;
+    stopAutoScroll();
     const d = drag;
     drag = null;
+    clearDragOverlay();
     if (!d.moved) {
-      dispatch('open', d.session);
+      if (d.kind === 'exam') {
+        lastPeekAt = Date.now();
+        dispatch('peek', { kind: 'exam', id: d.id, x: event.clientX, y: event.clientY });
+      } else {
+        dispatch('open', { session: d.session, x: event.clientX, y: event.clientY });
+      }
+      return;
+    }
+    if (d.kind === 'exam') {
+      lastPeekAt = Date.now();
+      moveToSlot('exam', d.id, { date: d.preview.date, start: d.preview.start });
       return;
     }
     if (d.resize) {
-      const before = Number(d.session.minutes) || 30;
-      if (d.minutes === before) return;
-      updateSession(d.id, { minutes: d.minutes });
-      toast(`Dauer ${formatMinutes(d.minutes)}`, { action: { label: 'Rückgängig', fn: () => updateSession(d.id, { minutes: before }) } });
+      moveToSlot('session', d.id, {
+        date: d.from.date,
+        start: d.preview.start,
+        minutes: d.minutes,
+      });
       return;
     }
-    const { date, start } = d.preview;
-    if (date === d.from.date && start === d.from.start) return;
-    updateSession(d.id, { date, start });
-    const problems = conflictText(sessionConflicts($planningState, { ...d.session, date, start }));
-    toast(problems ? `Verschoben · ${problems}` : `Verschoben auf ${formatDate(date, 'short')}${start ? ` ${start}` : ''}`, {
-      action: { label: 'Rückgängig', fn: () => updateSession(d.id, { date: d.from.date, start: d.from.start }) },
-    });
+    moveToSlot('session', d.id, { date: d.preview.date, start: d.preview.start });
   }
 
   function cancelDrag() {
+    stopAutoScroll();
     drag = null;
+    clearDragOverlay();
   }
 
   function keyMove(event, se) {
@@ -282,16 +571,41 @@
    * plain click or tap takes one hour. Either way the calendar opens its quick
    * add beside the pointer.
    */
-  let create = null; // {date, pointerId, y0, start, end, moved, touch}
+  let create = null; // {date, pointerId, y0, colTop, scrollStart, anchorMin, start, end, moved, touch}
+  function updateCreatePosition(clientY) {
+    if (!create || !bodyEl) return;
+    const scrollDelta = (bodyEl.scrollTop || 0) - create.scrollStart;
+    const pointerMin = range.start + (clientY - create.colTop + scrollDelta - PAD) / PX;
+    const slot = computeCreateSlot({
+      anchorMin: create.anchorMin,
+      pointerMin,
+      rangeStart: range.start,
+      rangeEnd: range.end,
+      snap: SNAP,
+    });
+    create = { ...create, moved: true, start: slot.start, end: slot.end };
+  }
   function minuteAt(colEl, clientY) {
     const r = colEl.getBoundingClientRect();
     return range.start + (clientY - r.top - PAD) / PX;
   }
   function createDown(event, day) {
     if (drag || event.target !== event.currentTarget || event.button > 0) return;
+    const r = event.currentTarget.getBoundingClientRect();
     const m = Math.max(range.start, Math.min(range.end - SNAP, Math.floor(minuteAt(event.currentTarget, event.clientY) / SNAP) * SNAP));
     const touch = event.pointerType !== 'mouse';
-    create = { date: day.key, pointerId: event.pointerId, y0: event.clientY, start: m, end: m + 60, moved: false, touch };
+    create = {
+      date: day.key,
+      pointerId: event.pointerId,
+      y0: event.clientY,
+      colTop: r.top,
+      scrollStart: bodyEl?.scrollTop || 0,
+      anchorMin: m,
+      start: m,
+      end: Math.min(range.end, m + 60),
+      moved: false,
+      touch,
+    };
     if (!touch) {
       event.preventDefault();
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -299,12 +613,14 @@
   }
   function createMove(event) {
     if (!create || create.touch || event.pointerId !== create.pointerId) return;
+    lastPointerY = event.clientY;
     if (!create.moved && Math.abs(event.clientY - create.y0) < 6) return;
-    const m = Math.ceil(minuteAt(event.currentTarget, event.clientY) / SNAP) * SNAP;
-    create = { ...create, moved: true, end: Math.min(range.end, Math.max(create.start + SNAP, m)) };
+    updateCreatePosition(event.clientY);
+    ensureAutoScroll();
   }
   function createUp(event) {
     if (!create || event.pointerId !== create.pointerId) return;
+    stopAutoScroll();
     const c = create;
     create = null;
     if (c.touch && Math.abs(event.clientY - c.y0) > 10) return; // that was a scroll
@@ -374,7 +690,13 @@
     moveToDate(kind, item.id, addDays(fromKey, event.key === 'ArrowLeft' ? -1 : 1));
   }
 
-  onDestroy(() => (drag = null));
+  onDestroy(() => {
+    stopAutoScroll();
+    if (dragRaf) cancelAnimationFrame(dragRaf);
+    clearTimeout(zoomCommitTimer);
+    if (wheelBoundEl) wheelBoundEl.removeEventListener('wheel', onGridWheel);
+    drag = null;
+  });
 </script>
 
 <svelte:window
@@ -388,14 +710,27 @@
 <div class="planner" class:weekend={showWeekend} class:single class:fill style={`--cols:${days.length};`}>
   <!-- Day heads + all-day strip -->
   <div class="heads">
-    <div class="gutter" aria-hidden="true"></div>
+    <div class="gutter head-gutter">
+      {#if !weekendHasContent && !single}
+        <button
+          class="wknd-toggle"
+          class:active={$calendarPrefs.weekend}
+          type="button"
+          title={$calendarPrefs.weekend ? 'Wochenende ausblenden' : 'Wochenende zeigen'}
+          aria-pressed={$calendarPrefs.weekend === true}
+          on:click={() => calendarPrefs.update((p) => ({ ...p, weekend: !p.weekend }))}
+        >
+          Sa/So
+        </button>
+      {/if}
+    </div>
     {#each days as day (day.key)}
       <div class="head" class:today={day.isToday} class:past={day.isPast} class:drop={tagDrag?.moving && tagDropKey === day.key} data-day={day.key}>
         {#if !single}
-          <div class="date">
+          <button class="date date-btn" type="button" title={`${formatDate(day.key, 'long')} öffnen`} on:click={() => dispatch('day', day.key)}>
             <span class="wd">{weekdayShort(parseDateKey(day.key))}</span>
             <span class="num mono">{Number(day.key.slice(8))}</span>
-          </div>
+          </button>
         {/if}
         {#if day.freeDay}
           <span class="free-label">{day.freeDay.label || 'Frei'}</span>
@@ -462,11 +797,17 @@
   <!-- Time grid -->
   <!-- Scrolls on its own; focusable so the keyboard can scroll it too. -->
   <!-- svelte-ignore a11y-no-noninteractive-tabindex -->
-  <div class="body" bind:this={bodyEl} bind:clientHeight={bodyHeight} tabindex="0" role="region" aria-label="Wochenraster">
+  <div class="body" bind:this={bodyEl} bind:clientHeight={bodyHeight} tabindex="0" role="region" aria-label="Wochenraster" on:pointerleave={hideHoverGuide}>
     <div class="gutter hours" style={`height:${height}px`} aria-hidden="true">
       {#each hours as h}
         <span class="hour mono" style={`top:${(h - range.start) * PX + PAD}px`}>{fromMinutes(h)}</span>
       {/each}
+      <span class="hover-time mono" bind:this={hoverTimeEl}></span>
+    </div>
+    <span class="hover-guide" bind:this={hoverGuideEl} aria-hidden="true"></span>
+    <div class="drag-overlay" class:active={dragOverlayActive} bind:this={dragOverlayEl} aria-hidden="true">
+      <span class="do-title" bind:this={dragTitleEl}></span>
+      <span class="do-time mono" bind:this={dragTimeEl}></span>
     </div>
     {#each days as day (day.key)}
       <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
@@ -478,7 +819,7 @@
         data-day={day.key}
         style={`height:${height}px`}
         on:pointerdown={(e) => createDown(e, day)}
-        on:pointermove={createMove}
+        on:pointermove={(e) => { createMove(e); onColHoverMove(e); }}
         on:pointerup={createUp}
         on:pointercancel={() => (create = null)}
         on:keydown={(e) => createKey(e, day)}
@@ -497,10 +838,10 @@
           <span class="line" style={`top:${(h - range.start) * PX + PAD}px`} aria-hidden="true"></span>
           {#if hi < hours.length - 1}<span class="line half" style={`top:${(h + 30 - range.start) * PX + PAD}px`} aria-hidden="true"></span>{/if}
         {/each}
-        {#each blocksFor(day, $planningState, drag) as b (b.kind + b.id)}
+        {#each blocksFor(day, $planningState) as b (b.kind + b.id)}
           {#if b.kind === 'lesson'}
             <div class="block lesson" style={blockStyle(b, PX)} title={`Lektion: ${b.title} ${timeRange(b)}${b.sub ? ` · ${b.sub}` : ''}`}>
-              <span class="b-title">{b.title}</span>
+              <span class="b-title"><i class="b-dot" aria-hidden="true"></i><span class="bt">{b.title}</span></span>
               <span class="b-time mono">{timeRange(b)}{#if single && b.sub}{` · ${b.sub}`}{/if}</span>
               {#if !single && b.sub && (b.end - b.start) * PX >= 50}<span class="b-time b-room">{b.sub}</span>{/if}
             </div>
@@ -519,11 +860,14 @@
           {:else if b.kind === 'exam'}
             <a
               class="block exam"
-              class:lifted={tagDrag?.moving && tagDrag.item.id === b.id}
+              class:origin-dimmed={draggingId === b.id}
               href={`#/exams?id=${b.id}`}
               style={blockStyle(b, PX)}
-              title={peekable ? `Prüfung: ${b.title} ${timeRange(b)} · ziehen, um den Tag zu ändern` : `Prüfung: ${b.title} ${timeRange(b)}`}
-              on:pointerdown={(e) => tagDown(e, 'exam', b.item, day.key)}
+              title={peekable ? `Prüfung: ${b.title} ${timeRange(b)} · ziehen, um Zeit oder Tag zu ändern` : `Prüfung: ${b.title} ${timeRange(b)}`}
+              on:pointerdown={(e) => (peekable ? startExamDrag(e, b.item) : null)}
+              on:pointermove={moveDrag}
+              on:pointerup={endDrag}
+              on:pointercancel={cancelDrag}
               on:click={(e) => tagClick(e, 'exam', b.item)}
               on:keydown={(e) => tagKey(e, 'exam', b.item, day.key)}
               draggable="false"
@@ -536,23 +880,44 @@
               class="block session"
               class:short={(b.end - b.start) * PX < 36}
               class:done={b.item.status !== 'planned'}
-              class:dragging={b.dragging}
-              class:conflict={sessionConflicts($planningState, b.item).length > 0}
+              class:origin-dimmed={draggingId === b.id}
+              class:conflict={(conflictsBySession.get(b.item.id) || []).length > 0}
               type="button"
               style={blockStyle(b, PX)}
               title={sessionTitle(b.item)}
               aria-describedby="planner-keys"
-              on:click={() => b.item.status !== 'planned' && dispatch('open', b.item)}
+              on:click={(e) => b.item.status !== 'planned' && dispatch('open', { session: b.item, x: e.clientX, y: e.clientY })}
               on:pointerdown={(e) => startDrag(e, b.item)}
               on:pointermove={moveDrag}
               on:pointerup={endDrag}
               on:pointercancel={cancelDrag}
               on:keydown={(e) => keyMove(e, b.item)}
             >
-              <span class="b-title"><Icon name="plan" size={12} /><span class="bt">{b.title}</span></span>
+              {#if b.item.status === 'planned'}<span class="resize resize-top" aria-hidden="true" title="Ziehen ändert den Beginn"></span>{/if}
+              <span class="b-title"><i class="b-dot" aria-hidden="true"></i><span class="bt">{b.title}</span></span>
               <span class="b-time mono">{timeRange(b)}</span>
+              {#if b.item.status === 'planned' && (b.end - b.start) * PX >= 44}
+                <span class="b-quick" role="group" aria-label="Schnellaktionen">
+                  <span
+                    class="bq-btn"
+                    role="button"
+                    tabindex="-1"
+                    title="Erledigt"
+                    on:pointerdown|stopPropagation
+                    on:click={(e) => quickCompleteSession(e, b.item)}
+                  ><Icon name="check" size={11} /></span>
+                  <span
+                    class="bq-btn"
+                    role="button"
+                    tabindex="-1"
+                    title="Fokus starten"
+                    on:pointerdown|stopPropagation
+                    on:click={(e) => quickFocusSession(e, b.item)}
+                  ><Icon name="play" size={10} /></span>
+                </span>
+              {/if}
               <span class="sr-only">, {sessionMetaText(b.item)}</span>
-              {#if b.item.status === 'planned'}<span class="resize" aria-hidden="true" title="Ziehen ändert die Dauer"></span>{/if}
+              {#if b.item.status === 'planned'}<span class="resize resize-bottom" aria-hidden="true" title="Ziehen ändert die Dauer"></span>{/if}
             </button>
           {/if}
         {/each}
@@ -562,16 +927,9 @@
       </div>
     {/each}
   </div>
-  <div class="foot">
-  <p class="keys muted small" id="planner-keys">
-    <span class="hint-text">Ziehen verschiebt eine Lernzeit · unteren Rand ziehen ändert die Länge · Alt + Pfeile verschiebt, Alt + Umschalt + Pfeile ändert die Länge · Ziehen auf einer freien Stelle plant neu.</span>
-    {#if !weekendHasContent && !single}
-      <button class="link-btn" type="button" on:click={() => calendarPrefs.update((p) => ({ ...p, weekend: !p.weekend }))}>
-        {$calendarPrefs.weekend ? 'Wochenende ausblenden' : 'Wochenende zeigen'}
-      </button>
-    {/if}
+  <p class="sr-only" id="planner-keys">
+    Ziehen verschiebt eine Lernzeit · oberen oder unteren Rand ziehen ändert Beginn oder Dauer · Alt + Pfeile verschiebt, Alt + Umschalt + Pfeile ändert die Länge · Ziehen auf einer freien Stelle plant neu.
   </p>
-  </div>
 </div>
 
 <!-- Narrow screens: the same week as a list -->
@@ -625,58 +983,115 @@
   .heads,
   .body {
     display: grid;
-    grid-template-columns: 48px repeat(var(--cols), minmax(0, 1fr));
+    grid-template-columns: 52px repeat(var(--cols), minmax(0, 1fr));
   }
   .heads {
     position: sticky;
     top: 0;
     z-index: 3;
-    background: var(--surface);
+    background: var(--frame);
     border-bottom: 1px solid var(--rule);
+  }
+  .head-gutter {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 8px;
+  }
+  .wknd-toggle {
+    padding: 2px 5px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+  }
+  .wknd-toggle.active {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .wknd-toggle:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
   }
   .head {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 8px 6px;
+    padding: 8px 8px 6px;
     min-width: 0;
-    border-left: 1px solid var(--rule);
+    border-left: 1px solid var(--rule-soft);
   }
   .head.past .wd,
   .head.past .num {
-    color: var(--ink-2);
+    color: var(--ink-3);
   }
   .date {
-    display: flex;
-    align-items: baseline;
+    display: inline-flex;
+    align-items: center;
     gap: 6px;
+    align-self: flex-start;
+  }
+  .date-btn {
+    padding: 2px 6px 2px 2px;
+    margin: -2px 0 -2px -2px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 120ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .date-btn:hover {
+      background: var(--surface-2);
+    }
+  }
+  .date-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
   .wd {
-    font-size: var(--text-xs);
+    font-size: 0.6875rem;
     font-weight: 500;
     color: var(--ink-3);
   }
   .num {
-    font-size: var(--text-lg);
-    font-weight: 650;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
   .head.today .num {
     display: inline-grid;
     place-items: center;
-    min-width: 30px;
-    height: 30px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 5px;
     border-radius: 999px;
     background: var(--accent);
     color: var(--accent-ink);
+    font-weight: 600;
   }
   .load {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
   .load-bar {
-    flex: 0 0 36px;
-    height: 4px;
+    flex: 0 1 24px;
+    min-width: 12px;
+    height: 3px;
     border-radius: 2px;
     background: var(--surface-3, color-mix(in srgb, var(--ink-3) 18%, transparent));
     overflow: hidden;
@@ -688,17 +1103,22 @@
     background: var(--ev-session);
   }
   .load-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
   .load,
   .free-label {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     color: var(--ink-3);
     line-height: 1.25;
   }
   .free-label {
     color: var(--ok);
-    font-weight: 600;
+    font-weight: 500;
   }
   .allday {
     display: flex;
@@ -755,25 +1175,26 @@
   }
   .tag.due.imp {
     font-weight: 600;
-    box-shadow: inset 2px 0 0 var(--ev-homework);
+    border: 1px solid color-mix(in srgb, var(--ev-homework) 42%, transparent);
   }
   .tag.session {
     background: var(--ev-session-bg);
     touch-action: none;
   }
   .tag.external {
-    background: color-mix(in srgb, var(--ink-3) 14%, var(--surface, #fff));
+    background: color-mix(in srgb, var(--ink-3) 12%, var(--surface, #fff));
     color: var(--ink-2);
   }
-  .tag:hover {
-    filter: brightness(0.97);
+  @media (hover: hover) and (pointer: fine) {
+    .tag:hover {
+      filter: brightness(0.97);
+    }
   }
   .tag.done,
   .block.done {
     background: var(--surface-2);
-    border-color: var(--rule);
-    box-shadow: inset 3px 0 0 var(--rule-strong);
-    color: var(--ink-2);
+    border: 1px solid var(--rule);
+    color: var(--ink-3);
     cursor: pointer;
   }
   .tag.done .t,
@@ -793,18 +1214,82 @@
   }
   .hour {
     position: absolute;
-    right: 6px;
+    right: 8px;
     transform: translateY(-50%);
     font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
+  }
+  .hover-time {
+    position: absolute;
+    top: 0;
+    right: 6px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.625rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    margin-top: -8px;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 6;
+    transition: opacity 80ms var(--ease-out);
+  }
+  .hover-guide {
+    position: absolute;
+    top: 0;
+    left: 52px;
+    right: 0;
+    height: 1px;
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 4;
+    transition: opacity 80ms var(--ease-out);
+  }
+  .drag-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1.5px solid var(--c, var(--accent));
+    background: color-mix(in srgb, var(--c, var(--accent)) 18%, var(--surface));
+    box-shadow: var(--shadow-3);
+    color: var(--ink);
+    font-size: 0.72rem;
+    line-height: 1.25;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate3d(-9999px, 0, 0);
+    will-change: transform;
+  }
+  .do-title {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .do-time {
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
   }
   .col {
     position: relative;
-    border-left: 1px solid var(--rule);
-    cursor: copy;
+    border-left: 1px solid var(--rule-soft);
+    cursor: cell;
+    contain: layout style;
   }
   .col.today {
-    background: color-mix(in srgb, var(--accent) 4%, transparent);
+    background: color-mix(in srgb, var(--accent) 3%, transparent);
   }
   .col.free {
     background: repeating-linear-gradient(135deg, transparent 0 8px, var(--surface-2) 8px 9px);
@@ -813,20 +1298,19 @@
     position: absolute;
     left: 0;
     right: 0;
-    border-top: 1px solid var(--rule);
-    opacity: 0.55;
+    border-top: 1px solid var(--rule-soft);
     pointer-events: none;
   }
   .line.half {
-    border-top-style: dashed;
-    opacity: 0.25;
+    border-top: 1px dashed var(--rule-soft);
+    opacity: 0.6;
   }
   .block {
     position: absolute;
     display: flex;
     flex-direction: column;
     gap: 1px;
-    padding: 3px 6px;
+    padding: 4px 7px;
     border-radius: 7px;
     overflow: hidden;
     font: inherit;
@@ -835,14 +1319,25 @@
     text-align: left;
     color: var(--ink);
     text-decoration: none;
+    transition: border-color 120ms var(--ease-out), background-color 120ms var(--ease-out), opacity 120ms var(--ease-out);
+  }
+  .b-dot {
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--c);
+  }
+  .block.done .b-dot {
+    background: var(--ink-3);
   }
   .block.lesson {
-    left: 0;
-    right: 0;
-    background: color-mix(in srgb, var(--c) 10%, var(--surface));
-    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--c) 70%, transparent);
+    left: 2px;
+    right: 2px;
+    border: 1px solid color-mix(in srgb, var(--c) 16%, transparent);
+    background: color-mix(in srgb, var(--c) 7%, var(--frame));
     color: var(--ink-2);
-    border-radius: 0;
+    border-radius: 6px;
     pointer-events: none;
   }
   .block.lesson .b-title {
@@ -850,49 +1345,96 @@
   }
   .block.external {
     z-index: 1;
-    border: 0;
+    border: 1px solid var(--rule);
     cursor: pointer;
     color: var(--ink-2);
-    background: color-mix(in srgb, var(--ink-3) 14%, var(--surface, #fff));
-    box-shadow: inset 3px 0 0 var(--ink-3);
+    background: var(--surface-2);
   }
   .block.external.readonly {
     cursor: default;
-    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink-3) 14%, transparent) 0 6px, transparent 6px 12px);
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink-3) 10%, transparent) 0 6px, transparent 6px 12px);
   }
   .block.external .b-title {
     font-weight: 500;
   }
-  /* Exams stand out: stronger tint and a full outline in the subject colour. */
+  /* Exams stand out: stronger tint and a crisp full border in the subject colour. */
   .block.exam {
-    z-index: 1;
-    border: 1.5px solid var(--c);
-    background: color-mix(in srgb, var(--c) 26%, var(--surface));
-    box-shadow: var(--shadow-1);
+    z-index: 2;
+    border: 1.5px solid color-mix(in srgb, var(--c) 72%, transparent);
+    background: color-mix(in srgb, var(--c) 18%, var(--surface));
+    cursor: grab;
+    touch-action: none;
   }
   .block.exam .b-title :global(svg) {
     color: var(--c);
   }
   .block.ghost {
-    left: 2px;
-    right: 2px;
-    z-index: 4;
-    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-    box-shadow: var(--shadow-2, var(--shadow-1));
+    left: 3px;
+    right: 3px;
+    z-index: 5;
+    border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
     color: var(--accent-strong);
     pointer-events: none;
   }
-  .col {
-    cursor: cell;
-  }
   .block.session {
-    z-index: 2;
+    z-index: 3;
     border: 1px solid color-mix(in srgb, var(--c) 32%, transparent);
-    background: color-mix(in srgb, var(--c) 17%, var(--surface));
-    box-shadow: inset 3px 0 0 var(--c), var(--shadow-1);
+    background: color-mix(in srgb, var(--c) 12%, var(--surface));
     cursor: grab;
     touch-action: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .block.session:hover {
+      border-color: color-mix(in srgb, var(--c) 58%, transparent);
+      background: color-mix(in srgb, var(--c) 16%, var(--surface));
+    }
+    .block.exam:hover {
+      border-color: var(--c);
+      background: color-mix(in srgb, var(--c) 22%, var(--surface));
+    }
+  }
+  .block.origin-dimmed {
+    opacity: 0.25;
+  }
+  .block.session.conflict {
+    border-color: var(--warn);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 35%, transparent);
+  }
+  .b-quick {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    display: inline-flex;
+    gap: 2px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 110ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .block.session:hover .b-quick,
+    .block.session:focus-within .b-quick {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  .bq-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid var(--rule);
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background-color 100ms var(--ease-out), color 100ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .bq-btn:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
   }
   .b-title :global(svg) {
     flex: none;
@@ -923,38 +1465,43 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
     height: 7px;
     cursor: ns-resize;
+    z-index: 3;
+  }
+  .resize-top {
+    top: 0;
+  }
+  .resize-bottom {
+    bottom: 0;
   }
   .resize::after {
     content: '';
     position: absolute;
     left: 50%;
-    bottom: 2px;
     width: 18px;
     height: 3px;
     margin-left: -9px;
     border-radius: 2px;
-    background: color-mix(in srgb, var(--c) 60%, transparent);
+    background: color-mix(in srgb, var(--c) 65%, transparent);
     opacity: 0;
-    transition: opacity 120ms;
+    transition: opacity 120ms var(--ease-out);
   }
-  .block.session:hover .resize::after,
-  .block.session.dragging .resize::after {
-    opacity: 1;
+  .resize-top::after {
+    top: 2px;
   }
-  .block.session:focus-visible {
+  .resize-bottom::after {
+    bottom: 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .block.session:hover .resize::after {
+      opacity: 1;
+    }
+  }
+  .block.session:focus-visible,
+  .block.exam:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
-  }
-  .block.session.dragging {
-    cursor: grabbing;
-    opacity: 0.9;
-    box-shadow: inset 3px 0 0 var(--c), var(--shadow-3);
-  }
-  .block.session.conflict {
-    box-shadow: inset 3px 0 0 var(--warn), 0 0 0 1px var(--warn);
   }
   .b-title {
     font-weight: 600;
@@ -985,27 +1532,12 @@
     border-radius: 50%;
     background: var(--danger);
   }
-  .foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 16px;
-    padding: 8px 12px;
-    border-top: 1px solid var(--rule);
-  }
-  .keys {
-    margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 12px;
-  }
   /* Day view: one wide column, more room for each entry. */
   .single .head {
-    padding: 8px 10px;
+    padding: 8px 12px;
   }
   .single .block {
-    padding: 5px 10px;
+    padding: 6px 10px;
     font-size: var(--text-sm);
   }
   .single .b-time {
@@ -1026,39 +1558,6 @@
     flex: 1;
     min-height: 0;
     max-height: none;
-  }
-  /* Filling the page: legend and weekend switch share one quiet line. */
-  .planner.fill .foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 16px;
-  }
-  .planner.fill .keys {
-    margin: 0;
-    font-size: var(--text-xs);
-  }
-  .planner.fill .hint-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  @media (max-width: 760px) {
-    .hint-text {
-      display: none;
-    }
-  }
-  .link-btn {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
-    text-align: left;
   }
   .week-list {
     display: none;
