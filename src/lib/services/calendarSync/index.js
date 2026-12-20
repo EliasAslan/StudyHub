@@ -84,6 +84,13 @@ export function anyConnected() {
   return Object.keys(PROVIDERS).some((p) => links[p]?.connected);
 }
 
+/** Load the sign-in pieces ahead of a click, so the popup is not blocked. */
+export function prepareSignIn() {
+  for (const provider of Object.values(PROVIDERS)) {
+    if (provider.configured?.() && provider.prepare) provider.prepare().catch(() => {});
+  }
+}
+
 /** Connect from a click: sign in, create/find the calendar, push. */
 export async function connect(providerId, getState) {
   const provider = PROVIDERS[providerId];
@@ -334,6 +341,7 @@ export function scheduleCalendarPush(getState, delay = 8000) {
  */
 export function startCalendarAutoSync(getState, everyMs = 3 * 60 * 1000) {
   if (typeof window === 'undefined') return () => {};
+  if (anyConnected()) prepareSignIn();
   const tick = () => {
     if (document.visibilityState === 'visible') scheduleCalendarPush(getState, 0);
   };

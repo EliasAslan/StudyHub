@@ -9,6 +9,7 @@
 
 import { toInstant } from '../calendarExport.js';
 import { readSecret, saveSecret, removeSecret } from '../ai/secrets.js';
+import { openAuthPopup, redirectUri } from './oauthPopup.js';
 
 const AUTHORITY = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -28,10 +29,6 @@ export function configured() {
 }
 
 let token = null; // {value, expiresAt}
-
-function redirectUri() {
-  return `${window.location.origin}/oauth-callback.html`;
-}
 
 function base64url(bytes) {
   let s = '';
@@ -117,30 +114,10 @@ export async function authorize({ interactive = true } = {}) {
     code_challenge_method: 'S256',
     prompt: 'select_account',
   })}`;
-  const popup = window.open(url, 'studyhub-ms-login', 'width=520,height=680');
-  if (!popup) throw Object.assign(new Error('Das Anmeldefenster wurde blockiert.'), { code: 'POPUP' });
-  const code = await new Promise((resolve, reject) => {
-    const timer = setInterval(() => {
-      if (popup.closed) {
-        cleanup();
-        reject(Object.assign(new Error('Anmeldung abgebrochen.'), { code: 'POPUP' }));
-      }
-    }, 500);
-    function onMessage(event) {
-      if (event.origin !== window.location.origin || event.data?.type !== 'studyhub-oauth') return;
-      cleanup();
-      if (event.data.state !== state) reject(new Error('Antwort passt nicht zur Anmeldung.'));
-      else if (event.data.error) reject(Object.assign(new Error(event.data.error_description || event.data.error), { code: event.data.error }));
-      else resolve(event.data.code);
-    }
-    function cleanup() {
-      clearInterval(timer);
-      window.removeEventListener('message', onMessage);
-      try {
-        popup.close();
-      } catch {}
-    }
-    window.addEventListener('message', onMessage);
+  const { code } = await openAuthPopup(url, {
+    state,
+    name: 'studyhub-ms-login',
+    cancelText: 'Die Microsoft-Anmeldung wurde nicht abgeschlossen. Bitte nochmal verbinden.',
   });
   return tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri() });
 }

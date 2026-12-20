@@ -30,7 +30,9 @@ JavaScript. Ein Client-Secret wird nicht gebraucht.
    - **Authorized JavaScript origins**:
      - `https://em-vs-study-hub.vercel.app`
      - `http://localhost:5173` (lokale Entwicklung)
-   - Keine Redirect-URI nötig (Token-Flow über Google Identity Services).
+   - **Authorized redirect URIs** (die Antwortseite der Anmeldung):
+     - `https://em-vs-study-hub.vercel.app/oauth-callback.html`
+     - `http://localhost:5173/oauth-callback.html` (lokale Entwicklung)
 7. Die Client-ID (`…apps.googleusercontent.com`) kopieren.
 
 ## Outlook / Microsoft 365

@@ -6,20 +6,38 @@
     <meta name="robots" content="noindex" />
     <title>Study Hub · Anmeldung</title>
     <style>
-      body { font: 15px/1.5 system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: #f5f5f7; color: #1c1c1e; }
+      body { font: 15px/1.5 system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: #f5f5f7; color: #1c1c1e; text-align: center; padding: 0 20px; }
       @media (prefers-color-scheme: dark) { body { background: #0e0f12; color: #f2f2f5; } }
     </style>
   </head>
   <body>
-    <p>Anmeldung abgeschlossen. Dieses Fenster schliesst sich gleich.</p>
+    <p id="msg">Anmeldung abgeschlossen. Dieses Fenster schliesst sich gleich.</p>
     <script>
-      // Hand the authorization code to the Study Hub window that opened us,
-      // only on the same origin, then close.
+      // Hand the answer (code, or token in the hash) to the Study Hub window
+      // that opened us. window.opener can be gone after the sign-in pages
+      // (Cross-Origin-Opener-Policy), so also tell it through a
+      // BroadcastChannel and localStorage, all on the same origin only.
       (function () {
-        var p = new URLSearchParams(window.location.search);
-        var msg = { type: 'studyhub-oauth', code: p.get('code'), state: p.get('state'), error: p.get('error'), error_description: p.get('error_description') };
-        if (window.opener) window.opener.postMessage(msg, window.location.origin);
-        setTimeout(function () { window.close(); }, 300);
+        var q = new URLSearchParams(window.location.search);
+        var h = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        function get(k) { return q.get(k) || h.get(k); }
+        var msg = {
+          type: 'studyhub-oauth',
+          code: get('code'),
+          access_token: get('access_token'),
+          expires_in: get('expires_in'),
+          scope: get('scope'),
+          state: get('state'),
+          error: get('error'),
+          error_description: get('error_description'),
+          at: Date.now(),
+        };
+        try { if (window.opener) window.opener.postMessage(msg, window.location.origin); } catch (e) {}
+        try { var c = new BroadcastChannel('studyhub-oauth'); c.postMessage(msg); setTimeout(function () { c.close(); }, 1000); } catch (e) {}
+        try { localStorage.setItem('studyhub_oauth_result', JSON.stringify(msg)); } catch (e) {}
+        try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+        if (msg.error) document.getElementById('msg').textContent = 'Anmeldung nicht erfolgreich. Du kannst dieses Fenster schliessen.';
+        setTimeout(function () { window.close(); }, 400);
       })();
     </script>
   </body>

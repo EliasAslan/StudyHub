@@ -11,7 +11,7 @@
  *                           site's own origin
  *
  * GET  → {ready}  (is the secret set?)
- * POST {code}          → {access_token, expires_in, refresh_token?, scope}
+ * POST {code, redirect_uri?} → {access_token, expires_in, refresh_token?, scope}
  * POST {refresh_token} → {access_token, expires_in, scope}
  */
 
@@ -82,10 +82,16 @@ export default async function handler(req, res) {
 
   let result;
   if (typeof body.code === 'string' && body.code) {
-    // GIS popup codes are bound to "postmessage"; some setups expect the origin.
-    result = await google({ grant_type: 'authorization_code', code: body.code, redirect_uri: 'postmessage' });
-    if (result.data?.error === 'redirect_uri_mismatch') {
-      result = await google({ grant_type: 'authorization_code', code: body.code, redirect_uri: origin });
+    // Codes from the site's own answer page are bound to that page; older
+    // GIS popup codes to "postmessage".
+    const ownPage = `${origin}/oauth-callback.html`;
+    if (body.redirect_uri === ownPage) {
+      result = await google({ grant_type: 'authorization_code', code: body.code, redirect_uri: ownPage });
+    } else {
+      result = await google({ grant_type: 'authorization_code', code: body.code, redirect_uri: 'postmessage' });
+      if (result.data?.error === 'redirect_uri_mismatch') {
+        result = await google({ grant_type: 'authorization_code', code: body.code, redirect_uri: origin });
+      }
     }
   } else if (typeof body.refresh_token === 'string' && body.refresh_token) {
     result = await google({ grant_type: 'refresh_token', refresh_token: body.refresh_token });

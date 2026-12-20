@@ -1,6 +1,7 @@
 /**
- * Google Calendar through Google Identity Services (token flow in the
- * browser, no backend). Scopes:
+ * Google Calendar with Google's OAuth popup (own answer page
+ * /oauth-callback.html, so it works even when Google's pages cut the link to
+ * the opener). Scopes:
  *  - calendar.app.created: create the "Study Hub" calendar and manage only
  *    the events in calendars this app created,
  *  - calendar.events: read the events of the main calendar with their
@@ -9,15 +10,17 @@
  * With the server helper (api/google-token.js) the sign-in lasts: a refresh
  * token renews access in the background. The access token itself lives for
  * an hour and is kept in sessionStorage.
- * Needs VITE_GOOGLE_CLIENT_ID (a Web OAuth client with this site's origin).
+ * Needs VITE_GOOGLE_CLIENT_ID (a Web OAuth client with this site's origin
+ * and the redirect URI <origin>/oauth-callback.html).
  */
 
 import { googleEventId } from './diff.js';
 import { toInstant } from '../calendarExport.js';
 import { addDays } from '../../data/dates.js';
 import { readSecret, saveSecret, removeSecret } from '../ai/secrets.js';
+import { openAuthPopup, randomState, redirectUri } from './oauthPopup.js';
 
-const GIS_URL = 'https://accounts.google.com/gsi/client';
+const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const API = 'https://www.googleapis.com/calendar/v3';
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.app.created',
@@ -37,7 +40,6 @@ export function configured() {
 }
 
 const TOKEN_KEY = 'studyhub_google_token_v1';
-let gisPromise = null;
 let token = readStoredToken(); // {value, expiresAt}
 
 function readStoredToken() {
@@ -57,24 +59,6 @@ function storeToken(t) {
   } catch {}
 }
 
-function loadGis() {
-  if (typeof window === 'undefined') return Promise.reject(new Error('Kein Browser.'));
-  if (window.google?.accounts?.oauth2) return Promise.resolve();
-  if (gisPromise) return gisPromise;
-  gisPromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = GIS_URL;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      gisPromise = null;
-      reject(new Error('Google-Anmeldung konnte nicht geladen werden.'));
-    };
-    document.head.appendChild(script);
-  });
-  return gisPromise;
-}
-
 export function hasToken() {
   return !!token && token.expiresAt > Date.now() + 60_000;
 }
@@ -89,14 +73,27 @@ export function hasToken() {
 const TOKEN_ENDPOINT = '/api/google-token';
 const REFRESH_SECRET_ID = 'oauth:google:refresh';
 let serverReady = null; // Promise<boolean>
+let serverKnown = null; // its value, once known
+let refreshKnown = null; // is a refresh token stored? (null: not read yet)
 
 function serverAvailable() {
   if (serverReady) return serverReady;
   serverReady = fetch(TOKEN_ENDPOINT, { headers: { Accept: 'application/json' } })
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => d?.ready === true)
-    .catch(() => false);
+    .catch(() => false)
+    .then((ready) => (serverKnown = ready));
   return serverReady;
+}
+
+/**
+ * Find out before the click whether the server helper is there and a
+ * sign-in is stored. Browsers allow a popup only right after a click; with
+ * this done, "Verbinden" opens it without waiting first.
+ */
+export async function prepare() {
+  if (!configured() || typeof window === 'undefined') return;
+  await Promise.all([serverAvailable(), readRefresh()]);
 }
 
 // Ask early, so a click on "Verbinden" opens the popup without extra waiting.
@@ -104,13 +101,17 @@ if (typeof window !== 'undefined' && typeof fetch === 'function' && configured()
 
 async function readRefresh() {
   try {
-    return (await readSecret(REFRESH_SECRET_ID)) || '';
+    const value = (await readSecret(REFRESH_SECRET_ID)) || '';
+    refreshKnown = !!value;
+    return value;
   } catch {
+    refreshKnown = false;
     return '';
   }
 }
 
 async function writeRefresh(value) {
+  refreshKnown = !!value;
   try {
     if (value) await saveSecret(REFRESH_SECRET_ID, value);
     else await removeSecret(REFRESH_SECRET_ID);
@@ -143,6 +144,9 @@ export async function hasLastingSignIn() {
  * click); without it this fails and the app waits for one click.
  */
 export async function authorize({ interactive = true } = {}) {
+  // From a click with everything prepared: open the popup right away,
+  // before any await, so the browser does not block it.
+  if (interactive && refreshKnown === false && serverKnown !== null) return signInWithPopup(serverKnown);
   const refresh = await readRefresh();
   if (refresh) {
     try {
@@ -154,58 +158,47 @@ export async function authorize({ interactive = true } = {}) {
     }
   }
   if (!interactive) throw Object.assign(new Error('Google-Verbindung abgelaufen.'), { code: 'TOKEN' });
-  await loadGis();
-  if (await serverAvailable()) return authorizeWithCode();
-  return authorizeWithPopupToken();
+  return signInWithPopup(await serverAvailable());
 }
 
-function authorizeWithCode() {
-  return new Promise((resolve, reject) => {
-    const client = window.google.accounts.oauth2.initCodeClient({
-      client_id: clientId(),
-      scope: SCOPES,
-      ux_mode: 'popup',
-      select_account: false,
-      callback: (resp) => {
-        if (resp?.error || !resp?.code) {
-          reject(Object.assign(new Error(resp?.error_description || 'Google hat den Zugriff nicht erlaubt.'), { code: resp?.error || 'AUTH' }));
-          return;
-        }
-        tokenFromServer({ code: resp.code }).then(resolve, reject);
-      },
-      error_callback: (err) => reject(Object.assign(new Error('Google-Anmeldung abgebrochen.'), { code: err?.type || 'POPUP' })),
-    });
-    client.requestCode();
+/**
+ * Google's sign-in in a popup. With the server helper: a code (lasting
+ * sign-in through a refresh token); without: an access token for an hour.
+ */
+async function signInWithPopup(withServer) {
+  const state = randomState();
+  const params = {
+    client_id: clientId(),
+    redirect_uri: redirectUri(),
+    response_type: withServer ? 'code' : 'token',
+    scope: SCOPES,
+    include_granted_scopes: 'true',
+    state,
+  };
+  // A refresh token only comes with offline access and a fresh consent.
+  if (withServer) Object.assign(params, { access_type: 'offline', prompt: 'consent' });
+  const answer = await openAuthPopup(`${AUTH_URL}?${new URLSearchParams(params)}`, {
+    state,
+    name: 'studyhub-google-login',
+    cancelText: 'Die Google-Anmeldung wurde nicht abgeschlossen. Bitte nochmal verbinden und im Google-Fenster bis zum Ende bestätigen.',
   });
-}
-
-function authorizeWithPopupToken() {
-  return new Promise((resolve, reject) => {
-    const client = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId(),
-      scope: SCOPES,
-      prompt: '',
-      callback: (resp) => {
-        if (resp?.error || !resp?.access_token) {
-          reject(Object.assign(new Error(resp?.error_description || 'Google hat den Zugriff nicht erlaubt.'), { code: resp?.error || 'AUTH' }));
-          return;
-        }
-        storeToken({ value: resp.access_token, expiresAt: Date.now() + (Number(resp.expires_in) || 3600) * 1000 });
-        resolve(true);
-      },
-      error_callback: (err) => reject(Object.assign(new Error('Google-Anmeldung abgebrochen.'), { code: err?.type || 'POPUP' })),
-    });
-    client.requestAccessToken();
-  });
+  if (withServer) {
+    if (!answer.code) throw Object.assign(new Error('Google hat den Zugriff nicht erlaubt.'), { code: 'AUTH' });
+    return tokenFromServer({ code: answer.code, redirect_uri: redirectUri() });
+  }
+  if (!answer.access_token) throw Object.assign(new Error('Google hat den Zugriff nicht erlaubt.'), { code: 'AUTH' });
+  storeToken({ value: answer.access_token, expiresAt: Date.now() + (Number(answer.expires_in) || 3600) * 1000 });
+  return true;
 }
 
 export function signOut() {
   void readRefresh().then((refresh) => {
     const value = refresh || token?.value;
-    if (value && window.google?.accounts?.oauth2?.revoke) {
-      try {
-        window.google.accounts.oauth2.revoke(value, () => {});
-      } catch {}
+    if (value) {
+      fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(value)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      }).catch(() => {});
     }
     return writeRefresh('');
   });

@@ -16,7 +16,9 @@
     syncProvider,
     setInclude,
     mirroredCount,
+    prepareSignIn,
   } from '../services/calendarSync/index.js';
+  import { onMount } from 'svelte';
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
   import GoogleLogo from './brand/GoogleLogo.svelte';
@@ -34,6 +36,8 @@
   ];
 
   let busy = {};
+
+  onMount(prepareSignIn);
   let confirmRemove = null;
 
   /** "gerade eben", "vor 5 Min", "vor 2 Std", else a date. */

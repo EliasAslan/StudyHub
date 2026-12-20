@@ -6,6 +6,17 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.13.2
+
+_20.12.2026_
+
+- **Google Kalender verbinden:** Die Meldung «Google-Anmeldung abgebrochen» kam, obwohl das
+  Google-Fenster noch offen war. Googles Anmeldeseiten trennen das Fenster von Study Hub, und Study Hub
+  hielt es dann für geschlossen. Die Anmeldung läuft jetzt über eine eigene Antwortseite, die das
+  Ergebnis auch ohne diese Verbindung zurückgibt. Dasselbe gilt für Outlook.
+- **Klarere Meldungen:** Blockiert der Browser das Anmeldefenster, steht das jetzt so da, mit dem
+  Hinweis, Pop-ups für die Seite zu erlauben.
+
 ## 2.13.1
 
 _15.12.2026_
