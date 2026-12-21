@@ -6,6 +6,15 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.13.5
+
+_21.12.2026_
+
+- **Ganzen Tag zeigen:** Unten in der Wochen- und Tagesansicht gibt es neben «Wochenende zeigen» jetzt
+  «Ganzen Tag zeigen». Damit siehst du den Tag von 00:00 bis 24:00 und kannst nach oben und unten
+  scrollen; der Kalender springt dabei zu deinem üblichen Tagesbeginn. «Nur meine Zeiten zeigen»
+  schaltet zurück auf die eingestellten Zeiten. Study Hub merkt sich die Wahl.
+
 ## 2.13.4
 
 _21.12.2026_

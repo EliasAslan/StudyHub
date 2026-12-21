@@ -113,6 +113,20 @@ test.describe('Desktop', () => {
     await page.mouse.up();
   });
 
+  test('the week can show the whole day and back', async ({ page }) => {
+    await seed(page);
+    await page.goto(`${BASE_URL}/#/calendar?view=week`);
+    const hours = page.locator('.planner .gutter .hour');
+    await expect(hours.first()).toHaveText('08:00');
+    await page.getByRole('button', { name: 'Ganzen Tag zeigen' }).click();
+    await expect(hours.first()).toHaveText('00:00');
+    await expect(hours.last()).toHaveText('24:00');
+    await expect.poll(() => page.locator('.planner .body').evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    await page.screenshot({ path: '/tmp/ganzer-tag.png' });
+    await page.getByRole('button', { name: 'Nur meine Zeiten zeigen' }).click();
+    await expect(hours.first()).toHaveText('08:00');
+  });
+
   test('the week view zooms in and remembers it', async ({ page }) => {
     await seed(page);
     await page.goto(`${BASE_URL}/#/calendar?view=week`);

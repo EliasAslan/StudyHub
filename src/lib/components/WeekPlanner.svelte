@@ -9,7 +9,7 @@
    * their module colour, exams red, homework amber, study time raised in
    * the accent colour.
    */
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import { appState, updateSession } from '../stores/app.js';
   import { lessonLabel as lessonLabelFor } from '../data/schedule.js';
   import { weekModel, toMinutes, fromMinutes, formatMinutes, sessionConflicts, conflictText, busyBlocks } from '../data/planning.js';
@@ -47,10 +47,10 @@
   $: zoom = fill && [1, 1.25, 1.5, 2, 3].includes(Number($calendarPrefs.zoom)) ? Number($calendarPrefs.zoom) : 1;
   $: PX =
     fill && bodyHeight > 0
-      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, range.end - range.start))) * zoom
+      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, baseRange.end - baseRange.start))) * zoom
       : mode === 'day'
         ? 0.9
-        : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, range.end - range.start)));
+        : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, baseRange.end - baseRange.start)));
   const SNAP = 15;
   const PAD = 10; // room above the first hour label
 
@@ -66,12 +66,30 @@
   $: showWeekend = $calendarPrefs.weekend === true || weekendHasContent;
   $: single = mode === 'day';
   $: days = single ? week.filter((d) => d.key === anchor) : showWeekend ? week : week.slice(0, 5);
-  $: range = hourRange($planningState, week);
+  // «Ganzen Tag zeigen» opens 00:00–24:00 at the usual scale; the grid scrolls.
+  $: fullDay = $calendarPrefs.fullDay === true;
+  $: baseRange = hourRange($planningState, week);
+  $: range = fullDay ? { start: 0, end: 24 * 60 } : baseRange;
   $: height = (range.end - range.start) * PX + PAD * 2;
   $: hours = Array.from({ length: (range.end - range.start) / 60 + 1 }, (_, i) => range.start + i * 60);
   $: nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
   $: modules = new Map(($appState.modules || []).map((m) => [m.id, m]));
   $: colors = moduleColorMap($appState.modules || []);
+
+  // Opened with the whole day on: start at the usual first hour, not at midnight.
+  let fullDayScrolled = false;
+  $: if (bodyEl && fullDay && !fullDayScrolled && PX > 0) {
+    fullDayScrolled = true;
+    tick().then(() => bodyEl && (bodyEl.scrollTop = baseRange.start * PX));
+  }
+  async function toggleFullDay() {
+    fullDayScrolled = true;
+    const on = !fullDay;
+    calendarPrefs.update((p) => ({ ...p, fullDay: on }));
+    await tick();
+    // Keep the usual day in view: scroll to its start, or back to the top.
+    if (bodyEl) bodyEl.scrollTop = on ? Math.max(0, baseRange.start * PX) : 0;
+  }
 
   function hourRange(state, wk) {
     let start = toMinutes(state.settings?.dayStartsAt) ?? 480;
@@ -473,7 +491,7 @@
   <div class="body" bind:this={bodyEl} bind:clientHeight={bodyHeight} tabindex="0" role="region" aria-label="Wochenraster">
     <div class="gutter hours" style={`height:${height}px`} aria-hidden="true">
       {#each hours as h}
-        <span class="hour mono" style={`top:${(h - range.start) * PX + PAD}px`}>{fromMinutes(h)}</span>
+        <span class="hour mono" style={`top:${(h - range.start) * PX + PAD}px`}>{h >= 24 * 60 ? '24:00' : fromMinutes(h)}</span>
       {/each}
     </div>
     {#each days as day (day.key)}
@@ -573,6 +591,9 @@
   <div class="foot">
   <p class="keys muted small" id="planner-keys">
     <span class="hint-text">Ziehen verschiebt eine Lernzeit · unteren Rand ziehen ändert die Länge · Alt + Pfeile verschiebt, Alt + Umschalt + Pfeile ändert die Länge · Ziehen auf einer freien Stelle plant neu.</span>
+    <button class="link-btn" type="button" aria-pressed={fullDay} on:click={toggleFullDay}>
+      {fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen'}
+    </button>
     {#if !weekendHasContent && !single}
       <button class="link-btn" type="button" on:click={() => calendarPrefs.update((p) => ({ ...p, weekend: !p.weekend }))}>
         {$calendarPrefs.weekend ? 'Wochenende ausblenden' : 'Wochenende zeigen'}
