@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import { calendarLinks, connectedProviders, mirroredCount, syncProvider } from '../src/lib/services/calendarSync/index.js';
+import { pickCalendar } from '../src/lib/services/calendarSync/google.js';
 
 describe('calendar links', () => {
   it('lists connected providers in display order and counts mirrored entries', () => {
@@ -20,5 +21,14 @@ describe('calendar links', () => {
     expect(result).toEqual({ needsAuth: true });
     const link = get(calendarLinks).google;
     expect(link).toMatchObject({ pending: true, needsConfirm: true, lastError: '' });
+  });
+});
+
+describe('Study Hub calendar in Google', () => {
+  it('reuses an existing calendar and marks the other copies for removal', () => {
+    expect(pickCalendar(['a', 'b', 'c'], 'b')).toEqual({ keep: 'b', extra: ['a', 'c'] });
+    expect(pickCalendar(['a', 'b'], 'gone')).toEqual({ keep: 'a', extra: ['b'] });
+    expect(pickCalendar(['a'], '')).toEqual({ keep: 'a', extra: [] });
+    expect(pickCalendar([], 'x')).toEqual({ keep: '', extra: [] });
   });
 });

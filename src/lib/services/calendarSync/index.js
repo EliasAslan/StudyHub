@@ -112,7 +112,8 @@ export async function disconnect(providerId, { removeEvents = false } = {}) {
     }
   }
   provider.signOut();
-  calendarLinks.update((all) => ({ ...all, [providerId]: blank() }));
+  // Keep the calendar id: connecting again reuses that calendar.
+  calendarLinks.update((all) => ({ ...all, [providerId]: { ...blank(), calendarId: all[providerId].calendarId || '' } }));
   if (!anyConnected()) calendarBusy.set(emptyBusy());
 }
 
@@ -177,6 +178,15 @@ export async function syncProvider(providerId, getState, { interactive = false }
     await refreshBusy(getState);
     return { created: plan.create.length, updated: plan.update.length, removed: plan.remove.length, pulledUpdates: pulled.updated, pulledDeletes: pulled.deleted };
   } catch (e) {
+    // The calendar is gone (e.g. removed as a duplicate from another
+    // device): look up the remaining "Study Hub" calendar for the next sync.
+    if (e?.status === 404 && provider.findCalendar) {
+      const found = await provider.findCalendar(link.calendarId).catch(() => '');
+      if (found && found !== link.calendarId) {
+        patch(providerId, { calendarId: found, pending: true, lastError: '' });
+        return { moved: true };
+      }
+    }
     patch(providerId, { pending: true, lastError: e?.message || 'Abgleich fehlgeschlagen.' });
     throw e;
   } finally {

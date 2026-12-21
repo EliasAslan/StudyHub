@@ -6,6 +6,17 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.13.3
+
+_21.12.2026_
+
+- **Kein doppelter Kalender «Study Hub» mehr:** Beim erneuten Verbinden mit Google (auf einem anderen
+  Gerät, in einem anderen Browser oder nach dem Trennen) hat Study Hub jedes Mal einen neuen Kalender
+  «Study Hub» angelegt. Jetzt sucht es zuerst den vorhandenen und nutzt ihn weiter. Doppelte
+  «Study Hub»-Kalender aus früheren Verbindungen räumt es beim nächsten Verbinden auf, sodass nur einer
+  bleibt. Dafür fragt Google einmal neu nach der Erlaubnis, deine Kalenderliste zu sehen.
+- **Trennen und neu verbinden:** Study Hub merkt sich den Kalender auch nach dem Trennen.
+
 ## 2.13.2
 
 _20.12.2026_

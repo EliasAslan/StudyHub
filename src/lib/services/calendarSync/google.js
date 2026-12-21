@@ -6,7 +6,9 @@
  *    the events in calendars this app created,
  *  - calendar.events: read the events of the main calendar with their
  *    titles, and change or delete them from Study Hub,
- *  - calendar.freebusy: fallback when events access was not granted.
+ *  - calendar.freebusy: fallback when events access was not granted,
+ *  - calendar.calendarlist.readonly: find a "Study Hub" calendar made
+ *    earlier (other device, after disconnecting) instead of adding another.
  * With the server helper (api/google-token.js) the sign-in lasts: a refresh
  * token renews access in the background. The access token itself lives for
  * an hour and is kept in sessionStorage.
@@ -26,6 +28,7 @@ const SCOPES = [
   'https://www.googleapis.com/auth/calendar.app.created',
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/calendar.freebusy',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
 ].join(' ');
 
 export const id = 'google';
@@ -219,9 +222,47 @@ async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-/** Find or create the calendar "Study Hub"; returns its id. */
+const CAL_NAME = 'Study Hub';
+const CAL_DESCRIPTION = 'Lernzeiten, Prüfungen und Fristen aus Study Hub';
+
+/** The "Study Hub" calendars this app made, as Google lists them. */
+async function ownCalendars() {
+  const found = [];
+  let pageToken = '';
+  do {
+    const q = `?minAccessRole=owner&showHidden=true${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+    const page = await api(`/users/me/calendarList${q}`);
+    for (const c of page?.items || []) {
+      if (c.summary === CAL_NAME && (c.description || '') === CAL_DESCRIPTION) found.push(c.id);
+    }
+    pageToken = page?.nextPageToken || '';
+  } while (pageToken);
+  return found;
+}
+
+/**
+ * Pick the calendar to keep among the found ones: the known one if present,
+ * else the first. The others are copies an earlier Study Hub connection
+ * made; they are removed so only one "Study Hub" calendar is left.
+ */
+export function pickCalendar(found, knownId) {
+  const keep = knownId && found.includes(knownId) ? knownId : found[0] || '';
+  return { keep, extra: found.filter((id) => id !== keep) };
+}
+
+/**
+ * Find or create the calendar "Study Hub"; returns its id. An existing one
+ * is reused, so connecting again (other device, after disconnecting) does
+ * not add a second calendar, and duplicates from before are removed.
+ */
 export async function ensureCalendar(knownId) {
-  if (knownId) {
+  const kept = await findCalendar(knownId, { removeExtra: true }).catch((e) => {
+    // Older sign-ins lack the list scope: fall back to the known id.
+    if (e.status !== 403) throw e;
+    return null;
+  });
+  if (kept) return kept;
+  if (kept === null && knownId) {
     try {
       await api(`/calendars/${encodeURIComponent(knownId)}`);
       return knownId;
@@ -230,8 +271,20 @@ export async function ensureCalendar(knownId) {
     }
   }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Zurich';
-  const cal = await api('/calendars', { method: 'POST', body: { summary: 'Study Hub', description: 'Lernzeiten, Prüfungen und Fristen aus Study Hub', timeZone: zone } });
+  const cal = await api('/calendars', { method: 'POST', body: { summary: CAL_NAME, description: CAL_DESCRIPTION, timeZone: zone } });
   return cal.id;
+}
+
+/**
+ * The existing "Study Hub" calendar to use ('' when there is none). Never
+ * creates one. With `removeExtra`, other copies are deleted.
+ */
+export async function findCalendar(knownId, { removeExtra = false } = {}) {
+  const { keep, extra } = pickCalendar(await ownCalendars(), knownId);
+  if (removeExtra) {
+    for (const id of extra) await api(`/calendars/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+  }
+  return keep;
 }
 
 function body(ev) {
