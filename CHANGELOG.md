@@ -6,6 +6,15 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.14.1
+
+_21.12.2026_
+
+- **Titel von Google-Terminen immer sichtbar:** In der Wochen- und Tagesansicht stand bei kurzen oder
+  schmalen Google- und Outlook-Terminen oft nur «15:00–16:00 · Google», der Titel fehlte. Jetzt steht
+  der Titel fett ganz oben (bei Bedarf auf zwei Zeilen), darunter die Zeit. Der Kalendername erscheint
+  nur noch, wenn der Termin gross genug ist. Auf dem Handy steht die Zeit vor dem Kalendernamen.
+
 ## 2.14.0
 
 _21.12.2026_

@@ -541,6 +541,7 @@
           {:else if b.kind === 'external'}
             <button
               class="block external"
+              class:short={(b.end - b.start) * PX < 36}
               class:readonly={!b.item.eventId}
               type="button"
               style={blockStyle(b, PX)}
@@ -548,7 +549,9 @@
               on:click={() => openExternalEvent(b.item)}
             >
               <span class="b-title"><span class="bt">{b.title}</span></span>
-              <span class="b-time mono">{timeRange(b)}{b.sub ? ` · ${b.sub}` : ''}</span>
+              <span class="b-time mono">{timeRange(b)}</span>
+              <!-- Where it comes from only when there is room; the title comes first. -->
+              {#if (b.end - b.start) * PX >= 58 && (b.item.calendarName || b.sub)}<span class="b-time b-src">{b.item.calendarName || b.sub}</span>{/if}
             </button>
           {:else if b.kind === 'exam'}
             <a
@@ -899,7 +902,8 @@
     background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink-3) 14%, transparent) 0 6px, transparent 6px 12px);
   }
   .block.external .b-title {
-    font-weight: 500;
+    font-weight: 600;
+    color: var(--ink);
   }
   /* Exams stand out: stronger tint and a full outline in the subject colour. */
   .block.exam {
@@ -951,6 +955,25 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
+  }
+  /* The title never shrinks away in a low block; the lines below it give way. */
+  .block .b-title {
+    flex: none;
+  }
+  /* Calendar events: the title may take two lines in a narrow column. */
+  .block.external:not(.short) .bt {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .b-src {
+    opacity: 0.8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .bt {
     min-width: 0;
