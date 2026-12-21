@@ -10,7 +10,7 @@
    * the accent colour.
    */
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
-  import { appState, updateSession } from '../stores/app.js';
+  import { appState, updateSession, deleteSession, restoreEntity } from '../stores/app.js';
   import { lessonLabel as lessonLabelFor } from '../data/schedule.js';
   import { weekModel, toMinutes, fromMinutes, formatMinutes, sessionConflicts, conflictText, busyBlocks } from '../data/planning.js';
   import { formatDate, weekdayShort, parseDateKey, addDays } from '../data/dates.js';
@@ -18,6 +18,7 @@
   import { calendarPrefs } from '../stores/viewPrefs.js';
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
+  import { isDeleteKey } from '../actions/deleteKey.js';
   import { moduleColorMap, moduleColor as colorOf } from '../data/moduleColors.js';
   import { planningState } from '../stores/planning.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
@@ -272,6 +273,13 @@
   }
 
   function keyMove(event, se) {
+    if (isDeleteKey(event)) {
+      event.preventDefault();
+      const snapshot = { ...se };
+      deleteSession(se.id);
+      toast('Lernzeit gelöscht', { action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snapshot) } });
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       dispatch('open', se);

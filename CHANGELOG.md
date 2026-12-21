@@ -6,6 +6,20 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.13.6
+
+_21.12.2026_
+
+- **Termin mit Entf löschen:** Klickst du im Kalender auf einen Termin und drückst dann Entf (oder die
+  Rücktaste), wird er gelöscht. Das gilt für Lernzeiten, Hausaufgaben und Prüfungen, mit «Rückgängig» im
+  Hinweis unten. Ein Termin aus Google oder Outlook fragt zuerst «Wirklich löschen?», ein zweites Entf
+  löscht ihn dann dort. In einem Textfeld löscht Entf wie gewohnt nur Text.
+- **Lernzeit bearbeiten:** Beim Öffnen einer bestehenden Lernzeit springt der Cursor nicht mehr in das
+  Titelfeld, damit Entf gleich funktioniert. Zum Umbenennen ins Feld klicken.
+- **Tastaturkürzel:** Die Hilfe (Taste ?) führt Entf jetzt unter «Im Kalender» auf.
+- **Behoben:** Beim Löschen einer Hausaufgabe oder Prüfung aus der Kurzansicht im Kalender fehlte der
+  Hinweis mit «Rückgängig».
+
 ## 2.13.5
 
 _21.12.2026_

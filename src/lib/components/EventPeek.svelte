@@ -26,6 +26,7 @@
   import { navigate } from '../router.js';
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
+  import { isDeleteKey } from '../actions/deleteKey.js';
 
   /** 'homework' | 'exam' */
   export let kind = 'homework';
@@ -89,6 +90,10 @@
       event.preventDefault();
       event.stopPropagation();
       close();
+    } else if (item && isDeleteKey(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      remove();
     }
   }
 
@@ -119,12 +124,14 @@
 
   function remove() {
     const snapshot = JSON.parse(JSON.stringify(item));
-    if (kind === 'exam') deleteExam(item.id);
-    else deleteHomework(item.id);
-    close();
-    toast(kind === 'exam' ? 'Prüfung gelöscht' : 'Hausaufgabe gelöscht', {
-      action: { label: 'Rückgängig', fn: () => restoreEntity(kind === 'exam' ? 'exams' : 'homework', snapshot) },
+    const exam = kind === 'exam';
+    // Toast first: deleting closes the card, and the calendar then drops it.
+    toast(exam ? 'Prüfung gelöscht' : 'Hausaufgabe gelöscht', {
+      action: { label: 'Rückgängig', fn: () => restoreEntity(exam ? 'exams' : 'homework', snapshot) },
     });
+    if (exam) deleteExam(snapshot.id);
+    else deleteHomework(snapshot.id);
+    close();
   }
 
   function focus() {

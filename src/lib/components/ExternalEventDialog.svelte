@@ -4,6 +4,7 @@
    * it or delete it. Changes go straight to that calendar.
    */
   import { externalEventOpen } from '../stores/externalEvent.js';
+  import { isDeleteKey } from '../actions/deleteKey.js';
   import { updateExternalEvent, deleteExternalEvent } from '../services/calendarSync/index.js';
   import { dateKey, addDays } from '../data/dates.js';
   import { toMinutes, fromMinutes } from '../data/planning.js';
@@ -68,6 +69,13 @@
     }
   }
 
+  /** Entf: first press asks «Wirklich löschen?», the second deletes (no undo in Google/Outlook). */
+  function deleteKey(event) {
+    if (!ev || !isDeleteKey(event)) return;
+    event.preventDefault();
+    remove();
+  }
+
   async function remove() {
     if (busy) return;
     if (!confirmDelete) {
@@ -86,7 +94,9 @@
   }
 </script>
 
-<Modal open={!!ev} title="Termin bearbeiten" on:close={close}>
+<svelte:window on:keydown={deleteKey} />
+
+<Modal open={!!ev} title="Termin bearbeiten" focusDialog on:close={close}>
   {#if ev}
     <div class="stack">
       <p class="src muted small">Aus {label}{ev.recurring ? ' · Serientermin: Änderungen gelten nur für diesen Tag' : ''}</p>

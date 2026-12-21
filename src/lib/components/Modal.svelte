@@ -6,6 +6,8 @@
   export let open = false;
   export let title = '';
   export let wide = false;
+  /** Focus the dialog itself on open instead of its first field. */
+  export let focusDialog = false;
   const dispatch = createEventDispatcher();
 
   let dialog;
@@ -64,8 +66,9 @@
     queueMicrotask(() => {
       // Not the close button: its tooltip would take the first Esc, so
       // keyboard users had to press Esc twice. Fall back to the dialog.
-      const target =
-        dialog.querySelector('[data-autofocus]') ||
+      const target = focusDialog
+        ? dialog
+        : dialog.querySelector('[data-autofocus]') ||
         dialog.querySelector('.modal-body :is(button, input, textarea, select, a[href]):not([disabled])') ||
         dialog;
       target?.focus?.();

@@ -676,6 +676,7 @@
     <div class="shortcut-row"><span><kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>A</kbd></span><span>Tag, Woche, Monat, Agenda</span></div>
     <div class="shortcut-row"><span><kbd>J</kbd>/<kbd>K</kbd> oder <kbd>←</kbd>/<kbd>→</kbd></span><span>Zurück, weiter</span></div>
     <div class="shortcut-row"><span><kbd>C</kbd></span><span>Schnell erfassen</span></div>
+    <div class="shortcut-row"><span><kbd>{isMac ? '⌫' : 'Entf'}</kbd></span><span>Angeklickten Termin löschen</span></div>
     <div class="shortcut-row"><span><kbd>?</kbd></span><span>Diese Hilfe</span></div>
     <div class="shortcut-row"><span><kbd>Esc</kbd></span><span>Schliessen</span></div>
   </div>
