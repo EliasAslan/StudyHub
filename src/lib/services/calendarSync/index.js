@@ -18,6 +18,7 @@ import { addDays, todayKey, dateKey } from '../../data/dates.js';
 export const PROVIDERS = { google, outlook };
 const KEY = 'studyhub_calendar_links_v1';
 const BUSY_KEY = 'studyhub_calendar_busy_v1';
+const SHOWN_KEY = 'studyhub_calendar_shown_v1';
 const RANGE_DAYS = 60;
 const PULL_GET_LIMIT = 25;
 const syncingProviders = new Set();
@@ -32,29 +33,30 @@ export function setCalendarActions(actions) {
 }
 
 function blank() {
-  return { connected: false, calendarId: '', mapping: {}, lastPushAt: null, lastError: '', pending: false, needsConfirm: false, include: { sessions: true, exams: true, homework: true } };
+  return { connected: false, calendarId: '', mapping: {}, lastPushAt: null, lastError: '', pending: false, needsConfirm: false, include: { sessions: true, exams: true, homework: true }, reminders: { sessions: 'default', exams: 'default', homework: 'default' } };
 }
 
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-    return {
-      google: { ...blank(), ...(raw.google || {}) },
-      outlook: { ...blank(), ...(raw.outlook || {}) },
+    const one = (saved) => {
+      const b = blank();
+      return { ...b, ...(saved || {}), reminders: { ...b.reminders, ...(saved?.reminders || {}) } };
     };
+    return { google: one(raw.google), outlook: one(raw.outlook) };
   } catch {
     return { google: blank(), outlook: blank() };
   }
 }
 
 function emptyBusy() {
-  return { fetchedAt: null, byDate: {}, allDay: {} };
+  return { fetchedAt: null, byDate: {}, allDay: {}, calendars: {} };
 }
 
 function loadBusy() {
   try {
     const raw = JSON.parse(localStorage.getItem(BUSY_KEY) || 'null');
-    return raw && typeof raw === 'object' ? { allDay: {}, ...raw } : emptyBusy();
+    return raw && typeof raw === 'object' ? { allDay: {}, calendars: {}, ...raw } : emptyBusy();
   } catch {
     return emptyBusy();
   }
@@ -63,6 +65,52 @@ function loadBusy() {
 export const calendarLinks = writable(typeof localStorage === 'undefined' ? { google: blank(), outlook: blank() } : load());
 export const calendarBusy = writable(typeof localStorage === 'undefined' ? emptyBusy() : loadBusy());
 export const calendarSyncing = writable({ google: false, outlook: false });
+
+function loadShown() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SHOWN_KEY) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Which calendars of the other account are shown in Study Hub, by
+ * 'provider:calendarId'. Missing: as ticked in that calendar's own list.
+ */
+export const calendarShown = writable(typeof localStorage === 'undefined' ? {} : loadShown());
+calendarShown.subscribe((v) => {
+  try {
+    localStorage.setItem(SHOWN_KEY, JSON.stringify(v));
+  } catch {}
+});
+
+/** Is this calendar shown? `cal` is {id, selected}. */
+export function calendarIsShown(shown, providerId, cal) {
+  const v = shown?.[`${providerId}:${cal?.id}`];
+  return typeof v === 'boolean' ? v : cal?.selected !== false;
+}
+
+export function setCalendarShown(providerId, calendarId, on) {
+  calendarShown.update((all) => ({ ...all, [`${providerId}:${calendarId}`]: !!on }));
+}
+
+/**
+ * Drop events of hidden calendars from what the planner reads (pure).
+ * `busy` is calendarBusy's value.
+ */
+export function visibleBusy(busy, shown) {
+  const cals = busy?.calendars || {};
+  const hidden = new Set();
+  for (const [pid, list] of Object.entries(cals)) {
+    for (const cal of list || []) if (!calendarIsShown(shown, pid, cal)) hidden.add(`${pid}:${cal.id}`);
+  }
+  if (!hidden.size) return { byDate: busy?.byDate || {}, allDay: busy?.allDay || {} };
+  const keep = (ev) => !ev?.provider || !ev.calendarId || !hidden.has(`${ev.provider}:${ev.calendarId}`);
+  const filter = (map) => Object.fromEntries(Object.entries(map || {}).map(([k, list]) => [k, (list || []).filter(keep)]));
+  return { byDate: filter(busy?.byDate), allDay: filter(busy?.allDay) };
+}
 
 calendarLinks.subscribe((v) => {
   try {
@@ -121,6 +169,29 @@ export function setInclude(providerId, include) {
   patch(providerId, { include: { ...get(calendarLinks)[providerId].include, ...include }, pending: true });
 }
 
+const KIND_KEY = { session: 'sessions', exam: 'exams', homework: 'homework' };
+
+/**
+ * Reminder for mirrored entries of one kind ('sessions' | 'exams' |
+ * 'homework'): 'default', 'none' or minutes before. Marks those entries
+ * for a fresh push so the other calendar gets the new reminder.
+ */
+export function setReminder(providerId, kindKey, value) {
+  const link = get(calendarLinks)[providerId];
+  const mapping = {};
+  for (const [uid, m] of Object.entries(link.mapping || {})) {
+    const kind = /^(session|exam|homework)-/.exec(uid)?.[1];
+    mapping[uid] = KIND_KEY[kind] === kindKey ? { ...m, hash: '' } : m;
+  }
+  patch(providerId, { reminders: { ...link.reminders, [kindKey]: value }, mapping, pending: true });
+}
+
+/** The reminder setting that applies to one mirrored event. */
+export function reminderFor(link, uid) {
+  const kind = /^(session|exam|homework)-/.exec(uid || '')?.[1];
+  return link?.reminders?.[KIND_KEY[kind]] ?? 'default';
+}
+
 /**
  * Push the next RANGE_DAYS days and refresh busy times. Without a valid
  * token and `interactive` false, it only marks the push as pending.
@@ -164,7 +235,7 @@ export async function syncProvider(providerId, getState, { interactive = false }
     const plan = planPush(events, mapping);
     const next = { ...mapping };
     for (const { ev, hash } of [...plan.create, ...plan.update]) {
-      const remoteId = await provider.upsertEvent(link.calendarId, ev, mapping[ev.uid]?.remoteId || null);
+      const remoteId = await provider.upsertEvent(link.calendarId, { ...ev, reminder: reminderFor(link, ev.uid) }, mapping[ev.uid]?.remoteId || null);
       next[ev.uid] = { remoteId, hash, date: ev.date, pushed: pushedShape(ev) };
       // Saved per event, so a retry after a failure updates instead of duplicating.
       patch(providerId, { mapping: { ...next } });
@@ -260,20 +331,22 @@ export async function refreshBusy() {
   to.setDate(to.getDate() + 7 + 42);
   const timed = [];
   const allDay = [];
+  const calendars = {};
   let any = false;
   for (const [pid, provider] of Object.entries(PROVIDERS)) {
     if (!links[pid]?.connected || !provider.hasToken()) continue;
     try {
       if (provider.externalEvents) {
-        const { events, busy } = await provider.externalEvents(from, to, links[pid].calendarId);
+        const { events, busy, calendars: cals } = await provider.externalEvents(from, to, links[pid].calendarId);
         for (const ev of events) (ev.allDay ? allDay : timed).push(ev);
         if (busy) timed.push(...busy);
+        if (cals) calendars[pid] = cals;
       } else timed.push(...(await provider.busy(from, to, links[pid].calendarId)));
       any = true;
     } catch {}
   }
   if (!any && get(calendarBusy).fetchedAt) return; // keep the last known events
-  calendarBusy.set({ fetchedAt: Date.now(), byDate: busyByDate(timed, (d) => dateKey(d)), allDay: allDayByDate(allDay, addDays) });
+  calendarBusy.set({ fetchedAt: Date.now(), byDate: busyByDate(timed, (d) => dateKey(d)), allDay: allDayByDate(allDay, addDays), calendars });
 }
 
 async function ensureToken(provider) {
@@ -288,16 +361,42 @@ export async function updateExternalEvent(ev, next) {
   const provider = PROVIDERS[ev?.provider];
   if (!provider?.updateExternal) throw new Error('Dieser Termin kann hier nicht geändert werden.');
   await ensureToken(provider);
-  const payload = { title: next.title, allDay: !!next.allDay };
-  if (next.allDay) {
-    payload.date = next.date;
-    payload.endDate = addDays(next.endDate && next.endDate > next.date ? addDays(next.endDate, -1) : next.date, 1);
-  } else {
-    payload.startIso = toInstant(next.date, next.startMin).toISOString();
-    payload.endIso = toInstant(next.date, next.endMin).toISOString();
-  }
-  await provider.updateExternal(ev, payload);
+  await provider.updateExternal(ev, externalPayload(next));
   await refreshBusy();
+}
+
+/**
+ * What the dialog hands over, as the providers take it: whole days with an
+ * exclusive end, timed events as instants. Extra fields (reminders, guests,
+ * calendar, colour …) pass through.
+ */
+export function externalPayload(next) {
+  const { date, endDate, startMin, endMin, ...rest } = next;
+  const payload = { ...rest, allDay: !!next.allDay };
+  if (next.allDay) {
+    payload.date = date;
+    payload.endDate = addDays(endDate && endDate > date ? addDays(endDate, -1) : date, 1);
+  } else {
+    payload.startIso = toInstant(date, startMin).toISOString();
+    payload.endIso = toInstant(date, endMin).toISOString();
+  }
+  return payload;
+}
+
+/** Add an event to a calendar of the other account (from a click). */
+export async function createExternalEvent(providerId, next) {
+  const provider = PROVIDERS[providerId];
+  if (!provider?.createExternal) throw new Error('Hier können keine Termine angelegt werden.');
+  await ensureToken(provider);
+  const id = await provider.createExternal(externalPayload(next));
+  await refreshBusy();
+  return id;
+}
+
+/** Calendars of a connected account that accept new events. */
+export function writableCalendars(busy, providerId) {
+  const list = (busy?.calendars?.[providerId] || []).filter((c) => c.writable);
+  return list.length ? list : [{ id: 'primary', name: 'Hauptkalender', color: '#039be5', primary: true, writable: true, selected: true, defaultReminders: [] }];
 }
 
 /** Delete an event of the other calendar from Study Hub. */

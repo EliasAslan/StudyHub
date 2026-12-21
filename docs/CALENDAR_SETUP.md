@@ -19,9 +19,9 @@ JavaScript. Ein Client-Secret wird nicht gebraucht.
    - **Audience: External**
 4. **Data Access → Add or remove scopes**: diese vier Scopes hinzufügen:
    - `https://www.googleapis.com/auth/calendar.app.created` (eigener Kalender «Study Hub»)
-   - `https://www.googleapis.com/auth/calendar.events` (Termine mit Titel lesen, ändern, löschen)
+   - `https://www.googleapis.com/auth/calendar.events` (Termine aller Kalender mit Titel, Erinnerungen und Gästen lesen, anlegen, ändern, löschen)
    - `https://www.googleapis.com/auth/calendar.freebusy` (Rückfall, falls Termine nicht freigegeben)
-   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly` (vorhandenen Kalender «Study Hub» wiederfinden, statt einen zweiten anzulegen)
+   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly` (Kalender auflisten und ein-/ausblenden; vorhandenen Kalender «Study Hub» wiederfinden, statt einen zweiten anzulegen)
 5. **Audience → Test users**: die Google-Konten aller Nutzer eintragen (bis 100).
    - Solange die App im Testmodus ist, können sich nur diese Konten verbinden.
    - Google zeigt ihnen beim ersten Mal den Hinweis «Google hat diese App nicht überprüft». Mit

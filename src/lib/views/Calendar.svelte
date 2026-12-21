@@ -19,6 +19,7 @@
   import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import QuickAdd from '../components/QuickAdd.svelte';
+  import CalendarToggles from '../components/CalendarToggles.svelte';
   import EventPeek from '../components/EventPeek.svelte';
   import ExamDialog from '../components/ExamDialog.svelte';
   import HomeworkDialog from '../components/HomeworkDialog.svelte';
@@ -1190,6 +1191,10 @@
           {/if}
         </section>
       {/if}
+
+      <section class="side-sec side-cals" aria-label="Kalender ein- und ausblenden">
+        <CalendarToggles />
+      </section>
 
       <div class="side-foot">
         <CalendarSyncChip />
@@ -2569,6 +2574,9 @@
   .side-sec {
     display: flex;
     flex-direction: column;
+  }
+  .side-cals:empty {
+    display: none;
   }
   .side-list {
     display: flex;

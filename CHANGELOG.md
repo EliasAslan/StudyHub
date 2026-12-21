@@ -6,6 +6,31 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.14.0
+
+_21.12.2026_
+
+- **Alle Google-Kalender in Study Hub:** Study Hub zeigt jetzt nicht nur deinen Hauptkalender, sondern
+  alle Kalender deines Google-Kontos, auch geteilte und abonnierte wie Feiertage. Jeder Termin hat die
+  Farbe seines Kalenders (oder die Farbe, die du ihm in Google gegeben hast).
+- **Kalender ein- und ausblenden:** Rechts in der Kalender-Seitenleiste stehen unter «Meine Kalender»
+  und «Weitere Kalender» alle Kalender mit Häkchen, wie bei Google. Ein Klick blendet die Termine dieses
+  Kalenders aus oder wieder ein. Am Anfang gilt, was in Google angehakt ist. Die Liste gibt es auch in
+  den Einstellungen unter «Kalender verbinden».
+- **Termine wie in Google bearbeiten:** Ein Klick auf einen Google-Termin zeigt jetzt Kalender, Farbe,
+  Beschäftigt/Verfügbar, Sichtbarkeit, Ort, Beschreibung, Erinnerungen und Gäste. Du kannst
+  Erinnerungen hinzufügen und ändern (zum Beispiel «1 Stunde vorher», als Benachrichtigung oder E-Mail,
+  bei ganztägigen Terminen «Am Vortag um 09:00»), den Termin in einen anderen Kalender verschieben und
+  Gäste per E-Mail einladen oder entfernen. Bei jedem Gast steht, ob er zugesagt, abgesagt, «vielleicht»
+  oder noch nicht geantwortet hat. Ob Google die Gäste per E-Mail informiert, wählst du beim Speichern.
+- **Neuer Termin direkt in Google:** Im Schnell-Erfassen gibt es neben Lernzeit, Hausaufgabe und
+  Prüfung jetzt «Termin», sobald Google verbunden ist. Dort wählst du den Kalender und die Erinnerung;
+  «Mehr Optionen» öffnet alle Felder samt Gästen.
+- **Erinnerungen für Study-Hub-Einträge:** In den Einstellungen unter «Kalender verbinden» stellst du
+  für Lernzeiten, Prüfungen und Fristen ein, wann Google bzw. Outlook dich erinnert (zum Beispiel
+  10 Minuten vorher, 1 Tag vor einer Prüfung oder am Vortag um 09:00 für Fristen).
+- **Feiertage und andere nur lesbare Kalender** lassen sich ansehen, aber nicht ändern oder löschen.
+
 ## 2.13.6
 
 _21.12.2026_

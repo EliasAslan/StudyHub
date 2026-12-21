@@ -167,7 +167,7 @@
     const h = Math.max(20, (Math.min(b.end, range.end) - Math.max(b.start, range.start)) * px - 2);
     if (b.kind === 'lesson') return `top:${top}px;height:${h}px;--c:${moduleColor(b.item.moduleId, 'var(--ink-3)')};`;
     const w = 100 / b.lanes;
-    const fallback = b.kind === 'exam' ? 'var(--ev-exam)' : b.kind === 'external' ? 'var(--ink-3)' : 'var(--ev-session)';
+    const fallback = b.kind === 'exam' ? 'var(--ev-exam)' : b.kind === 'external' ? b.item.color || 'var(--ink-3)' : 'var(--ev-session)';
     return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--c:${moduleColor(b.item.moduleId, fallback)};`;
   }
 
@@ -444,7 +444,7 @@
         {/if}
         <div class="allday">
           {#each $planningState.externalAllDay?.[day.key] || [] as ext (ext.provider + ext.eventId)}
-            <button class="tag external" type="button" title={`${ext.title} · ${ext.source}`} on:click={() => openExternalEvent(ext)}><Icon name="calendar" size={12} /><span class="t">{ext.title}</span></button>
+            <button class="tag external" type="button" style:--c={ext.color || 'var(--ink-3)'} title={`${ext.title} · ${ext.calendarName || ext.source}`} on:click={() => openExternalEvent(ext)}><Icon name="calendar" size={12} /><span class="t">{ext.title}</span></button>
           {/each}
           {#each day.exams.filter((e) => !e.time) as ex (ex.id)}
             <a
@@ -544,7 +544,7 @@
               class:readonly={!b.item.eventId}
               type="button"
               style={blockStyle(b, PX)}
-              title={`${b.title} ${timeRange(b)}${b.sub ? ` · ${b.sub}` : ''}`}
+              title={`${b.title} ${timeRange(b)}${b.item.calendarName ? ` · ${b.item.calendarName}` : b.sub ? ` · ${b.sub}` : ''}`}
               on:click={() => openExternalEvent(b.item)}
             >
               <span class="b-title"><span class="bt">{b.title}</span></span>
@@ -799,8 +799,9 @@
     touch-action: none;
   }
   .tag.external {
-    background: color-mix(in srgb, var(--ink-3) 14%, var(--surface, #fff));
+    background: color-mix(in srgb, var(--c, var(--ink-3)) 18%, var(--surface, #fff));
     color: var(--ink-2);
+    box-shadow: inset 3px 0 0 var(--c, var(--ink-3));
   }
   .tag:hover {
     filter: brightness(0.97);
@@ -890,8 +891,8 @@
     border: 0;
     cursor: pointer;
     color: var(--ink-2);
-    background: color-mix(in srgb, var(--ink-3) 14%, var(--surface, #fff));
-    box-shadow: inset 3px 0 0 var(--ink-3);
+    background: color-mix(in srgb, var(--c, var(--ink-3)) 18%, var(--surface, #fff));
+    box-shadow: inset 3px 0 0 var(--c, var(--ink-3));
   }
   .block.external.readonly {
     cursor: default;

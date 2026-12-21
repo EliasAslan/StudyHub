@@ -117,8 +117,8 @@
           start: b.start,
           end: b.end,
           title: b.title || 'Belegt',
-          detail: [b.source || 'Anderer Kalender', `${fromMinutes(b.start)}–${fromMinutes(b.end)}`].join(' · '),
-          bar: 'var(--ink-3)',
+          detail: [b.calendarName || b.source || 'Anderer Kalender', `${fromMinutes(b.start)}–${fromMinutes(b.end)}`].join(' · '),
+          bar: b.color || 'var(--ink-3)',
           ref: b,
         });
       }

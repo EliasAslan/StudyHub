@@ -15,12 +15,16 @@
     disconnect,
     syncProvider,
     setInclude,
+    setReminder,
+    scheduleCalendarPush,
     mirroredCount,
     prepareSignIn,
   } from '../services/calendarSync/index.js';
   import { onMount } from 'svelte';
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
+  import CalendarToggles from './CalendarToggles.svelte';
+  import { mirrorReminderOptions } from '../data/reminders.js';
   import GoogleLogo from './brand/GoogleLogo.svelte';
   import OutlookLogo from './brand/OutlookLogo.svelte';
 
@@ -36,6 +40,12 @@
   ];
 
   let busy = {};
+
+  function changeReminder(pid, key, raw) {
+    const value = raw === 'default' || raw === 'none' ? raw : Number(raw);
+    setReminder(pid, key, value);
+    scheduleCalendarPush(getState, 1500);
+  }
 
   onMount(prepareSignIn);
   let confirmRemove = null;
@@ -112,7 +122,7 @@
       {:else if !link.connected}
         <ul class="what">
           <li><Icon name="upload" size={14} /> Lernzeiten, Prüfungen und Fristen der nächsten 2 Monate landen im Kalender «Study Hub».</li>
-          <li><Icon name="clock" size={14} /> Termine aus deinem Hauptkalender erscheinen mit Titel im Planer. Ein Klick darauf ändert oder löscht sie direkt dort. Änderungen und Löschungen im «Study Hub»-Kalender kommen beim nächsten Abgleich zurück.</li>
+          <li><Icon name="clock" size={14} /> Termine aus deinen Kalendern (auch Feiertage und geteilte) erscheinen mit Titel, Erinnerungen und Gästen im Planer. Ein Klick darauf ändert oder löscht sie direkt dort. Änderungen und Löschungen im «Study Hub»-Kalender kommen beim nächsten Abgleich zurück.</li>
         </ul>
         <button class="btn btn-primary connect" type="button" disabled={busy[pid]} on:click={() => run(pid, () => connect(pid, getState), `${provider.label} verbunden`)}>
           <Icon name="links" size={15} /> {busy[pid] ? 'Verbinde …' : `Mit ${provider.label} verbinden`}
@@ -138,6 +148,26 @@
             </label>
           {/each}
         </div>
+
+        <div class="reminders">
+          <p class="r-head"><Icon name="bell" size={14} /> Erinnerung in {provider.label}</p>
+          {#each INCLUDE.filter((o) => link.include[o.key]) as opt (opt.key)}
+            <label class="r-row">
+              <span>{opt.label}</span>
+              <select class="select" value={String(link.reminders?.[opt.key] ?? 'default')} on:change={(e) => changeReminder(pid, opt.key, e.currentTarget.value)}>
+                {#each mirrorReminderOptions(opt.key) as o (o.value)}<option value={String(o.value)}>{o.label}</option>{/each}
+              </select>
+            </label>
+          {/each}
+        </div>
+
+        {#if pid === 'google'}
+          <details class="cals">
+            <summary>Welche Kalender in Study Hub erscheinen</summary>
+            <CalendarToggles />
+            {#if !$calendarBusy?.calendars?.google?.length}<p class="body-text">Erscheint nach dem nächsten Abgleich.</p>{/if}
+          </details>
+        {/if}
 
         <div class="actions">
           <button class="btn btn-sm" type="button" disabled={busy[pid] || $calendarSyncing[pid]} on:click={() => run(pid, () => syncProvider(pid, getState, { interactive: true }), summary)}>
@@ -257,6 +287,32 @@
   }
   .foot {
     margin-top: var(--space-3);
+  }
+  .reminders {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .r-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .r-row {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--text-sm);
+  }
+  .cals summary {
+    cursor: pointer;
+    font-size: var(--text-sm);
+    color: var(--ink-2);
   }
   .foot a {
     color: inherit;

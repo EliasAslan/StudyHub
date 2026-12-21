@@ -162,6 +162,11 @@ function body(ev) {
     categories: ev.categories ? [ev.categories] : [],
     isReminderOn: false,
   };
+  const minutes = Number(ev.reminder);
+  if (ev.reminder !== 'none' && ev.reminder !== 'default' && ev.reminder != null && Number.isFinite(minutes) && minutes >= 0) {
+    base.isReminderOn = true;
+    base.reminderMinutesBeforeStart = Math.round(minutes);
+  }
   if (ev.allDay) {
     // All-day events need midnight-to-midnight in the event's time zone.
     const zone = 'UTC';

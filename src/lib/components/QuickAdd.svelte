@@ -6,13 +6,16 @@
    */
   import { createEventDispatcher, onMount, tick } from 'svelte';
   import { appState, createSession, createHomework, createExam } from '../stores/app.js';
-  import { formatDate } from '../data/dates.js';
+  import { formatDate, addDays } from '../data/dates.js';
   import { toMinutes, fromMinutes, formatMinutes } from '../data/planning.js';
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
   import Picker from './Picker.svelte';
   import DatePicker from './DatePicker.svelte';
   import { moduleColorMap } from '../data/moduleColors.js';
+  import { calendarLinks, calendarBusy, writableCalendars, createExternalEvent } from '../services/calendarSync/index.js';
+  import { openNewExternalEvent } from '../stores/externalEvent.js';
+  import { TIMED_PRESETS, ALLDAY_PRESETS, reminderLabel } from '../data/reminders.js';
 
   /** Where the pointer was, in viewport pixels. */
   export let x = 0;
@@ -24,11 +27,28 @@
   export let kind = 'session';
 
   const dispatch = createEventDispatcher();
-  const KINDS = [
+  const BASE_KINDS = [
     { id: 'session', label: 'Lernzeit', icon: 'plan' },
     { id: 'homework', label: 'Hausaufgabe', icon: 'homework' },
     { id: 'exam', label: 'Prüfung', icon: 'exams' },
   ];
+  // With Google connected: a plain event straight into one of its calendars.
+  $: googleOn = !!$calendarLinks.google?.connected;
+  $: KINDS = googleOn ? [...BASE_KINDS, { id: 'event', label: 'Termin', icon: 'calendar' }] : BASE_KINDS;
+  $: if (kind === 'event' && !googleOn) kind = 'session';
+  $: cals = googleOn ? writableCalendars($calendarBusy, 'google') : [];
+  $: calOptions = cals.map((c) => ({ value: c.id, label: c.name, color: c.color }));
+  let calendarId = '';
+  $: if (cals.length && !cals.some((c) => c.id === calendarId)) calendarId = cals[0].id;
+  $: calDefaults = cals.find((c) => c.id === calendarId)?.defaultReminders || [];
+  let reminder = 'default';
+  $: reminderOptions = [
+    { value: 'default', label: calDefaults.length ? `Standard (${calDefaults.map((r) => reminderLabel(r.minutes, !start)).join(', ')})` : 'Standard des Kalenders' },
+    { value: 'none', label: 'Keine Erinnerung' },
+    ...(start ? TIMED_PRESETS : ALLDAY_PRESETS).map((m) => ({ value: m, label: reminderLabel(m, !start) })),
+  ];
+  $: if (reminder !== 'default' && reminder !== 'none' && !reminderOptions.some((o) => String(o.value) === String(reminder))) reminder = 'default';
+  let saving = false;
   const TIMES = Array.from({ length: 96 }, (_, i) => fromMinutes(i * 15));
 
   let title = '';
@@ -41,7 +61,7 @@
   $: modules = $appState.modules || [];
   $: colorMap = moduleColorMap(modules);
   $: startMin = toMinutes(start);
-  $: startOptions = [{ value: '', label: kind === 'exam' ? 'Ganztags' : 'Ohne Uhrzeit' }, ...TIMES.map((t) => ({ value: t, label: t }))];
+  $: startOptions = [{ value: '', label: kind === 'exam' || kind === 'event' ? 'Ganztags' : 'Ohne Uhrzeit' }, ...TIMES.map((t) => ({ value: t, label: t }))];
   // End times like Google: every 15 minutes after the start, with the length.
   $: endOptions =
     startMin == null
@@ -64,6 +84,9 @@
     titleInput?.focus();
   });
 
+  // The card grows with "Termin" (calendar and reminder rows): keep it on screen.
+  $: if (kind && card) tick().then(place);
+
   /** Beside the pointer, flipped and clamped so the card stays on screen. */
   function place() {
     if (!card) return;
@@ -81,9 +104,52 @@
     dispatch('close');
   }
 
+  function eventDraft() {
+    const len = Number(minutes) || 60;
+    const sm = toMinutes(start);
+    return {
+      title: title.trim(),
+      date,
+      allDay: !start,
+      from: start || '09:00',
+      to: start ? fromMinutes(Math.min(24 * 60 - 1, sm + len)) : '10:00',
+      calendarId,
+      reminderMinutes: reminder === 'default' ? null : reminder,
+    };
+  }
+
+  async function saveEvent() {
+    if (saving) return;
+    saving = true;
+    const d = eventDraft();
+    const reminders = d.reminderMinutes == null ? { useDefault: true } : { useDefault: false, overrides: d.reminderMinutes === 'none' ? [] : [{ method: 'popup', minutes: Number(d.reminderMinutes) }] };
+    try {
+      await createExternalEvent('google', {
+        title: d.title,
+        date: d.date,
+        endDate: addDays(d.date, 1),
+        allDay: d.allDay,
+        startMin: toMinutes(d.from),
+        endMin: toMinutes(d.to),
+        calendarId: d.calendarId,
+        reminders,
+      });
+      toast(`Termin in ${cals.find((c) => c.id === d.calendarId)?.name || 'Google'} eingetragen`);
+      dispatch('saved');
+      close();
+    } catch (e) {
+      toast(e?.message || 'Eintragen fehlgeschlagen.');
+      saving = false;
+    }
+  }
+
   function save() {
     if (!canSave) return;
     const t = title.trim();
+    if (kind === 'event') {
+      saveEvent();
+      return;
+    }
     if (kind === 'session') {
       createSession({ title: t, date, start: start || '', minutes: Number(minutes) || 60, moduleId: moduleId || null });
       toast('Lernzeit geplant');
@@ -99,6 +165,11 @@
   }
 
   function more() {
+    if (kind === 'event') {
+      openNewExternalEvent(eventDraft());
+      close();
+      return;
+    }
     dispatch('more', { kind, title: title.trim(), date, start, minutes: Number(minutes) || 60, moduleId });
   }
 
@@ -167,7 +238,16 @@
     </div>
   </div>
 
-  {#if modules.length}
+  {#if kind === 'event'}
+    <div class="q-row">
+      <Icon name="calendar" size={16} />
+      <Picker bind:value={calendarId} options={calOptions} ariaLabel="Kalender" dots wide />
+    </div>
+    <div class="q-row">
+      <Icon name="bell" size={16} />
+      <Picker bind:value={reminder} options={reminderOptions} ariaLabel="Erinnerung" wide />
+    </div>
+  {:else if modules.length}
     <div class="q-row">
       <Icon name="modules" size={16} />
       <Picker bind:value={moduleId} options={moduleOptions} ariaLabel="Fach" dots wide />
@@ -176,7 +256,7 @@
 
   <div class="q-actions">
     <button class="btn btn-sm btn-ghost" type="button" on:click={more}>Mehr Optionen</button>
-    <button class="btn btn-sm btn-primary" type="button" disabled={!canSave} on:click={save}>Speichern</button>
+    <button class="btn btn-sm btn-primary" type="button" disabled={!canSave || saving} on:click={save}>Speichern</button>
   </div>
 </div>
 

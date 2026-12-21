@@ -4,11 +4,13 @@
  * the opener). Scopes:
  *  - calendar.app.created: create the "Study Hub" calendar and manage only
  *    the events in calendars this app created,
- *  - calendar.events: read the events of the main calendar with their
- *    titles, and change or delete them from Study Hub,
+ *  - calendar.events: read the events of all the account's calendars
+ *    (own, shared, holidays) with their titles, reminders and guests, and
+ *    add, change or delete them from Study Hub,
  *  - calendar.freebusy: fallback when events access was not granted,
- *  - calendar.calendarlist.readonly: find a "Study Hub" calendar made
- *    earlier (other device, after disconnecting) instead of adding another.
+ *  - calendar.calendarlist.readonly: list the calendars (to show and
+ *    toggle them), and find a "Study Hub" calendar made earlier (other
+ *    device, after disconnecting) instead of adding another.
  * With the server helper (api/google-token.js) the sign-in lasts: a refresh
  * token renews access in the background. The access token itself lives for
  * an hour and is kept in sessionStorage.
@@ -287,6 +289,18 @@ export async function findCalendar(knownId, { removeExtra = false } = {}) {
   return keep;
 }
 
+/**
+ * Reminder setting of mirrored entries: 'default' (the calendar's own),
+ * 'none', or minutes before the start (all-day: before midnight).
+ */
+export function reminderBody(setting) {
+  if (setting == null || setting === 'default') return null;
+  if (setting === 'none') return { useDefault: false, overrides: [] };
+  const minutes = Number(setting);
+  if (!Number.isFinite(minutes) || minutes < 0) return null;
+  return { useDefault: false, overrides: [{ method: 'popup', minutes: Math.min(40320, Math.round(minutes)) }] };
+}
+
 function body(ev) {
   const base = {
     summary: ev.summary,
@@ -294,6 +308,8 @@ function body(ev) {
     status: 'confirmed',
     extendedProperties: { private: { studyhubUid: ev.uid } },
   };
+  const reminders = reminderBody(ev.reminder);
+  if (reminders) base.reminders = reminders;
   if (ev.allDay) return { ...base, start: { date: ev.date }, end: { date: addDays(ev.date, 1) } };
   return {
     ...base,
@@ -363,45 +379,153 @@ function declined(e) {
   return (e.attendees || []).some((a) => a.self && a.responseStatus === 'declined');
 }
 
-/**
- * Events of the main calendar with titles, for the planner. Timed events
- * carry ISO start/end; all-day ones `date`/`endDate` (end exclusive).
- */
-export async function externalEvents(timeMin, timeMax) {
-  let items;
-  try {
-    items = await listEvents('primary', timeMin, timeMax);
-  } catch (e) {
-    // Events access not granted (unticked on Google's consent page): busy times only.
-    if (e.status === 403 || e.status === 401) return { events: [], busy: await busy(timeMin, timeMax) };
-    throw e;
-  }
-  const events = items
-    .filter((e) => e.status !== 'cancelled' && !declined(e) && !e.extendedProperties?.private?.studyhubUid)
-    .map((e) => {
-      const allDay = !!e.start?.date;
-      return {
-        provider: 'google',
-        source: 'Google',
-        eventId: e.id,
-        calendarId: 'primary',
-        title: e.summary || '(Ohne Titel)',
-        allDay,
-        start: allDay ? e.start.date : e.start?.dateTime,
-        end: allDay ? e.end?.date : e.end?.dateTime,
-        date: allDay ? e.start.date : undefined,
-        endDate: allDay ? e.end?.date : undefined,
-        free: e.transparency === 'transparent',
-        recurring: !!e.recurringEventId,
-        editable: !e.organizer || e.organizer.self === true || !!e.guestsCanModify,
-        link: e.htmlLink || '',
-      };
-    });
-  return { events, busy: null };
+/** Google's fixed event colours (colorId 1–11), as its web calendar shows them. */
+export const EVENT_COLORS = {
+  1: { name: 'Lavendel', hex: '#7986cb' },
+  2: { name: 'Salbei', hex: '#33b679' },
+  3: { name: 'Weintraube', hex: '#8e24aa' },
+  4: { name: 'Flamingo', hex: '#e67c73' },
+  5: { name: 'Banane', hex: '#f6bf26' },
+  6: { name: 'Mandarine', hex: '#f4511e' },
+  7: { name: 'Pfau', hex: '#039be5' },
+  8: { name: 'Graphit', hex: '#616161' },
+  9: { name: 'Heidelbeere', hex: '#3f51b5' },
+  10: { name: 'Basilikum', hex: '#0b8043' },
+  11: { name: 'Tomate', hex: '#d50000' },
+};
+
+const WRITE_ROLES = new Set(['owner', 'writer']);
+
+function isOwnCalendar(c, ownId) {
+  return c.id === ownId || (c.summary === CAL_NAME && (c.description || '') === CAL_DESCRIPTION);
 }
 
-/** Change title and time of an event in the main calendar. */
-export async function updateExternal(ev, { title, date, endDate, startIso, endIso, allDay }) {
+/** Shape of one calendar of the list (pure, for tests). */
+export function calendarShape(c) {
+  return {
+    id: c.id,
+    name: c.summaryOverride || c.summary || c.id,
+    color: c.backgroundColor || '#039be5',
+    primary: !!c.primary,
+    writable: WRITE_ROLES.has(c.accessRole),
+    // Ticked in Google's own list: shown here at first, too.
+    selected: c.selected !== false,
+    defaultReminders: (c.defaultReminders || []).map((r) => ({ method: r.method || 'popup', minutes: Number(r.minutes) || 0 })),
+  };
+}
+
+/**
+ * The calendars of the account as Google lists them (own, shared,
+ * subscribed such as holidays), without the "Study Hub" mirror. Falls back
+ * to the main calendar when the list may not be read (older sign-ins).
+ */
+export async function calendars(ownId = '') {
+  const out = [];
+  let pageToken = '';
+  try {
+    do {
+      const page = await api(`/users/me/calendarList${pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ''}`);
+      for (const c of page?.items || []) {
+        if (c.deleted || c.hidden || isOwnCalendar(c, ownId)) continue;
+        out.push(calendarShape(c));
+      }
+      pageToken = page?.nextPageToken || '';
+    } while (pageToken);
+  } catch (e) {
+    if (e.status !== 403 && e.status !== 401) throw e;
+    return [{ id: 'primary', name: 'Hauptkalender', color: '#039be5', primary: true, writable: true, selected: true, defaultReminders: [] }];
+  }
+  // Main calendar first, then the others by name, like Google.
+  return out.sort((a, b) => Number(b.primary) - Number(a.primary) || Number(b.writable) - Number(a.writable) || a.name.localeCompare(b.name, 'de'));
+}
+
+/** One Google event as Study Hub shows it (pure, for tests). */
+export function eventShape(e, cal) {
+  const allDay = !!e.start?.date;
+  const writable = cal?.writable !== false;
+  const own = !e.organizer || e.organizer.self === true;
+  return {
+    provider: 'google',
+    source: 'Google',
+    eventId: e.id,
+    calendarId: cal?.id || 'primary',
+    calendarName: cal?.name || 'Hauptkalender',
+    calendarColor: cal?.color || '',
+    color: (e.colorId && EVENT_COLORS[e.colorId]?.hex) || cal?.color || '',
+    colorId: e.colorId || '',
+    title: e.summary || '(Ohne Titel)',
+    description: e.description || '',
+    location: e.location || '',
+    allDay,
+    start: allDay ? e.start.date : e.start?.dateTime,
+    end: allDay ? e.end?.date : e.end?.dateTime,
+    date: allDay ? e.start.date : undefined,
+    endDate: allDay ? e.end?.date : undefined,
+    free: e.transparency === 'transparent',
+    visibility: e.visibility || 'default',
+    recurring: !!e.recurringEventId,
+    editable: writable && (own || !!e.guestsCanModify),
+    deletable: writable,
+    reminders: {
+      useDefault: e.reminders ? e.reminders.useDefault !== false : true,
+      overrides: (e.reminders?.overrides || []).map((r) => ({ method: r.method || 'popup', minutes: Number(r.minutes) || 0 })),
+    },
+    defaultReminders: cal?.defaultReminders || [],
+    guests: (e.attendees || [])
+      .filter((a) => !a.resource)
+      .map((a) => ({ email: a.email || '', name: a.displayName || '', status: a.responseStatus || 'needsAction', organizer: !!a.organizer, self: !!a.self, optional: !!a.optional })),
+    guestsCanInvite: e.guestsCanInviteOthers !== false,
+    organizer: e.organizer?.self ? '' : e.organizer?.displayName || e.organizer?.email || '',
+    link: e.htmlLink || '',
+  };
+}
+
+/**
+ * Events of the account's calendars with titles, for the planner. Timed
+ * events carry ISO start/end; all-day ones `date`/`endDate` (end exclusive).
+ * Returns the calendar list too, so the app can show and toggle them.
+ */
+export async function externalEvents(timeMin, timeMax, ownId = '') {
+  const cals = await calendars(ownId);
+  const events = [];
+  let anyRead = false;
+  for (const cal of cals) {
+    let items;
+    try {
+      items = await listEvents(cal.id, timeMin, timeMax);
+      anyRead = true;
+    } catch (e) {
+      if (e.status === 403 || e.status === 401 || e.status === 404) continue;
+      throw e;
+    }
+    for (const e of items) {
+      if (e.status === 'cancelled' || declined(e) || e.extendedProperties?.private?.studyhubUid) continue;
+      events.push(eventShape(e, cal));
+    }
+  }
+  // Events access not granted (unticked on Google's consent page): busy times only.
+  if (!anyRead) return { events: [], busy: await busy(timeMin, timeMax), calendars: cals };
+  return { events, busy: null, calendars: cals };
+}
+
+/** Reminders as Google takes them. */
+function remindersBody(r) {
+  if (!r) return undefined;
+  if (r.useDefault) return { useDefault: true };
+  const seen = new Set();
+  const overrides = [];
+  for (const o of r.overrides || []) {
+    const minutes = Math.max(0, Math.min(40320, Math.round(Number(o.minutes) || 0)));
+    const method = o.method === 'email' ? 'email' : 'popup';
+    if (seen.has(`${method}:${minutes}`)) continue;
+    seen.add(`${method}:${minutes}`);
+    overrides.push({ method, minutes });
+  }
+  return { useDefault: false, overrides: overrides.slice(0, 5) };
+}
+
+/** The writable fields of an event, from the dialog (pure, for tests). */
+export function eventPatch({ title, date, endDate, startIso, endIso, allDay, description, location, reminders, guests, colorId, free, visibility }) {
   const body = { summary: title };
   if (allDay) {
     body.start = { date };
@@ -410,7 +534,38 @@ export async function updateExternal(ev, { title, date, endDate, startIso, endIs
     body.start = { dateTime: startIso };
     body.end = { dateTime: endIso };
   }
-  await api(`/calendars/${encodeURIComponent(ev.calendarId || 'primary')}/events/${encodeURIComponent(ev.eventId)}`, { method: 'PATCH', body });
+  if (description !== undefined) body.description = description;
+  if (location !== undefined) body.location = location;
+  if (reminders) body.reminders = remindersBody(reminders);
+  if (guests) body.attendees = guests.map((g) => ({ email: g.email, ...(g.optional ? { optional: true } : {}), ...(g.status && g.status !== 'needsAction' ? { responseStatus: g.status } : {}) }));
+  if (colorId !== undefined) body.colorId = colorId || null;
+  if (free !== undefined) body.transparency = free ? 'transparent' : 'opaque';
+  if (visibility !== undefined) body.visibility = visibility || 'default';
+  return body;
+}
+
+function sendUpdatesParam(notify) {
+  return `?sendUpdates=${notify ? 'all' : 'none'}`;
+}
+
+/**
+ * Change an event of one of the account's calendars. `next.calendarId`
+ * different from the event's moves it there first.
+ */
+export async function updateExternal(ev, next) {
+  let cal = ev.calendarId || 'primary';
+  if (next.calendarId && next.calendarId !== cal) {
+    await api(`/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(ev.eventId)}/move?destination=${encodeURIComponent(next.calendarId)}`, { method: 'POST' });
+    cal = next.calendarId;
+  }
+  await api(`/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(ev.eventId)}${sendUpdatesParam(next.notify)}`, { method: 'PATCH', body: eventPatch(next) });
+}
+
+/** Add a new event to one of the account's calendars. */
+export async function createExternal(next) {
+  const cal = next.calendarId || 'primary';
+  const created = await api(`/calendars/${encodeURIComponent(cal)}/events${sendUpdatesParam(next.notify)}`, { method: 'POST', body: eventPatch(next) });
+  return created?.id || '';
 }
 
 export async function deleteExternal(ev) {
