@@ -278,11 +278,11 @@
   }
 
   /*
-   * Empty grid: press and drag (mouse) sizes a new block in 15-minute steps; a
+   * Empty grid: press and drag (mouse) up or down sizes a new block in 15-minute steps; a
    * plain click or tap takes one hour. Either way the calendar opens its quick
    * add beside the pointer.
    */
-  let create = null; // {date, pointerId, y0, start, end, moved, touch}
+  let create = null; // {date, pointerId, y0, anchor, start, end, moved, touch}
   function minuteAt(colEl, clientY) {
     const r = colEl.getBoundingClientRect();
     return range.start + (clientY - r.top - PAD) / PX;
@@ -291,7 +291,7 @@
     if (drag || event.target !== event.currentTarget || event.button > 0) return;
     const m = Math.max(range.start, Math.min(range.end - SNAP, Math.floor(minuteAt(event.currentTarget, event.clientY) / SNAP) * SNAP));
     const touch = event.pointerType !== 'mouse';
-    create = { date: day.key, pointerId: event.pointerId, y0: event.clientY, start: m, end: m + 60, moved: false, touch };
+    create = { date: day.key, pointerId: event.pointerId, y0: event.clientY, anchor: m, start: m, end: m + 60, moved: false, touch };
     if (!touch) {
       event.preventDefault();
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -300,8 +300,16 @@
   function createMove(event) {
     if (!create || create.touch || event.pointerId !== create.pointerId) return;
     if (!create.moved && Math.abs(event.clientY - create.y0) < 6) return;
-    const m = Math.ceil(minuteAt(event.currentTarget, event.clientY) / SNAP) * SNAP;
-    create = { ...create, moved: true, end: Math.min(range.end, Math.max(create.start + SNAP, m)) };
+    // The pressed slot stays fixed: drag down to pull the end, drag up to pull the start.
+    const raw = minuteAt(event.currentTarget, event.clientY);
+    const a = create.anchor;
+    if (raw < a) {
+      const start = Math.max(range.start, Math.min(a, Math.floor(raw / SNAP) * SNAP));
+      create = { ...create, moved: true, start, end: a + SNAP };
+    } else {
+      const end = Math.min(range.end, Math.max(a + SNAP, Math.ceil(raw / SNAP) * SNAP));
+      create = { ...create, moved: true, start: a, end };
+    }
   }
   function createUp(event) {
     if (!create || event.pointerId !== create.pointerId) return;

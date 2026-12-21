@@ -6,6 +6,14 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.13.4
+
+_21.12.2026_
+
+- **Neuen Termin auch nach oben ziehen:** In der Wochen- und Tagesansicht konnte man einen neuen
+  Termin mit gedrückter linker Maustaste nur nach unten aufziehen. Jetzt geht es in beide Richtungen:
+  Der angeklickte Zeitpunkt bleibt fest, nach unten verschiebst du das Ende, nach oben den Anfang.
+
 ## 2.13.3
 
 _21.12.2026_
