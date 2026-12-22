@@ -54,6 +54,21 @@ export async function listUserRows(client, table, userId = null) {
   return Array.isArray(data) ? data : [];
 }
 
+/**
+ * Split rows by their set of columns. A bulk upsert sends the union of all
+ * columns, and the Data API writes NULL (not the column default) where a row
+ * lacks one. One such row breaks the whole request with a NOT NULL error.
+ */
+function groupByColumns(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const shape = Object.keys(row).sort().join(',');
+    if (!groups.has(shape)) groups.set(shape, []);
+    groups.get(shape).push(row);
+  }
+  return [...groups.values()];
+}
+
 /** Upsert rows for the signed-in user; caller-supplied user_id is overwritten. */
 export async function upsertUserRows(client, table, rows, userId = null) {
   assertTable(table);
@@ -73,7 +88,9 @@ export async function upsertUserRows(client, table, rows, userId = null) {
     return { ...row, user_id: userId };
   });
 
-  const { error } = await client.from(table).upsert(safeRows, { onConflict: conflictTarget });
-  if (error) throw error;
+  for (const group of groupByColumns(safeRows)) {
+    const { error } = await client.from(table).upsert(group, { onConflict: conflictTarget });
+    if (error) throw error;
+  }
   return { written: safeRows.length };
 }
