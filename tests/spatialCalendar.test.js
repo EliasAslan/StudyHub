@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_HOUR_HEIGHT,
+  MIN_HOUR_HEIGHT,
+  MAX_HOUR_HEIGHT,
+  nextHourHeight,
+  wheelZoomFactor,
   stepScale,
   shiftAnchorByScale,
   classifyWheelGesture,
@@ -188,5 +192,28 @@ describe('calendar experience migration & workspace state', () => {
     expect(norm.selectedDate).toBe('2026-12-18');
     expect(norm.categories.lessons).toBe(true);
     expect(norm.categories.exams).toBe(true);
+  });
+});
+
+describe('hour zoom', () => {
+  it('stops at both limits and reports it by returning the same height', () => {
+    let h = DEFAULT_HOUR_HEIGHT;
+    for (let i = 0; i < 20; i++) h = nextHourHeight(h, wheelZoomFactor(-120, true));
+    expect(h).toBe(MAX_HOUR_HEIGHT);
+    expect(nextHourHeight(h, wheelZoomFactor(-120, true))).toBe(h);
+    for (let i = 0; i < 20; i++) h = nextHourHeight(h, wheelZoomFactor(120, true));
+    expect(h).toBe(MIN_HOUR_HEIGHT);
+  });
+
+  it('gives a pinch small steps and never more than one large one', () => {
+    expect(wheelZoomFactor(-2)).toBeGreaterThan(1);
+    expect(wheelZoomFactor(-2)).toBeLessThan(1.03);
+    expect(wheelZoomFactor(-4000)).toBe(wheelZoomFactor(-40));
+  });
+
+  it('repairs a stored height that makes no sense', () => {
+    expect(normalizeCalendarWorkspace({ hourHeight: 'x' }).hourHeight).toBe(DEFAULT_HOUR_HEIGHT);
+    expect(normalizeCalendarWorkspace({ hourHeight: 9999 }).hourHeight).toBe(MAX_HOUR_HEIGHT);
+    expect(normalizeCalendarWorkspace({}).hourHeight).toBe(DEFAULT_HOUR_HEIGHT);
   });
 });

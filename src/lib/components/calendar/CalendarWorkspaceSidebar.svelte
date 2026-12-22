@@ -7,6 +7,7 @@
    */
   import { onMount } from 'svelte';
   import { appState } from '../../stores/app.js';
+  import { planningState } from '../../stores/planning.js';
   import { now as clockNow } from '../../stores/clock.js';
   import { layoutPref } from '../../stores/viewPrefs.js';
   import { openPalette } from '../../stores/ui.js';
@@ -86,8 +87,8 @@
 
   $: upcoming = upcomingDeadlines($appState, { limit: 5, now: todayNow });
   $: hasExternalEvents =
-    Object.values($appState.externalBusy || {}).some((l) => l?.length) ||
-    Object.values($appState.externalAllDay || {}).some((l) => l?.length);
+    Object.values($planningState.externalBusy || {}).some((l) => l?.length) ||
+    Object.values($planningState.externalAllDay || {}).some((l) => l?.length);
   $: visibleCategoryItems = CATEGORY_ITEMS.filter((c) => c.key !== 'external' || hasExternalEvents);
 
   function showPeek() {

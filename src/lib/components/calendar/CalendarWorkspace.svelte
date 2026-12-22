@@ -171,7 +171,7 @@
   $: weekdayLabels = weeks[0].map((d) => weekdayShort(parseDateKey(d.key)));
   $: weekDays = Array.from({ length: 7 }, (_, i) => addDays(effectiveWeekStart, i));
   $: weekNumber = isoWeekNumber(weekDays[0]);
-  $: yearMonths = scale === 'year' ? yearModel(year, $appState, categories, todayNow) : [];
+  $: yearMonths = scale === 'year' ? yearModel(year, $planningState, categories, todayNow) : [];
   $: colors = moduleColorMap($appState.modules || []);
   $: ghost = quick && quickDraft && quickDraft.kind !== 'homework' && quickDraft.start ? quickDraft : null;
 

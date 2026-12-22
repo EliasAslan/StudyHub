@@ -3154,6 +3154,9 @@
     color: var(--ink-3);
   }
 
+  .day-block .lesson-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
   /* Lessons: the name gets the full width; the bin appears with the pointer or focus. */
   @media (hover: hover) and (min-width: 900px) {
     .day-block .lesson-row {
