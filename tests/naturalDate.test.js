@@ -146,3 +146,26 @@ describe('token positions', () => {
     }
   });
 });
+
+describe('clock ranges', () => {
+  const allow = { range: true };
+  const read = (text, opts = { allow }) => parseCapture(text, state, NOW, opts);
+
+  it('reads begin and end in the usual spellings', () => {
+    for (const text of ['Mathe üben 14-16 Uhr', 'Mathe üben 14:00–16:00', 'Mathe üben von 14 bis 16 Uhr', 'Mathe üben um 14:00 - 16 Uhr', 'Mathe üben 14 Uhr bis 16 Uhr', 'Mathe üben 14:00-16']) {
+      expect(read(text), text).toMatchObject({ title: 'üben', moduleId: 'm3', time: '14:00', rangeMinutes: 120, dueDate: null });
+    }
+    expect(read('Zahnarzt FR 8.15-9.00 Uhr')).toMatchObject({ title: 'Zahnarzt', time: '08:15', rangeMinutes: 45, dueDate: '2026-12-11' });
+  });
+
+  it('leaves page and verse numbers alone', () => {
+    for (const text of ['Buch S. 84-86', 'Aufgaben 3 bis 5', 'Joh 3:16-18', 'Lesen 16-14 Uhr']) {
+      expect(read(text).rangeMinutes, text).toBe(null);
+    }
+  });
+
+  it('is only read where a length can be stored, and can stay text', () => {
+    expect(read('Lernen 14:00-16:00', {})).toMatchObject({ time: null, rangeMinutes: null });
+    expect(read('Lernen 14-16 Uhr', { allow, overrides: { '14-16 uhr': 'literal' } })).toMatchObject({ title: 'Lernen 14-16 Uhr', time: null });
+  });
+});

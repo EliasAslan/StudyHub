@@ -68,7 +68,7 @@
       return [mod?.title || token.label, mod?.code && mod.code !== mod.title ? mod.code : '', ''];
     }
     if (token.kind === 'estimate') return [`≈ ${formatMinutes(token.value)}`, '', ''];
-    if (token.kind === 'time') return [token.value, '', ''];
+    if (token.kind === 'time') return [token.end ? `${token.value}–${token.end}` : token.value, '', ''];
     return [token.label, '', ''];
   }
 

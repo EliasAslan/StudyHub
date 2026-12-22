@@ -86,4 +86,30 @@ test.describe('Google-Termine wie in Google', () => {
     await page.getByText('Feiertage', { exact: true }).click();
     await expect(page.getByRole('button', { name: /Testfeiertag/ }).first()).toBeVisible();
   });
+
+  test('«Termin» in der Schnellerfassung liest Tag und Zeit aus dem Titel', async ({ page }) => {
+    const sent: any[] = [];
+    await page.route('https://www.googleapis.com/**', (route) => {
+      if (route.request().method() === 'POST') sent.push({ url: route.request().url(), body: route.request().postDataJSON() });
+      return route.fulfill({ json: { id: 'new', items: [] } });
+    });
+    await page.evaluate(() => sessionStorage.setItem('studyhub_google_token_v1', JSON.stringify({ value: 'test', expiresAt: Date.now() + 3_600_000 })));
+    await page.reload();
+    await expect(page.locator('.planner')).toBeVisible();
+    await page.keyboard.press('c');
+    const card = page.getByRole('dialog', { name: 'Schnell erfassen' });
+    await card.getByRole('button', { name: 'Termin', exact: true }).click();
+    await expect(card.getByRole('button', { name: 'Kalender: Niklas' })).toBeVisible();
+    await expect(card.getByRole('button', { name: /^Erinnerung/ })).toBeVisible();
+    await card.getByRole('textbox', { name: 'Titel' }).click();
+    await page.keyboard.type('Zahnarzt morgen 14-15 Uhr');
+    await page.keyboard.press('Enter');
+    await expect(card).toHaveCount(0);
+    const event = sent.find((s) => s.body?.summary === 'Zahnarzt');
+    expect(event.url).toContain(encodeURIComponent('me@example.com'));
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    expect(new Date(event.body.start.dateTime).toString()).toContain(`${tomorrow.toDateString()} 14:00`);
+    expect(new Date(event.body.end.dateTime).toString()).toContain('15:00');
+  });
 });

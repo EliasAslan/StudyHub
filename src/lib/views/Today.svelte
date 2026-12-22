@@ -5,7 +5,7 @@
    *   Heute      — how does my day look (lessons, sessions, free time)?
    *   Demnächst  — what needs a decision in the next days?
    * Next to it stands the homework of the next week (TodayHomework). Own
-   * points of the old checklist stay reachable as long as someone uses them.
+   * points and "studiert heute" stay in the checklist below it.
    *
    * In phone mode ($mobileMode), Heute adapts into a compact touch-first
    * layout: greeting header, 3-tile glance strip, NowCard, and a thumb-reach
@@ -49,7 +49,7 @@
   $: today = todayKey(dayNow);
   $: focusOnly = !!$appState.settings.focusOnly;
   $: context = dayContext($planningState, dayNow);
-  $: ownItems = checklistForDay($appState, dayNow).items.filter((item) => item.kind === 'custom');
+  $: ownItems = checklistForDay($appState, dayNow).items.filter((item) => item.kind !== 'homework');
   $: pendingChanges = Number($appState.settings.changeCount) || 0;
   $: isFresh = !($appState.modules || []).length && !($appState.homework || []).length && !($appState.exams || []).length && !($appState.lessons || []).length;
   $: programModules = ($appState.modules || []).filter((m) => m.programId === $appState.settings.currentProgramId);
@@ -271,7 +271,7 @@
           </div>
           <TodayHomework onPlan={planFromAhead} />
           <div class="own-points">
-            {#if ownItems.length}<h3>Eigene Punkte</h3>{/if}
+            <h3 id="checklist-title">Checkliste</h3>
             <Checklist
               items={ownItems}
               on:toggle={(e) => toggleChecklistItem(e.detail)}
@@ -321,7 +321,7 @@
           </div>
           <TodayHomework onPlan={planFromAhead} />
           <div class="own-points">
-            {#if ownItems.length}<h3>Eigene Punkte</h3>{/if}
+            <h3 id="checklist-title">Checkliste</h3>
             <Checklist
               items={ownItems}
               on:toggle={(e) => toggleChecklistItem(e.detail)}

@@ -234,7 +234,7 @@ test.describe('Calendar', () => {
     await expect(card).toBeVisible();
     // Letters typed into the title stay in the title.
     await page.keyboard.type('dwm');
-    await expect(card.getByRole('textbox', { name: 'Titel' })).toHaveValue('dwm');
+    await expect(card.getByRole('textbox', { name: 'Titel' })).toHaveText('dwm');
     await expect(page.locator('.planner')).toBeVisible();
     // The subject is chosen from its own list.
     await card.getByRole('button', { name: /^Fach:/ }).click();
