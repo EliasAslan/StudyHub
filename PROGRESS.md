@@ -8,5 +8,5 @@ Stand 22.12.2026, Website 2.16.0. Frühere Einträge stehen in der Git-Historie 
 - **Ansichtswechsel:** Die alte Seite bleibt stehen, bis die neue geladen ist. Wer `$route` liest, prüft deshalb zuerst `$route.name`.
 - **Tests:** Browser-Tests des klassischen Kalenders nutzen `e2e/classicCalendar.ts`, die des Arbeitsbereichs stehen in `v2-16-workspace-interactions` und `workspace-calendar`.
 - **Offen:** Mit echtem Touchpad sowie echten Google- und Outlook-Konten prüfen.
-- **Offen:** Die Desktop-App bekommt die Sync-Korrektur erst mit ihrer nächsten Version (nach 1.4.0).
+- **Desktop-App 1.4.1:** enthält die Sync-Korrektur und das neue Symbol.
 - **Offen:** Notiz-Favoriten bleiben auf dem Gerät, die Cloud-Tabelle hat keine Spalte dafür.

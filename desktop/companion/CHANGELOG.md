@@ -4,6 +4,15 @@ Jede Version hat einen Abschnitt `## X.Y.Z` mit dem Datum darunter (`_TT.MM.JJJJ
 (`.github/workflows/companion.yml`) setzt den Abschnitt der getaggten Version als Text des
 GitHub-Releases ein.
 
+## 1.4.1
+
+_22.12.2026_
+
+- **Abgleich bleibt nicht mehr hängen:** Gelöschte und geänderte Hausaufgaben konnten zusammen den
+  Abgleich mit der Cloud blockieren. Das ist behoben, wartende Änderungen werden nachgeholt.
+- **Neues App-Symbol:** Die App trägt jetzt dasselbe Symbol mit Doktorhut wie die Webseite, auch in der
+  Kurzansicht und beim Anmelden.
+
 ## 1.4.0
 
 _14.12.2026_
