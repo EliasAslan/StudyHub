@@ -369,6 +369,22 @@ export function dayPlan(state, now = new Date()) {
 }
 
 /**
+ * Hours a day grid shows without «24 h»: the study day from the settings, wider
+ * where something starts earlier or ends later, in whole hours, at least four.
+ */
+export function hourRange(settings, blocks = []) {
+  let start = toMinutes(settings?.dayStartsAt) ?? 480;
+  let end = toMinutes(settings?.dayEndsAt) ?? 1200;
+  for (const b of blocks) {
+    start = Math.min(start, b.start);
+    end = Math.max(end, b.end);
+  }
+  end = Math.min(24 * 60, Math.ceil(end / 60) * 60);
+  start = Math.max(0, Math.min(Math.floor(start / 60) * 60, 20 * 60));
+  return { start, end: Math.max(end, start + 240) };
+}
+
+/**
  * Single source of truth for weekend visibility across the week grid and day strip.
  * Shows Sat/Sun when the preference is on, when any weekend day has content, or
  * when the currently focused day is itself on the weekend.

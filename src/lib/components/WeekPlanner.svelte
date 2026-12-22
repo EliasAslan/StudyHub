@@ -14,7 +14,7 @@
   import { startFocusOn } from '../services/focusStart.js';
   import { navigate } from '../router.js';
   import { lessonLabel as lessonLabelFor } from '../data/schedule.js';
-  import { weekModel, toMinutes, fromMinutes, formatMinutes, sessionConflicts, conflictText, busyBlocks, shouldShowWeekend, sessionConflictMap } from '../data/planning.js';
+  import { weekModel, toMinutes, fromMinutes, formatMinutes, sessionConflicts, conflictText, busyBlocks, hourRange, shouldShowWeekend, sessionConflictMap } from '../data/planning.js';
   import { formatDate, weekdayShort, parseDateKey, addDays } from '../data/dates.js';
   import { now as clockNow } from '../stores/clock.js';
   import { calendarPrefs } from '../stores/viewPrefs.js';
@@ -169,7 +169,7 @@
   $: days = single ? week.filter((d) => d.key === anchor) : showWeekend ? week : week.slice(0, 5);
   // «Ganzen Tag zeigen» opens 00:00–24:00 at the usual scale; the grid scrolls.
   $: fullDay = $calendarPrefs.fullDay === true;
-  $: baseRange = hourRange($planningState, week);
+  $: baseRange = hourRange($planningState.settings, week.flatMap((d) => busyBlocks($planningState, d.key)));
   $: range = fullDay ? { start: 0, end: 24 * 60 } : baseRange;
   $: height = (range.end - range.start) * PX + PAD * 2;
   $: hours = Array.from({ length: (range.end - range.start) / 60 + 1 }, (_, i) => range.start + i * 60);
@@ -184,20 +184,6 @@
   $: if (bodyEl && PX > 0 && fullDay !== scrolledFullDay) {
     scrolledFullDay = fullDay;
     tick().then(() => bodyEl && (bodyEl.scrollTop = fullDay ? Math.max(0, baseRange.start * PX) : 0));
-  }
-
-  function hourRange(state, wk) {
-    let start = toMinutes(state.settings?.dayStartsAt) ?? 480;
-    let end = toMinutes(state.settings?.dayEndsAt) ?? 1200;
-    for (const d of wk) {
-      for (const b of busyBlocks(state, d.key)) {
-        start = Math.min(start, b.start);
-        end = Math.max(end, b.end);
-      }
-    }
-    start = Math.max(0, Math.floor(start / 60) * 60);
-    end = Math.min(24 * 60, Math.ceil(end / 60) * 60);
-    return { start, end: Math.max(end, start + 240) };
   }
 
   /** Timed blocks of one day with lanes so overlapping blocks sit side by side. */

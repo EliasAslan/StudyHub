@@ -84,6 +84,11 @@ test.describe('Workspace Transformation & Spatial Calendar', () => {
     await expect(page.locator('.ev-block', { hasText: 'Lernblock Analysis' })).toBeVisible();
     await expect(page.locator('.ev-block', { hasText: 'Mathe Prüfung' })).toBeVisible();
 
+    // The short study day fits the window; the whole day is long enough to scroll
+    await page.getByRole('button', { name: /^24 h/ }).click();
+    await expect(page.locator('.hour-label')).toHaveCount(25);
+    await page.waitForTimeout(100);
+
     // Verify normal vertical scroll scrolls the timeline rather than shifting periods
     const beforePeriod = await page.locator('.period-title').innerText();
     const scrollBefore = await page.locator('.tl-scroll').evaluate((el) => el.scrollTop);

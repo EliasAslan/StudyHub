@@ -6,6 +6,14 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.16.1
+
+_22.12.2026_
+
+- **«24 h» auch im neuen Kalender:** In Woche und Tag wechselst du oben rechts zwischen dem ganzen Tag
+  (00–24 Uhr) und deinen eingestellten Zeiten. Liegt etwas früher oder später, reicht die Ansicht so
+  weit. Die Wahl gilt für beide Kalender und bleibt gespeichert.
+
 ## 2.16.0
 
 _22.12.2026_

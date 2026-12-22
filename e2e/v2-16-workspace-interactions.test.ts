@@ -13,6 +13,7 @@ test.beforeEach(async ({ page }) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     localStorage.setItem('studyhub_calendar_experience', JSON.stringify({ mode: 'workspace', migrated: true }));
+    localStorage.setItem('studyhub_calendar_prefs', JSON.stringify({ fullDay: true }));
     localStorage.setItem('studyhub_v1', JSON.stringify({
       schemaVersion: 1,
       modules: [{ id: 'ma', code: 'MA', title: 'Mathematik' }],
@@ -236,4 +237,65 @@ test('switching calendars keeps every entry exactly once', async ({ page }) => {
   await page.reload();
   await expect(block(page, 'Analysis')).toHaveCount(1);
   expect(await entries()).toEqual(before);
+});
+
+test('«24 h» switches between the whole day and the study day, in week and day', async ({ page }) => {
+  const labels = page.locator('.hour-label');
+  const scroller = page.locator('.tl-scroll');
+  const button = page.getByRole('button', { name: /^24 h/ });
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(labels).toHaveCount(25);
+
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(labels.first()).toHaveText('08:00');
+  await expect(labels.last()).toHaveText('20:00');
+  // Moving still lands on the right time, and an early entry widens the hours.
+  const c = await centre(block(page, 'Analysis'));
+  await drag(page, c, 0, c.b.height + 2);
+  await expect.poll(() => saved(page, 'sessions', 's1')).toMatchObject({ start: '11:00', minutes: 60 });
+  // Before the app starts again: on leaving it saves its own state once more.
+  await page.addInitScript(() => {
+    const s = JSON.parse(localStorage.getItem('studyhub_v1')!);
+    s.sessions[0].start = '05:30';
+    localStorage.setItem('studyhub_v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await expect(labels.first()).toHaveText('05:00');
+  await expect(block(page, 'Analysis')).toBeInViewport();
+
+  await page.getByRole('button', { name: 'Tag', exact: true }).click();
+  await expect(page.locator('.stage-layer')).toHaveCount(1);
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.click();
+  await expect(labels).toHaveCount(25);
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+  await page.getByRole('button', { name: 'Monat', exact: true }).click();
+  await expect(button).toHaveCount(0);
+});
+
+test('on a tall window the study day fills the height', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  await page.getByRole('button', { name: /^24 h/ }).click();
+  await expect.poll(() => page.locator('.tl-scroll').evaluate((el) => {
+    const last = [...el.querySelectorAll('.hour-label')].at(-1)!.getBoundingClientRect();
+    return Math.round(el.getBoundingClientRect().bottom - last.bottom);
+  })).toBeLessThan(30);
+});
+
+test('entries stay on their hour when «24 h» changes the hours but not their height', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 640 }); // too low for the study day: 60 px per hour either way
+  const button = page.getByRole('button', { name: /^24 h/ });
+  const offset = () => page.evaluate(() => {
+    const label = [...document.querySelectorAll('.hour-label')].find((l) => l.textContent?.trim() === '10:00')!.getBoundingClientRect();
+    const entry = [...document.querySelectorAll('.ev-block')].find((b) => b.textContent?.includes('Analysis'))!.getBoundingClientRect();
+    return Math.round(entry.top - (label.top + label.height / 2));
+  });
+  const before = await offset();
+  await button.click();
+  await expect(page.locator('.hour-label').first()).toHaveText('08:00');
+  await expect.poll(offset).toBe(before);
+  await button.click();
+  await expect(page.locator('.hour-label').first()).toHaveText('00:00');
+  await expect.poll(offset).toBe(before);
 });

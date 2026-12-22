@@ -16,6 +16,7 @@ import {
   weekKeys,
   weekModel,
   agendaModel,
+  hourRange,
   plannedMinutesFor,
   subtaskCount,
   dayPlan,
@@ -222,5 +223,15 @@ describe('home day plan', () => {
       { id: 'b', title: 'B', dueDate: '2026-12-09', important: true, createdAt: 2 },
     ] });
     expect(pickStartHere(s, at(MON)).item.id).toBe('b');
+  });
+});
+
+describe('hourRange', () => {
+  it('shows the study day and widens it for early and late entries', () => {
+    const settings = { dayStartsAt: '08:00', dayEndsAt: '18:00' };
+    expect(hourRange(settings)).toEqual({ start: 480, end: 1080 });
+    expect(hourRange(settings, [{ start: 330, end: 390 }, { start: 1100, end: 1500 }])).toEqual({ start: 300, end: 1440 });
+    expect(hourRange({ dayStartsAt: '23:00', dayEndsAt: '23:30' })).toEqual({ start: 1200, end: 1440 });
+    expect(hourRange(null)).toEqual({ start: 480, end: 1200 });
   });
 });

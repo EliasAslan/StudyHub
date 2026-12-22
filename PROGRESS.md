@@ -1,6 +1,6 @@
 # Study Hub: Stand
 
-Stand 22.12.2026, Website 2.16.0. Frühere Einträge stehen in der Git-Historie dieser Datei und im `CHANGELOG.md`.
+Stand 22.12.2026, Website 2.16.1. Frühere Einträge stehen in der Git-Historie dieser Datei und im `CHANGELOG.md`.
 
 - **Zwei Kalender, eine Datenbasis:** Arbeitsbereich (`CalendarWorkspace.svelte`, Standard) und klassisch (`Calendar.svelte`, `WeekPlanner.svelte`). Umschalten: Einstellungen, Stundenplan & Kalender. Gespeichert pro Gerät in `studyhub_calendar_experience`.
 - **Verschieben:** Beide Kalender speichern über `services/calendarMoves.js`; die Rechnung beim Ziehen liegt in `calendarDrag.js`. Neue Ziehfunktionen dort ergänzen, nicht pro Ansicht.

@@ -5,7 +5,7 @@
    *   ribbon: 1 before + 7 visible + 1 after) so you can scroll horizontally at your
    *   own tempo across weeks and month boundaries, gently snapping to the nearest
    *   day column grid line on settle.
-   * - The whole day at 60px per hour, scrolled with the normal wheel. Ctrl/Cmd + wheel or a
+   * - The study day or, with «24 h», the whole day, scrolled with the normal wheel. Ctrl/Cmd + wheel or a
    *   pinch changes the hour height around the pointer (see zoomBy).
    * - Full mouse interaction matrix: single-click QuickAdd, drag-create (up or down),
    *   double-click full dialog, right-click context menus, middle-click quick actions,
@@ -15,6 +15,7 @@
   import { appState, updateSession, deleteSession, createSession, restoreEntity, toggleHomework } from '../../stores/app.js';
   import { planningState } from '../../stores/planning.js';
   import { now as clockNow } from '../../stores/clock.js';
+  import { calendarPrefs } from '../../stores/viewPrefs.js';
   import { toast } from '../../stores/toast.js';
   import { navigate } from '../../router.js';
   import { openContextMenu } from '../../stores/contextMenu.js';
@@ -26,6 +27,7 @@
     fromMinutes,
     formatMinutes,
     dayLoad,
+    hourRange,
     freeDayFor,
     lessonsOnDate,
     sessionConflictMap,
@@ -42,7 +44,7 @@
     snapshotColumns,
     findColumnInSnapshot,
   } from './calendarDrag.js';
-  import { DEFAULT_HOUR_HEIGHT, nextHourHeight } from './spatialCalendar.js';
+  import { DEFAULT_HOUR_HEIGHT, MAX_HOUR_HEIGHT, nextHourHeight } from './spatialCalendar.js';
   import { computeZoomAnchor, computeAnchoredScrollTop } from './calendarZoom.js';
   import { createTapeScroller, isDiscreteMouseWheel, normalizeWheelDelta } from './wheelPhysics.js';
   import { isDeleteKey } from '../../actions/deleteKey.js';
@@ -57,15 +59,16 @@
   export let categories = { lessons: true, exams: true, homework: true, sessions: true, external: true };
   export let ghost = null;
   export let hourHeight = DEFAULT_HOUR_HEIGHT;
-  export let initialScrollTop = null;
+  /** Time of day at the upper edge (minutes); null opens at the start of the study day. */
+  export let initialTopMinute = null;
 
   const dispatch = createEventDispatcher();
   const SNAP = 15;
   const PAD = 12;
-  // Always the whole day: nothing outside school hours is ever cut off or unreachable.
-  const range = { start: 0, end: 24 * 60 };
+  const DAY = 24 * 60;
 
   let scrollEl;
+  let viewHeight = 0;
   let bodyEl;
   let headStripEl;
   let alldayStripEl;
@@ -98,7 +101,18 @@
   let tapeScroller = null;
   let localTapeStart = '';
 
-  $: PX = hourHeight / 60;
+  // «24 h» shows the whole day, otherwise the study day (same choice as in the classic
+  // calendar). The study day always fills the height, so nothing is left empty below it.
+  $: fullDay = $calendarPrefs.fullDay === true;
+  $: studyRange = hourRange($planningState.settings, [
+    ...(single ? days : days.slice(1, -1)).flatMap((d) => blocksFor(d, $planningState, categories)),
+    ...ghostBlock(ghost, visibleKeys),
+  ]);
+  $: range = fullDay ? { start: 0, end: DAY } : studyRange;
+  $: fitHeight = fullDay || !viewHeight ? 0 : Math.min(MAX_HOUR_HEIGHT, (viewHeight - PAD * 2) / ((range.end - range.start) / 60));
+  $: shownHourHeight = Math.max(hourHeight, fitHeight);
+  $: PX = shownHourHeight / 60;
+  $: keepTimeInView(range, PX, fullDay);
   $: nowDate = new Date($clockNow);
   $: today = todayKey(nowDate);
   $: nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
@@ -134,7 +148,7 @@
   $: conflictsBySession = sessionConflictMap($planningState, $planningState.sessions || []);
 
   $: totalHeight = (range.end - range.start) * PX + PAD * 2;
-  const hours = Array.from({ length: 25 }, (_, i) => i * 60);
+  $: hours = Array.from({ length: (range.end - range.start) / 60 + 1 }, (_, i) => range.start + i * 60);
 
   // Day view companion summary
   $: activeDay = single ? days[0] || null : null;
@@ -152,8 +166,36 @@
     return false;
   });
 
-  export function getScrollTop() {
-    return scrollEl?.scrollTop ?? 0;
+  /** Time of day at the upper edge; stays right when the hours or their height change. */
+  export function getTopMinute() {
+    return range.start + (scrollEl?.scrollTop ?? 0) / PX;
+  }
+
+  /** Pixels per hour on screen, which may be more than chosen to fill the height. */
+  export function getHourHeight() {
+    return shownHourHeight;
+  }
+
+  function scrollToMinute(minute) {
+    if (scrollEl) scrollEl.scrollTop = Math.max(0, (minute - range.start) * PX);
+  }
+
+  /** A new entry being typed may lie outside the study day. */
+  function ghostBlock(g, keys) {
+    const start = g && keys.includes(g.date) ? toMinutes(g.start) : null;
+    return start == null ? [] : [{ start, end: start + (Number(g.minutes) || 60) }];
+  }
+
+  // The hours change with «24 h», the week or an early entry: keep the time on screen.
+  // Someone at the very top of the study day stays there and sees what came in earlier.
+  let shown = null;
+  function keepTimeInView(next, px, full) {
+    const before = shown;
+    shown = { start: next.start, end: next.end, px, full };
+    if (!before || !scrollEl || (before.start === next.start && before.end === next.end)) return;
+    const top = scrollEl.scrollTop;
+    const minute = before.full === full && top <= 2 ? next.start : before.start + top / before.px;
+    tick().then(() => scrollToMinute(minute));
   }
 
   /* ---------- Ctrl/Cmd + wheel and pinch: hour height around the pointer ---------- */
@@ -166,7 +208,7 @@
    */
   export function zoomBy(factor, clientY = null) {
     if (!scrollEl) return null;
-    if (drag || create || ghostDrag) return hourHeight;
+    if (drag || create || ghostDrag) return shownHourHeight;
     const box = scrollEl.getBoundingClientRect();
     const cursorY = clientY == null ? box.height / 2 : Math.max(0, Math.min(box.height, clientY - box.top));
     const nowTs = performance.now();
@@ -174,12 +216,12 @@
       zoomRun = {
         anchorMin: computeZoomAnchor({ scrollTop: scrollEl.scrollTop, cursorY, pad: PAD, oldPxPerMin: PX, rangeStart: range.start }),
         cursorY,
-        height: hourHeight,
+        height: shownHourHeight,
         at: nowTs,
       };
     }
     zoomRun.at = nowTs;
-    const next = nextHourHeight(zoomRun.height, factor);
+    const next = Math.max(fitHeight, nextHourHeight(zoomRun.height, factor));
     if (next === zoomRun.height) return null;
     zoomRun.height = next;
     hideHoverGuide();
@@ -291,13 +333,10 @@
       tapeResizeObs.observe(colsStripEl.parentElement);
     }
     if (!scrollEl) return;
-    if (initialScrollTop != null && Number.isFinite(initialScrollTop)) {
-      scrollEl.scrollTop = initialScrollTop;
-    } else {
-      const startPref = toMinutes($planningState.settings?.dayStartsAt) ?? 480;
-      const targetMin = Math.max(range.start, startPref - 30);
-      scrollEl.scrollTop = Math.max(0, (targetMin - range.start) * PX);
-    }
+    viewHeight = scrollEl.clientHeight;
+    const startPref = toMinutes($planningState.settings?.dayStartsAt) ?? 480;
+    const minute = Number.isFinite(initialTopMinute) ? initialTopMinute : fullDay ? startPref - 30 : range.start;
+    tick().then(() => scrollToMinute(minute));
   });
 
   onDestroy(() => {
@@ -407,7 +446,7 @@
     return colorOf(colors, b.item.moduleId, 'var(--ev-session)');
   }
 
-  function blockStyle(b, px = PX) {
+  function blockStyle(b, px, range) {
     const top = (Math.max(b.start, range.start) - range.start) * px + PAD;
     const h = Math.max(22, (Math.min(b.end, range.end) - Math.max(b.start, range.start)) * px - 2);
     const c = blockColor(b);
@@ -454,7 +493,7 @@
     dispatch('openDay', {
       key: dayKey,
       rect: colEl?.getBoundingClientRect?.() || event.currentTarget.getBoundingClientRect(),
-      scrollTop: getScrollTop(),
+      topMinute: getTopMinute(),
     });
   }
 
@@ -1088,11 +1127,11 @@
     if (b.kind === 'session' && b.item.status !== 'planned') return;
     const length = b.end - b.start;
     const slot = { date: dayKey, start: fromMinutes(b.start), silent: true };
-    if (event.shiftKey && event.key === 'ArrowDown') slot.minutes = Math.min(range.end - b.start, length + SNAP);
+    if (event.shiftKey && event.key === 'ArrowDown') slot.minutes = Math.min(DAY - b.start, length + SNAP);
     else if (event.shiftKey && event.key === 'ArrowUp') slot.minutes = Math.max(SNAP, length - SNAP);
     else if (event.shiftKey) return;
     else if (event.key === 'ArrowUp') slot.start = fromMinutes(Math.max(0, b.start - SNAP));
-    else if (event.key === 'ArrowDown') slot.start = fromMinutes(Math.min(range.end - SNAP, b.start + SNAP));
+    else if (event.key === 'ArrowDown') slot.start = fromMinutes(Math.min(DAY - SNAP, b.start + SNAP));
     else if (event.key === 'ArrowLeft') slot.date = addDays(dayKey, -1);
     else if (event.key === 'ArrowRight') slot.date = addDays(dayKey, 1);
     else return;
@@ -1108,11 +1147,11 @@
     return `${fromMinutes(s)}–${fromMinutes(s + m)} · ${formatMinutes(m)}`;
   }
 
-  function ghostStyle(g) {
+  function ghostStyle(g, px, range) {
     const s = toMinutes(g.start);
     if (s == null) return '';
-    const top = (Math.max(s, range.start) - range.start) * PX + PAD;
-    const h = Math.max(22, (Number(g.minutes) || 60) * PX - 2);
+    const top = (Math.max(s, range.start) - range.start) * px + PAD;
+    const h = Math.max(22, (Number(g.minutes) || 60) * px - 2);
     return `top:${top}px;height:${h}px;`;
   }
 </script>
@@ -1227,7 +1266,7 @@
 
     <!-- Vertically Scrollable 60px/hr Grid -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="tl-scroll" bind:this={scrollEl} tabindex="0" role="region" aria-label="Zeitraster">
+    <div class="tl-scroll" bind:this={scrollEl} bind:clientHeight={viewHeight} tabindex="0" role="region" aria-label="Zeitraster">
       <div class="tl-body" bind:this={bodyEl} style={`height:${totalHeight}px;`}>
         <!-- Pinned Time Gutter -->
         <div class="time-gutter" aria-hidden="true">
@@ -1282,7 +1321,7 @@
                   <!-- svelte-ignore a11y_no_static_element_interactions -->
                   <div
                     class="ghost-block"
-                    style={ghostStyle(ghost)}
+                    style={ghostStyle(ghost, PX, range)}
                     title="Ziehen verschiebt, oben und unten ändert die Länge, Doppelklick öffnet alle Felder"
                     on:dblclick|stopPropagation={() => dispatch('openFullCreate', { date: ghost.date, start: ghost.start, minutes: Number(ghost.minutes) || 60 })}
                     on:pointerdown={(e) => startGhostDrag(e, null)}
@@ -1305,7 +1344,7 @@
                     class:dimmed={draggingId === b.id}
                     class:detailed={single}
                     class:editable={canResize}
-                    style={blockStyle(b, PX)}
+                    style={blockStyle(b, PX, range)}
                     title={b.kind === 'lesson' ? 'Lektion aus dem Stundenplan' : undefined}
                     role={b.kind === 'lesson' ? 'group' : 'button'}
                     tabindex={b.kind === 'lesson' ? -1 : 0}

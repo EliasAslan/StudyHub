@@ -27,6 +27,7 @@
     setCalendarHourHeight,
     calendarCommand,
   } from '../../stores/workspace.js';
+  import { calendarPrefs } from '../../stores/viewPrefs.js';
   import { monthModel } from '../../data/calendar.js';
   import { fromMinutes } from '../../data/planning.js';
   import {
@@ -75,7 +76,7 @@
   let stageEl;
   let activeLayerEl;
   let timelineRef;
-  let preservedScrollTop = null;
+  let preservedTopMinute = null;
 
   /**
    * Dual-layer spatial transition state:
@@ -152,6 +153,7 @@
   $: anchorDate = ws.anchorDate;
   $: selectedDate = ws.selectedDate;
   $: categories = ws.categories;
+  $: fullDay = $calendarPrefs.fullDay === true;
 
   $: anchorObj = parseDateKey(anchorDate) || todayNow;
   $: year = anchorObj.getFullYear();
@@ -412,7 +414,7 @@
       weeks,
       yearMonths: scale === 'year' ? yearMonths : [],
       hourHeight,
-      scrollTop: timelineRef?.getScrollTop?.() ?? null,
+      topMinute: timelineRef?.getTopMinute?.() ?? null,
     };
   }
 
@@ -424,7 +426,7 @@
     clearTimeout(transitionTimer);
     const from = snapshotCurrentLayer();
     // Paging keeps the time of day that is on screen.
-    if (kind.startsWith('shift')) preservedScrollTop = from.scrollTop;
+    if (kind.startsWith('shift')) preservedTopMinute = from.topMinute;
     layerSeq += 1;
     const seq = Date.now() + Math.random();
     transition = { kind, origin, from, seq, fromScale };
@@ -433,7 +435,7 @@
     }, durationMs);
   }
 
-  function transitionToScale(targetScale, { anchor = null, rect = null, scrollTop = null, origin: explicitOrigin = null, fromScale = 1 } = {}) {
+  function transitionToScale(targetScale, { anchor = null, rect = null, topMinute = null, origin: explicitOrigin = null, fromScale = 1 } = {}) {
     const prevScale = scale;
     if (targetScale === prevScale) {
       if (anchor) setCalendarAnchor(anchor);
@@ -445,9 +447,9 @@
     const zoomingIn = nextIdx > prevIdx;
 
     if ((prevScale === 'week' && targetScale === 'day') || (prevScale === 'day' && targetScale === 'week')) {
-      preservedScrollTop = scrollTop ?? timelineRef?.getScrollTop?.() ?? null;
+      preservedTopMinute = topMinute ?? timelineRef?.getTopMinute?.() ?? null;
     } else {
-      preservedScrollTop = null;
+      preservedTopMinute = null;
     }
 
     const resolvedRect = rect || findActiveAnchorRect(prevScale, anchor || anchorDate);
@@ -495,17 +497,17 @@
   }
 
   /** Leaving a zoomed grid: the next view starts at the normal size, around the same time. */
-  function scrollTopAtDefaultZoom(scrollTop) {
-    if (scrollTop == null) return null;
+  function topMinuteAtDefaultZoom(topMinute) {
+    if (topMinute == null) return null;
     const half = (stageEl?.clientHeight || 600) / 2;
-    return Math.max(0, ((scrollTop + half) * DEFAULT_HOUR_HEIGHT) / hourHeight - half);
+    return Math.max(0, topMinute + (half * 60) / timelineRef.getHourHeight() - (half * 60) / DEFAULT_HOUR_HEIGHT);
   }
 
   function stepScaleFromGesture(target, options = {}) {
     const fromTimeline = scale === 'week' || scale === 'day';
     transitionToScale(target, {
       ...options,
-      ...(fromTimeline ? { scrollTop: scrollTopAtDefaultZoom(timelineRef?.getScrollTop?.() ?? null) } : {}),
+      ...(fromTimeline ? { topMinute: topMinuteAtDefaultZoom(timelineRef?.getTopMinute?.() ?? null) } : {}),
     });
     if (fromTimeline && hourHeight !== DEFAULT_HOUR_HEIGHT) {
       hourHeight = DEFAULT_HOUR_HEIGHT;
@@ -610,13 +612,13 @@
         return {
           anchor: col.getAttribute('data-day-key'),
           rect: col.getBoundingClientRect(),
-          scrollTop: timelineRef?.getScrollTop?.() ?? null,
+          topMinute: timelineRef?.getTopMinute?.() ?? null,
         };
       }
       const fallbackDay = weekDays.includes(today) ? today : anchorDate;
-      return { anchor: fallbackDay, rect: null, scrollTop: timelineRef?.getScrollTop?.() ?? null };
+      return { anchor: fallbackDay, rect: null, topMinute: timelineRef?.getTopMinute?.() ?? null };
     }
-    return { anchor: anchorDate, rect: null, scrollTop: timelineRef?.getScrollTop?.() ?? null };
+    return { anchor: anchorDate, rect: null, topMinute: timelineRef?.getTopMinute?.() ?? null };
   }
 
   function onStageWheel(event) {
@@ -809,8 +811,8 @@
     setCalendarAnchor(today);
   }
 
-  function openDay(key, rect = null, scrollTop = null) {
-    transitionToScale('day', { anchor: key, rect, scrollTop });
+  function openDay(key, rect = null, topMinute = null) {
+    transitionToScale('day', { anchor: key, rect, topMinute });
   }
 
   /* ---------- Keyboard Shortcuts ---------- */
@@ -1053,7 +1055,7 @@
       </div>
 
       <button
-        class="today-btn"
+        class="bar-btn today-btn"
         class:away={isAwayFromToday}
         type="button"
         on:click={goToday}
@@ -1072,6 +1074,19 @@
     </div>
 
     <div class="ws-right">
+      {#if scale === 'week' || scale === 'day'}
+        <button
+          class="bar-btn full-day"
+          class:away={fullDay}
+          type="button"
+          aria-pressed={fullDay}
+          aria-label="24 h, Ganzen Tag zeigen"
+          title={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen (00–24 Uhr)'}
+          on:click={() => calendarPrefs.update((p) => ({ ...p, fullDay: !fullDay }))}
+        >
+          24 h
+        </button>
+      {/if}
       <div
         class="scale-seg"
         role="group"
@@ -1148,7 +1163,7 @@
               weekStart={transition.from.weekStart}
               {categories}
               hourHeight={transition.from.hourHeight}
-              initialScrollTop={transition.from.scrollTop}
+              initialTopMinute={transition.from.topMinute}
             />
           {/if}
         </div>
@@ -1197,10 +1212,10 @@
             {ghost}
             {hourHeight}
             on:hourHeight={(e) => setHourHeight(e.detail)}
-            initialScrollTop={preservedScrollTop}
+            initialTopMinute={preservedTopMinute}
             on:tapeShift={onWeekTapeShift}
             on:quickAddKind={(e) => openAdd(e.detail.kind, e.detail.date)}
-            on:openDay={(e) => openDay(e.detail.key, e.detail.rect, e.detail.scrollTop)}
+            on:openDay={(e) => openDay(e.detail.key, e.detail.rect, e.detail.topMinute)}
             on:openSession={(e) => openSessionPeek(e.detail)}
             on:editSession={(e) => openSessionDialog(e.detail)}
             on:editExam={(e) => (editExam = e.detail)}
@@ -1218,7 +1233,7 @@
             {ghost}
             {hourHeight}
             on:hourHeight={(e) => setHourHeight(e.detail)}
-            initialScrollTop={preservedScrollTop}
+            initialTopMinute={preservedTopMinute}
             on:openSession={(e) => openSessionPeek(e.detail)}
             on:editSession={(e) => openSessionDialog(e.detail)}
             on:editExam={(e) => (editExam = e.detail)}
@@ -1367,10 +1382,10 @@
     color: var(--ink);
   }
   .nav-btn:active,
-  .today-btn:active {
+  .bar-btn:active {
     transform: scale(0.95);
   }
-  .today-btn {
+  .bar-btn {
     height: 28px;
     padding: 0 11px;
     border: 1px solid var(--rule);
@@ -1383,11 +1398,15 @@
     cursor: pointer;
     transition: background-color var(--motion-quick), color var(--motion-quick), border-color var(--motion-quick), transform 90ms var(--ease-out);
   }
-  .today-btn:hover {
+  .full-day {
+    flex: none;
+    white-space: nowrap;
+  }
+  .bar-btn:hover {
     background: var(--surface-2);
     color: var(--ink);
   }
-  .today-btn.away {
+  .bar-btn.away {
     border-color: color-mix(in srgb, var(--accent) 36%, var(--rule));
     background: var(--accent-soft);
     color: var(--accent-strong);
@@ -1633,7 +1652,7 @@
   }
 
   .nav-btn:focus-visible,
-  .today-btn:focus-visible,
+  .bar-btn:focus-visible,
   .seg-btn:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
