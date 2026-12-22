@@ -153,7 +153,7 @@
   </section>
 
   {#if view !== 'day'}
-    <section class="side-sec" aria-labelledby="day-title">
+    <section class="side-sec day-panel" aria-labelledby="day-title">
       <div class="side-head">
         <h2 id="day-title">{formatDate(sideKey, 'long')}</h2>
         {#if relativeDayLabel(sideKey, todayNow)}
@@ -275,6 +275,9 @@
     >
       <Icon name="download" size={14} /> Woche exportieren
     </button>
+    <a class="side-btn ghost export-btn" href="#/settings/schedule">
+      <Icon name="settings" size={14} /> Kalender einstellen
+    </a>
   </div>
 </aside>
 
@@ -405,7 +408,6 @@
   }
   .mini-day.out {
     color: var(--ink-3);
-    opacity: 0.7;
   }
   .mini-day.in-range {
     background: color-mix(in srgb, var(--accent) 6%, transparent);
@@ -468,7 +470,7 @@
     width: 100%;
     border: 0;
     background: transparent;
-    font: inherit;
+    font-family: inherit;
     text-align: left;
     cursor: pointer;
   }
@@ -535,6 +537,7 @@
     font: inherit;
     font-size: var(--text-xs);
     font-weight: 500;
+    text-decoration: none;
     cursor: pointer;
     transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
   }
@@ -565,6 +568,17 @@
   }
   .export-btn {
     margin-left: -10px;
+  }
+  .side-foot :global(.connect) {
+    height: 28px;
+    min-height: 0;
+    margin-left: -10px;
+    padding: 0 10px;
+    gap: 5px;
+    border-radius: 7px;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--accent-strong);
   }
 
   .mini-nav-btn:focus-visible,

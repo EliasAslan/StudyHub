@@ -40,7 +40,7 @@
     computeZoomAnchor,
     computeNextZoom,
     computeAnchoredScrollTop,
-    detectHorizontalSwipe,
+    wheelPixels,
   } from './calendar/calendarZoom.js';
 
   export let anchor;
@@ -66,7 +66,6 @@
   let bodyHeight = 0;
   let liveZoom = null; // Ephemeral float during Ctrl+Wheel/pinch; persisted on settle.
   let zoomCommitTimer = 0;
-  let lastSwipeAt = 0;
   let wheelBoundEl = null;
 
   $: storedZoom = fill && Number.isFinite(Number($calendarPrefs.zoom)) ? clampZoom($calendarPrefs.zoom) : 1;
@@ -79,58 +78,71 @@
         : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, baseRange.end - baseRange.start)));
   $: PX = fill ? basePX * zoom : basePX;
 
-  function onGridWheel(event) {
-    if (!fill || !bodyEl) return;
-    // Ctrl + Wheel / trackpad pinch => continuous vertical density zoom anchored to pointer.
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault();
-      const rect = bodyEl.getBoundingClientRect();
-      const cursorY = event.clientY - rect.top;
-      const oldPx = PX;
-      const anchorMin = computeZoomAnchor({
-        scrollTop: bodyEl.scrollTop,
-        cursorY,
-        pad: PAD,
-        oldPxPerMin: oldPx,
-        rangeStart: range.start,
-      });
-      const current = liveZoom ?? storedZoom;
-      const next = computeNextZoom(current, event.deltaY, { min: ZOOM_MIN, max: ZOOM_MAX });
-      if (next === current) return;
-      liveZoom = next;
-      dispatch('zoomLive', next);
-      const newPx = basePX * next;
-      const targetScroll = computeAnchoredScrollTop({
-        anchorMin,
-        rangeStart: range.start,
-        newPxPerMin: newPx,
-        pad: PAD,
-        cursorY,
-      });
-      tick().then(() => {
-        requestAnimationFrame(() => {
-          if (bodyEl) bodyEl.scrollTop = targetScroll;
-        });
-      });
-      clearTimeout(zoomCommitTimer);
-      zoomCommitTimer = setTimeout(() => {
-        const committed = liveZoom;
-        liveZoom = null;
-        dispatch('zoomLive', null);
-        if (committed != null) calendarPrefs.update((prefs) => ({ ...prefs, zoom: committed }));
-      }, 220);
+  // Ctrl + wheel or pinch: the time axis glides to its new scale while the
+  // minute under the pointer stays put. Swipes are handled by the calendar.
+  let zoomTarget = null;
+  let zoomRaf = 0;
+  let zoomPin = null; // {minute, cursorY}
+
+  function applyZoom(next) {
+    liveZoom = next;
+    dispatch('zoomLive', next);
+    const pin = zoomPin;
+    const targetScroll = computeAnchoredScrollTop({
+      anchorMin: pin.minute,
+      rangeStart: range.start,
+      newPxPerMin: basePX * next,
+      pad: PAD,
+      cursorY: pin.cursorY,
+    });
+    // Same frame as the new height, so nothing jumps in between.
+    tick().then(() => bodyEl && (bodyEl.scrollTop = targetScroll));
+  }
+
+  function stepZoom() {
+    zoomRaf = 0;
+    if (zoomTarget == null || !zoomPin || !bodyEl) return;
+    const from = liveZoom ?? storedZoom;
+    const rest = zoomTarget - from;
+    const done = Math.abs(rest) < 0.004;
+    applyZoom(done ? zoomTarget : from + rest * 0.28);
+    if (!done) {
+      zoomRaf = requestAnimationFrame(stepZoom);
       return;
     }
+    clearTimeout(zoomCommitTimer);
+    zoomCommitTimer = setTimeout(commitZoom, 160);
+  }
 
-    // Intentional horizontal trackpad swipe => shift period with inertia cooldown.
-    if (bodyEl.scrollWidth <= bodyEl.clientWidth + 2) {
-      const dir = detectHorizontalSwipe(event.deltaX, event.deltaY, 22);
-      if (dir !== 0 && Date.now() - lastSwipeAt > 420) {
-        lastSwipeAt = Date.now();
-        event.preventDefault();
-        dispatch('shift', dir);
-      }
+  function commitZoom() {
+    const committed = zoomTarget;
+    zoomTarget = null;
+    zoomPin = null;
+    if (committed != null) calendarPrefs.update((prefs) => ({ ...prefs, zoom: committed }));
+    liveZoom = null;
+    dispatch('zoomLive', null);
+  }
+
+  function onGridWheel(event) {
+    if (!fill || !bodyEl || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    const rect = bodyEl.getBoundingClientRect();
+    const cursorY = event.clientY - rect.top;
+    // One mouse notch is a small step; a pinch sends many tiny deltas.
+    const delta = Math.max(-60, Math.min(60, wheelPixels(event.deltaY, event.deltaMode)));
+    const next = computeNextZoom(zoomTarget ?? storedZoom, delta, { min: ZOOM_MIN, max: ZOOM_MAX });
+    if (!zoomPin || Math.abs(zoomPin.cursorY - cursorY) > 4) {
+      zoomPin = {
+        cursorY,
+        minute: computeZoomAnchor({ scrollTop: bodyEl.scrollTop, cursorY, pad: PAD, oldPxPerMin: PX, rangeStart: range.start }),
+      };
     }
+    zoomTarget = next;
+    clearTimeout(zoomCommitTimer);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      applyZoom(next);
+      zoomCommitTimer = setTimeout(commitZoom, 160);
+    } else if (!zoomRaf) zoomRaf = requestAnimationFrame(stepZoom);
   }
 
   $: if (bodyEl !== wheelBoundEl) {
@@ -162,6 +174,7 @@
   $: height = (range.end - range.start) * PX + PAD * 2;
   $: hours = Array.from({ length: (range.end - range.start) / 60 + 1 }, (_, i) => range.start + i * 60);
   $: nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+  $: showsNow = days.some((d) => d.isToday) && nowMinutes >= range.start && nowMinutes <= range.end;
   $: modules = new Map(($appState.modules || []).map((m) => [m.id, m]));
   $: colors = moduleColorMap($appState.modules || []);
 
@@ -477,10 +490,11 @@
     const rect = target.getBoundingClientRect();
     const bodyRect = bodyEl?.getBoundingClientRect();
     const len = Number(ex.durationMinutes) || 60;
+    const resizeEdge = event.target.closest?.('.resize-top') ? 'top' : event.target.closest?.('.resize-bottom') ? 'bottom' : null;
     drag = {
       kind: 'exam',
-      resize: false,
-      resizeEdge: null,
+      resize: !!resizeEdge,
+      resizeEdge,
       origStart: toMinutes(ex.time) ?? range.start,
       origEnd: (toMinutes(ex.time) ?? range.start) + len,
       id: ex.id,
@@ -534,7 +548,7 @@
     }
     if (d.kind === 'exam') {
       lastPeekAt = Date.now();
-      moveToSlot('exam', d.id, { date: d.preview.date, start: d.preview.start });
+      moveToSlot('exam', d.id, { date: d.preview.date, start: d.preview.start, minutes: d.resize ? d.minutes : null });
       return;
     }
     if (d.resize) {
@@ -713,6 +727,7 @@
     stopAutoScroll();
     if (dragRaf) cancelAnimationFrame(dragRaf);
     clearTimeout(zoomCommitTimer);
+    if (zoomRaf) cancelAnimationFrame(zoomRaf);
     if (wheelBoundEl) wheelBoundEl.removeEventListener('wheel', onGridWheel);
     drag = null;
   });
@@ -819,9 +834,10 @@
   <div class="body" bind:this={bodyEl} bind:clientHeight={bodyHeight} tabindex="0" role="region" aria-label="Wochenraster" on:pointerleave={hideHoverGuide}>
     <div class="gutter hours" style={`height:${height}px`} aria-hidden="true">
       {#each hours as h}
-        <span class="hour mono" style={`top:${(h - range.start) * PX + PAD}px`}>{h >= 24 * 60 ? '24:00' : fromMinutes(h)}</span>
+        <span class="hour" class:covered={showsNow && Math.abs(h - nowMinutes) * PX < 13} style={`top:${(h - range.start) * PX + PAD}px`}>{h >= 24 * 60 ? '24:00' : fromMinutes(h)}</span>
       {/each}
-      <span class="hover-time mono" bind:this={hoverTimeEl}></span>
+      {#if showsNow}<span class="hour now-time" style={`top:${(nowMinutes - range.start) * PX + PAD}px`}>{fromMinutes(nowMinutes)}</span>{/if}
+      <span class="hover-time" bind:this={hoverTimeEl}></span>
     </div>
     <span class="hover-guide" bind:this={hoverGuideEl} aria-hidden="true"></span>
     <div class="drag-overlay" class:active={dragOverlayActive} bind:this={dragOverlayEl} aria-hidden="true">
@@ -894,8 +910,10 @@
               on:keydown={(e) => tagKey(e, 'exam', b.item, day.key)}
               draggable="false"
             >
+              {#if peekable}<span class="resize resize-top" aria-hidden="true"></span>{/if}
               <span class="b-title"><Icon name="exams" size={12} /><span class="bt">{b.title}</span></span>
               <span class="b-time mono">Prüfung · {timeRange(b)}</span>
+              {#if peekable}<span class="resize resize-bottom" aria-hidden="true"></span>{/if}
             </a>
           {:else}
             <button
@@ -1239,9 +1257,18 @@
     position: absolute;
     right: 8px;
     transform: translateY(-50%);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
     color: var(--ink-3);
+  }
+  .hour.covered {
+    visibility: hidden;
+  }
+  .hour.now-time {
+    color: var(--danger);
+    font-weight: 600;
   }
   .hover-time {
     position: absolute;

@@ -26,6 +26,14 @@
 
 <header class="cal-bar">
   <div class="bar-left">
+    <button
+      class="today-btn"
+      class:away={isAwayFromToday}
+      type="button"
+      on:click={() => dispatch('today')}
+    >
+      Heute
+    </button>
     {#if view !== 'agenda'}
       <div class="nav-pair" role="group" aria-label="Zeitraum wechseln">
         <button
@@ -48,14 +56,6 @@
         </button>
       </div>
     {/if}
-    <button
-      class="today-btn"
-      class:away={isAwayFromToday}
-      type="button"
-      on:click={() => dispatch('today')}
-    >
-      Heute
-    </button>
     <h2 class="period" aria-live="polite">
       <span class="period-main">{periodLabel}</span>{#if periodMeta} <span class="kw">{periodMeta}</span>{/if}
     </h2>
@@ -87,7 +87,7 @@
         class="tool-btn full-day"
         class:active={fullDay}
         type="button"
-        aria-label={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen'}
+        aria-label={fullDay ? 'Nur meine Zeiten zeigen (24 h aus)' : 'Ganzen Tag zeigen (24 h)'}
         title={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen (00–24 Uhr)'}
         on:click={() => dispatch('fullDay')}
       >24 h</button>

@@ -850,7 +850,7 @@
   }
   .module-code {
     flex: none;
-    color: var(--ink-3);
+    color: var(--ink-2);
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
