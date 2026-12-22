@@ -87,7 +87,7 @@
         class="tool-btn full-day"
         class:active={fullDay}
         type="button"
-        aria-label={fullDay ? 'Nur meine Zeiten zeigen (24 h aus)' : 'Ganzen Tag zeigen (24 h)'}
+        aria-label={fullDay ? 'Nur meine Zeiten zeigen (24 h)' : 'Ganzen Tag zeigen (24 h)'}
         title={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen (00–24 Uhr)'}
         on:click={() => dispatch('fullDay')}
       >24 h</button>

@@ -836,7 +836,7 @@
       {#each hours as h}
         <span class="hour" class:covered={showsNow && Math.abs(h - nowMinutes) * PX < 13} style={`top:${(h - range.start) * PX + PAD}px`}>{h >= 24 * 60 ? '24:00' : fromMinutes(h)}</span>
       {/each}
-      {#if showsNow}<span class="hour now-time" style={`top:${(nowMinutes - range.start) * PX + PAD}px`}>{fromMinutes(nowMinutes)}</span>{/if}
+      {#if showsNow}<span class="now-time" style={`top:${(nowMinutes - range.start) * PX + PAD}px`}>{fromMinutes(nowMinutes)}</span>{/if}
       <span class="hover-time" bind:this={hoverTimeEl}></span>
     </div>
     <span class="hover-guide" bind:this={hoverGuideEl} aria-hidden="true"></span>
@@ -1253,7 +1253,8 @@
   .hours {
     position: relative;
   }
-  .hour {
+  .hour,
+  .now-time {
     position: absolute;
     right: 8px;
     transform: translateY(-50%);
@@ -1266,7 +1267,7 @@
   .hour.covered {
     visibility: hidden;
   }
-  .hour.now-time {
+  .now-time {
     color: var(--danger);
     font-weight: 600;
   }

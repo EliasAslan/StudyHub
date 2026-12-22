@@ -36,6 +36,7 @@
   import { sendDeadlineReminders } from '../services/sendDeadlineReminders.js';
   import { aiSettings, aiHealth } from '../stores/ai.js';
   import AiSettings from '../components/AiSettings.svelte';
+  import FocusSettings from '../components/FocusSettings.svelte';
   import { route, replacePath } from '../router.js';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
@@ -46,7 +47,7 @@
   import { WEB_VERSION, WEB_CHANGELOG } from '../data/changelogs.js';
   import { calendarLinks, connectedProviders } from '../services/calendarSync/index.js';
   import { categoryForSection, categoryHref } from '../data/settingsNav.js';
-  import { getPomodoroPrefs, subscribePomodoro, updatePomodoroPrefs, notificationStatus, requestNotificationPermission } from '../services/pomodoroEngine.js';
+  import { getPomodoroPrefs, subscribePomodoro } from '../services/pomodoroEngine.js';
 
   let importInput;
   let resetOpen = false;
@@ -69,6 +70,14 @@
   let formTouched = false;
   let now = new Date();
 
+  const CHROME_TONES = [
+    { value: 'neutral', label: 'Grau', hint: 'Ruhiges Grau' },
+    { value: 'plain', label: 'Wie die Seite', hint: 'Gleiche Farbe wie der Inhalt' },
+    { value: 'accent', label: 'Akzent', hint: 'Zarter Ton deiner Akzentfarbe' },
+    { value: 'program', label: 'Programm', hint: 'Wechselt mit EMVs und BM' },
+  ];
+  $: chromeTone = $layoutPref.tone || 'neutral';
+
   // Design back to how a new install looks; data stays untouched.
   $: designIsDefault =
     settings.theme === DESIGN_DEFAULTS.theme &&
@@ -76,6 +85,7 @@
     !settings.focusOnly &&
     !settings.navCollapsed &&
     $layoutPref.mode === 'zen' &&
+    chromeTone === 'neutral' &&
     $calendarPrefs.agenda === 'list';
 
   function resetDesign() {
@@ -85,7 +95,7 @@
       calendar: $calendarPrefs,
     };
     updateSettings({ theme: DESIGN_DEFAULTS.theme, accent: DESIGN_DEFAULTS.accent, focusOnly: false, navCollapsed: false });
-    layoutPref.set({ mode: 'zen' });
+    layoutPref.set({ mode: 'zen', tone: 'neutral' });
     calendarPrefs.set({ ...$calendarPrefs, agenda: 'list' });
     toast('Design zurückgesetzt', {
       action: {
@@ -290,22 +300,8 @@
   $: ai = $aiSettings;
 
   /* ---------- Lernen: Fokus und Pomodoro (same store as the Focus page) ---------- */
-  const ROUND_LENGTHS = [15, 25, 30, 45, 50, 60];
   let focusPrefs = getPomodoroPrefs();
-  let notifyStatus = 'default';
   $: roundMinutes = Number(focusPrefs.workMinutes) || 25;
-
-  function setRound(minutes) {
-    focusPrefs = updatePomodoroPrefs({ workMinutes: minutes });
-  }
-
-  async function askNotify() {
-    try {
-      notifyStatus = await requestNotificationPermission();
-    } catch {
-      notifyStatus = notificationStatus();
-    }
-  }
 
   /* ---------- Übersicht ---------- */
   const THEME_LABELS = { light: 'Hell', dark: 'Dunkel', system: 'System' };
@@ -396,7 +392,6 @@
   };
 
   onMount(() => {
-    notifyStatus = notificationStatus();
     const stopFocus = subscribePomodoro((detail) => {
       if (detail.prefs) focusPrefs = detail.prefs;
     });
@@ -755,15 +750,15 @@
       <span class="accent-label" id="layout-label">Layout <span class="hint-inline">gilt für dieses Gerät</span></span>
       <div class="layout-row" role="group" aria-labelledby="layout-label">
         {#each [
-          { value: 'zen', label: 'Zen', text: 'Inhalt im Rahmen, Sidebar blendet sich beim Einklappen aus' },
-          { value: 'classic', label: 'Klassisch', text: 'Weisse Sidebar, Inhalt ohne Rahmen' },
+          { value: 'zen', label: 'Zen', text: 'Ruhig: Seite im Rahmen, Seitenleiste verschwindet beim Einklappen ganz' },
+          { value: 'classic', label: 'Klassisch', text: 'Kompakt: volle Fläche, dichte Listen, Seitenleiste bleibt immer sichtbar' },
         ] as option (option.value)}
           <button
             class="layout-opt"
             class:active={$layoutPref.mode === option.value}
             type="button"
             aria-pressed={$layoutPref.mode === option.value}
-            on:click={() => layoutPref.set({ mode: option.value })}
+            on:click={() => layoutPref.update((p) => ({ ...p, mode: option.value }))}
           >
             <span class="layout-preview {option.value}" aria-hidden="true">
               <span class="lp-side"><i></i><i></i><i></i></span>
@@ -774,6 +769,22 @@
               <span>{option.text}</span>
             </span>
           </button>
+        {/each}
+      </div>
+    </div>
+
+    <div class="layout-block" id="settings-sidebar">
+      <span class="accent-label" id="tone-label">Farbe der Seitenleiste <span class="accent-current">{(CHROME_TONES.find((t) => t.value === chromeTone) || CHROME_TONES[0]).label}</span></span>
+      <div class="accent-row" role="group" aria-labelledby="tone-label">
+        {#each CHROME_TONES as tone (tone.value)}
+          <button
+            class="tone-opt {tone.value}"
+            class:active={chromeTone === tone.value}
+            type="button"
+            aria-pressed={chromeTone === tone.value}
+            title={tone.hint}
+            on:click={() => layoutPref.update((p) => ({ ...p, tone: tone.value }))}
+          ><i aria-hidden="true"></i>{tone.label}</button>
         {/each}
       </div>
     </div>
@@ -803,7 +814,7 @@
     <div class="reset-row">
       <span>
         <strong>Design zurücksetzen</strong>
-        <span class="reset-hint">Hell, Blau, Zen-Layout. Deine Daten bleiben.</span>
+        <span class="reset-hint">Hell, Blau, Zen-Layout, graue Seitenleiste. Deine Daten bleiben.</span>
       </span>
       <button class="btn btn-sm" type="button" on:click={resetDesign} disabled={designIsDefault}>Zurücksetzen</button>
     </div>
@@ -833,65 +844,10 @@
 
   <section class="card section" id="settings-focus" aria-labelledby="focus-title">
     <div class="section-title">
-      <h2 id="focus-title">Fokus und Pomodoro</h2>
-      <span class="hint">auch im Desktop-Widget</span>
+      <h2 id="focus-title">Fokus-Timer</h2>
+      <span class="hint">gilt auch auf der Seite Fokus</span>
     </div>
-    <div class="setting-rows">
-      <div class="setting-row">
-        <span class="setting-text"><strong id="round-label">Länge einer Runde</strong><span>Gilt für Fokus und den Timer im Widget</span></span>
-        <div class="chip-row" role="group" aria-labelledby="round-label">
-          {#each ROUND_LENGTHS as minutes (minutes)}
-            <button class="chip" type="button" aria-pressed={roundMinutes === minutes} on:click={() => setRound(minutes)}>{minutes}</button>
-          {/each}
-        </div>
-      </div>
-      <div class="setting-row">
-        <label class="setting-text" for="short-break"><strong>Kurze Pause</strong><span>Nach jeder Runde</span></label>
-        <select id="short-break" class="select setting-select" value={focusPrefs.shortBreakMinutes || 5} on:change={(e) => (focusPrefs = updatePomodoroPrefs({ shortBreakMinutes: Number(e.target.value) }))}>
-          {#each [3, 5, 7, 10, 15] as m (m)}<option value={m}>{m} Min</option>{/each}
-        </select>
-      </div>
-      <div class="setting-row">
-        <label class="setting-text" for="long-break-len"><strong>Lange Pause</strong><span>Nach mehreren Runden</span></label>
-        <select id="long-break-len" class="select setting-select" value={focusPrefs.longBreakMinutes || 15} on:change={(e) => (focusPrefs = updatePomodoroPrefs({ longBreakMinutes: Number(e.target.value) }))}>
-          {#each [10, 15, 20, 25, 30, 45] as m (m)}<option value={m}>{m} Min</option>{/each}
-        </select>
-      </div>
-      <div class="setting-row">
-        <label class="setting-text" for="long-break"><strong>Lange Pause nach</strong><span>Danach empfiehlt Fokus eine längere Pause</span></label>
-        <select id="long-break" class="select setting-select" value={focusPrefs.longBreakEvery || 4} on:change={(e) => (focusPrefs = updatePomodoroPrefs({ longBreakEvery: Number(e.target.value) }))}>
-          {#each [2, 3, 4, 5, 6] as rounds (rounds)}<option value={rounds}>{rounds} Runden</option>{/each}
-        </select>
-      </div>
-      <label class="setting-row">
-        <span class="setting-text"><strong>Ton am Ende</strong><span>Ein kurzer Klang, wenn eine Runde oder Pause endet</span></span>
-        <input class="switch" type="checkbox" checked={focusPrefs.sound !== false} on:change={(e) => (focusPrefs = updatePomodoroPrefs({ sound: e.target.checked }))} />
-      </label>
-      <label class="setting-row">
-        <span class="setting-text"><strong>Pause automatisch starten</strong><span>Nach einer Runde startet die Pause nach 5 Sekunden (abbrechbar)</span></span>
-        <input class="switch" type="checkbox" checked={focusPrefs.autoStartBreak === true} on:change={(e) => (focusPrefs = updatePomodoroPrefs({ autoStartBreak: e.target.checked }))} />
-      </label>
-      <label class="setting-row">
-        <span class="setting-text"><strong>Nach der Pause weiter</strong><span>Die nächste Runde startet von selbst</span></span>
-        <input class="switch" type="checkbox" checked={focusPrefs.autoStartWork === true} on:change={(e) => (focusPrefs = updatePomodoroPrefs({ autoStartWork: e.target.checked }))} />
-      </label>
-      <label class="setting-row">
-        <span class="setting-text"><strong>Verlauf anzeigen</strong><span>Statistik der letzten Tage auf der Fokus-Seite</span></span>
-        <input class="switch" type="checkbox" checked={focusPrefs.showStatistics !== false} on:change={(e) => (focusPrefs = updatePomodoroPrefs({ showStatistics: e.target.checked }))} />
-      </label>
-      <div class="setting-row">
-        <span class="setting-text"><strong>Browser-Benachrichtigungen</strong><span>Melden das Ende einer Runde, auch in einem anderen Tab</span></span>
-        {#if notifyStatus === 'granted'}
-          <span class="badge is-on"><span class="sync-dot" aria-hidden="true"></span>aktiv</span>
-        {:else if notifyStatus === 'denied'}
-          <span class="badge">im Browser blockiert</span>
-        {:else if notifyStatus === 'unsupported'}
-          <span class="badge">nicht verfügbar</span>
-        {:else}
-          <button class="btn btn-sm" type="button" on:click={askNotify}>Erlauben</button>
-        {/if}
-      </div>
-    </div>
+    <FocusSettings />
     <p class="muted small">Diese Werte bleiben auf diesem Gerät.</p>
   </section>
   {:else if category === 'schedule'}
@@ -1675,6 +1631,47 @@
     color: var(--ink-2);
     font-size: var(--text-sm);
     font-weight: 600;
+  }
+  .tone-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 0 12px 0 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-medium);
+    background: var(--surface);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color var(--motion-quick), color var(--motion-quick);
+  }
+  .tone-opt:hover {
+    border-color: var(--rule-strong);
+    color: var(--ink);
+  }
+  .tone-opt.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+    color: var(--ink);
+  }
+  .tone-opt i {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--chrome-neutral);
+    box-shadow: inset 0 0 0 1px var(--rule-strong);
+  }
+  .tone-opt.plain i {
+    background: var(--frame);
+  }
+  .tone-opt.accent i {
+    background: color-mix(in srgb, var(--accent) 22%, var(--chrome-neutral));
+  }
+  .tone-opt.program i {
+    background: color-mix(in srgb, var(--space) 22%, var(--chrome-neutral));
   }
   .accent-current {
     margin-left: var(--space-1);
@@ -2962,7 +2959,7 @@
     margin: 4px 0 0;
     padding: 8px;
     border-radius: 14px;
-    background: var(--canvas, var(--surface-2));
+    background: var(--chrome-tint);
     box-shadow: inset 0 0 0 1px var(--rule);
     pointer-events: none;
   }
@@ -2980,7 +2977,7 @@
   }
   .live-preview.classic .lp2-side {
     border-radius: 0;
-    background: var(--surface);
+    background: var(--chrome-tint);
     box-shadow: 1px 0 0 var(--rule);
   }
   .lp2-side i {
@@ -3058,96 +3055,6 @@
   }
 
   /* Rows: title and description left, control right (Lernen). */
-  .setting-rows {
-    display: flex;
-    flex-direction: column;
-  }
-  .setting-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    min-height: 52px;
-    padding: 10px 0;
-    border-top: 1px solid var(--rule);
-  }
-  .setting-row:first-child {
-    border-top: 0;
-  }
-  label.setting-row {
-    cursor: pointer;
-  }
-  .setting-text {
-    display: flex;
-    flex: 1 1 240px;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .setting-text strong {
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-  .setting-text span {
-    color: var(--ink-3);
-    font-size: var(--text-xs);
-  }
-  .setting-select {
-    width: auto;
-    min-width: 130px;
-  }
-  .chip-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .chip-row .chip {
-    min-width: 40px;
-    justify-content: center;
-    font-variant-numeric: tabular-nums;
-  }
-  input.switch {
-    position: relative;
-    flex: none;
-    width: 34px;
-    height: 20px;
-    margin: 0;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius-pill);
-    background: var(--surface-2);
-    appearance: none;
-    cursor: pointer;
-    transition: background var(--motion), border-color var(--motion);
-  }
-  input.switch::before {
-    content: '';
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--ink-3);
-    transition: transform var(--motion), background var(--motion);
-  }
-  input.switch:checked {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-  }
-  input.switch:checked::before {
-    background: var(--accent);
-    transform: translateX(14px);
-  }
-  input.switch:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    input.switch,
-    input.switch::before {
-      transition: none;
-    }
-  }
   @media (max-width: 600px) {
     .status-row {
       grid-template-columns: 32px minmax(0, 1fr) auto;

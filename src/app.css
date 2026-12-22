@@ -45,7 +45,8 @@
   /* Window chrome (small-OS editorial frame): the sidebar sits on a quiet
      graphite canvas and the workspace floats as one hairline-bordered frame. */
   --space: #6b7280;
-  --chrome: #f1f1f3;
+  --chrome-neutral: #f1f1f3;
+  --chrome: var(--chrome-neutral);
   --chrome-tint: var(--chrome);
   --chrome-hover: rgb(23 23 23 / 0.045);
   --chrome-active: rgb(23 23 23 / 0.075);
@@ -165,7 +166,8 @@
 
   --overlay: rgb(0 0 0 / 0.56);
 
-  --chrome: #0f0f10;
+  --chrome-neutral: #0f0f10;
+  --chrome: var(--chrome-neutral);
   --chrome-tint: var(--chrome);
   --chrome-hover: rgb(237 237 237 / 0.055);
   --chrome-active: rgb(237 237 237 / 0.09);
@@ -188,6 +190,17 @@
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.24);
   --shadow-2: 0 8px 24px rgb(0 0 0 / 0.36);
   --shadow-3: 0 16px 48px rgb(0 0 0 / 0.48);
+}
+
+/* Sidebar colour (Einstellungen > Darstellung). Light tints only, so text keeps its contrast. */
+[data-chrome="plain"] {
+  --chrome: var(--frame);
+}
+[data-chrome="accent"] {
+  --chrome: color-mix(in srgb, var(--accent) 9%, var(--chrome-neutral));
+}
+[data-chrome="program"] {
+  --chrome: color-mix(in srgb, var(--space) 9%, var(--chrome-neutral));
 }
 
 /* Accent choices (harmonized to the graphite ramp, >= 4.5:1 contrast). Graphite Ink is default. */

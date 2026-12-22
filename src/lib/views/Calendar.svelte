@@ -9,6 +9,7 @@
   import { lessonLabel } from '../data/schedule.js';
   import { toast } from '../stores/toast.js';
   import { calendarPrefs } from '../stores/viewPrefs.js';
+  import { calendarPlace } from '../stores/ui.js';
   import { route, replacePath } from '../router.js';
   import { downloadIcs } from '../services/calendarExport.js';
   import Icon from '../components/Icon.svelte';
@@ -377,6 +378,8 @@
     node.addEventListener('wheel', onWheel, { passive: false });
     return { destroy: () => node.removeEventListener('wheel', onWheel) };
   }
+
+  $: calendarPlace.date = view === 'month' ? (isInMonth(selected) ? selected : `${year}-${String(month + 1).padStart(2, '0')}-01`) : weekAnchor;
 
   function goToday() {
     miniOffset = 0;

@@ -45,9 +45,9 @@ test.describe('Entf löscht Termine', () => {
 
   test('a clicked study session is deleted with Entf and can be restored', async ({ page }) => {
     await page.locator('.planner .block.session', { hasText: 'Grammatik üben' }).click();
-    await expect(page.getByRole('dialog', { name: 'Lernzeit bearbeiten' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: /Grammatik üben/ })).toBeVisible();
     await page.keyboard.press('Delete');
-    await expect(page.getByRole('dialog', { name: 'Lernzeit bearbeiten' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: /Grammatik üben/ })).toHaveCount(0);
     await expect.poll(async () => (await stored(page)).sessions.some((s) => s.id === 'se-1')).toBe(false);
     await page.getByRole('button', { name: 'Rückgängig' }).click();
     await expect.poll(async () => (await stored(page)).sessions.some((s) => s.id === 'se-1')).toBe(true);
@@ -55,6 +55,7 @@ test.describe('Entf löscht Termine', () => {
 
   test('Rücktaste in the title field still edits text', async ({ page }) => {
     await page.locator('.planner .block.session', { hasText: 'Grammatik üben' }).click();
+    await page.getByRole('dialog', { name: /Grammatik üben/ }).getByRole('button', { name: 'Bearbeiten' }).click();
     const field = page.getByRole('dialog', { name: 'Lernzeit bearbeiten' }).getByPlaceholder('z. B. Vokabeln wiederholen');
     await field.click();
     await page.keyboard.press('End');

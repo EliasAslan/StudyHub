@@ -27,11 +27,15 @@ export function persistedStore(key, initial) {
  * display choice like the collapsed sidebar.
  */
 export const LAYOUTS = ['zen', 'classic'];
-export const layoutPref = persistedStore('studyhub_layout', { mode: 'zen' });
+export const layoutPref = persistedStore('studyhub_layout', { mode: 'zen', tone: 'neutral' });
 
-export function applyLayout(mode) {
+/** Colour of the sidebar: grey, like the page, or a light tint of the accent or programme. */
+export const CHROME_TONES = ['neutral', 'plain', 'accent', 'program'];
+
+export function applyLayout(mode, tone = 'neutral') {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.layout = LAYOUTS.includes(mode) ? mode : 'zen';
+  document.documentElement.dataset.chrome = CHROME_TONES.includes(tone) ? tone : 'neutral';
 }
 
 /** Shared layout preference used by the calendar and its settings control. */

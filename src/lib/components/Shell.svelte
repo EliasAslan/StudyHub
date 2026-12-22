@@ -67,7 +67,7 @@
   let moreOpen = false;
   let planOpen = false;
 
-  $: applyLayout($layoutPref.mode);
+  $: applyLayout($layoutPref.mode, $layoutPref.tone);
   $: if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-phone', $mobileMode);
   $: if (!$mobileMode) {
     commandOpen = false;
@@ -417,6 +417,11 @@
         openCapture('homework');
         return;
       }
+      if (event.key === 's' && window.matchMedia('(min-width: 900px)').matches) {
+        event.preventDefault();
+        updateSettings({ navCollapsed: !$appState.settings.navCollapsed });
+        return;
+      }
       if (event.key === 'l') {
         event.preventDefault();
         navigate('/calendar?plan=today');
@@ -662,6 +667,7 @@
     <div class="shortcut-row"><span><kbd>N</kbd></span><span>Neue Notiz</span></div>
     <div class="shortcut-row"><span><kbd>H</kbd></span><span>Neue Hausaufgabe</span></div>
     <div class="shortcut-row"><span><kbd>L</kbd></span><span>Lernzeit planen</span></div>
+    <div class="shortcut-row"><span><kbd>S</kbd></span><span>Seitenleiste ein- oder ausklappen</span></div>
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>H</kbd></span><span>Zu Heute</span></div>
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>A</kbd></span><span>Zu Hausaufgaben</span></div>
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>N</kbd></span><span>Zu Notizen</span></div>
@@ -1066,6 +1072,21 @@
     /* Classic collapsed keeps its icon rail; the page must not cover it. */
     :global(:root[data-layout='classic']) .app.collapsed .main-wrap {
       left: var(--sidebar-w-collapsed);
+    }
+    /* Classic uses the full window: no frame, no gaps. */
+    :global(:root[data-layout='classic']) .main-wrap {
+      --view-h: 100dvh;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    :global(:root[data-layout='classic']) main {
+      padding-top: var(--space-5);
+    }
+    :global(:root[data-layout='classic']) .main-wrap:has(:global(.cal-page)) main {
+      padding: 0;
     }
     /* Focus mode takes the whole window. */
     :global(body.pomodoro-immersive) .main-wrap {
