@@ -53,7 +53,7 @@ Abgleich Punkt für Punkt mit dem Auftrag; was in Runde 1 fehlte oder bewusst au
 - **Verifikation:** 489/489 Unit-Tests grün (42 Dateien), Build `2.53s` ok, 15/15 Kalender-E2E-Tests grün, finale Screenshots bei 1080 px & 1440 px geprüft (`e2e/a11y.test.ts` scheitert weiterhin nur am bestehenden globalen Sidebar-Kontrast `--ink-3`/`--chrome` = 4.2:1).
 
 ## Unabhängige Prüfung und Verbesserung (22.12.2026, Branch `claude/project-thread-iq2ps8`)
-Basis: main `a92a703` (2.14.1), darauf `calendar-redesign` gemergt. Nicht veröffentlicht, keine neue Version, kein geändertes Datenschema. Neue Pakete nur aus `calendar-redesign`: die Schriften IBM Plex Sans und Mono.
+Basis: main `a92a703` (2.14.1), darauf `calendar-redesign` gemergt. Veröffentlicht als 2.15.0, kein geändertes Datenschema. Neue Pakete nur aus `calendar-redesign`: die Schriften IBM Plex Sans und Mono.
 - **Kalender:** Ein Wisch ist genau ein Schritt (`createSwipeTracker` in `calendarZoom.js`), Zoom läuft weich und bleibt unter dem Zeiger, Prüfungen lassen sich oben und unten in der Länge ziehen, Entf löscht auch aus `SessionPeek`. Monat: ein Wisch ein Monat. Kopfzeile: Heute zuerst, Verbinden und Exportieren unten in der Seitenleiste.
 - **Navigation:** Ausgeblendete Seitenleiste mit sichtbarem Griff; sie öffnet auch, wenn der Zeiger links aus dem Fenster fährt (Browser mit eigener Seitenleiste). Wischen über der Leiste oder Ctrl+Mausrad über dem Umschalter wechselt das Programm. Farbe der Leiste einstellbar (`data-chrome`, nur auf dem Gerät).
 - **Einstellungen:** «Zurück zum Kalender» führt in dieselbe Woche (`settingsReturn` in `stores/ui.js`). `FocusSettings.svelte` wird in den Einstellungen und auf der Seite Fokus verwendet.

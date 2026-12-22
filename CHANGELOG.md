@@ -6,6 +6,31 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.15.0
+
+_22.12.2026_
+
+- **Termine in einer Zeile eintragen:** Die Schnellerfassung im Kalender versteht jetzt Tag, Zeit, Dauer
+  und Fach im Titel, zum Beispiel «Mathe lernen FR 14–16 Uhr». Die Felder darunter füllen sich selbst, und
+  was du von Hand wählst, gilt. Mit verbundenem Google geht das auch bei «Termin».
+- **Erkanntes steht im Eingabefeld:** Bei Hausaufgaben und Prüfungen wird «FR» direkt im Feld zu
+  «Freitag». Ein Klick darauf zeigt andere Bedeutungen, die Rücktaste macht wieder Text daraus. «Fällig»
+  zeigt immer das Datum, das gespeichert wird.
+- **Neuer Kalender:** Der Kalender nutzt das ganze Fenster. Ein Wisch auf dem Touchpad ist genau ein
+  Schritt, der Zoom läuft weich, und Prüfungen lassen sich in der Länge ziehen. Ein Klick auf eine
+  Lernzeit zeigt zuerst eine Schnellansicht mit Erledigt, Fokus, Bearbeiten und Löschen; Entf löscht wie
+  bisher. «Ganzen Tag zeigen» steht jetzt oben als «24 h».
+- **Heute:** Hausaufgaben stehen in einer eigenen Liste, geordnet nach überfällig, heute, nächste Tage und
+  heute erledigt. Die Checkliste mit deinen eigenen Punkten steht darunter.
+- **Notizen:** «Weiterschreiben» zeigt die letzten Notizen, der Filter nach Modul ist ein Klick, und
+  «Ablenkungsfrei» (Ctrl Shift F) blendet alles ausser dem Text aus.
+- **Seitenleiste:** Farbe wählbar. Ist sie ausgeblendet, öffnet sie sich am linken Rand. Mit Wischen oder
+  Ctrl und Mausrad wechselst du das Programm.
+- **Einstellungen:** Aus «Kalender verbinden» kommst du mit einem Klick in dieselbe Woche zurück. Die
+  Timer-Einstellungen sind neu geordnet und auch auf der Seite Fokus zu finden.
+- **Neues Aussehen:** ruhigere Farben und die Schrift IBM Plex. Klassisch nutzt das ganze Fenster mit
+  dichteren Zeilen, bei Zen verschwindet die Leiste ganz.
+
 ## 2.14.1
 
 _21.12.2026_
