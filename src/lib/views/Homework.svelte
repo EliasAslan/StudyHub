@@ -21,7 +21,7 @@
   import { now as clockNow } from '../stores/clock.js';
   import HomeworkRow from '../components/HomeworkRow.svelte';
   import HomeworkDialog from '../components/HomeworkDialog.svelte';
-  import SmartInputHints from '../components/SmartInputHints.svelte';
+  import SmartInput from '../components/SmartInput.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import DatePicker from '../components/DatePicker.svelte';
@@ -41,6 +41,7 @@
   let dueDate = defaultDueDate();
   let dueTouched = false;
   let moduleId = '';
+  let moduleTouched = false;
   let recurrence = 'none';
   let addEstimate = '';
   let addImportant = false;
@@ -67,12 +68,16 @@
     allow: {
       date: !dueTouched && Boolean(dueDate),
       time: false,
-      module: !moduleId,
+      module: !moduleTouched,
       estimate: !addEstimate,
       important: !addImportant,
     },
     overrides: smartOverrides,
   });
+  // The fields below always show what will be saved: a picked value, else the
+  // one read from the title, else the default.
+  $: shownDue = (!dueTouched && parsed.dueDate) || dueDate;
+  $: shownModule = moduleId || (!moduleTouched && parsed.moduleId) || '';
   $: groups = groupOpen(open, dayNow);
   $: activeFilterCount =
     ($filters.programId !== 'all' ? 1 : 0) + ($filters.moduleId !== 'all' ? 1 : 0);
@@ -193,6 +198,16 @@
     dueDate = event.target.checked ? '' : defaultDueDate();
   }
 
+  function pickDue(key) {
+    dueDate = key;
+    dueTouched = true;
+  }
+
+  function pickModule(event) {
+    moduleId = event.currentTarget.value;
+    moduleTouched = true;
+  }
+
   async function openAddForm() {
     addOpen = true;
     await tick();
@@ -229,9 +244,9 @@
     if (!title.trim()) return;
     const p = parsed || {};
     createHomework({
-      title: p.title || title,
-      dueDate: !dueTouched && p.dueDate ? p.dueDate : dueDate || null,
-      moduleId: moduleId || p.moduleId || null,
+      title: p.title || title.trim(),
+      dueDate: shownDue || null,
+      moduleId: shownModule || null,
       recurrence: recurrenceFromValue(recurrence),
       important: addImportant || !!p.important,
       estimateMinutes: Number(addEstimate) > 0 ? Math.round(Number(addEstimate)) : p.estimateMinutes || null,
@@ -239,6 +254,8 @@
     title = '';
     dueDate = defaultDueDate();
     dueTouched = false;
+    // A module picked by hand stays for the next entry of the same subject.
+    moduleTouched = Boolean(moduleId);
     addEstimate = '';
     addImportant = false;
     smartOverrides = {};
@@ -296,25 +313,25 @@
     <form class="add add-form" id="homework-add-form" inert={!addOpen} on:submit|preventDefault={add}>
       <div class="add-inner">
         <div class="add-grid">
-      <label class="field">
+      <div class="field title-field">
         <span class="field-label">Titel</span>
-        <input
-          class="input title-input"
+        <SmartInput
           bind:this={titleInputEl}
           bind:value={title}
+          bind:overrides={smartOverrides}
+          tokens={parsed.tokens}
+          {modules}
           placeholder="z. B. M294 Auftrag 4 morgen 45min"
-          aria-label="Titel der Hausaufgabe"
-          aria-describedby="homework-parse-hint"
-          autocomplete="off"
+          ariaLabel="Titel der Hausaufgabe"
         />
-      </label>
+      </div>
       <label class="field">
         <span class="field-label">Fällig</span>
-        <DatePicker bind:value={dueDate} ariaLabel="Fällig am" on:change={() => (dueTouched = true)} />
+        <DatePicker value={shownDue} ariaLabel="Fällig am" on:change={(e) => pickDue(e.detail)} />
       </label>
       <label class="field">
         <span class="field-label">Modul</span>
-        <select class="select module-input" bind:value={moduleId} aria-label="Modul">
+        <select class="select module-input" value={shownModule} aria-label="Modul" on:change={pickModule}>
           <option value="">Kein Modul</option>
           {#each modules as m (m.id)}
             <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
@@ -323,36 +340,20 @@
       </label>
     </div>
     <DueSuggestions
-      moduleId={moduleId || parsed?.moduleId || ''}
-      current={(!dueTouched && dueDate && parsed?.dueDate) || dueDate}
-      on:pick={(e) => {
-        dueDate = e.detail;
-        dueTouched = true;
-      }}
+      moduleId={shownModule}
+      current={shownDue}
+      on:pick={(e) => pickDue(e.detail)}
     />
-    <div id="homework-parse-hint" aria-live="polite">
-      {#if parsed?.tokens?.some((t) => t.kind !== 'literal')}
-        <SmartInputHints
-          tokens={parsed.tokens}
-          bind:overrides={smartOverrides}
-          hiddenKinds={{
-            date: dueTouched || !dueDate,
-            module: Boolean(moduleId),
-            estimate: Boolean(addEstimate),
-            important: addImportant,
-          }}
-        />
-      {:else}
-        <p class="parse-hint">Tipp: «morgen», «FR», «Mathe», «45min» oder «!» im Titel werden automatisch erkannt.</p>
-      {/if}
-    </div>
+    {#if !title}
+      <p class="parse-hint">«morgen», «FR», «Mathe», «45min» oder «!» werden beim Schreiben erkannt.</p>
+    {/if}
     <div class="add-foot">
       <label class="check-row">
         <input type="checkbox" checked={!dueDate} on:change={toggleNoDueDate} />
         Ohne Datum
       </label>
       <label class="check-row">
-        <input type="checkbox" bind:checked={addImportant} />
+        <input type="checkbox" checked={addImportant || parsed.important} disabled={parsed.important} on:change={(e) => (addImportant = e.currentTarget.checked)} />
         Wichtig
       </label>
       <input
@@ -362,7 +363,7 @@
         max="1200"
         step="5"
         bind:value={addEstimate}
-        placeholder="Min"
+        placeholder={parsed.estimateMinutes ? String(parsed.estimateMinutes) : 'Min'}
         aria-label="Geschätzter Aufwand in Minuten"
       />
       <button

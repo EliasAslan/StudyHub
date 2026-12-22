@@ -362,6 +362,8 @@ function formatDurationChip(minutes) {
  *   tokens: Array<{
  *     id: string,
  *     raw: string,
+ *     from: number,   // character range in `input`, for drawing the token in place
+ *     to: number,
  *     kind: 'date'|'time'|'module'|'estimate'|'important'|'literal',
  *     label: string,
  *     value: any,
@@ -395,7 +397,9 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
     tokens: [],
   };
 
-  const rawWords = String(input || '').split(/\s+/).filter(Boolean);
+  const found = [...String(input || '').matchAll(/\S+/g)];
+  const rawWords = found.map((m) => m[0]);
+  const endOf = (i) => found[i].index + rawWords[i].length;
   if (!rawWords.length) return out;
 
   // Track which word indices are consumed by recognized tokens.
@@ -441,6 +445,8 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
     out.tokens.push({
       id,
       raw: rawText,
+      from: found[start].index,
+      to: endOf(start + count - 1),
       kind: picked.kind,
       label: picked.label,
       value: picked.value,
@@ -697,6 +703,7 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
   // Trailing "!" on the last word sets importance (when allowed)
   if (allow.important && !out.important && remaining.length && /!+$/.test(remaining[remaining.length - 1])) {
     const id = makeId('!');
+    const lastFree = used.lastIndexOf(false);
     if (overrides[id] !== 'literal') {
       out.important = true;
       remaining[remaining.length - 1] = remaining[remaining.length - 1].replace(/!+$/, '');
@@ -704,6 +711,8 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
       out.tokens.push({
         id,
         raw: '!',
+        from: endOf(lastFree) - /!+$/.exec(rawWords[lastFree])[0].length,
+        to: endOf(lastFree),
         kind: 'important',
         label: 'Wichtig',
         value: true,

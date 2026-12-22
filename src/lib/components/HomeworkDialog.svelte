@@ -13,7 +13,7 @@
   import { toast } from '../stores/toast.js';
   import Modal from './Modal.svelte';
   import DatePicker from './DatePicker.svelte';
-  import SmartInputHints from './SmartInputHints.svelte';
+  import SmartInput from './SmartInput.svelte';
   import Icon from './Icon.svelte';
   import DueSuggestions from './DueSuggestions.svelte';
 
@@ -106,6 +106,11 @@
       })
     : null;
 
+  // The fields show what will be saved: picked by hand, else read from the title.
+  $: shownDue = (!dateTouched && parsed?.dueDate) || dueDate;
+  $: shownModule = (!moduleTouched && parsed?.moduleId) || moduleId || '';
+  $: shownEstimate = estimate !== '' ? Number(estimate) : (!estimateTouched && parsed?.estimateMinutes) || 0;
+
   function defaultDueDate() {
     const d = new Date();
     const day = d.getDay();
@@ -133,10 +138,8 @@
     const finalTitle = (!homework && parsed ? parsed.title : title.trim()) || title.trim();
     if (!finalTitle) return;
 
-    const finalDue = noDueDate
-      ? ''
-      : (!homework && !dateTouched && parsed?.dueDate) ? parsed.dueDate : dueDate;
-    const finalModuleId = (!homework && !moduleTouched && parsed?.moduleId) ? parsed.moduleId : (moduleId || null);
+    const finalDue = noDueDate ? '' : shownDue;
+    const finalModuleId = shownModule || null;
     const estNum = Number(estimate);
     const finalEst = estimate !== '' && Number.isFinite(estNum) && estNum > 0
       ? Math.round(estNum)
@@ -168,27 +171,16 @@
 <Modal {open} title={homework ? 'Hausaufgabe bearbeiten' : 'Neue Hausaufgabe'} on:close={close}>
   <form class="stack" id={uid} on:submit|preventDefault={save}>
     <div class="field">
-      <label for="{uid}-title">Titel</label>
-      <input
-        id="{uid}-title"
-        class="input"
+      <span id="{uid}-title-label">Titel</span>
+      <SmartInput
+        ariaLabelledby="{uid}-title-label"
+        autofocus
         bind:value={title}
-        data-autofocus
+        bind:overrides={smartOverrides}
+        tokens={parsed?.tokens || []}
+        {modules}
         placeholder="z. B. FR Mathe Blatt 4 30min !"
-        autocomplete="off"
       />
-      {#if !homework && parsed}
-        <SmartInputHints
-          tokens={parsed.tokens}
-          bind:overrides={smartOverrides}
-          hiddenKinds={{
-            date: dateTouched || noDueDate,
-            module: moduleTouched,
-            estimate: estimateTouched,
-            important: importantTouched,
-          }}
-        />
-      {/if}
     </div>
 
     <div class="due-row">
@@ -196,9 +188,12 @@
         <span id="{uid}-due-label">Fällig</span>
         <DatePicker
           ariaLabelledby="{uid}-due-label"
-          bind:value={dueDate}
+          value={shownDue}
           disabled={noDueDate}
-          on:change={() => (dateTouched = true)}
+          on:change={(e) => {
+            dueDate = e.detail;
+            dateTouched = true;
+          }}
         />
       </div>
       <label class="check-row no-date" title="Landet im Eingang und lässt sich später einplanen">
@@ -207,8 +202,8 @@
       </label>
     </div>
     <DueSuggestions
-      moduleId={(!homework && !moduleTouched && parsed?.moduleId) || moduleId}
-      current={noDueDate ? '' : (!homework && !dateTouched && parsed?.dueDate) || dueDate}
+      moduleId={shownModule}
+      current={noDueDate ? '' : shownDue}
       on:pick={(e) => {
         dueDate = e.detail;
         noDueDate = false;
@@ -220,7 +215,14 @@
       {#if !lockModule}
         <label class="field">
           <span>Modul</span>
-          <select class="select" bind:value={moduleId} on:change={() => (moduleTouched = true)}>
+          <select
+            class="select"
+            value={shownModule}
+            on:change={(e) => {
+              moduleId = e.currentTarget.value;
+              moduleTouched = true;
+            }}
+          >
             <option value="">Kein Modul</option>
             {#each modules as m (m.id)}
               <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
@@ -245,9 +247,9 @@
           <button
             class="chip"
             type="button"
-            aria-pressed={Number(estimate) === min}
+            aria-pressed={shownEstimate === min}
             on:click={() => {
-              estimate = Number(estimate) === min ? '' : String(min);
+              estimate = shownEstimate === min ? '' : String(min);
               estimateTouched = true;
             }}
           >

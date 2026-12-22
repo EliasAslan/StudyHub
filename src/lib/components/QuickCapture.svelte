@@ -3,6 +3,7 @@
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import DatePicker from './DatePicker.svelte';
+  import SmartInput from './SmartInput.svelte';
   import {
     appState,
     createNote,
@@ -13,9 +14,8 @@
     createLink,
   } from '../stores/app.js';
   import { saveAttachment, formatBytes, validateAttachmentFile } from '../services/attachments.js';
-  import { todayKey, isValidDateKey, formatDate } from '../data/dates.js';
+  import { todayKey, isValidDateKey } from '../data/dates.js';
   import { parseCapture } from '../data/naturalDate.js';
-  import { formatMinutes } from '../data/planning.js';
   import { RECURRENCE_OPTIONS, recurrenceFromValue } from '../data/recurrence.js';
   import { aiReady } from '../stores/ai.js';
 
@@ -54,21 +54,18 @@
   let aiDraftError = '';
   let aiParsed = null;
   // Words in the title like "morgen", "M294", "45min", "!" (homework, exam).
+  let smartOverrides = {};
+  let moduleTouched = false;
   let dateTouched = false;
-  $: words = mode === 'homework' || mode === 'exam' ? parseCapture(title, $appState) : null;
-  $: wordHints = words ? hintsFor(words) : [];
-
-  function hintsFor(w) {
-    const out = [];
-    if (w.dueDate && !dateTouched) out.push(`${mode === 'exam' ? 'Am' : 'Fällig'} ${formatDate(w.dueDate, 'short')}`);
-    if (w.moduleId && !moduleId) {
-      const m = ($appState.modules || []).find((x) => x.id === w.moduleId);
-      if (m) out.push(m.code || m.title);
-    }
-    if (w.estimateMinutes && mode === 'homework') out.push(`≈ ${formatMinutes(w.estimateMinutes)}`);
-    if (w.important && mode === 'homework') out.push('Wichtig');
-    return out;
-  }
+  $: words =
+    mode === 'homework' || mode === 'exam'
+      ? parseCapture(title, $appState, new Date(), {
+          allow: { date: !dateTouched, time: false, module: !moduleTouched, estimate: mode === 'homework', important: mode === 'homework' },
+          overrides: smartOverrides,
+        })
+      : null;
+  $: shownDate = words?.dueDate || (mode === 'exam' ? examDate : dueDate);
+  $: shownModule = moduleId || words?.moduleId || '';
 
   $: if (open && !wasOpen) {
     wasOpen = true;
@@ -86,6 +83,8 @@
     examDate = todayKey();
     recurrence = 'none';
     dateTouched = false;
+    moduleTouched = false;
+    smartOverrides = {};
     code = '';
     url = '';
     moduleId = '';
@@ -139,8 +138,8 @@
       const w = words || {};
       createHomework({
         title: w.title || title,
-        dueDate: !dateTouched && w.dueDate ? w.dueDate : dueDate,
-        moduleId: moduleId || w.moduleId || null,
+        dueDate: shownDate,
+        moduleId: shownModule || null,
         recurrence: recurrenceFromValue(recurrence),
         important: !!w.important,
         estimateMinutes: w.estimateMinutes || null,
@@ -158,8 +157,8 @@
       const w = words || {};
       createExam({
         title: w.title || title,
-        date: (!dateTouched && w.dueDate) || examDate || todayKey(),
-        moduleId: moduleId || w.moduleId || null,
+        date: shownDate || todayKey(),
+        moduleId: shownModule || null,
       });
       toast('Prüfung erfasst');
       close();
@@ -379,16 +378,13 @@
   >
     <div class="stack">
     {#if mode === 'homework'}
-      <label class="field">
+      <div class="field">
         <span>Titel</span>
-        <input class="input" bind:value={title} data-autofocus placeholder="z. B. M294 Auftrag 4 morgen 45min" aria-describedby="capture-words" on:keydown={(e) => e.key === 'Enter' && save()} />
-      </label>
-      <p class="words" id="capture-words" aria-live="polite">
-        {#if wordHints.length}Erkannt: {wordHints.join(' · ')}{:else}Tipp: «morgen», «fr», «in 3 Tagen», ein Modulkürzel, «45min» oder «!» im Titel werden übernommen.{/if}
-      </p>
+        <SmartInput ariaLabel="Titel" autofocus bind:value={title} bind:overrides={smartOverrides} tokens={words.tokens} {modules} placeholder="z. B. M294 Auftrag 4 morgen 45min" on:submit={save} />
+      </div>
       <label class="field">
         <span>Fällig</span>
-        <DatePicker bind:value={dueDate} on:change={() => (dateTouched = true)} />
+        <DatePicker value={shownDate} on:change={(e) => { dueDate = e.detail; dateTouched = true; }} />
       </label>
       <label class="field">
         <span>Wiederholen</span>
@@ -399,14 +395,13 @@
         </select>
       </label>
     {:else if mode === 'exam'}
-      <label class="field">
+      <div class="field">
         <span>Titel</span>
-        <input class="input" bind:value={title} data-autofocus placeholder="z. B. M294 Prüfung am 12.12." aria-describedby="capture-words" on:keydown={(e) => e.key === 'Enter' && save()} />
-      </label>
-      {#if wordHints.length}<p class="words" id="capture-words" aria-live="polite">Erkannt: {wordHints.join(' · ')}</p>{/if}
+        <SmartInput ariaLabel="Titel" autofocus bind:value={title} bind:overrides={smartOverrides} tokens={words.tokens} {modules} placeholder="z. B. M294 Prüfung am 12.12." on:submit={save} />
+      </div>
       <label class="field">
         <span>Datum</span>
-        <DatePicker bind:value={examDate} on:change={() => (dateTouched = true)} />
+        <DatePicker value={shownDate} on:change={(e) => { examDate = e.detail; dateTouched = true; }} />
       </label>
     {:else if mode === 'module'}
       <label class="field">
@@ -472,7 +467,7 @@
     {#if mode !== 'module'}
       <label class="field">
         <span>Modul (optional)</span>
-        <select class="select" bind:value={moduleId}>
+        <select class="select" value={shownModule} on:change={(e) => { moduleId = e.currentTarget.value; moduleTouched = true; }}>
           <option value="">Kein Modul</option>
           {#each modules as m (m.id)}
             <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
@@ -508,11 +503,6 @@
 />
 
 <style>
-  .words {
-    margin: -6px 0 0;
-    font-size: var(--text-xs);
-    color: var(--ink-3);
-  }
   .modes {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
