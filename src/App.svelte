@@ -43,11 +43,24 @@
   };
 
   let currentKey = null;
-  let viewPromise = null;
+  let currentComponent = null;
+  let loadError = false;
+  let loadSeq = 0;
+
+  // Preload Calendar and Today chunks quietly after first paint so workspace
+  // switching is 0ms instant with zero blank loading frames.
+  if (typeof window !== 'undefined') {
+    const preload = () => {
+      loaders.calendar?.().catch(() => {});
+      loaders.today?.().catch(() => {});
+    };
+    if ('requestIdleCallback' in window) window.requestIdleCallback(preload, { timeout: 2000 });
+    else setTimeout(preload, 800);
+  }
 
   $: key = $route.name;
   $: if (key === 'tokens' && !import.meta.env.DEV) {
-    viewPromise = null;
+    currentComponent = null;
     navigate('/');
   } else if (key !== currentKey) {
     if (currentKey !== null && hasPendingUpdate()) {
@@ -56,29 +69,43 @@
       location.reload();
     } else {
       currentKey = key;
-      viewPromise = loaders[key] ? loadView(loaders[key]) : null;
+      loadError = false;
+      const loader = loaders[key];
+      if (!loader) {
+        currentComponent = null;
+      } else {
+        const seq = ++loadSeq;
+        loadView(loader)
+          .then((mod) => {
+            if (seq === loadSeq) currentComponent = mod.default;
+          })
+          .catch(() => {
+            if (seq === loadSeq) {
+              currentComponent = null;
+              loadError = true;
+            }
+          });
+      }
     }
   }
 </script>
 
 <Shell>
-  {#if viewPromise}
-    {#await viewPromise}
-      <div class="route-loading" role="status" aria-live="polite" aria-busy="true">
-        <span class="sr-only">Ansicht wird geladen</span>
-      </div>
-    {:then module}
-      <div class="view-enter">
-        <svelte:component this={module.default} />
-      </div>
-    {:catch}
-      <EmptyState
-        title="Ansicht nicht geladen"
-        text="Prüfe deine Internetverbindung und lade die Seite neu."
-        actionLabel="Neu laden"
-        action={() => location.reload()}
-      />
-    {/await}
+  {#if loadError}
+    <EmptyState
+      title="Ansicht nicht geladen"
+      text="Prüfe deine Internetverbindung und lade die Seite neu."
+      actionLabel="Neu laden"
+      action={() => location.reload()}
+    />
+  {:else if currentComponent}
+    <div class="view-enter">
+      <svelte:component this={currentComponent} />
+    </div>
+  {:else if loaders[key]}
+    <div class="route-loading" role="status" aria-live="polite" aria-busy="true">
+      <span class="sr-only">Ansicht wird geladen</span>
+    </div>
   {:else}
     <EmptyState
       title="Seite nicht gefunden"

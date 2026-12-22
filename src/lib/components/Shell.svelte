@@ -21,7 +21,17 @@
   import ExternalEventDialog from './ExternalEventDialog.svelte';
   import { initPomodoro, setFocusLogHandler } from '../services/pomodoroEngine.js';
   import Sidebar from './Sidebar.svelte';
+  import CalendarWorkspaceSidebar from './calendar/CalendarWorkspaceSidebar.svelte';
   import TabBar from './TabBar.svelte';
+  import {
+    showCalendarSidebar,
+    calendarWorkspace,
+    rememberStudyRoute,
+    switchWorkspace,
+    isCalendarWorkspaceMode,
+    activeWorkspace,
+    workspaceTransition,
+  } from '../stores/workspace.js';
   import Palette from './Palette.svelte';
   import QuickCapture from './QuickCapture.svelte';
   import ExamDialog from './ExamDialog.svelte';
@@ -32,6 +42,7 @@
   import Toast from './Toast.svelte';
   import ContextMenuHost from './ContextMenuHost.svelte';
   import Icon from './Icon.svelte';
+  import BrandMark from './brand/BrandMark.svelte';
   import { toast } from '../stores/toast.js';
   import { paletteOpen, openPalette, togglePalette, closePalette, rememberRoute, captureMenuRequest, captureRequest, syncProblem } from '../stores/ui.js';
   import { downloadBackup } from '../services/backup.js';
@@ -276,6 +287,7 @@
     // when the viewport grows past the drawer breakpoint.
     const stopRoute = route.subscribe((next) => {
       rememberRoute(next);
+      rememberStudyRoute(next);
       closeDrawer();
       commandOpen = false;
       moreOpen = false;
@@ -334,6 +346,18 @@
       if (event.altKey && (event.code === 'KeyK' || event.key.toLowerCase() === 'k')) {
         event.preventDefault();
         togglePalette();
+        return;
+      }
+
+      // Workspace switching: Alt+1 -> Study, Alt+2 -> Calendar.
+      if (event.altKey && (event.code === 'Digit1' || event.key === '1')) {
+        event.preventDefault();
+        switchWorkspace('study');
+        return;
+      }
+      if (event.altKey && (event.code === 'Digit2' || event.key === '2')) {
+        event.preventDefault();
+        switchWorkspace('calendar');
         return;
       }
 
@@ -488,11 +512,45 @@
       }
     }
   }
+  $: activeSidebarCollapsed = $showCalendarSidebar
+    ? !!$calendarWorkspace?.sidebarCollapsed
+    : !!$appState.settings.navCollapsed;
+
+  // Horizontal trackpad swipe on the sidebar switches workspaces (Study <-> Calendar)
+  // without interfering with horizontal period navigation inside the Calendar canvas.
+  let wsSwipeAt = 0;
+  function onSidebarWheel(event) {
+    // With several programmes the same swipe already pages through those (Sidebar.svelte).
+    if (event.defaultPrevented) return;
+    if (!$isCalendarWorkspaceMode || event.ctrlKey || event.metaKey) return;
+    if (Math.abs(event.deltaX) < 28 || Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.5) return;
+    const nowTs = Date.now();
+    if (nowTs - wsSwipeAt < 450) return;
+    wsSwipeAt = nowTs;
+    event.preventDefault();
+    switchWorkspace(event.deltaX > 0 ? 'calendar' : 'study');
+  }
+  // Directional Zen-style workspace canvas transition.
+  // IMPORTANT: Clear the animation class once settled so `.ws-canvas` never
+  // keeps a CSS transform/will-change containing block that offsets `position: fixed` popovers!
+  let wsAnimDir = 0;
+  let wsAnimKey = 0;
+  let wsClearTimer = 0;
+  let lastWsSeq = 0;
+  $: if ($workspaceTransition.seq && $workspaceTransition.seq !== lastWsSeq) {
+    lastWsSeq = $workspaceTransition.seq;
+    wsAnimKey = $workspaceTransition.seq;
+    wsAnimDir = $workspaceTransition.dir;
+    clearTimeout(wsClearTimer);
+    wsClearTimer = setTimeout(() => {
+      wsAnimDir = 0;
+    }, 500);
+  }
 </script>
 
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
-<div class="app" class:collapsed={$appState.settings.navCollapsed}>
+<div class="app" class:collapsed={activeSidebarCollapsed} data-workspace={$activeWorkspace}>
   <button
     class="scrim"
     class:open={drawerOpen}
@@ -501,8 +559,12 @@
     aria-hidden="true"
     on:click={() => closeDrawer({ restoreFocus: true })}
   ></button>
-  <div inert={captureMenuOpen}>
-    <Sidebar open={drawerOpen} onClose={() => closeDrawer({ restoreFocus: true })} />
+  <div inert={captureMenuOpen} on:wheel={onSidebarWheel}>
+    {#if $showCalendarSidebar}
+      <CalendarWorkspaceSidebar />
+    {:else}
+      <Sidebar open={drawerOpen} onClose={() => closeDrawer({ restoreFocus: true })} />
+    {/if}
   </div>
 
   <div class="main-wrap" bind:this={mainWrap} inert={drawerOpen || captureMenuOpen}>
@@ -520,7 +582,7 @@
         <Icon name="menu" />
       </button>
       <a class="mobile-brand" href="#/">
-        <span class="brand-mark" aria-hidden="true">S</span>
+        <BrandMark size={24} />
         <span class="brand-word">Study Hub</span>
       </a>
       {#if $syncProblem}
@@ -535,7 +597,7 @@
     {:else}
       <header class="phone-bar">
         <a class="phone-brand" href="#/">
-          <span class="brand-mark" aria-hidden="true">S</span>
+          <BrandMark size={24} />
           <span class="phone-brand-label">{phoneBrandLabel}</span>
           <span class="sr-only"> — Heute</span>
         </a>
@@ -558,7 +620,16 @@
     {/if}
 
     <main id="main" tabindex="-1">
-      <slot />
+      {#key wsAnimKey}
+        <div
+          class="ws-canvas"
+          class:ws-enter-right={wsAnimDir > 0}
+          class:ws-enter-left={wsAnimDir < 0}
+          on:animationend={() => (wsAnimDir = 0)}
+        >
+          <slot />
+        </div>
+      {/key}
     </main>
   </div>
 
@@ -680,7 +751,11 @@
     <div class="shortcut-row"><span><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd></span><span>Lernzeit kürzer oder länger</span></div>
     <div class="shortcut-row shortcut-head"><span>Im Kalender</span><span></span></div>
     <div class="shortcut-row"><span><kbd>T</kbd></span><span>Heute</span></div>
-    <div class="shortcut-row"><span><kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>A</kbd></span><span>Tag, Woche, Monat, Agenda</span></div>
+    <div class="shortcut-row"><span><kbd>{isMac ? '⌥1' : 'Alt 1'}</kbd> / <kbd>{isMac ? '⌥2' : 'Alt 2'}</kbd></span><span>Study / Kalender-Workspace</span></div>
+    <div class="shortcut-row"><span><kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>Y</kbd></span><span>Tag, Woche, Monat, Jahr</span></div>
+    {#if $isCalendarWorkspaceMode}
+      <div class="shortcut-row"><span><kbd>+</kbd>/<kbd>−</kbd> oder <kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> + Mausrad</span><span>Stunden grösser oder kleiner</span></div>
+    {/if}
     <div class="shortcut-row"><span><kbd>J</kbd>/<kbd>K</kbd> oder <kbd>←</kbd>/<kbd>→</kbd></span><span>Zurück, weiter</span></div>
     <div class="shortcut-row"><span><kbd>C</kbd></span><span>Schnell erfassen</span></div>
     <div class="shortcut-row"><span><kbd>{isMac ? '⌫' : 'Entf'}</kbd></span><span>Angeklickten Termin löschen</span></div>
@@ -699,6 +774,9 @@
 <style>
   .app {
     min-height: 100vh;
+  }
+  .app[data-workspace='calendar'] {
+    --chrome-tint: var(--chrome-cal, var(--chrome));
   }
   :global(body) {
     transition: background-color 600ms var(--ease-out);
@@ -722,6 +800,38 @@
   }
   main:focus {
     outline: none;
+  }
+  .ws-canvas {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+  }
+  /* Cohesive, unhurried Zen Browser-style horizontal workspace glide */
+  .ws-canvas.ws-enter-right {
+    animation: ws-in-right 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ws-canvas.ws-enter-left {
+    animation: ws-in-left 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes ws-in-right {
+    from {
+      opacity: 0.35;
+      transform: translate3d(64px, 0, 0) scale(0.992);
+    }
+  }
+  @keyframes ws-in-left {
+    from {
+      opacity: 0.35;
+      transform: translate3d(-64px, 0, 0) scale(0.992);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ws-canvas.ws-enter-right,
+    .ws-canvas.ws-enter-left {
+      animation: none;
+    }
   }
   /* ---- phone mode: the dock replaces header, tab bar and round button ---- */
   :global(:root[data-phone]) .main-wrap {
@@ -901,18 +1011,6 @@
     font-size: 1rem;
     font-weight: 600;
     letter-spacing: -0.015em;
-  }
-  .brand-mark {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    flex: none;
-    border-radius: var(--radius-small);
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: 0.75rem;
-    font-weight: 600;
   }
   .icon-btn {
     display: grid;

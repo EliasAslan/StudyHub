@@ -4,6 +4,7 @@
  * on the save path, sentence-style entry and favourite notes.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { useClassicCalendar } from './classicCalendar';
 
 const BASE_URL = 'http://127.0.0.1:5173';
 
@@ -43,6 +44,8 @@ async function seed(page: Page) {
 }
 
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('studyhub_v1') || '{}'));
+
+test.beforeEach(({ page }) => useClassicCalendar(page));
 
 test.describe('Desktop', () => {
   test.beforeEach(async ({ page }) => {

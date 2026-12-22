@@ -3,8 +3,11 @@
  * title, and everything it offered before still works beside it.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { useClassicCalendar } from './classicCalendar';
 
 const URL = 'http://127.0.0.1:5173/#/calendar?view=week';
+
+test.beforeEach(({ page }) => useClassicCalendar(page));
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-22T10:00:00'));

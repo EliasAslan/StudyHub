@@ -367,6 +367,11 @@ export function tombstoneToRow(collection, tombstone) {
         done: false,
         done_at: null,
         recurrence: null,
+        // Same columns as a live row: one upsert carries both kinds, and
+        // columns missing from a row are written as NULL (NOT NULL here).
+        important: false,
+        estimate_minutes: null,
+        subtasks: [],
       };
     case 'exams':
       return {
@@ -378,6 +383,8 @@ export function tombstoneToRow(collection, tombstone) {
         notes: '',
         grade: null,
         grade_note: '',
+        start_time: null,
+        duration_minutes: null,
       };
     case 'links':
       return { ...base, module_id: null, label: '', url: '', kind: 'custom', sort_order: 0 };

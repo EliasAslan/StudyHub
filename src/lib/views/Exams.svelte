@@ -51,7 +51,8 @@
   }, {});
 
   // #/exams?id=<id> (from Kalender or Heute) lands on that exam.
-  $: if ($route.query?.id) {
+  // The name check matters: this view stays up while the next one is loading.
+  $: if ($route.name === 'exams' && $route.query?.id) {
     const id = $route.query.id;
     replacePath('/exams');
     revealItem(id);
@@ -719,13 +720,6 @@
     flex-direction: column;
     gap: var(--space-4);
   }
-  .field em {
-    margin-left: 4px;
-    color: var(--ink-3);
-    font-size: var(--text-xs);
-    font-style: normal;
-    font-weight: 400;
-  }
   .when {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 140px;
@@ -736,14 +730,6 @@
     padding: var(--space-4) 0 0;
     border: 0;
     border-top: 1px solid var(--rule);
-  }
-  .result legend {
-    float: left;
-    width: 100%;
-    margin-bottom: var(--space-3);
-    padding: 0;
-    font-size: var(--text-sm);
-    font-weight: 650;
   }
   .result-grid {
     clear: both;

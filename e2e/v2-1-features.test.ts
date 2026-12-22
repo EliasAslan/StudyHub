@@ -223,7 +223,7 @@ test.describe('Study Hub v2.1 — module overview', () => {
     await page.getByPlaceholder('z. B. Datenbanken').fill('Testmodul');
     await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
 
-    await page.locator('.module-link').filter({ hasText: 'Testmodul' }).click();
+    // Creating a module opens it.
     await expect(page.getByRole('heading', { name: 'Testmodul' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Überblick erstellen' }).click();

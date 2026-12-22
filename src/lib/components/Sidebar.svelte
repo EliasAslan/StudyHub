@@ -8,7 +8,10 @@
   import { persistedStore, layoutPref } from '../stores/viewPrefs.js';
   import { todayKey } from '../data/dates.js';
   import Icon from './Icon.svelte';
+  import BrandMark from './brand/BrandMark.svelte';
+  import WorkspaceSwitcher from './WorkspaceSwitcher.svelte';
   import { hint } from '../actions/hint.js';
+  import { isCalendarWorkspaceMode, workspaceTransition } from '../stores/workspace.js';
   import { createSwipeTracker, wheelPixels } from './calendar/calendarZoom.js';
   import { relativeDayLabel, formatDate } from '../data/dates.js';
   import { lessonsOnDate } from '../data/planning.js';
@@ -157,6 +160,8 @@
   $: dueNow = $openHomework.filter((h) => h.dueDate && h.dueDate <= today).length;
   $: currentProgram = programs.find((p) => p.id === currentProgramId) || programs[0] || null;
   $: programIndex = Math.max(0, programs.findIndex((p) => p.id === currentProgramId));
+  $: nextProgram = programs[(programIndex + 1) % programs.length];
+  $: nextProgramLabel = nextProgram?.code || nextProgram?.name || '–';
   $: programModules = modules
     .filter((m) => m.programId === currentProgramId)
     .sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -164,6 +169,7 @@
   $: name = $route.name;
 
   $: examCount = ($appState.exams || []).filter((e) => e.date && e.date >= today).length;
+  $: noteCount = ($appState.notes || []).length;
   $: todayEntries =
     ($appState.exams || []).filter((e) => e.date === today).length +
     ($appState.sessions || []).filter((x) => x.date === today && x.status === 'planned').length;
@@ -186,14 +192,24 @@
   }
   const when = (key) => relativeDayLabel(key) || formatDate(key, 'short');
 
-  // The four places used every day. Each glyph wears its kind's colour, the
-  // same one it has in the calendar and on Today (see --ev-* in app.css).
-  $: places = [
-    { key: 'today', href: '#/', label: 'Heute', icon: 'today', color: 'var(--accent)', count: dueNow, countLabel: 'fällig', active: name === 'today', preview: dueNow ? `${dueNow} ${dueNow === 1 ? 'Aufgabe' : 'Aufgaben'} fällig` : 'Heute ist nichts fällig' },
-    { key: 'homework', href: '#/homework', label: 'Hausaufgaben', icon: 'homework', color: 'var(--ev-homework)', count: openCount, countLabel: 'offen', active: name === 'homework', preview: nextHomework ? `${nextHomework.title} · ${when(nextHomework.dueDate)}` : 'Keine Frist offen' },
-    { key: 'exams', href: '#/exams', label: 'Prüfungen', icon: 'exams', color: 'var(--ev-exam)', count: examCount, countLabel: 'geplant', active: name === 'exams', preview: nextExam ? `${nextExam.title} · ${when(nextExam.date)}` : 'Keine Prüfung geplant' },
-    { key: 'calendar', href: '#/calendar', label: 'Kalender', icon: 'calendar', color: 'var(--ev-session)', count: todayEntries, countLabel: 'heute', active: name === 'calendar', preview: nextInDay ? `${nextInDay.start} ${nextInDay.title}` : 'Heute nichts mehr' },
-  ];
+  // On desktop in Workspace mode, Calendar is its own top-level workspace in
+  // the bottom dock, freeing the 4th Study tile for Notizen. On narrow windows
+  // (< 900px) and in Classic mode, Kalender stays in the main list so it is
+  // always reachable from the mobile drawer.
+  $: desktopWorkspaceMode = $isCalendarWorkspaceMode && isDesktop;
+  $: places = desktopWorkspaceMode
+    ? [
+        { key: 'today', href: '#/', label: 'Heute', icon: 'today', color: 'var(--accent)', count: dueNow, countLabel: 'fällig', active: name === 'today', preview: dueNow ? `${dueNow} ${dueNow === 1 ? 'Aufgabe' : 'Aufgaben'} fällig` : 'Heute ist nichts fällig' },
+        { key: 'homework', href: '#/homework', label: 'Hausaufgaben', icon: 'homework', color: 'var(--ev-homework)', count: openCount, countLabel: 'offen', active: name === 'homework', preview: nextHomework ? `${nextHomework.title} · ${when(nextHomework.dueDate)}` : 'Keine Frist offen' },
+        { key: 'exams', href: '#/exams', label: 'Prüfungen', icon: 'exams', color: 'var(--ev-exam)', count: examCount, countLabel: 'geplant', active: name === 'exams', preview: nextExam ? `${nextExam.title} · ${when(nextExam.date)}` : 'Keine Prüfung geplant' },
+        { key: 'notes', href: '#/notes', label: 'Notizen', icon: 'notes', color: 'var(--ok)', count: noteCount, countLabel: 'Notizen', active: name === 'notes' || name === 'note', preview: noteCount ? `${noteCount} ${noteCount === 1 ? 'Notiz' : 'Notizen'}` : 'Noch keine Notizen' },
+      ]
+    : [
+        { key: 'today', href: '#/', label: 'Heute', icon: 'today', color: 'var(--accent)', count: dueNow, countLabel: 'fällig', active: name === 'today', preview: dueNow ? `${dueNow} ${dueNow === 1 ? 'Aufgabe' : 'Aufgaben'} fällig` : 'Heute ist nichts fällig' },
+        { key: 'homework', href: '#/homework', label: 'Hausaufgaben', icon: 'homework', color: 'var(--ev-homework)', count: openCount, countLabel: 'offen', active: name === 'homework', preview: nextHomework ? `${nextHomework.title} · ${when(nextHomework.dueDate)}` : 'Keine Frist offen' },
+        { key: 'exams', href: '#/exams', label: 'Prüfungen', icon: 'exams', color: 'var(--ev-exam)', count: examCount, countLabel: 'geplant', active: name === 'exams', preview: nextExam ? `${nextExam.title} · ${when(nextExam.date)}` : 'Keine Prüfung geplant' },
+        { key: 'calendar', href: '#/calendar', label: 'Kalender', icon: 'calendar', color: 'var(--ev-session)', count: todayEntries, countLabel: 'heute', active: name === 'calendar', preview: nextInDay ? `${nextInDay.start} ${nextInDay.title}` : 'Heute nichts mehr' },
+      ];
 
   // Opening a module from search/Today should bring its program into view.
   $: if (activeModuleId && activeModuleId !== lastModuleId) {
@@ -284,7 +300,7 @@
 >
   <div class="brand-row">
     <a class="brand" href="#/" aria-label={compact ? 'Study Hub' : undefined} on:click={() => !isDesktop && onClose?.()}>
-      <span class="brand-mark" aria-hidden="true">S</span>
+      <BrandMark size={24} />
       {#if !compact}<span class="brand-word">Study Hub</span>{/if}
     </a>
     {#if isDesktop}
@@ -305,6 +321,7 @@
   </div>
 
   <!-- Zen: the address bar lives at the top of the sidebar. -->
+  <div class="sidebar-body" class:ws-slide-in={$workspaceTransition.dir < 0}>
   <div class="search-row">
   <button
     class="search"
@@ -381,11 +398,26 @@
     {/if}
 
     {#if !compact}
-      <button class="section-head" type="button" aria-expanded={!modulesCollapsed} on:click={toggleModules}>
-        <span class="section-name">{currentProgram?.name || 'Module'}</span>
-        <span class="section-sub">Module</span>
-        <span class="section-chevron" class:closed={modulesCollapsed}><Icon name="chevronDown" size={13} stroke={2.2} /></span>
-      </button>
+      <div class="section-head-row">
+        <button class="section-head" type="button" aria-expanded={!modulesCollapsed} on:click={toggleModules}>
+          <span class="section-name">{currentProgram?.name || 'Module'}</span>
+          <span class="section-sub">Module</span>
+          <span class="section-chevron" class:closed={modulesCollapsed}><Icon name="chevronDown" size={13} stroke={2.2} /></span>
+        </button>
+        {#if $isCalendarWorkspaceMode && isDesktop && programs.length > 1}
+          <button
+            class="prog-chip"
+            type="button"
+            on:click={cycleProgram}
+            style:--dot={currentProgram?.accent}
+            title={`Programm wechseln (aktuell ${currentProgram?.name || '–'})`}
+            aria-label={`Zu ${nextProgramLabel} wechseln, aktuell ${currentProgram?.name || '–'}`}
+          >
+            <span class="prog-dot" aria-hidden="true"></span>
+            <span>{nextProgramLabel}</span>
+          </button>
+        {/if}
+      </div>
     {/if}
 
     <div class="group" class:closed={modulesCollapsed && !compact} on:transitionend={measureIndicator}>
@@ -430,10 +462,12 @@
     </div>
 
     {#if !compact}<p class="section-label">Werkzeuge</p>{:else}<span class="rail-rule" aria-hidden="true"></span>{/if}
-    <a class="nav-link" class:active={name === 'notes' || name === 'note'} href="#/notes" aria-current={name === 'notes' || name === 'note' ? 'page' : undefined} use:hint={compact ? { text: 'Notizen' } : undefined}>
-      <Icon name="notes" size={17} />
-      {#if !compact}<span>Notizen</span>{/if}
-    </a>
+    {#if !desktopWorkspaceMode}
+      <a class="nav-link" class:active={name === 'notes' || name === 'note'} href="#/notes" aria-current={name === 'notes' || name === 'note' ? 'page' : undefined} use:hint={compact ? { text: 'Notizen' } : undefined}>
+        <Icon name="notes" size={17} />
+        {#if !compact}<span>Notizen</span>{/if}
+      </a>
+    {/if}
     <a class="nav-link" class:active={name === 'focus'} href="#/focus" aria-current={name === 'focus' ? 'page' : undefined} use:hint={compact ? { text: 'Fokus' } : undefined}>
       <Icon name="focus" size={17} />
       {#if !compact}<span>Fokus</span>{/if}
@@ -449,6 +483,7 @@
       </a>
     {/if}
   </nav>
+  </div>
 
   {#if $syncProblem}
     <a
@@ -463,7 +498,7 @@
     </a>
   {/if}
 
-  <!-- Zen: spaces live at the bottom; settings sit beside them. -->
+  <!-- Zen: workspaces live at the bottom; settings sit beside them. -->
   <div class="dock" use:closeDrawerOnNavigation>
     <a
       class="dock-btn settings-link"
@@ -476,7 +511,9 @@
       <Icon name="settings" size={17} />
     </a>
 
-    {#if programs.length > 1}
+    {#if $isCalendarWorkspaceMode && isDesktop}
+      <WorkspaceSwitcher {compact} />
+    {:else if programs.length > 1}
       {#if compact}
         <button
           class="dock-btn program-rail"
@@ -587,18 +624,6 @@
     font-weight: 600;
     letter-spacing: -0.015em;
     white-space: nowrap;
-  }
-  .brand-mark {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    flex: none;
-    border-radius: var(--radius-small);
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: 0.75rem;
-    font-weight: 600;
   }
   .collapse {
     display: grid;
@@ -791,18 +816,76 @@
     min-width: 0;
     padding: 10px 12px;
     border-radius: 10px;
-    background: var(--chrome-hover);
+    background: color-mix(in srgb, var(--frame) 48%, var(--chrome-hover));
+    box-shadow: inset 0 0 0 1px var(--rule-soft);
     color: var(--ink);
     text-decoration: none;
-    transition: background-color var(--motion-quick), box-shadow var(--motion-quick);
+    transition: background-color var(--motion-quick), box-shadow var(--motion-quick), transform 100ms var(--ease-out);
   }
   .tile:hover {
     background: var(--chrome-active);
     color: var(--ink);
   }
+  .tile:active {
+    transform: scale(0.97);
+  }
   .tile.active {
     background: var(--frame);
-    box-shadow: 0 0 0 1px var(--frame-edge);
+    box-shadow: 0 0 0 1px var(--frame-edge), 0 1px 2px rgb(25 24 22 / 0.04);
+  }
+  .sidebar-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .sidebar-body.ws-slide-in {
+    animation: sb-from-left 440ms cubic-bezier(0.19, 1, 0.22, 1);
+  }
+  @keyframes sb-from-left {
+    from { opacity: 0; transform: translate3d(-34px, 0, 0); }
+  }
+  .section-head-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 12px;
+  }
+  .section-head-row .section-head {
+    margin-top: 0;
+    flex: 1;
+    min-width: 0;
+  }
+  .prog-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 7px;
+    border: 1px solid var(--rule-soft);
+    border-radius: 999px;
+    background: var(--chrome-hover);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 500;
+    cursor: pointer;
+    flex: none;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 90ms var(--ease-out);
+  }
+  .prog-chip:hover {
+    background: var(--chrome-active);
+    color: var(--ink);
+  }
+  .prog-chip:active {
+    transform: scale(0.95);
+  }
+  .prog-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--dot, var(--accent));
   }
   :global(:root[data-layout='classic']) .tile {
     background: var(--surface-2);

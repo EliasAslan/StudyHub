@@ -12,6 +12,7 @@ import {
   changedRows,
 } from '../src/lib/services/cloudSync.js';
 import { toCloudDataset, fromCloudDataset } from '../src/lib/services/cloudMap.js';
+import { upsertUserRows } from '../src/lib/services/neonData.js';
 import { defaultState } from '../src/lib/data/entities.js';
 
 const UID = '11111111-1111-4111-8111-111111111111';
@@ -408,6 +409,57 @@ describe('syncState and upload', () => {
     await expect(
       uploadMergedData(client, stateWith({ notes: [note()] })),
     ).rejects.toMatchObject({ code: 'VERIFY_FAILED' });
+  });
+
+  it('uploads a deleted and an edited homework in the same sync', async () => {
+    // The Data API writes NULL for columns a row lacks while another row of the
+    // same request has them; Postgres then refuses the whole request (23502).
+    const notNull = { homework: ['important', 'subtasks', 'title', 'done'], study_sessions: ['title', 'minutes', 'status'] };
+    const client = fakeClient({ tables: { study_sessions: [] } });
+    const from = client.from;
+    client.from = (table) => {
+      const builder = from(table);
+      return {
+        ...builder,
+        async upsert(rows, options) {
+          const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+          for (const column of notNull[table] || []) {
+            if (columns.includes(column) && rows.some((row) => row[column] == null)) {
+              return { error: { code: '23502', message: `null value in column "${column}" of relation "${table}"` } };
+            }
+          }
+          return builder.upsert(rows, options);
+        },
+      };
+    };
+    const hw = (id) => ({ id, title: id, dueDate: '2026-12-24', done: false, important: true, subtasks: [], createdAt: T1, updatedAt: T1 });
+    await uploadMergedData(client, stateWith({ homework: [hw('a'), hw('b')] }));
+
+    await uploadMergedData(
+      client,
+      stateWith({
+        homework: [{ ...hw('b'), title: 'neu', updatedAt: T2 }],
+        tombstones: [{ collection: 'homework', id: 'a', deletedAt: T2 }],
+      }),
+    );
+    const stored = Object.fromEntries(client._store.homework.map((row) => [row.id, row]));
+    expect(stored.a.deleted_at).toBe(T2);
+    expect(stored.b.title).toBe('neu');
+  });
+
+  it('keeps rows with different columns in separate requests', async () => {
+    const shapes = [];
+    const client = fakeClient();
+    const from = client.from;
+    client.from = (table) => ({
+      ...from(table),
+      async upsert(rows) {
+        shapes.push(rows.map((row) => row.id));
+        return { error: null };
+      },
+    });
+    await upsertUserRows(client, 'homework', [{ id: 'a', title: '' }, { id: 'b' }, { title: '', id: 'c' }], UID);
+    expect(shapes).toEqual([['a', 'c'], ['b']]);
   });
 
   it('writes only rows that changed since the last cloud state', async () => {

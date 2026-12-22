@@ -225,10 +225,13 @@ export async function syncProvider(providerId, getState, { interactive = false }
   calendarSyncing.update((s) => ({ ...s, [providerId]: true }));
   try {
     const from = todayKey();
+    const pullFrom = addDays(from, -14);
     const to = addDays(from, RANGE_DAYS);
-    let mapping = Object.fromEntries(Object.entries(link.mapping || {}).filter(([, m]) => !m.date || m.date >= from));
+    // Keep mappings from the last 14 days so edits/deletions made in Google for
+    // earlier this week still sync back cleanly into Study Hub.
+    let mapping = Object.fromEntries(Object.entries(link.mapping || {}).filter(([, m]) => !m.date || m.date >= pullFrom));
     // 1. Changes made in the other calendar come back first.
-    const pulled = await pullMirror(providerId, provider, link, getState, mapping, { from, to });
+    const pulled = await pullMirror(providerId, provider, link, getState, mapping, { from: pullFrom, to });
     mapping = pulled.mapping;
     // 2. Then Study Hub is pushed (with whatever the pull changed).
     const events = buildEvents(getState(), { from, to, include: link.include });
@@ -354,15 +357,62 @@ async function ensureToken(provider) {
 }
 
 /**
+ * Optimistically patch or remove an external event inside `calendarBusy` so
+ * dragging, resizing, or deleting a Google/Outlook event feels instant while
+ * the remote API request runs in the background. Returns a rollback function.
+ */
+function optimisticMutateBusy(ev, nextPayload = null) {
+  const snapshot = get(calendarBusy);
+  const match = (item) => item && item.id === ev.id && item.provider === ev.provider;
+  const nextByDate = {};
+  for (const [k, list] of Object.entries(snapshot.byDate || {})) {
+    const filtered = (list || []).filter((item) => !match(item));
+    if (filtered.length) nextByDate[k] = filtered;
+  }
+  const nextAllDay = {};
+  for (const [k, list] of Object.entries(snapshot.allDay || {})) {
+    const filtered = (list || []).filter((item) => !match(item));
+    if (filtered.length) nextAllDay[k] = filtered;
+  }
+  if (nextPayload) {
+    if (nextPayload.allDay) {
+      const updated = { ...ev, title: nextPayload.title, allDay: true, date: nextPayload.date, endDate: nextPayload.endDate };
+      (nextAllDay[nextPayload.date] ||= []).push(updated);
+    } else {
+      const updated = {
+        ...ev,
+        title: nextPayload.title,
+        allDay: false,
+        start: nextPayload.startMin,
+        end: nextPayload.endMin,
+        startIso: nextPayload.startIso,
+        endIso: nextPayload.endIso,
+      };
+      (nextByDate[nextPayload.date] ||= []).push(updated);
+    }
+  }
+  calendarBusy.set({ ...snapshot, byDate: nextByDate, allDay: nextAllDay });
+  return () => calendarBusy.set(snapshot);
+}
+
+/**
  * Change an event of the other calendar from Study Hub. `next` is
  * {title, date, startMin, endMin, allDay}; call from a click (may sign in).
+ * Applies an optimistic local update immediately and rolls back on failure.
  */
 export async function updateExternalEvent(ev, next) {
   const provider = PROVIDERS[ev?.provider];
   if (!provider?.updateExternal) throw new Error('Dieser Termin kann hier nicht geändert werden.');
   await ensureToken(provider);
-  await provider.updateExternal(ev, externalPayload(next));
-  await refreshBusy();
+  const payload = externalPayload(next);
+  const rollback = optimisticMutateBusy(ev, { ...payload, date: next.date, startMin: next.startMin, endMin: next.endMin });
+  try {
+    await provider.updateExternal(ev, payload);
+    void refreshBusy();
+  } catch (e) {
+    rollback();
+    throw e;
+  }
 }
 
 /**
@@ -399,13 +449,19 @@ export function writableCalendars(busy, providerId) {
   return list.length ? list : [{ id: 'primary', name: 'Hauptkalender', color: '#039be5', primary: true, writable: true, selected: true, defaultReminders: [] }];
 }
 
-/** Delete an event of the other calendar from Study Hub. */
+/** Delete an event of the other calendar from Study Hub (optimistic with rollback). */
 export async function deleteExternalEvent(ev) {
   const provider = PROVIDERS[ev?.provider];
   if (!provider?.deleteExternal) throw new Error('Dieser Termin kann hier nicht gelöscht werden.');
   await ensureToken(provider);
-  await provider.deleteExternal(ev);
-  await refreshBusy();
+  const rollback = optimisticMutateBusy(ev, null);
+  try {
+    await provider.deleteExternal(ev);
+    void refreshBusy();
+  } catch (e) {
+    rollback();
+    throw e;
+  }
 }
 
 /** Connected providers, in display order. */
@@ -432,8 +488,8 @@ export async function syncAll(getState, { interactive = true } = {}) {
 }
 
 let autoTimer = null;
-/** After local edits: push quietly when a token is still valid. */
-export function scheduleCalendarPush(getState, delay = 8000) {
+/** After local edits: push quietly within ~1.5s when a token is still valid. */
+export function scheduleCalendarPush(getState, delay = 1500) {
   if (!anyConnected()) return;
   clearTimeout(autoTimer);
   autoTimer = setTimeout(() => {
@@ -444,11 +500,11 @@ export function scheduleCalendarPush(getState, delay = 8000) {
 }
 
 /**
- * Keep pulling changes made in the other calendar: every few minutes while
- * the page is visible, and when it comes back to the front. Quiet: without
- * a valid sign-in nothing pops up. Returns a stop function.
+ * Keep pulling changes made in the other calendar: every 90s while visible,
+ * on tab focus, and on visibility change. Quiet: without a valid sign-in
+ * nothing pops up. Returns a stop function.
  */
-export function startCalendarAutoSync(getState, everyMs = 3 * 60 * 1000) {
+export function startCalendarAutoSync(getState, everyMs = 90 * 1000) {
   if (typeof window === 'undefined') return () => {};
   if (anyConnected()) prepareSignIn();
   const tick = () => {
@@ -456,8 +512,10 @@ export function startCalendarAutoSync(getState, everyMs = 3 * 60 * 1000) {
   };
   const timer = setInterval(tick, everyMs);
   document.addEventListener('visibilitychange', tick);
+  window.addEventListener('focus', tick);
   return () => {
     clearInterval(timer);
     document.removeEventListener('visibilitychange', tick);
+    window.removeEventListener('focus', tick);
   };
 }

@@ -5,6 +5,7 @@
    * opens the expanded view. The timer button works without opening it.
    */
   import { islandContent } from '../logic.js';
+  import BrandMark from '../../../../src/lib/components/brand/BrandMark.svelte';
   import { planningState } from '../../../../src/lib/stores/planning.js';
   import { todayChoice, choiceFor } from '../../../../src/lib/stores/viewPrefs.js';
   import { recommendNext } from '../../../../src/lib/data/today.js';
@@ -58,7 +59,7 @@ Klicken zum Öffnen`}>
       {:else if content.kind === 'session' || content.kind === 'timer-done'}
         <Icon name="focus" size={17} />
       {:else if content.kind === 'setup'}
-        <span class="mark">S</span>
+        <BrandMark size={24} />
       {:else}
         <Icon name="today" size={17} />
       {/if}

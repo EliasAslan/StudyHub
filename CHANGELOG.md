@@ -6,6 +6,27 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.16.0
+
+_22.12.2026_
+
+- **Neuer Kalender mit eigener Seitenleiste:** Jahr, Monat, Woche und Tag gehen ineinander über. Links
+  stehen Monatsübersicht, Filter und die nächsten Fristen, unten wechselst du zwischen «Study» und
+  «Kalender». Lieber wie bisher? Unter Einstellungen, Stundenplan & Kalender, stellst du auf «Klassisch»
+  um. Beide zeigen dieselben Einträge, und im klassischen Kalender bleibt alles, wie es war.
+- **Im neuen Kalender:** Einträge verschieben, oben und unten in der Länge ziehen, neue Zeiten nach
+  oben oder unten aufziehen, mit Entf löschen und alles rückgängig machen. Ctrl und Mausrad (oder + und −)
+  macht die Stunden grösser oder kleiner, genau dort, wo der Zeiger steht. Einträge ohne Uhrzeit stehen
+  oben und lassen sich in den Tag ziehen.
+- **Speichern in der Cloud:** Wenn du eine Hausaufgabe gelöscht und eine andere geändert hast, konnte der
+  Abgleich dauerhaft hängen bleiben. Das ist behoben, wartende Änderungen werden nachgeholt.
+- **Einstellungen:** «Darstellung» ist in klare Blöcke geteilt. Für die Seitenleiste gibt es neu die
+  Farben Sand, Salbei und Himmel, mit Vorschau in der echten Farbe. Der Stundenplan ist besser lesbar.
+- **Fokus:** Weniger doppelter Text um den Timer. Eine Rundenlänge aus den Einstellungen, zum Beispiel
+  50 Minuten, steht jetzt auch auf der Seite Fokus im Feld.
+- **Suche:** Von «Prüfungen» aus zu einer Hausaufgabe springen (und umgekehrt) landet jetzt immer am
+  richtigen Ort.
+
 ## 2.15.0
 
 _22.12.2026_

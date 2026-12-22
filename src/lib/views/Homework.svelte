@@ -223,9 +223,10 @@
   }
 
   // #/homework?id=<id> (from Kalender or Heute) lands on that entry.
-  $: if ($route.query?.id) reveal($route.query.id);
+  // The name check matters: this view stays up while the next one is loading.
+  $: if ($route.name === 'homework' && $route.query?.id) reveal($route.query.id);
   // #/homework?module=<id> (from Prüfungen) shows that module's open work.
-  $: if ($route.query?.module) {
+  $: if ($route.name === 'homework' && $route.query?.module) {
     const id = $route.query.module;
     replacePath('/homework');
     setFilter({ programId: 'all', moduleId: id });
@@ -525,58 +526,8 @@
 <HomeworkDialog open={!!editing} homework={editing} on:close={() => (editing = null)} />
 
 <style>
-  .plain {
-    border: 0;
-    margin: 0;
-    padding: 0;
-  }
-  .plain legend {
-    font-size: var(--text-sm);
-    font-weight: 600;
-    margin-bottom: 6px;
-  }
-  .chip-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
   .est-input {
     width: 80px;
-  }
-  .step-edit {
-    list-style: none;
-    margin: 0 0 8px;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .step-edit li,
-  .step-add {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .step-edit .input,
-  .step-add .input {
-    flex: 1;
-    min-width: 0;
-  }
-  .icon-btn {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border: 0;
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--ink-3);
-    cursor: pointer;
-  }
-  .icon-btn:hover {
-    color: var(--danger);
-    background: var(--danger-soft);
   }
   .page {
     display: flex;

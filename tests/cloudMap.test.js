@@ -206,6 +206,8 @@ describe('cloudMap row round-trips', () => {
       expect(row.deleted_at).toBeNull();
       const tomb = fromRow(collection, tombstoneToRow(collection, { id: 'x', deletedAt: NOW }));
       expect(tomb).toEqual({ _tombstone: true, id: 'x', deletedAt: NOW });
+      // One upsert carries live and deleted rows, so both need the same columns.
+      expect(Object.keys(tombstoneToRow(collection, { id: 'x', deletedAt: NOW })).sort()).toEqual(Object.keys(row).sort());
     }
   });
 });

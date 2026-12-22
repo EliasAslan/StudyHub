@@ -89,8 +89,11 @@
   let aiDraftBusy = false;
   let aiDraftError = '';
 
-  $: mod = ($appState.modules || []).find((m) => m.id === $route.id) || null;
-  $: if (mod && $route.tab && tabs.some((t) => t.id === $route.tab)) tab = $route.tab;
+  // Keep the module on screen while the next view is loading.
+  let moduleId = null;
+  $: if ($route.name === 'module') moduleId = $route.id;
+  $: mod = ($appState.modules || []).find((m) => m.id === moduleId) || null;
+  $: if (mod && $route.name === 'module' && $route.tab && tabs.some((t) => t.id === $route.tab)) tab = $route.tab;
   $: program = mod ? ($appState.programs || []).find((p) => p.id === mod.programId) : null;
   $: topics = ($appState.topics || []).filter((t) => t.moduleId === mod?.id);
   $: notes = ($appState.notes || []).filter((n) => n.moduleId === mod?.id).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -864,12 +867,6 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-3);
-  }
-  .check-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
   }
   .quiet {
     border: 0;

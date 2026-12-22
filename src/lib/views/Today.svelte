@@ -264,7 +264,7 @@
       </div>
 
       {#if phoneTab === 'homework'}
-        <section class="phone-card" role="tabpanel" aria-labelledby="homework-title">
+        <div class="phone-card" role="tabpanel" aria-labelledby="homework-title">
           <div class="phone-card-head">
             <h2 id="homework-title">Hausaufgaben</h2>
             <a href="#/homework" class="aside link">Alle</a>
@@ -279,23 +279,23 @@
               on:remove={(e) => deleteChecklistItem(e.detail.id)}
             />
           </div>
-        </section>
+        </div>
       {:else if phoneTab === 'day'}
-        <section class="phone-card" role="tabpanel" aria-labelledby="day-title">
+        <div class="phone-card" role="tabpanel" aria-labelledby="day-title">
           <div class="phone-card-head">
             <h2 id="day-title">Tagesablauf</h2>
             <a href="#/calendar?view=day" class="aside link">Kalender</a>
           </div>
           <DayTimeline onPlan={planFromTimeline} />
-        </section>
+        </div>
       {:else}
-        <section class="phone-card" role="tabpanel" aria-labelledby="ahead-title">
+        <div class="phone-card" role="tabpanel" aria-labelledby="ahead-title">
           <div class="phone-card-head">
             <h2 id="ahead-title">Demnächst</h2>
             <a href="#/calendar?view=agenda" class="aside link">Agenda</a>
           </div>
           <LookAhead onPlan={planFromAhead} />
-        </section>
+        </div>
       {/if}
 
       {#if shortcuts.length}

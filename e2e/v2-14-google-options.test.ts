@@ -4,6 +4,7 @@
  * Uses events Study Hub already read (stored), so no Google account is needed.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { useClassicCalendar } from './classicCalendar';
 
 const BASE_URL = 'http://127.0.0.1:5173';
 
@@ -56,6 +57,7 @@ async function seed(page: Page) {
 
 test.describe('Google-Termine wie in Google', () => {
   test.beforeEach(async ({ page }) => {
+    await useClassicCalendar(page);
     await page.setViewportSize({ width: 1400, height: 900 });
     await seed(page);
     await page.goto(`${BASE_URL}/#/calendar?view=week`);
@@ -111,5 +113,52 @@ test.describe('Google-Termine wie in Google', () => {
     tomorrow.setDate(tomorrow.getDate() + 1);
     expect(new Date(event.body.start.dateTime).toString()).toContain(`${tomorrow.toDateString()} 14:00`);
     expect(new Date(event.body.end.dateTime).toString()).toContain('15:00');
+  });
+});
+
+test.describe('Google-Termine im Arbeitsbereich', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await seed(page);
+    await page.goto(`${BASE_URL}/#/calendar`);
+    await expect(page.locator('.timeline-shell')).toBeVisible();
+  });
+
+  test('Termin öffnet denselben Dialog, Kalender lassen sich ausblenden', async ({ page }) => {
+    await page.locator('.ev-block.external', { hasText: 'Projektmeeting' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Termin bearbeiten' });
+    await expect(dialog.getByText('Aus Google Kalender · Niklas')).toBeVisible();
+    await expect(dialog.getByText('Vielleicht')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.ad-pill', { hasText: 'Testfeiertag' })).toBeVisible();
+    await page.getByText('Feiertage', { exact: true }).click();
+    await expect(page.locator('.ad-pill', { hasText: 'Testfeiertag' })).toHaveCount(0);
+    await page.getByText('Externe Kalender', { exact: true }).click();
+    await expect(page.locator('.ev-block.external')).toHaveCount(0);
+  });
+
+  test('Ziehen verschiebt den Termin bei Google, ohne Gäste anzuschreiben', async ({ page }) => {
+    const sent: { url: string; body: any }[] = [];
+    await page.route('https://www.googleapis.com/**', (route) => {
+      if (route.request().method() === 'PATCH') sent.push({ url: route.request().url(), body: route.request().postDataJSON() });
+      return route.fulfill({ json: { id: 'e1', items: [] } });
+    });
+    await page.evaluate(() => sessionStorage.setItem('studyhub_google_token_v1', JSON.stringify({ value: 'test', expiresAt: Date.now() + 3_600_000 })));
+    await page.reload();
+    await expect(page.locator('.timeline-shell')).toBeVisible();
+    const block = page.locator('.ev-block.external', { hasText: 'Projektmeeting' });
+    const box = (await block.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 25);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 30, box.y + 55, { steps: 4 });
+    await page.mouse.move(box.x + 30, box.y + 85, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0].url).toContain('sendUpdates=none');
+    expect(sent[0].body.attendees).toBeUndefined();
+    expect(new Date(sent[0].body.start.dateTime).toString()).toContain('15:00');
+    expect(new Date(sent[0].body.end.dateTime).toString()).toContain('16:00');
+    await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
   });
 });

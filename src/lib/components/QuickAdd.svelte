@@ -149,16 +149,18 @@
     const h = card.offsetHeight;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let l = x + 16;
+    let l = x + 14;
     if (l + w > vw - 12) {
-      l = x - w - 16;
+      l = x - w - 14;
       originX = 'right';
     } else {
       originX = 'left';
     }
     left = Math.max(12, Math.min(l, vw - w - 12));
-    top = Math.max(12, Math.min(y - 40, vh - h - 12));
+    top = Math.max(12, Math.min(y - 24, vh - h - 12));
   }
+
+  $: x, y, card && place();
 
   function close() {
     dispatch('close');
@@ -244,9 +246,27 @@
   }
 
   function outside(event) {
-    // The date popover lives on <body>; it belongs to this card.
+    // The date popover lives on <body>; dragging/resizing the timeline ghost also belongs to this draft.
     if (event.target.closest?.('.popover[aria-label="Datum wählen"]')) return;
-    if (card && !card.contains(event.target)) close();
+    if (event.target.closest?.('.ghost-block')) return;
+    if (card && !card.contains(event.target)) {
+      const target = event.target;
+      const isEmptyTimelineCol = target?.classList?.contains?.('day-col');
+      const isEmptyMonthCell =
+        !!target?.closest?.('.sp-month-grid .day') &&
+        !target?.closest?.('.entry, .num-btn, .cell-add, .more');
+      if (isEmptyTimelineCol || isEmptyMonthCell) {
+        // Clicking empty calendar space dismisses QuickAdd cleanly instead of immediately spawning a new one
+        event.stopPropagation();
+        const swallow = (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+        };
+        window.addEventListener('click', swallow, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 180);
+      }
+      close();
+    }
   }
 </script>
 
