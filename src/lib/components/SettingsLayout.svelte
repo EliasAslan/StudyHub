@@ -7,6 +7,7 @@
   import Icon from './Icon.svelte';
   import { SETTINGS_CATEGORIES, categoryHref } from '../data/settingsNav.js';
   import { mobileMode } from '../stores/mobile.js';
+  import { settingsReturn, calendarPlace } from '../stores/ui.js';
 
   export let active = 'overview';
   export let status = {};
@@ -15,6 +16,12 @@
 
   $: current = SETTINGS_CATEGORIES.find((c) => c.id === active) || SETTINGS_CATEGORIES[0];
 
+
+  // Back to the page (and the calendar week) the settings were opened from.
+  $: back = $settingsReturn && {
+    label: $settingsReturn.label,
+    href: `#${$settingsReturn.path}${$settingsReturn.calendar && calendarPlace.date ? `?date=${calendarPlace.date}` : ''}`,
+  };
 
   function openShortcuts() {
     window.dispatchEvent(new CustomEvent('studyhub:shortcuts'));
@@ -27,6 +34,7 @@
 <div class="settings-phone">
   {#if active === 'overview'}
     <header class="phone-head">
+      {#if back}<a class="phone-back" href={back.href}><Icon name="chevronLeft" size={18} />{back.label.replace('Zurück ', '').replace(/^z/, 'Z')}</a>{/if}
       <h1>Einstellungen</h1>
     </header>
   {:else}
@@ -45,6 +53,7 @@
 {:else}
 <div class="settings-shell">
   <nav class="settings-nav" aria-label="Einstellungsbereiche">
+    {#if back}<a class="nav-back" href={back.href}><Icon name="chevronLeft" size={15} /><span class="nav-label">{back.label}</span></a>{/if}
     <p class="nav-title">Einstellungen</p>
     <ul>
       {#each SETTINGS_CATEGORIES as category (category.id)}
@@ -78,6 +87,10 @@
 {/if}
 
 <style>
+  .settings-nav .nav-back {
+    margin-bottom: 6px;
+    font-size: var(--text-xs);
+  }
   .settings-shell {
     display: grid;
     grid-template-columns: 208px minmax(0, 1fr);

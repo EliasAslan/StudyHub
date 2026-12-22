@@ -38,8 +38,7 @@
   }
 
   function openSettings() {
-    navigate('/settings/schedule');
-    setTimeout(() => document.getElementById('settings-calendars')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250);
+    navigate('/settings/schedule?section=settings-calendars');
   }
 
   async function syncNow() {

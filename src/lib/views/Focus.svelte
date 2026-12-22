@@ -11,8 +11,6 @@
     dismissPomodoro,
     getPomodoroPrefs,
     updatePomodoroPrefs,
-    notificationStatus,
-    requestNotificationPermission,
     recommendedBreakType,
     POMODORO_DEFAULTS,
     PHASE,
@@ -30,6 +28,7 @@
   import { route, replacePath } from '../router.js';
   import { todayKey, relativeDayLabel } from '../data/dates.js';
   import Icon from '../components/Icon.svelte';
+  import FocusSettings from '../components/FocusSettings.svelte';
   import NumberStepper from '../components/NumberStepper.svelte';
   import PomodoroStats from '../components/PomodoroStats.svelte';
   import { hint } from '../actions/hint.js';
@@ -48,16 +47,6 @@
   let focusToggle = null;
   let previousOverflow = '';
   let auto = null;
-  const THEMES = [
-    { id: 'ring', label: 'Ring' },
-    { id: 'digits', label: 'Grosse Ziffern' },
-    { id: 'calm', label: 'Ruhige Fläche' },
-  ];
-  const LENGTH_CHOICES = {
-    workMinutes: [15, 20, 25, 30, 40, 45, 50, 60, 90],
-    shortBreakMinutes: [3, 5, 7, 10, 15],
-    longBreakMinutes: [10, 15, 20, 25, 30, 45],
-  };
 
   // A link like #/focus?hw=<id> picks the task, then the URL is cleaned up.
   $: if ($route.name === 'focus' && ($route.query?.hw || $route.query?.exam || $route.query?.session)) {
@@ -167,7 +156,6 @@
   $: progress = state ? progressPct(state, now) : 0;
   $: label = state ? phaseLabel(state) : 'Bereit';
   $: round = state ? roundLabel(state).replace('/', ' von ') : '';
-  $: notification = prefs && typeof window !== 'undefined' && 'Notification' in window ? notificationStatus() : 'unsupported';
   $: remainingPercent = Math.max(0, Math.ceil(remainingMs(state, now) / 60000));
   $: timerStatus = !state ? 'Wähle eine Dauer und starte deine erste Runde.' : paused ? 'Pausiert. Setze fort, wenn du bereit bist.' : workDone ? 'Runde geschafft. Gönn dir eine Pause.' : breakDone ? 'Pause vorbei. Starte die nächste Runde.' : isWork ? 'Eine Sache. Ein Timer. Kein Multitasking.' : 'Kurz weg vom Bildschirm. Du kommst zurück.';
 
@@ -221,21 +209,6 @@
     toast('Timer beendet');
   }
 
-  const LENGTH_ROWS = [
-    { key: 'workMinutes', text: 'Fokusrunde' },
-    { key: 'shortBreakMinutes', text: 'Kurze Pause' },
-    { key: 'longBreakMinutes', text: 'Lange Pause' },
-  ];
-
-  function lengthOptions(key, current) {
-    return [...new Set([...LENGTH_CHOICES[key], current])].sort((a, b) => a - b);
-  }
-
-  function setLength(key, value) {
-    if (key === 'workMinutes') minutes = value;
-    updatePomodoroPrefs({ [key]: value });
-  }
-
   function setMinutes(value) {
     minutes = value;
     custom = '';
@@ -251,13 +224,6 @@
     }
     minutes = Math.round(value);
     updatePomodoroPrefs({ workMinutes: minutes });
-  }
-
-  async function askNotifications() {
-    const result = await requestNotificationPermission();
-    prefs = getPomodoroPrefs();
-    if (result === 'granted') toast('Benachrichtigungen aktiv');
-    else if (result === 'denied') toast('Benachrichtigungen blockiert');
   }
 </script>
 
@@ -451,87 +417,14 @@
     <PomodoroStats />
   {/if}
 
-  <section class="prefs card" aria-labelledby="prefs-title">
-    <div class="prefs-head">
-      <div><h2 id="prefs-title">Timer-Einstellungen</h2></div>
-      <p class="prefs-subtitle">Passe den Klang, Hinweise und deinen Lernverlauf an.</p>
-    </div>
-    <label class="pref-row check-row">
-      <input
-        type="checkbox"
-        checked={prefs.sound}
-        on:change={(e) => updatePomodoroPrefs({ sound: e.target.checked })}
-      />
-      <span>Ton am Ende</span>
-    </label>
-    <div class="pref-row">
-      <span class="pref-label">Benachrichtigungen</span>
-      {#if notification === 'granted'}
-        <span class="badge">aktiv</span>
-      {:else if notification === 'denied'}
-        <span class="badge">blockiert</span>
-      {:else if notification === 'unsupported'}
-        <span class="badge">nicht verfügbar</span>
-      {:else}
-        <button class="btn btn-sm" type="button" on:click={askNotifications}>Erlauben</button>
-      {/if}
-    </div>
-    <label class="pref-row check-row">
-      <input
-        type="checkbox"
-        checked={prefs.autoStartBreak === true}
-        on:change={(e) => updatePomodoroPrefs({ autoStartBreak: e.target.checked })}
-      />
-      <span>Pause automatisch starten</span>
-    </label>
-    <label class="pref-row check-row">
-      <input
-        type="checkbox"
-        checked={prefs.autoStartWork === true}
-        on:change={(e) => updatePomodoroPrefs({ autoStartWork: e.target.checked })}
-      />
-      <span>Nach der Pause automatisch weiter</span>
-    </label>
-    {#each LENGTH_ROWS as row (row.key)}
-      <div class="pref-row">
-        <label class="pref-label" for={'len-' + row.key}>{row.text}</label>
-        <select id={'len-' + row.key} class="select pref-select" value={cycle[row.key]} on:change={(e) => setLength(row.key, Number(e.target.value))}>
-          {#each lengthOptions(row.key, cycle[row.key]) as m}
-            <option value={m}>{m} Min</option>
-          {/each}
-        </select>
-      </div>
-    {/each}
-    <div class="pref-row">
-      <span class="pref-label" id="theme-label">Ansicht</span>
-      <div class="theme-pick" role="radiogroup" aria-labelledby="theme-label">
-        {#each THEMES as t (t.id)}
-          <button class="chip" type="button" role="radio" aria-checked={(prefs.timerTheme || 'ring') === t.id} on:click={() => updatePomodoroPrefs({ timerTheme: t.id })}>{t.label}</button>
-        {/each}
-      </div>
-    </div>
-    <label class="pref-row check-row">
-      <input
-        type="checkbox"
-        checked={prefs.showStatistics !== false}
-        on:change={(e) => updatePomodoroPrefs({ showStatistics: e.target.checked })}
-      />
-      <span>Verlauf anzeigen</span>
-    </label>
-    <div class="pref-row">
-      <label class="pref-label" for="long-break-every">Lange Pause nach</label>
-      <select
-        id="long-break-every"
-        class="select pref-select"
-        value={prefs.longBreakEvery || 4}
-        on:change={(e) => updatePomodoroPrefs({ longBreakEvery: Number(e.target.value) })}
-      >
-        {#each [2, 3, 4, 5, 6] as rounds}
-          <option value={rounds}>{rounds} Runden</option>
-        {/each}
-      </select>
-    </div>
-  </section>
+  <details class="prefs card">
+    <summary>
+      <span class="prefs-title">Timer einstellen</span>
+      <span class="prefs-now">Pausen {cycle.shortBreakMinutes} und {cycle.longBreakMinutes} Min · Ton {prefs.sound === false ? 'aus' : 'an'}</span>
+      <Icon name="chevronDown" size={16} />
+    </summary>
+    <FocusSettings showRound={false} />
+  </details>
 </div>
 
 <style>
@@ -544,16 +437,6 @@
     border-radius: var(--radius-2);
     background: var(--accent-soft);
     font-size: var(--text-sm);
-  }
-  .theme-pick {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .theme-pick .chip[aria-checked='true'] {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: transparent;
   }
   /* Timer looks. "ring" is the default markup. */
   .theme-digits .ring,
@@ -901,90 +784,44 @@
   .remaining-label { display:inline-block; margin-top:var(--space-1); color:var(--ink-3); font-size:var(--text-xs); font-variant-numeric:tabular-nums; }
 
   .prefs {
-    padding: var(--space-5);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    padding: 0 var(--space-5);
   }
-  .prefs-head { display:flex; flex-direction:column; gap:var(--space-1); margin-bottom:var(--space-2); }
-  .prefs-subtitle { color:var(--ink-3); font-size:var(--text-xs); }
-  .prefs :global(.badge[title]) { cursor:help; text-decoration:underline dotted; text-underline-offset:3px; }
-  .prefs-head h2 {
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--ink);
-    margin-bottom: var(--space-1);
-  }
-  .pref-row {
+  .prefs summary {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-3);
-    min-height: 40px;
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-2);
-    background: var(--surface-soft);
-    font-size: var(--text-sm);
-  }
-  .pref-row:hover {
-    background: var(--surface-tint);
-  }
-  .pref-select {
-    width: auto;
-    min-width: 120px;
-    min-height: 32px;
-    font-size: var(--text-sm);
-  }
-  .check-row {
-    justify-content: flex-start;
-    gap: var(--space-2);
+    min-height: 56px;
     cursor: pointer;
+    list-style: none;
   }
-  .pref-row input[type='checkbox'] {
-    position: relative;
-    flex: none;
-    width: 34px;
-    height: 20px;
-    margin: 0;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius-pill);
-    background: var(--surface-2);
-    appearance: none;
-    cursor: pointer;
-    transition: background var(--motion), border-color var(--motion);
+  .prefs summary::-webkit-details-marker {
+    display: none;
   }
-  .pref-row input[type='checkbox']::before {
-    content: '';
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--ink-3);
-    transition: transform var(--motion), background var(--motion);
-  }
-  .pref-row input[type='checkbox']:checked {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-  }
-  .pref-row input[type='checkbox']:checked::before {
-    background: var(--accent);
-    transform: translateX(14px);
-  }
-  .pref-row input[type='checkbox']:focus-visible {
+  .prefs summary:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline-offset: -2px;
+    border-radius: var(--radius-2);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .pref-row input[type='checkbox'],
-    .pref-row input[type='checkbox']::before {
-      transition: none;
-    }
+  .prefs summary :global(svg) {
+    flex: none;
+    color: var(--ink-3);
+    transition: transform var(--motion);
   }
-  .pref-label {
+  .prefs[open] summary :global(svg) {
+    transform: rotate(180deg);
+  }
+  .prefs[open] {
+    padding-bottom: var(--space-4);
+  }
+  .prefs-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .prefs-now {
     flex: 1;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    text-align: right;
   }
   @media (max-width: 600px) {
     .focus-head { align-items:flex-start; flex-direction:column; }

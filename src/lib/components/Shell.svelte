@@ -78,7 +78,7 @@
   let moreOpen = false;
   let planOpen = false;
 
-  $: applyLayout($layoutPref.mode);
+  $: applyLayout($layoutPref.mode, $layoutPref.tone);
   $: if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-phone', $mobileMode);
   $: if (!$mobileMode) {
     commandOpen = false;
@@ -441,6 +441,11 @@
         openCapture('homework');
         return;
       }
+      if (event.key === 's' && window.matchMedia('(min-width: 900px)').matches) {
+        event.preventDefault();
+        updateSettings({ navCollapsed: !$appState.settings.navCollapsed });
+        return;
+      }
       if (event.key === 'l') {
         event.preventDefault();
         navigate('/calendar?plan=today');
@@ -729,8 +734,10 @@
     <div class="shortcut-row"><span><kbd>{isMac ? '⌘⇧H' : 'Ctrl Shift H'}</kbd></span><span>Nur das Wichtigste</span></div>
     <div class="shortcut-row"><span><kbd>{isMac ? '⌥S' : 'Alt S'}</kbd></span><span>Jetzt speichern</span></div>
     <div class="shortcut-row"><span><kbd>N</kbd></span><span>Neue Notiz</span></div>
+    <div class="shortcut-row"><span><kbd>{isMac ? '⌘⇧F' : 'Ctrl Shift F'}</kbd></span><span>Notiz ablenkungsfrei schreiben</span></div>
     <div class="shortcut-row"><span><kbd>H</kbd></span><span>Neue Hausaufgabe</span></div>
     <div class="shortcut-row"><span><kbd>L</kbd></span><span>Lernzeit planen</span></div>
+    <div class="shortcut-row"><span><kbd>S</kbd></span><span>Seitenleiste ein- oder ausklappen</span></div>
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>H</kbd></span><span>Zu Heute</span></div>
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>A</kbd></span><span>Zu Hausaufgaben</span></div>
     <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>N</kbd></span><span>Zu Notizen</span></div>
@@ -746,6 +753,7 @@
     <div class="shortcut-row"><span><kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>Y</kbd></span><span>Tag, Woche, Monat, Jahr</span></div>
     <div class="shortcut-row"><span><kbd>J</kbd>/<kbd>K</kbd> oder <kbd>←</kbd>/<kbd>→</kbd></span><span>Zurück, weiter</span></div>
     <div class="shortcut-row"><span><kbd>C</kbd></span><span>Schnell erfassen</span></div>
+    <div class="shortcut-row"><span><kbd>{isMac ? '⌫' : 'Entf'}</kbd></span><span>Angeklickten Termin löschen</span></div>
     <div class="shortcut-row"><span><kbd>?</kbd></span><span>Diese Hilfe</span></div>
     <div class="shortcut-row"><span><kbd>Esc</kbd></span><span>Schliessen</span></div>
   </div>
@@ -767,6 +775,14 @@
   }
   :global(body) {
     transition: background-color 600ms var(--ease-out);
+  }
+  /* Writing only (notes): nothing but the page. */
+  :global(body.writing-only) .app :global(.sidebar),
+  :global(body.writing-only) .app :global(.peek-zone),
+  :global(body.writing-only) .app :global(.tabbar),
+  :global(body.writing-only) .mobile-head,
+  :global(body.writing-only) .fab {
+    display: none;
   }
   .main-wrap {
     /* Clear the tab bar and the floating capture button above it. */
@@ -1159,7 +1175,23 @@
     :global(:root[data-layout='classic']) .app.collapsed .main-wrap {
       left: var(--sidebar-w-collapsed);
     }
+    /* Classic uses the full window: no frame, no gaps. */
+    :global(:root[data-layout='classic']) .main-wrap {
+      --view-h: 100dvh;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    :global(:root[data-layout='classic']) main {
+      padding-top: var(--space-5);
+    }
+    :global(:root[data-layout='classic']) .main-wrap:has(:global(.cal-page)) main {
+      padding: 0;
+    }
     /* Focus mode takes the whole window. */
+    :global(body.writing-only) .app .main-wrap.main-wrap,
     :global(body.pomodoro-immersive) .main-wrap {
       inset: 0;
       border-radius: 0;

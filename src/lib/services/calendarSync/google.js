@@ -1,28 +1,36 @@
 /**
- * Google Calendar through Google Identity Services (token flow in the
- * browser, no backend). Scopes:
+ * Google Calendar with Google's OAuth popup (own answer page
+ * /oauth-callback.html, so it works even when Google's pages cut the link to
+ * the opener). Scopes:
  *  - calendar.app.created: create the "Study Hub" calendar and manage only
  *    the events in calendars this app created,
- *  - calendar.events: read the events of the main calendar with their
- *    titles, and change or delete them from Study Hub,
- *  - calendar.freebusy: fallback when events access was not granted.
+ *  - calendar.events: read the events of all the account's calendars
+ *    (own, shared, holidays) with their titles, reminders and guests, and
+ *    add, change or delete them from Study Hub,
+ *  - calendar.freebusy: fallback when events access was not granted,
+ *  - calendar.calendarlist.readonly: list the calendars (to show and
+ *    toggle them), and find a "Study Hub" calendar made earlier (other
+ *    device, after disconnecting) instead of adding another.
  * With the server helper (api/google-token.js) the sign-in lasts: a refresh
  * token renews access in the background. The access token itself lives for
  * an hour and is kept in sessionStorage.
- * Needs VITE_GOOGLE_CLIENT_ID (a Web OAuth client with this site's origin).
+ * Needs VITE_GOOGLE_CLIENT_ID (a Web OAuth client with this site's origin
+ * and the redirect URI <origin>/oauth-callback.html).
  */
 
 import { googleEventId } from './diff.js';
 import { toInstant } from '../calendarExport.js';
 import { addDays } from '../../data/dates.js';
 import { readSecret, saveSecret, removeSecret } from '../ai/secrets.js';
+import { openAuthPopup, randomState, redirectUri } from './oauthPopup.js';
 
-const GIS_URL = 'https://accounts.google.com/gsi/client';
+const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const API = 'https://www.googleapis.com/calendar/v3';
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.app.created',
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/calendar.freebusy',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
 ].join(' ');
 
 export const id = 'google';
@@ -37,7 +45,6 @@ export function configured() {
 }
 
 const TOKEN_KEY = 'studyhub_google_token_v1';
-let gisPromise = null;
 let token = readStoredToken(); // {value, expiresAt}
 
 function readStoredToken() {
@@ -57,24 +64,6 @@ function storeToken(t) {
   } catch {}
 }
 
-function loadGis() {
-  if (typeof window === 'undefined') return Promise.reject(new Error('Kein Browser.'));
-  if (window.google?.accounts?.oauth2) return Promise.resolve();
-  if (gisPromise) return gisPromise;
-  gisPromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = GIS_URL;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      gisPromise = null;
-      reject(new Error('Google-Anmeldung konnte nicht geladen werden.'));
-    };
-    document.head.appendChild(script);
-  });
-  return gisPromise;
-}
-
 export function hasToken() {
   return !!token && token.expiresAt > Date.now() + 60_000;
 }
@@ -89,14 +78,27 @@ export function hasToken() {
 const TOKEN_ENDPOINT = '/api/google-token';
 const REFRESH_SECRET_ID = 'oauth:google:refresh';
 let serverReady = null; // Promise<boolean>
+let serverKnown = null; // its value, once known
+let refreshKnown = null; // is a refresh token stored? (null: not read yet)
 
 function serverAvailable() {
   if (serverReady) return serverReady;
   serverReady = fetch(TOKEN_ENDPOINT, { headers: { Accept: 'application/json' } })
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => d?.ready === true)
-    .catch(() => false);
+    .catch(() => false)
+    .then((ready) => (serverKnown = ready));
   return serverReady;
+}
+
+/**
+ * Find out before the click whether the server helper is there and a
+ * sign-in is stored. Browsers allow a popup only right after a click; with
+ * this done, "Verbinden" opens it without waiting first.
+ */
+export async function prepare() {
+  if (!configured() || typeof window === 'undefined') return;
+  await Promise.all([serverAvailable(), readRefresh()]);
 }
 
 // Ask early, so a click on "Verbinden" opens the popup without extra waiting.
@@ -104,13 +106,17 @@ if (typeof window !== 'undefined' && typeof fetch === 'function' && configured()
 
 async function readRefresh() {
   try {
-    return (await readSecret(REFRESH_SECRET_ID)) || '';
+    const value = (await readSecret(REFRESH_SECRET_ID)) || '';
+    refreshKnown = !!value;
+    return value;
   } catch {
+    refreshKnown = false;
     return '';
   }
 }
 
 async function writeRefresh(value) {
+  refreshKnown = !!value;
   try {
     if (value) await saveSecret(REFRESH_SECRET_ID, value);
     else await removeSecret(REFRESH_SECRET_ID);
@@ -143,6 +149,9 @@ export async function hasLastingSignIn() {
  * click); without it this fails and the app waits for one click.
  */
 export async function authorize({ interactive = true } = {}) {
+  // From a click with everything prepared: open the popup right away,
+  // before any await, so the browser does not block it.
+  if (interactive && refreshKnown === false && serverKnown !== null) return signInWithPopup(serverKnown);
   const refresh = await readRefresh();
   if (refresh) {
     try {
@@ -154,58 +163,47 @@ export async function authorize({ interactive = true } = {}) {
     }
   }
   if (!interactive) throw Object.assign(new Error('Google-Verbindung abgelaufen.'), { code: 'TOKEN' });
-  await loadGis();
-  if (await serverAvailable()) return authorizeWithCode();
-  return authorizeWithPopupToken();
+  return signInWithPopup(await serverAvailable());
 }
 
-function authorizeWithCode() {
-  return new Promise((resolve, reject) => {
-    const client = window.google.accounts.oauth2.initCodeClient({
-      client_id: clientId(),
-      scope: SCOPES,
-      ux_mode: 'popup',
-      select_account: false,
-      callback: (resp) => {
-        if (resp?.error || !resp?.code) {
-          reject(Object.assign(new Error(resp?.error_description || 'Google hat den Zugriff nicht erlaubt.'), { code: resp?.error || 'AUTH' }));
-          return;
-        }
-        tokenFromServer({ code: resp.code }).then(resolve, reject);
-      },
-      error_callback: (err) => reject(Object.assign(new Error('Google-Anmeldung abgebrochen.'), { code: err?.type || 'POPUP' })),
-    });
-    client.requestCode();
+/**
+ * Google's sign-in in a popup. With the server helper: a code (lasting
+ * sign-in through a refresh token); without: an access token for an hour.
+ */
+async function signInWithPopup(withServer) {
+  const state = randomState();
+  const params = {
+    client_id: clientId(),
+    redirect_uri: redirectUri(),
+    response_type: withServer ? 'code' : 'token',
+    scope: SCOPES,
+    include_granted_scopes: 'true',
+    state,
+  };
+  // A refresh token only comes with offline access and a fresh consent.
+  if (withServer) Object.assign(params, { access_type: 'offline', prompt: 'consent' });
+  const answer = await openAuthPopup(`${AUTH_URL}?${new URLSearchParams(params)}`, {
+    state,
+    name: 'studyhub-google-login',
+    cancelText: 'Die Google-Anmeldung wurde nicht abgeschlossen. Bitte nochmal verbinden und im Google-Fenster bis zum Ende bestätigen.',
   });
-}
-
-function authorizeWithPopupToken() {
-  return new Promise((resolve, reject) => {
-    const client = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId(),
-      scope: SCOPES,
-      prompt: '',
-      callback: (resp) => {
-        if (resp?.error || !resp?.access_token) {
-          reject(Object.assign(new Error(resp?.error_description || 'Google hat den Zugriff nicht erlaubt.'), { code: resp?.error || 'AUTH' }));
-          return;
-        }
-        storeToken({ value: resp.access_token, expiresAt: Date.now() + (Number(resp.expires_in) || 3600) * 1000 });
-        resolve(true);
-      },
-      error_callback: (err) => reject(Object.assign(new Error('Google-Anmeldung abgebrochen.'), { code: err?.type || 'POPUP' })),
-    });
-    client.requestAccessToken();
-  });
+  if (withServer) {
+    if (!answer.code) throw Object.assign(new Error('Google hat den Zugriff nicht erlaubt.'), { code: 'AUTH' });
+    return tokenFromServer({ code: answer.code, redirect_uri: redirectUri() });
+  }
+  if (!answer.access_token) throw Object.assign(new Error('Google hat den Zugriff nicht erlaubt.'), { code: 'AUTH' });
+  storeToken({ value: answer.access_token, expiresAt: Date.now() + (Number(answer.expires_in) || 3600) * 1000 });
+  return true;
 }
 
 export function signOut() {
   void readRefresh().then((refresh) => {
     const value = refresh || token?.value;
-    if (value && window.google?.accounts?.oauth2?.revoke) {
-      try {
-        window.google.accounts.oauth2.revoke(value, () => {});
-      } catch {}
+    if (value) {
+      fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(value)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      }).catch(() => {});
     }
     return writeRefresh('');
   });
@@ -226,9 +224,47 @@ async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-/** Find or create the calendar "Study Hub"; returns its id. */
+const CAL_NAME = 'Study Hub';
+const CAL_DESCRIPTION = 'Lernzeiten, Prüfungen und Fristen aus Study Hub';
+
+/** The "Study Hub" calendars this app made, as Google lists them. */
+async function ownCalendars() {
+  const found = [];
+  let pageToken = '';
+  do {
+    const q = `?minAccessRole=owner&showHidden=true${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+    const page = await api(`/users/me/calendarList${q}`);
+    for (const c of page?.items || []) {
+      if (c.summary === CAL_NAME && (c.description || '') === CAL_DESCRIPTION) found.push(c.id);
+    }
+    pageToken = page?.nextPageToken || '';
+  } while (pageToken);
+  return found;
+}
+
+/**
+ * Pick the calendar to keep among the found ones: the known one if present,
+ * else the first. The others are copies an earlier Study Hub connection
+ * made; they are removed so only one "Study Hub" calendar is left.
+ */
+export function pickCalendar(found, knownId) {
+  const keep = knownId && found.includes(knownId) ? knownId : found[0] || '';
+  return { keep, extra: found.filter((id) => id !== keep) };
+}
+
+/**
+ * Find or create the calendar "Study Hub"; returns its id. An existing one
+ * is reused, so connecting again (other device, after disconnecting) does
+ * not add a second calendar, and duplicates from before are removed.
+ */
 export async function ensureCalendar(knownId) {
-  if (knownId) {
+  const kept = await findCalendar(knownId, { removeExtra: true }).catch((e) => {
+    // Older sign-ins lack the list scope: fall back to the known id.
+    if (e.status !== 403) throw e;
+    return null;
+  });
+  if (kept) return kept;
+  if (kept === null && knownId) {
     try {
       await api(`/calendars/${encodeURIComponent(knownId)}`);
       return knownId;
@@ -237,8 +273,32 @@ export async function ensureCalendar(knownId) {
     }
   }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Zurich';
-  const cal = await api('/calendars', { method: 'POST', body: { summary: 'Study Hub', description: 'Lernzeiten, Prüfungen und Fristen aus Study Hub', timeZone: zone } });
+  const cal = await api('/calendars', { method: 'POST', body: { summary: CAL_NAME, description: CAL_DESCRIPTION, timeZone: zone } });
   return cal.id;
+}
+
+/**
+ * The existing "Study Hub" calendar to use ('' when there is none). Never
+ * creates one. With `removeExtra`, other copies are deleted.
+ */
+export async function findCalendar(knownId, { removeExtra = false } = {}) {
+  const { keep, extra } = pickCalendar(await ownCalendars(), knownId);
+  if (removeExtra) {
+    for (const id of extra) await api(`/calendars/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+  }
+  return keep;
+}
+
+/**
+ * Reminder setting of mirrored entries: 'default' (the calendar's own),
+ * 'none', or minutes before the start (all-day: before midnight).
+ */
+export function reminderBody(setting) {
+  if (setting == null || setting === 'default') return null;
+  if (setting === 'none') return { useDefault: false, overrides: [] };
+  const minutes = Number(setting);
+  if (!Number.isFinite(minutes) || minutes < 0) return null;
+  return { useDefault: false, overrides: [{ method: 'popup', minutes: Math.min(40320, Math.round(minutes)) }] };
 }
 
 function body(ev) {
@@ -248,6 +308,8 @@ function body(ev) {
     status: 'confirmed',
     extendedProperties: { private: { studyhubUid: ev.uid } },
   };
+  const reminders = reminderBody(ev.reminder);
+  if (reminders) base.reminders = reminders;
   if (ev.allDay) return { ...base, start: { date: ev.date }, end: { date: addDays(ev.date, 1) } };
   return {
     ...base,
@@ -317,45 +379,153 @@ function declined(e) {
   return (e.attendees || []).some((a) => a.self && a.responseStatus === 'declined');
 }
 
-/**
- * Events of the main calendar with titles, for the planner. Timed events
- * carry ISO start/end; all-day ones `date`/`endDate` (end exclusive).
- */
-export async function externalEvents(timeMin, timeMax) {
-  let items;
-  try {
-    items = await listEvents('primary', timeMin, timeMax);
-  } catch (e) {
-    // Events access not granted (unticked on Google's consent page): busy times only.
-    if (e.status === 403 || e.status === 401) return { events: [], busy: await busy(timeMin, timeMax) };
-    throw e;
-  }
-  const events = items
-    .filter((e) => e.status !== 'cancelled' && !declined(e) && !e.extendedProperties?.private?.studyhubUid)
-    .map((e) => {
-      const allDay = !!e.start?.date;
-      return {
-        provider: 'google',
-        source: 'Google',
-        eventId: e.id,
-        calendarId: 'primary',
-        title: e.summary || '(Ohne Titel)',
-        allDay,
-        start: allDay ? e.start.date : e.start?.dateTime,
-        end: allDay ? e.end?.date : e.end?.dateTime,
-        date: allDay ? e.start.date : undefined,
-        endDate: allDay ? e.end?.date : undefined,
-        free: e.transparency === 'transparent',
-        recurring: !!e.recurringEventId,
-        editable: !e.organizer || e.organizer.self === true || !!e.guestsCanModify,
-        link: e.htmlLink || '',
-      };
-    });
-  return { events, busy: null };
+/** Google's fixed event colours (colorId 1–11), as its web calendar shows them. */
+export const EVENT_COLORS = {
+  1: { name: 'Lavendel', hex: '#7986cb' },
+  2: { name: 'Salbei', hex: '#33b679' },
+  3: { name: 'Weintraube', hex: '#8e24aa' },
+  4: { name: 'Flamingo', hex: '#e67c73' },
+  5: { name: 'Banane', hex: '#f6bf26' },
+  6: { name: 'Mandarine', hex: '#f4511e' },
+  7: { name: 'Pfau', hex: '#039be5' },
+  8: { name: 'Graphit', hex: '#616161' },
+  9: { name: 'Heidelbeere', hex: '#3f51b5' },
+  10: { name: 'Basilikum', hex: '#0b8043' },
+  11: { name: 'Tomate', hex: '#d50000' },
+};
+
+const WRITE_ROLES = new Set(['owner', 'writer']);
+
+function isOwnCalendar(c, ownId) {
+  return c.id === ownId || (c.summary === CAL_NAME && (c.description || '') === CAL_DESCRIPTION);
 }
 
-/** Change title and time of an event in the main calendar. */
-export async function updateExternal(ev, { title, date, endDate, startIso, endIso, allDay }) {
+/** Shape of one calendar of the list (pure, for tests). */
+export function calendarShape(c) {
+  return {
+    id: c.id,
+    name: c.summaryOverride || c.summary || c.id,
+    color: c.backgroundColor || '#039be5',
+    primary: !!c.primary,
+    writable: WRITE_ROLES.has(c.accessRole),
+    // Ticked in Google's own list: shown here at first, too.
+    selected: c.selected !== false,
+    defaultReminders: (c.defaultReminders || []).map((r) => ({ method: r.method || 'popup', minutes: Number(r.minutes) || 0 })),
+  };
+}
+
+/**
+ * The calendars of the account as Google lists them (own, shared,
+ * subscribed such as holidays), without the "Study Hub" mirror. Falls back
+ * to the main calendar when the list may not be read (older sign-ins).
+ */
+export async function calendars(ownId = '') {
+  const out = [];
+  let pageToken = '';
+  try {
+    do {
+      const page = await api(`/users/me/calendarList${pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ''}`);
+      for (const c of page?.items || []) {
+        if (c.deleted || c.hidden || isOwnCalendar(c, ownId)) continue;
+        out.push(calendarShape(c));
+      }
+      pageToken = page?.nextPageToken || '';
+    } while (pageToken);
+  } catch (e) {
+    if (e.status !== 403 && e.status !== 401) throw e;
+    return [{ id: 'primary', name: 'Hauptkalender', color: '#039be5', primary: true, writable: true, selected: true, defaultReminders: [] }];
+  }
+  // Main calendar first, then the others by name, like Google.
+  return out.sort((a, b) => Number(b.primary) - Number(a.primary) || Number(b.writable) - Number(a.writable) || a.name.localeCompare(b.name, 'de'));
+}
+
+/** One Google event as Study Hub shows it (pure, for tests). */
+export function eventShape(e, cal) {
+  const allDay = !!e.start?.date;
+  const writable = cal?.writable !== false;
+  const own = !e.organizer || e.organizer.self === true;
+  return {
+    provider: 'google',
+    source: 'Google',
+    eventId: e.id,
+    calendarId: cal?.id || 'primary',
+    calendarName: cal?.name || 'Hauptkalender',
+    calendarColor: cal?.color || '',
+    color: (e.colorId && EVENT_COLORS[e.colorId]?.hex) || cal?.color || '',
+    colorId: e.colorId || '',
+    title: e.summary || '(Ohne Titel)',
+    description: e.description || '',
+    location: e.location || '',
+    allDay,
+    start: allDay ? e.start.date : e.start?.dateTime,
+    end: allDay ? e.end?.date : e.end?.dateTime,
+    date: allDay ? e.start.date : undefined,
+    endDate: allDay ? e.end?.date : undefined,
+    free: e.transparency === 'transparent',
+    visibility: e.visibility || 'default',
+    recurring: !!e.recurringEventId,
+    editable: writable && (own || !!e.guestsCanModify),
+    deletable: writable,
+    reminders: {
+      useDefault: e.reminders ? e.reminders.useDefault !== false : true,
+      overrides: (e.reminders?.overrides || []).map((r) => ({ method: r.method || 'popup', minutes: Number(r.minutes) || 0 })),
+    },
+    defaultReminders: cal?.defaultReminders || [],
+    guests: (e.attendees || [])
+      .filter((a) => !a.resource)
+      .map((a) => ({ email: a.email || '', name: a.displayName || '', status: a.responseStatus || 'needsAction', organizer: !!a.organizer, self: !!a.self, optional: !!a.optional })),
+    guestsCanInvite: e.guestsCanInviteOthers !== false,
+    organizer: e.organizer?.self ? '' : e.organizer?.displayName || e.organizer?.email || '',
+    link: e.htmlLink || '',
+  };
+}
+
+/**
+ * Events of the account's calendars with titles, for the planner. Timed
+ * events carry ISO start/end; all-day ones `date`/`endDate` (end exclusive).
+ * Returns the calendar list too, so the app can show and toggle them.
+ */
+export async function externalEvents(timeMin, timeMax, ownId = '') {
+  const cals = await calendars(ownId);
+  const events = [];
+  let anyRead = false;
+  for (const cal of cals) {
+    let items;
+    try {
+      items = await listEvents(cal.id, timeMin, timeMax);
+      anyRead = true;
+    } catch (e) {
+      if (e.status === 403 || e.status === 401 || e.status === 404) continue;
+      throw e;
+    }
+    for (const e of items) {
+      if (e.status === 'cancelled' || declined(e) || e.extendedProperties?.private?.studyhubUid) continue;
+      events.push(eventShape(e, cal));
+    }
+  }
+  // Events access not granted (unticked on Google's consent page): busy times only.
+  if (!anyRead) return { events: [], busy: await busy(timeMin, timeMax), calendars: cals };
+  return { events, busy: null, calendars: cals };
+}
+
+/** Reminders as Google takes them. */
+function remindersBody(r) {
+  if (!r) return undefined;
+  if (r.useDefault) return { useDefault: true };
+  const seen = new Set();
+  const overrides = [];
+  for (const o of r.overrides || []) {
+    const minutes = Math.max(0, Math.min(40320, Math.round(Number(o.minutes) || 0)));
+    const method = o.method === 'email' ? 'email' : 'popup';
+    if (seen.has(`${method}:${minutes}`)) continue;
+    seen.add(`${method}:${minutes}`);
+    overrides.push({ method, minutes });
+  }
+  return { useDefault: false, overrides: overrides.slice(0, 5) };
+}
+
+/** The writable fields of an event, from the dialog (pure, for tests). */
+export function eventPatch({ title, date, endDate, startIso, endIso, allDay, description, location, reminders, guests, colorId, free, visibility }) {
   const body = { summary: title };
   if (allDay) {
     body.start = { date };
@@ -364,7 +534,38 @@ export async function updateExternal(ev, { title, date, endDate, startIso, endIs
     body.start = { dateTime: startIso };
     body.end = { dateTime: endIso };
   }
-  await api(`/calendars/${encodeURIComponent(ev.calendarId || 'primary')}/events/${encodeURIComponent(ev.eventId)}`, { method: 'PATCH', body });
+  if (description !== undefined) body.description = description;
+  if (location !== undefined) body.location = location;
+  if (reminders) body.reminders = remindersBody(reminders);
+  if (guests) body.attendees = guests.map((g) => ({ email: g.email, ...(g.optional ? { optional: true } : {}), ...(g.status && g.status !== 'needsAction' ? { responseStatus: g.status } : {}) }));
+  if (colorId !== undefined) body.colorId = colorId || null;
+  if (free !== undefined) body.transparency = free ? 'transparent' : 'opaque';
+  if (visibility !== undefined) body.visibility = visibility || 'default';
+  return body;
+}
+
+function sendUpdatesParam(notify) {
+  return `?sendUpdates=${notify ? 'all' : 'none'}`;
+}
+
+/**
+ * Change an event of one of the account's calendars. `next.calendarId`
+ * different from the event's moves it there first.
+ */
+export async function updateExternal(ev, next) {
+  let cal = ev.calendarId || 'primary';
+  if (next.calendarId && next.calendarId !== cal) {
+    await api(`/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(ev.eventId)}/move?destination=${encodeURIComponent(next.calendarId)}`, { method: 'POST' });
+    cal = next.calendarId;
+  }
+  await api(`/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(ev.eventId)}${sendUpdatesParam(next.notify)}`, { method: 'PATCH', body: eventPatch(next) });
+}
+
+/** Add a new event to one of the account's calendars. */
+export async function createExternal(next) {
+  const cal = next.calendarId || 'primary';
+  const created = await api(`/calendars/${encodeURIComponent(cal)}/events${sendUpdatesParam(next.notify)}`, { method: 'POST', body: eventPatch(next) });
+  return created?.id || '';
 }
 
 export async function deleteExternal(ev) {

@@ -3,10 +3,14 @@
   import { appState } from '../stores/app.js';
   import { navigate, replacePath, route } from '../router.js';
   import { persistedStore } from '../stores/viewPrefs.js';
-  import { extractTags } from '../data/markdown.js';
+  import { extractTags, plainExcerpt } from '../data/markdown.js';
   import NoteListRow from '../components/NoteListRow.svelte';
   import { noteFavorites } from '../stores/notes.js';
   import NoteDetail from './NoteDetail.svelte';
+  import { moduleColorMap, moduleColor } from '../data/moduleColors.js';
+  import { now as clockNow } from '../stores/clock.js';
+  import { startOfWeek, dateKey, formatDate } from '../data/dates.js';
+  import { notePath } from '../router.js';
   import EmptyState from '../components/EmptyState.svelte';
   import KnowledgeSummary from '../components/KnowledgeSummary.svelte';
   import Icon from '../components/Icon.svelte';
@@ -73,6 +77,30 @@
   $: isDetail = $route.name === 'note';
   $: activeId = isDetail ? $route.id : null;
 
+  $: colors = moduleColorMap(modules);
+  $: moduleCounts = modules
+    .map((m) => ({ ...m, count: allNotes.filter((n) => n.moduleId === m.id).length }))
+    .filter((m) => m.count || m.id === $filters.moduleId);
+  // The three you worked on last, with a look inside. Only where it saves a search.
+  $: latest = [...allNotes].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 3);
+  $: showLatest = !wide && !hasFilters && allNotes.length > 5;
+  $: sections = groupByTime(showLatest ? notes.filter((n) => !latest.includes(n)) : notes, new Date($clockNow));
+
+  const monthFmt = new Intl.DateTimeFormat('de-CH', { month: 'long', year: 'numeric' });
+
+  function groupByTime(list, now) {
+    const week = startOfWeek(now).getTime();
+    const out = [];
+    for (const n of list) {
+      const at = n.updatedAt || n.createdAt || 0;
+      const label = favs.has(n.id) ? 'Favoriten' : at >= week ? 'Diese Woche' : at >= week - 7 * 86400000 ? 'Letzte Woche' : monthFmt.format(at);
+      const last = out[out.length - 1];
+      if (last?.label === label) last.items.push(n);
+      else out.push({ label, items: [n] });
+    }
+    return out;
+  }
+
   $: hasFilters =
     $filters.query ||
     $filters.moduleId !== 'all' ||
@@ -81,8 +109,8 @@
     $filters.tag !== 'all' ||
     !!$filters.favorites;
 
+  $: hasScope = $filters.tag !== 'all' || !!$filters.favorites || $filters.moduleId !== 'all';
   $: activeFilterCount =
-    ($filters.moduleId !== 'all' ? 1 : 0) +
     ($filters.topicId !== 'all' ? 1 : 0) +
     ($filters.type !== 'all' ? 1 : 0) +
     ($filters.tag !== 'all' ? 1 : 0);
@@ -106,7 +134,7 @@
   }
 </script>
 
-<div class="page" class:wide>
+<div class="page" class:wide class:detail={isDetail}>
   {#if wide || !isDetail}
     <div class="list-pane" class:wide>
       <header class="page-head">
@@ -153,15 +181,6 @@
           <div class="filter-grid" id="notes-filter-grid">
             <select
               class="select"
-              value={$filters.moduleId}
-              aria-label="Modul filtern"
-              on:change={(e) => setFilter({ moduleId: e.target.value, topicId: 'all' })}
-            >
-              <option value="all">Alle Module</option>
-              {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
-            </select>
-            <select
-              class="select"
               value={$filters.topicId}
               aria-label="Thema filtern"
               on:change={(e) => setFilter({ topicId: e.target.value })}
@@ -190,30 +209,54 @@
         {/if}
       </div>
 
-      {#if tagCounts.length || favCount}
-        <div class="tags" aria-label="Nach Tag filtern">
-          <button class="chip" class:is-active={$filters.tag === 'all' && !$filters.favorites} type="button" aria-pressed={$filters.tag === 'all' && !$filters.favorites} on:click={() => { setFilter({ favorites: false }); setTag('all'); }}>Alle</button>
+      {#if moduleCounts.length || tagCounts.length || favCount}
+        <div class="tags" role="group" aria-label="Notizen eingrenzen">
+          <button class="chip" class:is-active={!hasScope} type="button" aria-pressed={!hasScope} on:click={() => { setFilter({ favorites: false, moduleId: 'all', topicId: 'all' }); setTag('all'); }}>Alle</button>
           {#if favCount}
             <button class="chip" class:is-active={$filters.favorites} type="button" aria-pressed={!!$filters.favorites} title="Favoriten gelten auf diesem Gerät" on:click={() => setFilter({ favorites: !$filters.favorites })}>
               <Icon name="star" size={12} /> Favoriten<span class="tag-count">{favCount}</span>
             </button>
           {/if}
+          {#each moduleCounts as m (m.id)}
+            <button class="chip" class:is-active={$filters.moduleId === m.id} type="button" aria-pressed={$filters.moduleId === m.id} on:click={() => setFilter({ moduleId: $filters.moduleId === m.id ? 'all' : m.id, topicId: 'all' })}>
+              <i style:background={moduleColor(colors, m.id)} aria-hidden="true"></i>{m.title || m.code}<span class="tag-count">{m.count}</span>
+            </button>
+          {/each}
           {#each tagCounts as [tag, count] (tag)}
-            <button class="chip" class:is-active={$filters.tag === tag} type="button" aria-pressed={$filters.tag === tag} on:click={() => setTag(tag)}>
+            <button class="chip" class:is-active={$filters.tag === tag} type="button" aria-pressed={$filters.tag === tag} on:click={() => setTag($filters.tag === tag ? 'all' : tag)}>
               #{tag}<span class="tag-count">{count}</span>
             </button>
           {/each}
         </div>
       {/if}
 
-      <div class="list-scroll">
-        {#if notes.length}
-          <p class="count">{notes.length} {notes.length === 1 ? 'Notiz' : 'Notizen'}</p>
-          <div class="rows">
-            {#each notes as note (note.id)}
-              <NoteListRow {note} active={note.id === activeId} />
+      {#if showLatest}
+        <section class="latest" aria-labelledby="latest-title">
+          <h2 id="latest-title">Weiterschreiben</h2>
+          <div class="cards">
+            {#each latest as n (n.id)}
+              <a class="card-note" href="#{notePath(n.id)}">
+                <strong>{n.title || 'Ohne Titel'}</strong>
+                <span class="peek">{plainExcerpt(n.body, 220) || 'Noch kein Text'}</span>
+                <small>{formatDate(dateKey(new Date(n.updatedAt || n.createdAt)), 'short')}</small>
+              </a>
             {/each}
           </div>
+        </section>
+      {/if}
+
+      <div class="list-scroll">
+        {#if notes.length}
+          {#each sections as section (section.label)}
+            <section class="part">
+              <h2>{section.label}</h2>
+              <div class="rows">
+                {#each section.items as note (note.id)}
+                  <NoteListRow {note} active={note.id === activeId} />
+                {/each}
+              </div>
+            </section>
+          {/each}
         {:else}
           <div class="list-empty">
             <EmptyState
@@ -255,6 +298,9 @@
     max-width: 960px;
     min-width: 0;
   }
+  .page.detail:not(.wide) {
+    margin: 0 auto;
+  }
   .page.wide {
     display: grid;
     grid-template-columns: minmax(280px, 330px) minmax(0, 1fr);
@@ -295,8 +341,6 @@
     justify-content: flex-end;
     gap: var(--space-2);
     flex: none;
-  }
-  h1 {
   }
   .wide h1 {
     font-size: 1.75rem;
@@ -372,7 +416,6 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    overflow-y: auto;
   }
   .list-empty {
     display: grid;
@@ -386,21 +429,107 @@
   .list-pane.wide .list-scroll {
     flex: 1;
     min-height: 0;
+    overflow-y: auto;
     padding-right: 2px;
   }
-  .count {
-    margin-bottom: var(--space-2);
-    font-size: var(--text-xs);
+  .latest h2,
+  .part h2 {
+    margin: 0 0 6px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .latest {
+    margin: 12px 0 8px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .card-note {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: 148px;
+    padding: 16px 18px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-large);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    transition: border-color var(--motion), box-shadow var(--motion);
+  }
+  .card-note:hover {
+    border-color: var(--rule-strong);
+    box-shadow: var(--shadow-hover);
+  }
+  .card-note strong {
+    overflow: hidden;
+    font-family: var(--font-read);
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .card-note .peek {
+    display: -webkit-box;
+    flex: 1;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+  .card-note small {
     color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .tags i {
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+  }
+  .part + .part {
+    margin-top: 20px;
   }
   .rows {
     display: flex;
     flex-direction: column;
-    padding: var(--space-1);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
+    margin: 0 -14px;
+  }
+  .wide .rows {
+    margin: 0;
+  }
+  @media (max-width: 720px) {
+    .tags {
+      flex-wrap: nowrap;
+      margin: 0 calc(-1 * var(--space-4));
+      padding: 0 var(--space-4);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tags .chip {
+      flex: none;
+    }
+    /* A strip to swipe through instead of three squeezed cards. */
+    .cards {
+      grid-template-columns: repeat(3, 72%);
+      margin: 0 calc(-1 * var(--space-4));
+      padding: 0 var(--space-4);
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+    }
+    .card-note {
+      scroll-snap-align: center;
+    }
+    .rows {
+      margin: 0 -8px;
+    }
   }
   .rows :global(.row + .row) {
     position: relative;
@@ -429,7 +558,7 @@
   }
   @media (min-width: 640px) {
     .page:not(.wide) .filter-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: center;
     }
     .page:not(.wide) .filter-grid .reset {

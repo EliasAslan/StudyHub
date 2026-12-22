@@ -80,9 +80,11 @@ test.describe('Heute', () => {
     await expect(ahead.locator('.day')).toHaveCount(7);
     await expect(ahead).toContainText('Funktionen');
     await expect(ahead).toContainText('Noch keine Lernzeit geplant');
-    // Larger homework without a session is flagged, with a way to plan it.
-    await expect(ahead).toContainText('Formular bauen');
-    await ahead.locator('li', { hasText: 'Formular bauen' }).getByRole('button', { name: 'Planen' }).click();
+    // Homework stands in its own list, once, with a way to plan it.
+    await expect(ahead).not.toContainText('Formular bauen');
+    const row = page.locator('.today-hw li', { hasText: 'Formular bauen' });
+    await row.hover();
+    await row.getByRole('button', { name: /planen/i }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
   });
 });

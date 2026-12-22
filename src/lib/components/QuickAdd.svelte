@@ -1,18 +1,24 @@
 <script>
   /**
    * Calendar quick add: a small card beside the pointer, like Google Calendar.
-   * Type a title, pick what it is, Enter saves. "Mehr Optionen" hands the
+   * Type a title, pick what it is, Enter saves. Day, time, length and subject
+   * typed with the title ("Mathe üben FR 14-16 Uhr") fill the fields below. "Mehr Optionen" hands the
    * draft to the full dialog.
    */
   import { createEventDispatcher, onMount, tick } from 'svelte';
   import { appState, createSession, createHomework, createExam } from '../stores/app.js';
-  import { formatDate } from '../data/dates.js';
+  import { formatDate, addDays } from '../data/dates.js';
   import { toMinutes, fromMinutes, formatMinutes } from '../data/planning.js';
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
   import Picker from './Picker.svelte';
+  import SmartInput from './SmartInput.svelte';
   import DatePicker from './DatePicker.svelte';
+  import { parseCapture } from '../data/naturalDate.js';
   import { moduleColorMap } from '../data/moduleColors.js';
+  import { calendarLinks, calendarBusy, writableCalendars, createExternalEvent } from '../services/calendarSync/index.js';
+  import { openNewExternalEvent } from '../stores/externalEvent.js';
+  import { TIMED_PRESETS, ALLDAY_PRESETS, reminderLabel } from '../data/reminders.js';
 
   /** Where the pointer was, in viewport pixels. */
   export let x = 0;
@@ -24,11 +30,28 @@
   export let kind = 'session';
 
   const dispatch = createEventDispatcher();
-  const KINDS = [
+  const BASE_KINDS = [
     { id: 'session', label: 'Lernzeit', icon: 'plan' },
     { id: 'homework', label: 'Hausaufgabe', icon: 'homework' },
     { id: 'exam', label: 'Prüfung', icon: 'exams' },
   ];
+  // With Google connected: a plain event straight into one of its calendars.
+  $: googleOn = !!$calendarLinks.google?.connected;
+  $: KINDS = googleOn ? [...BASE_KINDS, { id: 'event', label: 'Termin', icon: 'calendar' }] : BASE_KINDS;
+  $: if (kind === 'event' && !googleOn) kind = 'session';
+  $: cals = googleOn ? writableCalendars($calendarBusy, 'google') : [];
+  $: calOptions = cals.map((c) => ({ value: c.id, label: c.name, color: c.color }));
+  let calendarId = '';
+  $: if (cals.length && !cals.some((c) => c.id === calendarId)) calendarId = cals[0].id;
+  $: calDefaults = cals.find((c) => c.id === calendarId)?.defaultReminders || [];
+  let reminder = 'default';
+  $: reminderOptions = [
+    { value: 'default', label: calDefaults.length ? `Standard (${calDefaults.map((r) => reminderLabel(r.minutes, !start)).join(', ')})` : 'Standard des Kalenders' },
+    { value: 'none', label: 'Keine Erinnerung' },
+    ...(start ? TIMED_PRESETS : ALLDAY_PRESETS).map((m) => ({ value: m, label: reminderLabel(m, !start) })),
+  ];
+  $: if (reminder !== 'default' && reminder !== 'none' && !reminderOptions.some((o) => String(o.value) === String(reminder))) reminder = 'default';
+  let saving = false;
   const TIMES = Array.from({ length: 96 }, (_, i) => fromMinutes(i * 15));
 
   let title = '';
@@ -41,29 +64,83 @@
 
   $: modules = $appState.modules || [];
   $: colorMap = moduleColorMap(modules);
+
+  /* ---------- words typed with the title ---------- */
+
+  const clicked = date;
+  let overrides = {};
+  $: words = parseCapture(title, $appState, new Date(), {
+    allow: { date: true, time: kind !== 'homework', range: true, module: kind !== 'event', estimate: true, important: false },
+    overrides,
+  });
+  // What each field held before a word filled it, and what the word said.
+  const before = {};
+  const said = {};
+  $: fill(words);
+
+  /** A new word sets its field; a pick in the field afterwards stays. */
+  function fill(w) {
+    const value = (key, now, next) => {
+      if (next === (said[key] ?? null)) return now;
+      if ((said[key] ?? null) === null) before[key] = now;
+      const result = next !== null ? next : now === said[key] ? before[key] : now;
+      said[key] = next;
+      return result;
+    };
+    date = value('date', date, w.dueDate);
+    start = value('start', start, w.time);
+    moduleId = value('moduleId', moduleId, w.moduleId);
+    let length = w.rangeMinutes || w.estimateMinutes;
+    // A late start: end at midnight, not on the next day.
+    const left = w.time ? 24 * 60 - toMinutes(w.time) : Infinity;
+    if ((length || Number(minutes)) > left) length = left;
+    minutes = value('minutes', minutes, length || null);
+  }
+
+  /**
+   * The title without the words that became a field. A study block in the
+   * calendar shows its subject only as a colour, so "Mathe lernen" keeps the
+   * written subject; codes such as "MA" or "#M294" go.
+   */
+  function titleOf(w, forKind) {
+    if (forKind !== 'session') return w.title;
+    const gone = w.tokens.filter((t) => t.kind !== 'literal' && !(t.kind === 'module' && /^[^#]*[a-zäöü]/.test(t.raw)));
+    return gone
+      .sort((p, q) => q.from - p.from)
+      .reduce((text, t) => text.slice(0, t.from) + text.slice(t.to), title)
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  // "MA FR 14:00" says everything: the subject is the title then.
+  $: cleanTitle = (titleOf(words, kind) || modules.find((m) => m.id === words.moduleId)?.title || title).trim().slice(0, 200);
   $: startMin = toMinutes(start);
-  $: startOptions = [{ value: '', label: kind === 'exam' ? 'Ganztags' : 'Ohne Uhrzeit' }, ...TIMES.map((t) => ({ value: t, label: t }))];
+  $: times = !start || TIMES.includes(start) ? TIMES : [...TIMES, start].sort();
+  $: startOptions = [{ value: '', label: kind === 'exam' || kind === 'event' ? 'Ganztags' : 'Ohne Uhrzeit' }, ...times.map((t) => ({ value: t, label: t }))];
   // End times like Google: every 15 minutes after the start, with the length.
   $: endOptions =
     startMin == null
       ? []
-      : Array.from({ length: Math.min(32, Math.floor((24 * 60 - startMin) / 15)) }, (_, i) => {
-          const len = (i + 1) * 15;
-          return { value: len, label: fromMinutes(startMin + len), hint: formatMinutes(len) };
-        });
+      : [...new Set([...Array.from({ length: Math.min(32, Math.floor((24 * 60 - startMin) / 15)) }, (_, i) => (i + 1) * 15), Number(minutes)])]
+          .filter((len) => len > 0)
+          .sort((a, b) => a - b)
+          .map((len) => ({ value: len, label: fromMinutes(startMin + len), hint: formatMinutes(len) }));
   $: moduleOptions = [
     { value: '', label: 'Kein Fach', color: 'var(--rule-strong)' },
     ...modules.map((m) => ({ value: m.id, label: m.title || m.code || 'Fach', color: colorMap.get(m.id) })),
   ];
   $: canSave = !!title.trim() && !!date;
   // Tell the calendar what to draw as a placeholder.
-  $: dispatch('draft', { kind, title, date, start, minutes: Number(minutes) || 60 });
+  $: dispatch('draft', { kind, title: cleanTitle, date, start, minutes: Number(minutes) || 60 });
 
   onMount(async () => {
     await tick();
     place();
     titleInput?.focus();
   });
+
+  // The card grows with "Termin" (calendar and reminder rows) and with a long
+  // title: keep it on screen.
+  $: if (kind && words && card) tick().then(place);
 
   /** Beside the pointer, flipped and clamped so the card stays on screen. */
   function place() {
@@ -89,25 +166,75 @@
     dispatch('close');
   }
 
+  function eventDraft() {
+    const len = Number(minutes) || 60;
+    const sm = toMinutes(start);
+    return {
+      title: cleanTitle,
+      date,
+      allDay: !start,
+      from: start || '09:00',
+      to: start ? fromMinutes(Math.min(24 * 60 - 1, sm + len)) : '10:00',
+      calendarId,
+      reminderMinutes: reminder === 'default' ? null : reminder,
+    };
+  }
+
+  async function saveEvent() {
+    if (saving) return;
+    saving = true;
+    const d = eventDraft();
+    const reminders = d.reminderMinutes == null ? { useDefault: true } : { useDefault: false, overrides: d.reminderMinutes === 'none' ? [] : [{ method: 'popup', minutes: Number(d.reminderMinutes) }] };
+    try {
+      await createExternalEvent('google', {
+        title: d.title,
+        date: d.date,
+        endDate: addDays(d.date, 1),
+        allDay: d.allDay,
+        startMin: toMinutes(d.from),
+        endMin: toMinutes(d.to),
+        calendarId: d.calendarId,
+        reminders,
+      });
+      toast(`Termin in ${cals.find((c) => c.id === d.calendarId)?.name || 'Google'} eingetragen`);
+      dispatch('saved');
+      close();
+    } catch (e) {
+      toast(e?.message || 'Eintragen fehlgeschlagen.');
+      saving = false;
+    }
+  }
+
   function save() {
     if (!canSave) return;
-    const t = title.trim();
+    const t = cleanTitle;
+    // Saved on another day than the one clicked: say where it went.
+    const where = date !== clicked ? ` · ${formatDate(date, 'short')}` : '';
+    if (kind === 'event') {
+      saveEvent();
+      return;
+    }
     if (kind === 'session') {
       createSession({ title: t, date, start: start || '', minutes: Number(minutes) || 60, moduleId: moduleId || null });
-      toast('Lernzeit geplant');
+      toast(`Lernzeit geplant${where}`);
     } else if (kind === 'homework') {
-      createHomework({ title: t, dueDate: date, moduleId: moduleId || null });
-      toast('Hausaufgabe erfasst');
+      createHomework({ title: t, dueDate: date, moduleId: moduleId || null, estimateMinutes: words.estimateMinutes });
+      toast(`Hausaufgabe erfasst${where}`);
     } else {
-      createExam({ title: t, date, time: start || '', durationMinutes: start ? Number(minutes) || 60 : null, moduleId: moduleId || null });
-      toast('Prüfung erfasst');
+      createExam({ title: t, date, time: start || '', durationMinutes: start || words.estimateMinutes ? Number(minutes) || 60 : null, moduleId: moduleId || null });
+      toast(`Prüfung erfasst${where}`);
     }
     dispatch('saved');
     close();
   }
 
   function more() {
-    dispatch('more', { kind, title: title.trim(), date, start, minutes: Number(minutes) || 60, moduleId });
+    if (kind === 'event') {
+      openNewExternalEvent(eventDraft());
+      close();
+      return;
+    }
+    dispatch('more', { kind, title: cleanTitle, date, start, minutes: Number(minutes) || 60, moduleId });
   }
 
   function onKey(event) {
@@ -115,9 +242,6 @@
       event.preventDefault();
       event.stopPropagation();
       close();
-    } else if (event.key === 'Enter' && !event.shiftKey && event.target.tagName === 'INPUT' && event.target.classList.contains('q-title')) {
-      event.preventDefault();
-      save();
     }
   }
 
@@ -161,15 +285,18 @@
   <div class="q-top">
     <button class="icon-btn q-close" type="button" aria-label="Schliessen" on:click={close}><Icon name="x" size={16} /></button>
   </div>
-  <input
-    class="q-title"
-    bind:this={titleInput}
-    bind:value={title}
-    type="text"
-    placeholder="Titel hinzufügen"
-    aria-label="Titel"
-    maxlength="200"
-  />
+  <div class="q-title">
+    <SmartInput
+      bind:this={titleInput}
+      bind:value={title}
+      bind:overrides
+      tokens={words.tokens}
+      {modules}
+      placeholder={kind === 'homework' ? 'Titel, z. B. Mathe Blatt 4 FR' : 'Titel, z. B. Mathe FR 14–16 Uhr'}
+      ariaLabel="Titel"
+      on:submit={save}
+    />
+  </div>
   <div class="q-kinds" role="group" aria-label="Art">
     {#each KINDS as k (k.id)}
       <button class="q-kind" class:active={kind === k.id} type="button" aria-pressed={kind === k.id} on:click={() => (kind = k.id)}>
@@ -194,7 +321,16 @@
     </div>
   </div>
 
-  {#if modules.length}
+  {#if kind === 'event'}
+    <div class="q-row">
+      <Icon name="calendar" size={16} />
+      <Picker bind:value={calendarId} options={calOptions} ariaLabel="Kalender" dots wide />
+    </div>
+    <div class="q-row">
+      <Icon name="bell" size={16} />
+      <Picker bind:value={reminder} options={reminderOptions} ariaLabel="Erinnerung" wide />
+    </div>
+  {:else if modules.length}
     <div class="q-row">
       <Icon name="modules" size={16} />
       <Picker bind:value={moduleId} options={moduleOptions} ariaLabel="Fach" dots wide />
@@ -203,7 +339,7 @@
 
   <div class="q-actions">
     <button class="btn btn-sm btn-ghost" type="button" on:click={more}>Mehr Optionen</button>
-    <button class="btn btn-sm btn-primary" type="button" disabled={!canSave} on:click={save}>Speichern</button>
+    <button class="btn btn-sm btn-primary" type="button" disabled={!canSave || saving} on:click={save}>Speichern</button>
   </div>
 </div>
 
@@ -244,19 +380,21 @@
     height: 28px;
     color: var(--ink-3);
   }
-  .q-title {
+  .q-title :global(.smart-field) {
     width: 100%;
     padding: 4px 0 6px;
     border: 0;
     border-bottom: 2px solid var(--rule);
+    border-radius: 0;
     background: transparent;
+    box-shadow: none;
     color: var(--ink);
-    font: inherit;
     font-size: 1.15rem;
     font-weight: 500;
+    line-height: 28px;
     outline: none;
   }
-  .q-title:focus {
+  .q-title :global(.smart-field:focus) {
     border-bottom-color: var(--accent);
   }
   .q-kinds {

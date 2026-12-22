@@ -45,7 +45,8 @@
   /* Window chrome (Zen-inspired matte editorial frame): higher-contrast warm stone
      outer chrome clearly framing the crisp elevated workspace canvas. */
   --space: #6b7280;
-  --chrome: #e7e5df;
+  --chrome-neutral: #e7e5df;
+  --chrome: var(--chrome-neutral);
   --chrome-tint: var(--chrome);
   --chrome-cal: #e2e6e4;
   --chrome-hover: rgb(20 19 17 / 0.065);
@@ -166,7 +167,8 @@
 
   --overlay: rgb(0 0 0 / 0.56);
 
-  --chrome: #0d0d0c;
+  --chrome-neutral: #0d0d0c;
+  --chrome: var(--chrome-neutral);
   --chrome-tint: var(--chrome);
   --chrome-cal: #0c0f0f;
   --chrome-hover: rgb(244 243 239 / 0.075);
@@ -190,6 +192,17 @@
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.24);
   --shadow-2: 0 8px 24px rgb(0 0 0 / 0.36);
   --shadow-3: 0 16px 48px rgb(0 0 0 / 0.48);
+}
+
+/* Sidebar colour (Einstellungen > Darstellung). Light tints only, so text keeps its contrast. */
+[data-chrome="plain"] {
+  --chrome: var(--frame);
+}
+[data-chrome="accent"] {
+  --chrome: color-mix(in srgb, var(--accent) 9%, var(--chrome-neutral));
+}
+[data-chrome="program"] {
+  --chrome: color-mix(in srgb, var(--space) 9%, var(--chrome-neutral));
 }
 
 /* Accent choices (harmonized to the graphite ramp, >= 4.5:1 contrast). Graphite Ink is default. */

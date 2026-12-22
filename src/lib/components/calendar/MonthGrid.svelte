@@ -25,7 +25,16 @@
   let ghostEl;
   let ghostTitleEl;
 
+  // The model always has six weeks; a last row that only shows the next month goes.
+  $: rows = weeks.filter((week, i) => i < 4 || week.some((day) => day.key.slice(0, 7) === monthPrefix));
   $: monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+  const monthName = new Intl.DateTimeFormat('de-CH', { month: 'short' });
+  /** The first day of a month names it, so the edge between two months is clear. */
+  function dayLabel(key) {
+    const n = Number(key.slice(8, 10));
+    return n === 1 ? `1. ${monthName.format(new Date(`${key}T12:00:00`))}` : String(n);
+  }
 
   function isInMonth(key) {
     return key.slice(0, 7) === monthPrefix;
@@ -153,9 +162,10 @@
     class="grid month-grid"
     role="grid"
     aria-label="Monatsraster"
-    style={`--rows:${weeks.length}`}
+    style={`--rows:${rows.length}`}
   >
-    {#each weeks as week, wi (wi)}
+    {#each rows as week, wi (wi)}
+      <div class="row" role="row">
       {#each week as day (day.key)}
         {@const entries = entriesForFn(day)}
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -184,7 +194,7 @@
               aria-label={`${formatDate(day.key, 'long')} öffnen`}
               on:click|stopPropagation={() => dispatch('openDay', day.key)}
             >
-              {Number(day.key.slice(8, 10))}
+              {dayLabel(day.key)}
             </button>
           </div>
 
@@ -218,6 +228,7 @@
           </div>
         </div>
       {/each}
+      </div>
     {/each}
   </div>
 </div>
@@ -297,7 +308,10 @@
     cursor: pointer;
     transition: background-color 120ms var(--ease-out);
   }
-  .day:nth-child(7n + 1) {
+  .row {
+    display: contents;
+  }
+  .day:first-child {
     border-left: 0;
   }
   @media (hover: hover) and (pointer: fine) {

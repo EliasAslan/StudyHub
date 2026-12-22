@@ -4,11 +4,12 @@
    *   Jetzt      — what should I do next, and why?
    *   Heute      — how does my day look (lessons, sessions, free time)?
    *   Demnächst  — what needs a decision in the next days?
-   * Lists that live elsewhere (all homework, notes) are not repeated here.
+   * Next to it stands the homework of the next week (TodayHomework). Own
+   * points and "studiert heute" stay in the checklist below it.
    *
    * In phone mode ($mobileMode), Heute adapts into a compact touch-first
    * layout: greeting header, 3-tile glance strip, NowCard, and a thumb-reach
-   * segmented switcher for Tagesablauf / Demnächst / Checkliste.
+   * segmented switcher for Aufgaben / Tagesablauf / Demnächst.
    */
   import {
     appState,
@@ -30,13 +31,14 @@
   import NowCard from '../components/NowCard.svelte';
   import DayTimeline from '../components/DayTimeline.svelte';
   import LookAhead from '../components/LookAhead.svelte';
+  import TodayHomework from '../components/TodayHomework.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import { requestCapture } from '../stores/ui.js';
   import { hint } from '../actions/hint.js';
 
   let plan = null; // { session, homeworkId, examId, date, start }
-  let phoneTab = 'day'; // 'day' | 'ahead' | 'checklist'
+  let phoneTab = 'homework'; // 'homework' | 'day' | 'ahead'
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
   const focusShortcutLabel = isMac ? '⌘⇧H' : 'Ctrl Shift H';
@@ -48,7 +50,6 @@
   $: focusOnly = !!$appState.settings.focusOnly;
   $: context = dayContext($planningState, dayNow);
   $: ownItems = checklistForDay($appState, dayNow).items.filter((item) => item.kind !== 'homework');
-  $: ownRemaining = ownItems.filter((item) => !item.checked).length;
   $: pendingChanges = Number($appState.settings.changeCount) || 0;
   $: isFresh = !($appState.modules || []).length && !($appState.homework || []).length && !($appState.exams || []).length && !($appState.lessons || []).length;
   $: programModules = ($appState.modules || []).filter((m) => m.programId === $appState.settings.currentProgramId);
@@ -226,6 +227,19 @@
       <div class="phone-switcher" role="tablist" aria-label="Bereiche für heute">
         <button
           class="phone-tab"
+          class:active={phoneTab === 'homework'}
+          type="button"
+          role="tab"
+          aria-selected={phoneTab === 'homework'}
+          on:click={() => (phoneTab = 'homework')}
+        >
+          <span>Aufgaben</span>
+          {#if overdueCount + dueTodayCount > 0}
+            <span class="tab-count" class:warn={overdueCount > 0}>{overdueCount + dueTodayCount}</span>
+          {/if}
+        </button>
+        <button
+          class="phone-tab"
           class:active={phoneTab === 'day'}
           type="button"
           role="tab"
@@ -247,22 +261,26 @@
             <span class="tab-count warn">{aheadAlertCount}</span>
           {/if}
         </button>
-        <button
-          class="phone-tab"
-          class:active={phoneTab === 'checklist'}
-          type="button"
-          role="tab"
-          aria-selected={phoneTab === 'checklist'}
-          on:click={() => (phoneTab = 'checklist')}
-        >
-          <span>Checkliste</span>
-          {#if ownRemaining > 0}
-            <span class="tab-count">{ownRemaining}</span>
-          {/if}
-        </button>
       </div>
 
-      {#if phoneTab === 'day'}
+      {#if phoneTab === 'homework'}
+        <div class="phone-card" role="tabpanel" aria-labelledby="homework-title">
+          <div class="phone-card-head">
+            <h2 id="homework-title">Hausaufgaben</h2>
+            <a href="#/homework" class="aside link">Alle</a>
+          </div>
+          <TodayHomework onPlan={planFromAhead} />
+          <div class="own-points">
+            <h3 id="checklist-title">Checkliste</h3>
+            <Checklist
+              items={ownItems}
+              on:toggle={(e) => toggleChecklistItem(e.detail)}
+              on:add={(e) => addChecklistItem(e.detail)}
+              on:remove={(e) => deleteChecklistItem(e.detail.id)}
+            />
+          </div>
+        </div>
+      {:else if phoneTab === 'day'}
         <div class="phone-card" role="tabpanel" aria-labelledby="day-title">
           <div class="phone-card-head">
             <h2 id="day-title">Tagesablauf</h2>
@@ -270,26 +288,13 @@
           </div>
           <DayTimeline onPlan={planFromTimeline} />
         </div>
-      {:else if phoneTab === 'ahead'}
+      {:else}
         <div class="phone-card" role="tabpanel" aria-labelledby="ahead-title">
           <div class="phone-card-head">
             <h2 id="ahead-title">Demnächst</h2>
             <a href="#/calendar?view=agenda" class="aside link">Agenda</a>
           </div>
           <LookAhead onPlan={planFromAhead} />
-        </div>
-      {:else}
-        <div class="phone-card" role="tabpanel" aria-labelledby="checklist-title">
-          <div class="phone-card-head">
-            <h2 id="checklist-title">Checkliste</h2>
-            <span class="aside" aria-live="polite">{ownRemaining === 0 ? 'alles abgehakt' : `${ownRemaining} offen`}</span>
-          </div>
-          <Checklist
-            items={ownItems}
-            on:toggle={(e) => toggleChecklistItem(e.detail)}
-            on:add={(e) => addChecklistItem(e.detail)}
-            on:remove={(e) => deleteChecklistItem(e.detail.id)}
-          />
         </div>
       {/if}
 
@@ -308,39 +313,47 @@
     <NowCard onPlan={planFromNow} />
 
     <div class="columns">
-      <section class="section" aria-labelledby="day-title">
-        <div class="section-head">
-          <h2 id="day-title">Tagesablauf</h2>
-          <a href="#/calendar" class="aside link">Woche</a>
-        </div>
-        <DayTimeline onPlan={planFromTimeline} />
-      </section>
-
       {#if !focusOnly}
-        <section class="section" aria-labelledby="ahead-title">
+        <section class="section" aria-labelledby="homework-title">
           <div class="section-head">
-            <h2 id="ahead-title">Demnächst</h2>
-            <a href="#/calendar?view=agenda" class="aside link">Agenda</a>
+            <h2 id="homework-title">Hausaufgaben</h2>
+            <a href="#/homework" class="aside link">{openHomework.length > 0 ? `Alle ${openHomework.length}` : 'Alle'}</a>
           </div>
-          <LookAhead onPlan={planFromAhead} />
+          <TodayHomework onPlan={planFromAhead} />
+          <div class="own-points">
+            <h3 id="checklist-title">Checkliste</h3>
+            <Checklist
+              items={ownItems}
+              on:toggle={(e) => toggleChecklistItem(e.detail)}
+              on:add={(e) => addChecklistItem(e.detail)}
+              on:remove={(e) => deleteChecklistItem(e.detail.id)}
+            />
+          </div>
         </section>
       {/if}
+
+      <div class="column">
+        <section class="section" aria-labelledby="day-title">
+          <div class="section-head">
+            <h2 id="day-title">Tagesablauf</h2>
+            <a href="#/calendar" class="aside link">Woche</a>
+          </div>
+          <DayTimeline onPlan={planFromTimeline} />
+        </section>
+
+        {#if !focusOnly}
+          <section class="section" aria-labelledby="ahead-title">
+            <div class="section-head">
+              <h2 id="ahead-title">Demnächst</h2>
+              <a href="#/calendar?view=agenda" class="aside link">Agenda</a>
+            </div>
+            <LookAhead onPlan={planFromAhead} homework={false} />
+          </section>
+        {/if}
+      </div>
     </div>
 
     {#if !focusOnly}
-      <section class="section" aria-labelledby="checklist-title">
-        <div class="section-head">
-          <h2 id="checklist-title">Checkliste</h2>
-          <span class="aside" aria-live="polite">{ownRemaining === 0 ? 'alles abgehakt' : `${ownRemaining} offen`}</span>
-        </div>
-        <Checklist
-          items={ownItems}
-          on:toggle={(e) => toggleChecklistItem(e.detail)}
-          on:add={(e) => addChecklistItem(e.detail)}
-          on:remove={(e) => deleteChecklistItem(e.detail.id)}
-        />
-      </section>
-
       {#if shortcuts.length}
         <nav class="links" aria-label="Links">
           {#each shortcuts as link (link.id)}
@@ -756,6 +769,18 @@
       grid-template-columns: minmax(0, 1fr);
       max-width: 640px;
     }
+  }
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+    min-width: 0;
+  }
+  .own-points h3 {
+    margin: 10px 0 2px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--ink-2);
   }
   .section {
     display: flex;

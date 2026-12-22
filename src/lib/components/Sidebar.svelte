@@ -12,6 +12,11 @@
   import WorkspaceSwitcher from './WorkspaceSwitcher.svelte';
   import { hint } from '../actions/hint.js';
   import { isCalendarWorkspaceMode, workspaceTransition } from '../stores/workspace.js';
+  import { createSwipeTracker, wheelPixels } from './calendar/calendarZoom.js';
+  import { relativeDayLabel, formatDate } from '../data/dates.js';
+  import { lessonsOnDate } from '../data/planning.js';
+  import { lessonLabel } from '../data/schedule.js';
+  import { now as clockNow } from '../stores/clock.js';
 
   /** Drawer visibility on small screens. Ignored on desktop. */
   export let open = false;
@@ -63,15 +68,87 @@
 
   let peek = false;
   let peekTimer = null;
+  let movedAway = false;
 
   function showPeek() {
     clearTimeout(peekTimer);
+    movedAway = false;
     peek = true;
+  }
+
+  async function showPeekFocus() {
+    showPeek();
+    await tick();
+    document.querySelector('#app-sidebar .brand')?.focus({ preventScroll: true });
   }
 
   function hidePeekSoon() {
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => (peek = false), 280);
+  }
+
+  // Browsers with their own sidebar at the left edge (Zen, Helium) swallow the
+  // last pixels: the pointer leaves the window before it rests on the zone.
+  // Leaving to the left therefore counts as "show me the sidebar".
+  function onPointerExit(event) {
+    if (!hidden || event.relatedTarget || event.clientX > 12) return;
+    if (event.clientY < 0 || event.clientY > window.innerHeight) return;
+    showPeek();
+    peekTimer = setTimeout(() => (peek = false), 1600);
+  }
+
+  function onSidebarLeave(event) {
+    if (!hidden) return;
+    if (!event.relatedTarget && event.clientX <= 12) onPointerExit(event);
+    else hidePeekSoon();
+  }
+
+  // At the very edge the pointer sits beside the sidebar, not on it, so there is
+  // no mouseleave to rely on: moving away from an open peek closes it as well.
+  function onPointerMove(event) {
+    if (!peek || event.buttons) return;
+    const box = document.getElementById('app-sidebar')?.getBoundingClientRect();
+    if (!box || event.clientX <= box.right) movedAway = false;
+    else if (!movedAway) {
+      movedAway = true;
+      hidePeekSoon();
+    }
+  }
+
+  // Resting on the edge opens it; passing by on the way to something else does not.
+  let zoneTimer = null;
+  function zoneEnter() {
+    clearTimeout(zoneTimer);
+    zoneTimer = setTimeout(showPeek, 70);
+  }
+
+  // Programmes are the spaces of the sidebar: swipe sideways over it, or hold
+  // Ctrl and turn the wheel over the switcher, to move to the next one.
+  function spaceGestures(node) {
+    const track = createSwipeTracker();
+    let turnedAt = 0;
+    const step = (dir) => {
+      const next = programs[programIndex + dir];
+      if (next) selectProgram(next.id);
+    };
+    const onWheel = (event) => {
+      if (programs.length < 2 || !isDesktop) return;
+      if (event.ctrlKey && event.target instanceof Element && event.target.closest('.dock')) {
+        event.preventDefault();
+        if (Date.now() - turnedAt < 220 || !event.deltaY) return;
+        turnedAt = Date.now();
+        step(event.deltaY > 0 ? 1 : -1);
+        return;
+      }
+      if (event.ctrlKey || event.metaKey) return;
+      const dx = wheelPixels(event.deltaX, event.deltaMode);
+      const dy = wheelPixels(event.deltaY, event.deltaMode);
+      const dir = track(dx, dy, event.timeStamp);
+      if (Math.abs(dx) > Math.abs(dy)) event.preventDefault();
+      if (dir) step(dir);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return { destroy: () => node.removeEventListener('wheel', onWheel) };
   }
 
   function onFocusOut(event) {
@@ -95,6 +172,24 @@
     ($appState.exams || []).filter((e) => e.date === today).length +
     ($appState.sessions || []).filter((x) => x.date === today && x.status === 'planned').length;
 
+  // What waits behind each place, shown on hover before going there.
+  $: byDate = (key) => (a, b) => (a[key] < b[key] ? -1 : 1);
+  $: nextHomework = $openHomework.filter((h) => h.dueDate).sort(byDate('dueDate'))[0];
+  $: nextExam = ($appState.exams || []).filter((e) => e.date && e.date >= today).sort(byDate('date'))[0];
+  $: nextInDay = nextEntry($appState, today, new Date($clockNow));
+
+  function nextEntry(s, key, at) {
+    const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    return [
+      ...lessonsOnDate(s, key).map((l) => ({ start: l.start, title: lessonLabel(s, l) })),
+      ...(s.sessions || []).filter((x) => x.date === key && x.status === 'planned' && x.start).map((x) => ({ start: x.start, title: x.title || 'Lernzeit' })),
+      ...(s.exams || []).filter((x) => x.date === key && x.time).map((x) => ({ start: x.time, title: x.title })),
+    ]
+      .filter((x) => x.start >= time)
+      .sort(byDate('start'))[0];
+  }
+  const when = (key) => relativeDayLabel(key) || formatDate(key, 'short');
+
   // On desktop in Workspace mode, Calendar is its own top-level workspace in
   // the bottom dock, freeing the 4th Study tile for Notizen. On narrow windows
   // (< 900px) and in Classic mode, Kalender stays in the main list so it is
@@ -102,16 +197,16 @@
   $: desktopWorkspaceMode = $isCalendarWorkspaceMode && isDesktop;
   $: places = desktopWorkspaceMode
     ? [
-        { key: 'today', href: '#/', label: 'Heute', icon: 'today', color: 'var(--accent)', count: dueNow, countLabel: 'fällig', active: name === 'today' },
-        { key: 'homework', href: '#/homework', label: 'Hausaufgaben', icon: 'homework', color: 'var(--ev-homework)', count: openCount, countLabel: 'offen', active: name === 'homework' },
-        { key: 'exams', href: '#/exams', label: 'Prüfungen', icon: 'exams', color: 'var(--ev-exam)', count: examCount, countLabel: 'geplant', active: name === 'exams' },
-        { key: 'notes', href: '#/notes', label: 'Notizen', icon: 'notes', color: 'var(--ok)', count: noteCount, countLabel: 'Notizen', active: name === 'notes' || name === 'note' },
+        { key: 'today', href: '#/', label: 'Heute', icon: 'today', color: 'var(--accent)', count: dueNow, countLabel: 'fällig', active: name === 'today', preview: dueNow ? `${dueNow} ${dueNow === 1 ? 'Aufgabe' : 'Aufgaben'} fällig` : 'Heute ist nichts fällig' },
+        { key: 'homework', href: '#/homework', label: 'Hausaufgaben', icon: 'homework', color: 'var(--ev-homework)', count: openCount, countLabel: 'offen', active: name === 'homework', preview: nextHomework ? `${nextHomework.title} · ${when(nextHomework.dueDate)}` : 'Keine Frist offen' },
+        { key: 'exams', href: '#/exams', label: 'Prüfungen', icon: 'exams', color: 'var(--ev-exam)', count: examCount, countLabel: 'geplant', active: name === 'exams', preview: nextExam ? `${nextExam.title} · ${when(nextExam.date)}` : 'Keine Prüfung geplant' },
+        { key: 'notes', href: '#/notes', label: 'Notizen', icon: 'notes', color: 'var(--ok)', count: noteCount, countLabel: 'Notizen', active: name === 'notes' || name === 'note', preview: noteCount ? `${noteCount} ${noteCount === 1 ? 'Notiz' : 'Notizen'}` : 'Noch keine Notizen' },
       ]
     : [
-        { key: 'today', href: '#/', label: 'Heute', icon: 'today', color: 'var(--accent)', count: dueNow, countLabel: 'fällig', active: name === 'today' },
-        { key: 'homework', href: '#/homework', label: 'Hausaufgaben', icon: 'homework', color: 'var(--ev-homework)', count: openCount, countLabel: 'offen', active: name === 'homework' },
-        { key: 'exams', href: '#/exams', label: 'Prüfungen', icon: 'exams', color: 'var(--ev-exam)', count: examCount, countLabel: 'geplant', active: name === 'exams' },
-        { key: 'calendar', href: '#/calendar', label: 'Kalender', icon: 'calendar', color: 'var(--ev-session)', count: todayEntries, countLabel: 'heute', active: name === 'calendar' },
+        { key: 'today', href: '#/', label: 'Heute', icon: 'today', color: 'var(--accent)', count: dueNow, countLabel: 'fällig', active: name === 'today', preview: dueNow ? `${dueNow} ${dueNow === 1 ? 'Aufgabe' : 'Aufgaben'} fällig` : 'Heute ist nichts fällig' },
+        { key: 'homework', href: '#/homework', label: 'Hausaufgaben', icon: 'homework', color: 'var(--ev-homework)', count: openCount, countLabel: 'offen', active: name === 'homework', preview: nextHomework ? `${nextHomework.title} · ${when(nextHomework.dueDate)}` : 'Keine Frist offen' },
+        { key: 'exams', href: '#/exams', label: 'Prüfungen', icon: 'exams', color: 'var(--ev-exam)', count: examCount, countLabel: 'geplant', active: name === 'exams', preview: nextExam ? `${nextExam.title} · ${when(nextExam.date)}` : 'Keine Prüfung geplant' },
+        { key: 'calendar', href: '#/calendar', label: 'Kalender', icon: 'calendar', color: 'var(--ev-session)', count: todayEntries, countLabel: 'heute', active: name === 'calendar', preview: nextInDay ? `${nextInDay.start} ${nextInDay.title}` : 'Heute nichts mehr' },
       ];
 
   // Opening a module from search/Today should bring its program into view.
@@ -183,13 +278,16 @@
   }
 </script>
 
+<svelte:document on:mouseout={onPointerExit} on:mousemove={onPointerMove} />
+
 <aside
   class="sidebar"
   class:collapsed={compact}
   class:hidden
   class:peek
   on:mouseenter={() => hidden && showPeek()}
-  on:mouseleave={() => hidden && hidePeekSoon()}
+  on:mouseleave={onSidebarLeave}
+  use:spaceGestures
   on:focusin={() => hidden && showPeek()}
   on:focusout={onFocusOut}
   class:open
@@ -260,6 +358,7 @@
           href={place.href}
           style:--tile={place.color}
           aria-current={place.active ? 'page' : undefined}
+          use:hint={{ text: place.preview, placement: 'bottom' }}
         >
           <span class="tile-icon" aria-hidden="true"><Icon name={place.icon} size={15} stroke={1.6} /></span>
           <span class="tile-count">{place.count}</span>
@@ -287,7 +386,7 @@
         href={place.href}
         aria-current={place.active ? 'page' : undefined}
         aria-label={compact ? `${place.label}${place.count ? `, ${place.count} ${place.countLabel}` : ''}` : undefined}
-        use:hint={compact ? { text: place.label } : undefined}
+        use:hint={{ text: compact ? `${place.label}: ${place.preview}` : place.preview }}
       >
         <Icon name={place.icon} size={17} />
         {#if !compact}<span class="nav-label">{place.label}</span>{/if}
@@ -452,7 +551,11 @@
 </aside>
 
 {#if hidden && !peek}
-  <div class="peek-zone" aria-hidden="true" on:mouseenter={showPeek}></div>
+  <!-- The zone catches the pointer at the edge; the grip shows where the sidebar went. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="peek-zone" on:mouseenter={zoneEnter} on:mouseleave={() => clearTimeout(zoneTimer)}>
+    <button class="grip" type="button" aria-label="Seitenleiste zeigen" title="Seitenleiste zeigen (S heftet sie an)" on:click={showPeekFocus}><i aria-hidden="true"></i></button>
+  </div>
 {/if}
 
 <style>
@@ -931,7 +1034,7 @@
   }
   .module-code {
     flex: none;
-    color: var(--ink-3);
+    color: var(--ink-2);
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
@@ -1128,7 +1231,8 @@
 
   /* ---------- classic layout ---------- */
   :global(:root[data-layout='classic']) .sidebar {
-    background: var(--surface);
+    --row-h: 28px;
+    background: var(--chrome-tint);
     border-right: 1px solid var(--rule);
   }
   :global(:root[data-layout='classic']) .search {
@@ -1147,7 +1251,35 @@
     bottom: 0;
     left: 0;
     z-index: 69;
-    width: 10px;
+    display: grid;
+    align-items: center;
+    width: 14px;
+  }
+  .grip {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 88px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .grip i {
+    width: 4px;
+    height: 36px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+    transition: height 160ms var(--ease-out), background-color 160ms var(--ease-out);
+  }
+  .peek-zone:hover .grip i {
+    height: 56px;
+    background: var(--accent);
+  }
+  .grip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    border-radius: 6px;
   }
   @media (min-width: 900px) {
     .sidebar.hidden {
@@ -1160,7 +1292,7 @@
       background: var(--chrome);
       box-shadow: 0 0 0 1px var(--frame-edge), 0 16px 48px rgb(0 0 0 / 0.22);
       transform: translateX(calc(-100% - 2 * var(--frame-gap)));
-      transition: transform 200ms var(--ease-out);
+      transition: transform 260ms var(--ease-spring), box-shadow 260ms var(--ease-out);
     }
     .sidebar.hidden.peek {
       transform: none;

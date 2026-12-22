@@ -16,6 +16,7 @@
   import { navigate } from '../../router.js';
   import Sheet from '../Sheet.svelte';
   import Icon from '../Icon.svelte';
+  import { isDeleteKey } from '../../actions/deleteKey.js';
 
   export let id = '';
   export let x = 0;
@@ -81,6 +82,10 @@
       event.preventDefault();
       event.stopPropagation();
       close();
+    } else if (session && isDeleteKey(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      remove();
     }
   }
 

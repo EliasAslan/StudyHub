@@ -118,13 +118,11 @@
         </li>
       {/each}
     </ul>
-  {:else}
-    <p class="muted empty">Keine Dateien.</p>
   {/if}
 
   <label class="btn btn-sm upload">
     <Icon name="plus" size={15} />
-    {busy ? 'Speichern…' : 'PDF oder Bild'}
+    {busy ? 'Speichern…' : 'PDF oder Bild anhängen'}
     <input class="sr-only" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif,image/avif" on:change={onFile} disabled={busy} />
   </label>
   <p class="hint">Lokal gespeichert. Im vollständigen .zip-Backup enthalten, nicht in der Cloud.</p>
@@ -203,10 +201,6 @@
     margin-top: var(--space-1);
     font-size: 10px;
     color: var(--ink-3);
-  }
-  .empty {
-    font-size: var(--text-xs);
-    margin-bottom: var(--space-2);
   }
   .preview-img {
     max-width: 100%;

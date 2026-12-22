@@ -6,22 +6,117 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.15.0
+
+_22.12.2026_
+
+- **Termine in einer Zeile eintragen:** Die Schnellerfassung im Kalender versteht jetzt Tag, Zeit, Dauer
+  und Fach im Titel, zum Beispiel «Mathe lernen FR 14–16 Uhr». Die Felder darunter füllen sich selbst, und
+  was du von Hand wählst, gilt. Mit verbundenem Google geht das auch bei «Termin».
+- **Erkanntes steht im Eingabefeld:** Bei Hausaufgaben und Prüfungen wird «FR» direkt im Feld zu
+  «Freitag». Ein Klick darauf zeigt andere Bedeutungen, die Rücktaste macht wieder Text daraus. «Fällig»
+  zeigt immer das Datum, das gespeichert wird.
+- **Neuer Kalender:** Der Kalender nutzt das ganze Fenster. Ein Wisch auf dem Touchpad ist genau ein
+  Schritt, der Zoom läuft weich, und Prüfungen lassen sich in der Länge ziehen. Ein Klick auf eine
+  Lernzeit zeigt zuerst eine Schnellansicht mit Erledigt, Fokus, Bearbeiten und Löschen; Entf löscht wie
+  bisher. «Ganzen Tag zeigen» steht jetzt oben als «24 h».
+- **Heute:** Hausaufgaben stehen in einer eigenen Liste, geordnet nach überfällig, heute, nächste Tage und
+  heute erledigt. Die Checkliste mit deinen eigenen Punkten steht darunter.
+- **Notizen:** «Weiterschreiben» zeigt die letzten Notizen, der Filter nach Modul ist ein Klick, und
+  «Ablenkungsfrei» (Ctrl Shift F) blendet alles ausser dem Text aus.
+- **Seitenleiste:** Farbe wählbar. Ist sie ausgeblendet, öffnet sie sich am linken Rand. Mit Wischen oder
+  Ctrl und Mausrad wechselst du das Programm.
+- **Einstellungen:** Aus «Kalender verbinden» kommst du mit einem Klick in dieselbe Woche zurück. Die
+  Timer-Einstellungen sind neu geordnet und auch auf der Seite Fokus zu finden.
+- **Neues Aussehen:** ruhigere Farben und die Schrift IBM Plex. Klassisch nutzt das ganze Fenster mit
+  dichteren Zeilen, bei Zen verschwindet die Leiste ganz.
+
+## 2.14.1
+
+_21.12.2026_
+
+- **Titel von Google-Terminen immer sichtbar:** In der Wochen- und Tagesansicht stand bei kurzen oder
+  schmalen Google- und Outlook-Terminen oft nur «15:00–16:00 · Google», der Titel fehlte. Jetzt steht
+  der Titel fett ganz oben (bei Bedarf auf zwei Zeilen), darunter die Zeit. Der Kalendername erscheint
+  nur noch, wenn der Termin gross genug ist. Auf dem Handy steht die Zeit vor dem Kalendernamen.
+
 ## 2.14.0
 
-_17.12.2026_
+_21.12.2026_
 
-- **Ruhigeres Erscheinungsbild (Schweizer Studio-Graphit):** Überarbeitete helle und dunkle
-  Graustufen mit feinen Trennlinien, Graphite Ink als ruhiger Standard-Akzent sowie harmonisierte
-  Akzentfarben in den Einstellungen mit sauberem Kontrast.
-- **Eigene Typografie, auch offline:** IBM Plex Sans für Texte und IBM Plex Mono für Uhrzeiten,
-  Dauern, Modulcodes (wie `M294`), Kalenderwochen (`KW`) und Zähler — lokal eingebunden, damit die
-  Schrift auch ohne Internet unverändert bleibt.
-- **Heute, Kalender und Fokus verfeinert:** Einheitliche 4-px-Abstände, feinere 1,5-px-Icons,
-  ruhigere Überschriftengewichte, eine klare Jetzt-Markierung mit Punkt im Tagesablauf sowie ein
-  ruhigerer Fokus-Timer ohne Leuchteffekt.
-- **Wochenkopf im Kalender korrigiert:** Die Anzeige der freien Zeit (`frei`) überlappt in der
-  Wochenansicht nicht mehr in die nächste Tagesspalte, und Aktionen in der «Als Nächstes»-Karte
-  brechen auf schmaleren Fenstern sauber um.
+- **Alle Google-Kalender in Study Hub:** Study Hub zeigt jetzt nicht nur deinen Hauptkalender, sondern
+  alle Kalender deines Google-Kontos, auch geteilte und abonnierte wie Feiertage. Jeder Termin hat die
+  Farbe seines Kalenders (oder die Farbe, die du ihm in Google gegeben hast).
+- **Kalender ein- und ausblenden:** Rechts in der Kalender-Seitenleiste stehen unter «Meine Kalender»
+  und «Weitere Kalender» alle Kalender mit Häkchen, wie bei Google. Ein Klick blendet die Termine dieses
+  Kalenders aus oder wieder ein. Am Anfang gilt, was in Google angehakt ist. Die Liste gibt es auch in
+  den Einstellungen unter «Kalender verbinden».
+- **Termine wie in Google bearbeiten:** Ein Klick auf einen Google-Termin zeigt jetzt Kalender, Farbe,
+  Beschäftigt/Verfügbar, Sichtbarkeit, Ort, Beschreibung, Erinnerungen und Gäste. Du kannst
+  Erinnerungen hinzufügen und ändern (zum Beispiel «1 Stunde vorher», als Benachrichtigung oder E-Mail,
+  bei ganztägigen Terminen «Am Vortag um 09:00»), den Termin in einen anderen Kalender verschieben und
+  Gäste per E-Mail einladen oder entfernen. Bei jedem Gast steht, ob er zugesagt, abgesagt, «vielleicht»
+  oder noch nicht geantwortet hat. Ob Google die Gäste per E-Mail informiert, wählst du beim Speichern.
+- **Neuer Termin direkt in Google:** Im Schnell-Erfassen gibt es neben Lernzeit, Hausaufgabe und
+  Prüfung jetzt «Termin», sobald Google verbunden ist. Dort wählst du den Kalender und die Erinnerung;
+  «Mehr Optionen» öffnet alle Felder samt Gästen.
+- **Erinnerungen für Study-Hub-Einträge:** In den Einstellungen unter «Kalender verbinden» stellst du
+  für Lernzeiten, Prüfungen und Fristen ein, wann Google bzw. Outlook dich erinnert (zum Beispiel
+  10 Minuten vorher, 1 Tag vor einer Prüfung oder am Vortag um 09:00 für Fristen).
+- **Feiertage und andere nur lesbare Kalender** lassen sich ansehen, aber nicht ändern oder löschen.
+
+## 2.13.6
+
+_21.12.2026_
+
+- **Termin mit Entf löschen:** Klickst du im Kalender auf einen Termin und drückst dann Entf (oder die
+  Rücktaste), wird er gelöscht. Das gilt für Lernzeiten, Hausaufgaben und Prüfungen, mit «Rückgängig» im
+  Hinweis unten. Ein Termin aus Google oder Outlook fragt zuerst «Wirklich löschen?», ein zweites Entf
+  löscht ihn dann dort. In einem Textfeld löscht Entf wie gewohnt nur Text.
+- **Lernzeit bearbeiten:** Beim Öffnen einer bestehenden Lernzeit springt der Cursor nicht mehr in das
+  Titelfeld, damit Entf gleich funktioniert. Zum Umbenennen ins Feld klicken.
+- **Tastaturkürzel:** Die Hilfe (Taste ?) führt Entf jetzt unter «Im Kalender» auf.
+- **Behoben:** Beim Löschen einer Hausaufgabe oder Prüfung aus der Kurzansicht im Kalender fehlte der
+  Hinweis mit «Rückgängig».
+
+## 2.13.5
+
+_21.12.2026_
+
+- **Ganzen Tag zeigen:** Unten in der Wochen- und Tagesansicht gibt es neben «Wochenende zeigen» jetzt
+  «Ganzen Tag zeigen». Damit siehst du den Tag von 00:00 bis 24:00 und kannst nach oben und unten
+  scrollen; der Kalender springt dabei zu deinem üblichen Tagesbeginn. «Nur meine Zeiten zeigen»
+  schaltet zurück auf die eingestellten Zeiten. Study Hub merkt sich die Wahl.
+
+## 2.13.4
+
+_21.12.2026_
+
+- **Neuen Termin auch nach oben ziehen:** In der Wochen- und Tagesansicht konnte man einen neuen
+  Termin mit gedrückter linker Maustaste nur nach unten aufziehen. Jetzt geht es in beide Richtungen:
+  Der angeklickte Zeitpunkt bleibt fest, nach unten verschiebst du das Ende, nach oben den Anfang.
+
+## 2.13.3
+
+_21.12.2026_
+
+- **Kein doppelter Kalender «Study Hub» mehr:** Beim erneuten Verbinden mit Google (auf einem anderen
+  Gerät, in einem anderen Browser oder nach dem Trennen) hat Study Hub jedes Mal einen neuen Kalender
+  «Study Hub» angelegt. Jetzt sucht es zuerst den vorhandenen und nutzt ihn weiter. Doppelte
+  «Study Hub»-Kalender aus früheren Verbindungen räumt es beim nächsten Verbinden auf, sodass nur einer
+  bleibt. Dafür fragt Google einmal neu nach der Erlaubnis, deine Kalenderliste zu sehen.
+- **Trennen und neu verbinden:** Study Hub merkt sich den Kalender auch nach dem Trennen.
+
+## 2.13.2
+
+_20.12.2026_
+
+- **Google Kalender verbinden:** Die Meldung «Google-Anmeldung abgebrochen» kam, obwohl das
+  Google-Fenster noch offen war. Googles Anmeldeseiten trennen das Fenster von Study Hub, und Study Hub
+  hielt es dann für geschlossen. Die Anmeldung läuft jetzt über eine eigene Antwortseite, die das
+  Ergebnis auch ohne diese Verbindung zurückgibt. Dasselbe gilt für Outlook.
+- **Klarere Meldungen:** Blockiert der Browser das Anmeldefenster, steht das jetzt so da, mit dem
+  Hinweis, Pop-ups für die Seite zu erlauben.
 
 ## 2.13.1
 

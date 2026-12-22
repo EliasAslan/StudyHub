@@ -11,6 +11,7 @@
   import { toast } from '../stores/toast.js';
   import { focusPath } from '../stores/viewPrefs.js';
   import Modal from './Modal.svelte';
+  import { isDeleteKey } from '../actions/deleteKey.js';
   import { planningState } from '../stores/planning.js';
   import DatePicker from './DatePicker.svelte';
 
@@ -93,6 +94,13 @@
     close();
   }
 
+  /** Entf or Rücktaste outside a text field deletes the open Lernzeit. */
+  function deleteKey(event) {
+    if (!open || !session || !isDeleteKey(event)) return;
+    event.preventDefault();
+    remove();
+  }
+
   function remove() {
     if (!session) return;
     const snapshot = { ...session };
@@ -102,7 +110,9 @@
   }
 </script>
 
-<Modal {open} title={session ? 'Lernzeit bearbeiten' : 'Lernzeit einplanen'} on:close={close}>
+<svelte:window on:keydown={deleteKey} />
+
+<Modal {open} title={session ? 'Lernzeit bearbeiten' : 'Lernzeit einplanen'} focusDialog={!!session} on:close={close}>
   <div class="stack">
     {#if linkedTitle}
       <p class="for"><span class="muted small">{hw ? 'Hausaufgabe' : 'Prüfung'}</span><strong>{linkedTitle}</strong></p>

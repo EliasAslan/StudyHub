@@ -9,6 +9,7 @@
   import { lessonLabel } from '../data/schedule.js';
   import { toast } from '../stores/toast.js';
   import { calendarPrefs } from '../stores/viewPrefs.js';
+  import { calendarPlace } from '../stores/ui.js';
   import { route, replacePath } from '../router.js';
   import { downloadIcs } from '../services/calendarExport.js';
   import Icon from '../components/Icon.svelte';
@@ -23,6 +24,7 @@
   import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import QuickAdd from '../components/QuickAdd.svelte';
+  import { createSwipeTracker, wheelPixels } from '../components/calendar/calendarZoom.js';
   import EventPeek from '../components/EventPeek.svelte';
   import ExamDialog from '../components/ExamDialog.svelte';
   import HomeworkDialog from '../components/HomeworkDialog.svelte';
@@ -361,6 +363,25 @@
     swipeStart = null;
     if (Math.abs(dx) > 70 && Math.abs(dy) < 50) shift(dx < 0 ? 1 : -1);
   }
+
+  // Trackpad or Shift + wheel: one swipe turns exactly one day, week or month,
+  // like a page. Vertical scrolling and Ctrl + wheel stay untouched.
+  function swipeSteps(node) {
+    const track = createSwipeTracker();
+    const onWheel = (event) => {
+      if (event.ctrlKey || event.metaKey || view === 'agenda' || quick || peek || sessionPeek) return;
+      const dx = wheelPixels(event.deltaX, event.deltaMode);
+      const dy = wheelPixels(event.deltaY, event.deltaMode);
+      const step = track(dx, dy, event.timeStamp);
+      // Also keeps the browser from going back a page mid-swipe.
+      if (Math.abs(dx) > Math.abs(dy)) event.preventDefault();
+      if (step) shift(step, { animate: true });
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return { destroy: () => node.removeEventListener('wheel', onWheel) };
+  }
+
+  $: calendarPlace.date = view === 'month' ? (isInMonth(selected) ? selected : `${year}-${String(month + 1).padStart(2, '0')}-01`) : weekAnchor;
 
   function goToday() {
     miniOffset = 0;
@@ -887,6 +908,8 @@
     {sideAvailable}
     {sideOpen}
     {menuOpen}
+    fullDay={$calendarPrefs.fullDay === true}
+    on:fullDay={() => calendarPrefs.update((p) => ({ ...p, fullDay: !p.fullDay }))}
     on:shift={(e) => shift(e.detail, { animate: true })}
     on:today={goToday}
     on:view={(e) => setView(e.detail, { animate: true })}
@@ -898,7 +921,7 @@
   />
 
   <div class="cal-layout" class:with-side={sideOpen}>
-  <div class="calendar" class:fill-view={view !== 'agenda'} class:view-fade={viewMotion === 'fade'} class:shift-left={viewMotion === 'shift-left'} class:shift-right={viewMotion === 'shift-right'}>
+  <div class="calendar" use:swipeSteps class:fill-view={view !== 'agenda'} class:view-fade={viewMotion === 'fade'} class:shift-left={viewMotion === 'shift-left'} class:shift-right={viewMotion === 'shift-right'}>
     {#if view === 'day'}
       <div class="strip" style={`--strip-cols:${stripDays.length}`} role="group" aria-label="Tag der Woche wählen">
         {#each stripDays as d (d.key)}
@@ -924,10 +947,10 @@
         {/each}
       </div>
       <div class="day-body" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
-        <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} mode="day" fill {ghost} anchor={weekAnchor} on:zoomLive={(e) => (liveZoom = e.detail)} on:shift={(e) => shift(e.detail, { animate: true })} on:open={(e) => openSessionPeek(e.detail)} on:new={(e) => gridNew(e.detail)} />
+        <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} mode="day" fill {ghost} anchor={weekAnchor} on:zoomLive={(e) => (liveZoom = e.detail)} on:open={(e) => openSessionPeek(e.detail)} on:new={(e) => gridNew(e.detail)} />
       </div>
     {:else if view === 'week'}
-      <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} fill {ghost} anchor={weekAnchor} on:zoomLive={(e) => (liveZoom = e.detail)} on:shift={(e) => shift(e.detail, { animate: true })} on:open={(e) => openSessionPeek(e.detail)} on:new={(e) => gridNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+      <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} fill {ghost} anchor={weekAnchor} on:zoomLive={(e) => (liveZoom = e.detail)} on:open={(e) => openSessionPeek(e.detail)} on:new={(e) => gridNew(e.detail)} on:day={(e) => openDay(e.detail)} />
     {:else if view === 'month'}
       <MonthGrid
         {weeks}
@@ -1837,10 +1860,10 @@
     from { opacity: 0.78; transform: scale(0.993); }
   }
   @keyframes cal-shift-right {
-    from { opacity: 0.8; transform: translate3d(14px, 0, 0); }
+    from { opacity: 0.8; transform: translate3d(28px, 0, 0); }
   }
   @keyframes cal-shift-left {
-    from { opacity: 0.8; transform: translate3d(-14px, 0, 0); }
+    from { opacity: 0.8; transform: translate3d(-28px, 0, 0); }
   }
   @media (prefers-reduced-motion: reduce) {
     .cal-page .calendar.view-fade,

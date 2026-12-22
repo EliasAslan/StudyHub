@@ -77,7 +77,7 @@
     line-height: inherit;
   }
   .live :global(.cm-content) {
-    padding: 8px var(--space-4) 40vh;
+    padding: 4px 0 30vh;
     caret-color: var(--ink);
   }
   .live :global(.cm-line) {

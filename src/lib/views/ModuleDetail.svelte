@@ -42,6 +42,7 @@
   import ModuleDialog from '../components/ModuleDialog.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
+  import SmartInput from '../components/SmartInput.svelte';
   import DatePicker from '../components/DatePicker.svelte';
 
   const tabs = [
@@ -65,6 +66,12 @@
   let hwTitle = '';
   let hwDue = todayKey();
   let hwDueTouched = false;
+  let hwOverrides = {};
+  $: hwWords = parseCapture(hwTitle, $appState, new Date($clockNow), {
+    allow: { date: !hwDueTouched, time: false, module: false, estimate: true, important: true },
+    overrides: hwOverrides,
+  });
+  $: hwShownDue = hwWords.dueDate || hwDue;
   let hwRecurrence = 'none';
   let hwEditing = null;
 
@@ -152,13 +159,11 @@
 
   function addHomework() {
     if (!hwTitle.trim() || !mod) return;
-    const w = parseCapture(hwTitle, $appState, new Date($clockNow), {
-      allow: { date: !hwDueTouched, time: false, module: false, estimate: true, important: true },
-    });
+    const w = hwWords;
     createHomework({
       moduleId: mod.id,
       title: w.title || hwTitle.trim(),
-      dueDate: (!hwDueTouched && w.dueDate) ? w.dueDate : (hwDue || todayKey()),
+      dueDate: hwShownDue || todayKey(),
       recurrence: recurrenceFromValue(hwRecurrence),
       estimateMinutes: w.estimateMinutes || null,
       important: w.important,
@@ -166,6 +171,7 @@
     hwTitle = '';
     hwDue = todayKey();
     hwDueTouched = false;
+    hwOverrides = {};
     hwRecurrence = 'none';
   }
 
@@ -445,8 +451,8 @@
     {#if tab === 'homework'}
       <section class="section">
         <form class="inline-add card" on:submit|preventDefault={addHomework}>
-          <input class="input" bind:value={hwTitle} placeholder="Neue Hausaufgabe" aria-label="Titel" />
-          <DatePicker bind:value={hwDue} ariaLabel="Fällig" />
+          <SmartInput bind:value={hwTitle} bind:overrides={hwOverrides} tokens={hwWords.tokens} modules={$appState.modules || []} placeholder="Neue Hausaufgabe" ariaLabel="Titel" />
+          <DatePicker value={hwShownDue} ariaLabel="Fällig" on:change={(e) => { hwDue = e.detail; hwDueTouched = true; }} />
           <select class="select" bind:value={hwRecurrence} aria-label="Wiederholen">
             {#each RECURRENCE_OPTIONS as option (option.value)}
               <option value={option.value}>{option.label}</option>

@@ -13,7 +13,7 @@
   import Modal from './Modal.svelte';
   import DatePicker from './DatePicker.svelte';
   import NumberStepper from './NumberStepper.svelte';
-  import SmartInputHints from './SmartInputHints.svelte';
+  import SmartInput from './SmartInput.svelte';
   import Icon from './Icon.svelte';
   import DueSuggestions from './DueSuggestions.svelte';
 
@@ -104,6 +104,8 @@
     : null;
 
   $: effectiveDate = (!exam && !dateTouched && parsed?.dueDate) ? parsed.dueDate : form.date;
+  $: shownTime = (!timeTouched && parsed?.time) || form.time || '';
+  $: shownModule = (!moduleTouched && parsed?.moduleId) || form.moduleId || '';
   $: dateWarning = effectiveDate ? examConflictText(examConflicts($appState, { id: exam?.id || '', date: effectiveDate })) : '';
   $: showResult = Boolean(exam) || Boolean(effectiveDate && effectiveDate <= today);
 
@@ -121,9 +123,9 @@
     }
     gradeError = '';
 
-    const finalModuleId = (!exam && !moduleTouched && parsed?.moduleId) ? parsed.moduleId : (form.moduleId || null);
-    const finalDate = (!exam && !dateTouched && parsed?.dueDate) ? parsed.dueDate : (form.date || '');
-    const finalTime = (!exam && !timeTouched && parsed?.time) ? parsed.time : (form.time || '');
+    const finalModuleId = shownModule || null;
+    const finalDate = effectiveDate || '';
+    const finalTime = shownTime;
     const rawTitle = !exam && parsed ? parsed.title : form.title.trim();
     const mod = finalModuleId ? modules.find((m) => m.id === finalModuleId) : null;
     const dur = form.durationMinutes !== '' && Number(form.durationMinutes) > 0 ? Number(form.durationMinutes) : null;
@@ -162,28 +164,29 @@
 <Modal {open} title={exam ? 'Prüfung bearbeiten' : 'Neue Prüfung'} on:close={close}>
   <form class="exam-form" id={uid} on:submit|preventDefault={save}>
     <div class="field">
-      <label for="{uid}-title">Titel</label>
-      <input
-        id="{uid}-title"
-        class="input"
+      <span id="{uid}-title-label">Titel</span>
+      <SmartInput
+        ariaLabelledby="{uid}-title-label"
+        autofocus
         bind:value={form.title}
-        data-autofocus
+        bind:overrides={smartOverrides}
+        tokens={parsed?.tokens || []}
+        {modules}
         placeholder="z. B. FR 08:15 Mathe oder LB1 Webapplikation"
-        autocomplete="off"
       />
-      {#if !exam && parsed}
-        <SmartInputHints
-          tokens={parsed.tokens}
-          bind:overrides={smartOverrides}
-          hiddenKinds={{ date: dateTouched, time: timeTouched, module: moduleTouched }}
-        />
-      {/if}
     </div>
 
     {#if !lockModule}
       <label class="field">
         <span>Modul</span>
-        <select class="select" bind:value={form.moduleId} on:change={() => (moduleTouched = true)}>
+        <select
+          class="select"
+          value={shownModule}
+          on:change={(e) => {
+            form.moduleId = e.currentTarget.value;
+            moduleTouched = true;
+          }}
+        >
           <option value="">Kein Modul</option>
           {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
         </select>
@@ -193,11 +196,11 @@
     <div class="when">
       <div class="field">
         <span id="{uid}-date-label">Datum</span>
-        <DatePicker ariaLabelledby="{uid}-date-label" bind:value={form.date} on:change={() => (dateTouched = true)} />
+        <DatePicker ariaLabelledby="{uid}-date-label" value={effectiveDate} on:change={(e) => { form.date = e.detail; dateTouched = true; }} />
       </div>
       <label class="field time">
         <span>Uhrzeit <em>optional</em></span>
-        <input class="input mono" type="time" bind:value={form.time} on:change={() => (timeTouched = true)} />
+        <input class="input mono" type="time" value={shownTime} on:change={(e) => { form.time = e.currentTarget.value; timeTouched = true; }} />
       </label>
       <label class="field dur">
         <span>Dauer <em>Min</em></span>

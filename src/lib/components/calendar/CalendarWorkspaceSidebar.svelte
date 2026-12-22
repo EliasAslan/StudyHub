@@ -33,6 +33,7 @@
   import { downloadIcs } from '../../services/calendarExport.js';
   import Icon from '../Icon.svelte';
   import BrandMark from '../brand/BrandMark.svelte';
+  import CalendarToggles from '../CalendarToggles.svelte';
   import WorkspaceSwitcher from '../WorkspaceSwitcher.svelte';
   import CalendarSyncChip from '../CalendarSyncChip.svelte';
   import { hint } from '../../actions/hint.js';
@@ -273,6 +274,7 @@
               </button>
             {/each}
           </div>
+          <CalendarToggles />
         </section>
 
         <section class="sb-section" aria-labelledby="ws-upcoming-title">

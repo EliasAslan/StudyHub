@@ -7,3 +7,11 @@ export const externalEventOpen = writable(null);
 export function openExternalEvent(ev) {
   if (ev?.eventId) externalEventOpen.set(ev);
 }
+
+/**
+ * Start a new event in a calendar of the connected Google account:
+ * {date, from, to, allDay, title, calendarId, reminderMinutes}.
+ */
+export function openNewExternalEvent(draft) {
+  externalEventOpen.set({ draft: true, provider: 'google', source: 'Google', ...draft });
+}

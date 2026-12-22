@@ -10,7 +10,7 @@
    * the accent colour.
    */
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
-  import { appState, updateSession } from '../stores/app.js';
+  import { appState, updateSession, deleteSession, restoreEntity } from '../stores/app.js';
   import { startFocusOn } from '../services/focusStart.js';
   import { navigate } from '../router.js';
   import { lessonLabel as lessonLabelFor } from '../data/schedule.js';
@@ -20,6 +20,7 @@
   import { calendarPrefs } from '../stores/viewPrefs.js';
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
+  import { isDeleteKey } from '../actions/deleteKey.js';
   import { moduleColorMap, moduleColor as colorOf } from '../data/moduleColors.js';
   import { planningState } from '../stores/planning.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
@@ -39,7 +40,7 @@
     computeZoomAnchor,
     computeNextZoom,
     computeAnchoredScrollTop,
-    detectHorizontalSwipe,
+    wheelPixels,
   } from './calendar/calendarZoom.js';
 
   export let anchor;
@@ -65,71 +66,83 @@
   let bodyHeight = 0;
   let liveZoom = null; // Ephemeral float during Ctrl+Wheel/pinch; persisted on settle.
   let zoomCommitTimer = 0;
-  let lastSwipeAt = 0;
   let wheelBoundEl = null;
 
   $: storedZoom = fill && Number.isFinite(Number($calendarPrefs.zoom)) ? clampZoom($calendarPrefs.zoom) : 1;
   $: zoom = fill ? (liveZoom ?? storedZoom) : 1;
   $: basePX =
     fill && bodyHeight > 0
-      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, range.end - range.start)))
+      ? Math.min(1.6, Math.max(0.55, (bodyHeight - PAD * 2) / Math.max(240, baseRange.end - baseRange.start)))
       : mode === 'day'
         ? 0.9
-        : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, range.end - range.start)));
+        : Math.min(1, Math.max(0.62, (viewportHeight - 330) / Math.max(240, baseRange.end - baseRange.start)));
   $: PX = fill ? basePX * zoom : basePX;
 
-  function onGridWheel(event) {
-    if (!fill || !bodyEl) return;
-    // Ctrl + Wheel / trackpad pinch => continuous vertical density zoom anchored to pointer.
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault();
-      const rect = bodyEl.getBoundingClientRect();
-      const cursorY = event.clientY - rect.top;
-      const oldPx = PX;
-      const anchorMin = computeZoomAnchor({
-        scrollTop: bodyEl.scrollTop,
-        cursorY,
-        pad: PAD,
-        oldPxPerMin: oldPx,
-        rangeStart: range.start,
-      });
-      const current = liveZoom ?? storedZoom;
-      const next = computeNextZoom(current, event.deltaY, { min: ZOOM_MIN, max: ZOOM_MAX });
-      if (next === current) return;
-      liveZoom = next;
-      dispatch('zoomLive', next);
-      const newPx = basePX * next;
-      const targetScroll = computeAnchoredScrollTop({
-        anchorMin,
-        rangeStart: range.start,
-        newPxPerMin: newPx,
-        pad: PAD,
-        cursorY,
-      });
-      tick().then(() => {
-        requestAnimationFrame(() => {
-          if (bodyEl) bodyEl.scrollTop = targetScroll;
-        });
-      });
-      clearTimeout(zoomCommitTimer);
-      zoomCommitTimer = setTimeout(() => {
-        const committed = liveZoom;
-        liveZoom = null;
-        dispatch('zoomLive', null);
-        if (committed != null) calendarPrefs.update((prefs) => ({ ...prefs, zoom: committed }));
-      }, 220);
+  // Ctrl + wheel or pinch: the time axis glides to its new scale while the
+  // minute under the pointer stays put. Swipes are handled by the calendar.
+  let zoomTarget = null;
+  let zoomRaf = 0;
+  let zoomPin = null; // {minute, cursorY}
+
+  function applyZoom(next) {
+    liveZoom = next;
+    dispatch('zoomLive', next);
+    const pin = zoomPin;
+    const targetScroll = computeAnchoredScrollTop({
+      anchorMin: pin.minute,
+      rangeStart: range.start,
+      newPxPerMin: basePX * next,
+      pad: PAD,
+      cursorY: pin.cursorY,
+    });
+    // Same frame as the new height, so nothing jumps in between.
+    tick().then(() => bodyEl && (bodyEl.scrollTop = targetScroll));
+  }
+
+  function stepZoom() {
+    zoomRaf = 0;
+    if (zoomTarget == null || !zoomPin || !bodyEl) return;
+    const from = liveZoom ?? storedZoom;
+    const rest = zoomTarget - from;
+    const done = Math.abs(rest) < 0.004;
+    applyZoom(done ? zoomTarget : from + rest * 0.28);
+    if (!done) {
+      zoomRaf = requestAnimationFrame(stepZoom);
       return;
     }
+    clearTimeout(zoomCommitTimer);
+    zoomCommitTimer = setTimeout(commitZoom, 160);
+  }
 
-    // Intentional horizontal trackpad swipe => shift period with inertia cooldown.
-    if (bodyEl.scrollWidth <= bodyEl.clientWidth + 2) {
-      const dir = detectHorizontalSwipe(event.deltaX, event.deltaY, 22);
-      if (dir !== 0 && Date.now() - lastSwipeAt > 420) {
-        lastSwipeAt = Date.now();
-        event.preventDefault();
-        dispatch('shift', dir);
-      }
+  function commitZoom() {
+    const committed = zoomTarget;
+    zoomTarget = null;
+    zoomPin = null;
+    if (committed != null) calendarPrefs.update((prefs) => ({ ...prefs, zoom: committed }));
+    liveZoom = null;
+    dispatch('zoomLive', null);
+  }
+
+  function onGridWheel(event) {
+    if (!fill || !bodyEl || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    const rect = bodyEl.getBoundingClientRect();
+    const cursorY = event.clientY - rect.top;
+    // One mouse notch is a small step; a pinch sends many tiny deltas.
+    const delta = Math.max(-60, Math.min(60, wheelPixels(event.deltaY, event.deltaMode)));
+    const next = computeNextZoom(zoomTarget ?? storedZoom, delta, { min: ZOOM_MIN, max: ZOOM_MAX });
+    if (!zoomPin || Math.abs(zoomPin.cursorY - cursorY) > 4) {
+      zoomPin = {
+        cursorY,
+        minute: computeZoomAnchor({ scrollTop: bodyEl.scrollTop, cursorY, pad: PAD, oldPxPerMin: PX, rangeStart: range.start }),
+      };
     }
+    zoomTarget = next;
+    clearTimeout(zoomCommitTimer);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      applyZoom(next);
+      zoomCommitTimer = setTimeout(commitZoom, 160);
+    } else if (!zoomRaf) zoomRaf = requestAnimationFrame(stepZoom);
   }
 
   $: if (bodyEl !== wheelBoundEl) {
@@ -154,12 +167,24 @@
   $: conflictsBySession = sessionConflictMap($planningState, $planningState.sessions || []);
   $: single = mode === 'day';
   $: days = single ? week.filter((d) => d.key === anchor) : showWeekend ? week : week.slice(0, 5);
-  $: range = hourRange($planningState, week);
+  // «Ganzen Tag zeigen» opens 00:00–24:00 at the usual scale; the grid scrolls.
+  $: fullDay = $calendarPrefs.fullDay === true;
+  $: baseRange = hourRange($planningState, week);
+  $: range = fullDay ? { start: 0, end: 24 * 60 } : baseRange;
   $: height = (range.end - range.start) * PX + PAD * 2;
   $: hours = Array.from({ length: (range.end - range.start) / 60 + 1 }, (_, i) => range.start + i * 60);
   $: nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+  $: showsNow = days.some((d) => d.isToday) && nowMinutes >= range.start && nowMinutes <= range.end;
   $: modules = new Map(($appState.modules || []).map((m) => [m.id, m]));
   $: colors = moduleColorMap($appState.modules || []);
+
+  // The whole day opens at the usual first hour, not at midnight; back to
+  // "my hours" starts at the top again.
+  let scrolledFullDay = false;
+  $: if (bodyEl && PX > 0 && fullDay !== scrolledFullDay) {
+    scrolledFullDay = fullDay;
+    tick().then(() => bodyEl && (bodyEl.scrollTop = fullDay ? Math.max(0, baseRange.start * PX) : 0));
+  }
 
   function hourRange(state, wk) {
     let start = toMinutes(state.settings?.dayStartsAt) ?? 480;
@@ -234,7 +259,7 @@
     const h = Math.max(20, (Math.min(b.end, range.end) - Math.max(b.start, range.start)) * px - 2);
     if (b.kind === 'lesson') return `top:${top}px;height:${h}px;--c:${moduleColor(b.item.moduleId, 'var(--ink-3)')};`;
     const w = 100 / b.lanes;
-    const fallback = b.kind === 'exam' ? 'var(--ev-exam)' : b.kind === 'external' ? 'var(--ink-3)' : 'var(--ev-session)';
+    const fallback = b.kind === 'exam' ? 'var(--ev-exam)' : b.kind === 'external' ? b.item.color || 'var(--ink-3)' : 'var(--ev-session)';
     return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--c:${moduleColor(b.item.moduleId, fallback)};`;
   }
 
@@ -465,10 +490,11 @@
     const rect = target.getBoundingClientRect();
     const bodyRect = bodyEl?.getBoundingClientRect();
     const len = Number(ex.durationMinutes) || 60;
+    const resizeEdge = event.target.closest?.('.resize-top') ? 'top' : event.target.closest?.('.resize-bottom') ? 'bottom' : null;
     drag = {
       kind: 'exam',
-      resize: false,
-      resizeEdge: null,
+      resize: !!resizeEdge,
+      resizeEdge,
       origStart: toMinutes(ex.time) ?? range.start,
       origEnd: (toMinutes(ex.time) ?? range.start) + len,
       id: ex.id,
@@ -522,7 +548,7 @@
     }
     if (d.kind === 'exam') {
       lastPeekAt = Date.now();
-      moveToSlot('exam', d.id, { date: d.preview.date, start: d.preview.start });
+      moveToSlot('exam', d.id, { date: d.preview.date, start: d.preview.start, minutes: d.resize ? d.minutes : null });
       return;
     }
     if (d.resize) {
@@ -543,6 +569,13 @@
   }
 
   function keyMove(event, se) {
+    if (isDeleteKey(event)) {
+      event.preventDefault();
+      const snapshot = { ...se };
+      deleteSession(se.id);
+      toast('Lernzeit gelöscht', { action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snapshot) } });
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       dispatch('open', se);
@@ -567,7 +600,7 @@
   }
 
   /*
-   * Empty grid: press and drag (mouse) sizes a new block in 15-minute steps; a
+   * Empty grid: press and drag (mouse) up or down sizes a new block in 15-minute steps; a
    * plain click or tap takes one hour. Either way the calendar opens its quick
    * add beside the pointer.
    */
@@ -694,6 +727,7 @@
     stopAutoScroll();
     if (dragRaf) cancelAnimationFrame(dragRaf);
     clearTimeout(zoomCommitTimer);
+    if (zoomRaf) cancelAnimationFrame(zoomRaf);
     if (wheelBoundEl) wheelBoundEl.removeEventListener('wheel', onGridWheel);
     drag = null;
   });
@@ -745,7 +779,7 @@
         {/if}
         <div class="allday">
           {#each $planningState.externalAllDay?.[day.key] || [] as ext (ext.provider + ext.eventId)}
-            <button class="tag external" type="button" title={`${ext.title} · ${ext.source}`} on:click={() => openExternalEvent(ext)}><Icon name="calendar" size={12} /><span class="t">{ext.title}</span></button>
+            <button class="tag external" type="button" style:--c={ext.color || 'var(--ink-3)'} title={`${ext.title} · ${ext.calendarName || ext.source}`} on:click={() => openExternalEvent(ext)}><Icon name="calendar" size={12} /><span class="t">{ext.title}</span></button>
           {/each}
           {#each day.exams.filter((e) => !e.time) as ex (ex.id)}
             <a
@@ -800,9 +834,10 @@
   <div class="body" bind:this={bodyEl} bind:clientHeight={bodyHeight} tabindex="0" role="region" aria-label="Wochenraster" on:pointerleave={hideHoverGuide}>
     <div class="gutter hours" style={`height:${height}px`} aria-hidden="true">
       {#each hours as h}
-        <span class="hour mono" style={`top:${(h - range.start) * PX + PAD}px`}>{fromMinutes(h)}</span>
+        <span class="hour" class:covered={showsNow && Math.abs(h - nowMinutes) * PX < 13} style={`top:${(h - range.start) * PX + PAD}px`}>{h >= 24 * 60 ? '24:00' : fromMinutes(h)}</span>
       {/each}
-      <span class="hover-time mono" bind:this={hoverTimeEl}></span>
+      {#if showsNow}<span class="now-time" style={`top:${(nowMinutes - range.start) * PX + PAD}px`}>{fromMinutes(nowMinutes)}</span>{/if}
+      <span class="hover-time" bind:this={hoverTimeEl}></span>
     </div>
     <span class="hover-guide" bind:this={hoverGuideEl} aria-hidden="true"></span>
     <div class="drag-overlay" class:active={dragOverlayActive} bind:this={dragOverlayEl} aria-hidden="true">
@@ -848,14 +883,17 @@
           {:else if b.kind === 'external'}
             <button
               class="block external"
+              class:short={(b.end - b.start) * PX < 36}
               class:readonly={!b.item.eventId}
               type="button"
               style={blockStyle(b, PX)}
-              title={`${b.title} ${timeRange(b)}${b.sub ? ` · ${b.sub}` : ''}`}
+              title={`${b.title} ${timeRange(b)}${b.item.calendarName ? ` · ${b.item.calendarName}` : b.sub ? ` · ${b.sub}` : ''}`}
               on:click={() => openExternalEvent(b.item)}
             >
               <span class="b-title"><span class="bt">{b.title}</span></span>
-              <span class="b-time mono">{timeRange(b)}{b.sub ? ` · ${b.sub}` : ''}</span>
+              <span class="b-time mono">{timeRange(b)}</span>
+              <!-- Where it comes from only when there is room; the title comes first. -->
+              {#if (b.end - b.start) * PX >= 58 && (b.item.calendarName || b.sub)}<span class="b-time b-src">{b.item.calendarName || b.sub}</span>{/if}
             </button>
           {:else if b.kind === 'exam'}
             <a
@@ -872,8 +910,10 @@
               on:keydown={(e) => tagKey(e, 'exam', b.item, day.key)}
               draggable="false"
             >
+              {#if peekable}<span class="resize resize-top" aria-hidden="true"></span>{/if}
               <span class="b-title"><Icon name="exams" size={12} /><span class="bt">{b.title}</span></span>
               <span class="b-time mono">Prüfung · {timeRange(b)}</span>
+              {#if peekable}<span class="resize resize-bottom" aria-hidden="true"></span>{/if}
             </a>
           {:else}
             <button
@@ -1182,8 +1222,9 @@
     touch-action: none;
   }
   .tag.external {
-    background: color-mix(in srgb, var(--ink-3) 12%, var(--surface, #fff));
+    background: color-mix(in srgb, var(--c, var(--ink-3)) 18%, var(--surface, #fff));
     color: var(--ink-2);
+    box-shadow: inset 3px 0 0 var(--c, var(--ink-3));
   }
   @media (hover: hover) and (pointer: fine) {
     .tag:hover {
@@ -1212,13 +1253,23 @@
   .hours {
     position: relative;
   }
-  .hour {
+  .hour,
+  .now-time {
     position: absolute;
     right: 8px;
     transform: translateY(-50%);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
     color: var(--ink-3);
+  }
+  .hour.covered {
+    visibility: hidden;
+  }
+  .now-time {
+    color: var(--danger);
+    font-weight: 600;
   }
   .hover-time {
     position: absolute;
@@ -1348,14 +1399,16 @@
     border: 1px solid var(--rule);
     cursor: pointer;
     color: var(--ink-2);
-    background: var(--surface-2);
+    background: color-mix(in srgb, var(--c, var(--ink-3)) 18%, var(--surface, #fff));
+    box-shadow: inset 3px 0 0 var(--c, var(--ink-3));
   }
   .block.external.readonly {
     cursor: default;
     background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink-3) 10%, transparent) 0 6px, transparent 6px 12px);
   }
   .block.external .b-title {
-    font-weight: 500;
+    font-weight: 600;
+    color: var(--ink);
   }
   /* Exams stand out: stronger tint and a crisp full border in the subject colour. */
   .block.exam {
@@ -1455,6 +1508,25 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
+  }
+  /* The title never shrinks away in a low block; the lines below it give way. */
+  .block .b-title {
+    flex: none;
+  }
+  /* Calendar events: the title may take two lines in a narrow column. */
+  .block.external:not(.short) .bt {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .b-src {
+    opacity: 0.8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .bt {
     min-width: 0;

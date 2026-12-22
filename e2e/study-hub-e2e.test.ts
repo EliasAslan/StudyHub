@@ -26,7 +26,7 @@ test.describe('Study Hub v2 — Core Flows', () => {
     await page.goto(BASE_URL);
     await expect(page).toHaveTitle(/Study Hub/);
     await expect(page.locator('#now-title')).toBeVisible();
-    await expect(page.locator('#checklist-title')).toBeVisible();
+    await expect(page.locator('#homework-title')).toBeVisible();
   });
 
   test('Navigation: all primary routes render without errors', async ({ page }) => {
@@ -91,8 +91,8 @@ test.describe('Study Hub v2 — Core Flows', () => {
     await expect(page.locator('[data-item-id] .grade')).toContainText('5.5');
   });
 
-  test('Checklist renders and toggles', async ({ page }) => {
-    // An empty app shows "Los geht's" on Heute; with data the checklist is there.
+  test('Heute lists the homework once and ticks it off', async ({ page }) => {
+    // An empty app shows "Los geht's" on Heute; with data the homework is there.
     await page.addInitScript(() => {
       localStorage.setItem(
         'studyhub_v1',
@@ -106,11 +106,12 @@ test.describe('Study Hub v2 — Core Flows', () => {
       );
     });
     await page.goto(BASE_URL);
-    await expect(page.locator('#checklist-title')).toBeVisible();
-    const item = page.locator('.checklist .item-toggle').first();
+    await expect(page.locator('#homework-title')).toBeVisible();
+    const item = page.locator('.today-hw .tick').first();
     await expect(item).toHaveAttribute('aria-pressed', 'false');
     await item.click();
-    await expect(item).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: /Heute erledigt/ })).toBeVisible();
+    await expect(page.locator('.today-hw .tick').first()).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('Focus timer starts and pauses', async ({ page }) => {

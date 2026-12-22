@@ -4,6 +4,7 @@ import {
   computeNextZoom,
   computeAnchoredScrollTop,
   detectHorizontalSwipe,
+  createSwipeTracker,
   ZOOM_MIN,
   ZOOM_MAX,
 } from '../src/lib/components/calendar/calendarZoom.js';
@@ -36,5 +37,29 @@ describe('calendarZoom pure math', () => {
     expect(detectHorizontalSwipe(-32, 4)).toBe(-1);
     expect(detectHorizontalSwipe(10, 2)).toBe(0);
     expect(detectHorizontalSwipe(25, 30)).toBe(0);
+  });
+});
+
+describe('createSwipeTracker', () => {
+  const run = (track, deltas, from = 0, gap = 16) => deltas.map((d, i) => track(d, 0, from + i * gap)).filter(Boolean);
+
+  it('turns one page per swipe, however long the inertia lasts', () => {
+    const inertia = Array.from({ length: 90 }, (_, i) => 120 * 0.96 ** i);
+    expect(run(createSwipeTracker(), inertia)).toEqual([1]);
+  });
+
+  it('reads the next swipe after a pause or a new push', () => {
+    const track = createSwipeTracker();
+    expect(run(track, [30, 40, 20])).toEqual([1]);
+    expect(run(track, [-30, -40, -20], 1000)).toEqual([-1]);
+    // Fading out, then pushed again without a pause.
+    const next = createSwipeTracker();
+    expect(run(next, [...Array.from({ length: 30 }, (_, i) => 100 * 0.88 ** i), 40, 60, 40])).toEqual([1, 1]);
+  });
+
+  it('leaves vertical scrolling and tiny drifts alone', () => {
+    const track = createSwipeTracker();
+    expect(track(60, 80, 0)).toBe(0);
+    expect(run(createSwipeTracker(), [5, 6, 5, 4])).toEqual([]);
   });
 });

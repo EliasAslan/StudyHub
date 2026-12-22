@@ -16,6 +16,7 @@
   export let sideAvailable = true;
   export let sideOpen = false;
   export let menuOpen = false;
+  export let fullDay = false;
 
   const dispatch = createEventDispatcher();
 
@@ -25,6 +26,14 @@
 
 <header class="cal-bar">
   <div class="bar-left">
+    <button
+      class="today-btn"
+      class:away={isAwayFromToday}
+      type="button"
+      on:click={() => dispatch('today')}
+    >
+      Heute
+    </button>
     {#if view !== 'agenda'}
       <div class="nav-pair" role="group" aria-label="Zeitraum wechseln">
         <button
@@ -47,14 +56,6 @@
         </button>
       </div>
     {/if}
-    <button
-      class="today-btn"
-      class:away={isAwayFromToday}
-      type="button"
-      on:click={() => dispatch('today')}
-    >
-      Heute
-    </button>
     <h2 class="period" aria-live="polite">
       <span class="period-main">{periodLabel}</span>{#if periodMeta} <span class="kw">{periodMeta}</span>{/if}
     </h2>
@@ -82,6 +83,14 @@
     </div>
 
     {#if showZoom}
+      <button
+        class="tool-btn full-day"
+        class:active={fullDay}
+        type="button"
+        aria-label={fullDay ? '24 h, Nur meine Zeiten zeigen' : '24 h, Ganzen Tag zeigen'}
+        title={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen (00–24 Uhr)'}
+        on:click={() => dispatch('fullDay')}
+      >24 h</button>
       <div class="zoom" class:zoomed={zoom !== zoomMin} role="group" aria-label="Zeitachse zoomen">
         <button
           class="z-btn"
@@ -228,6 +237,14 @@
     .add-btn:hover {
       background: var(--accent-strong);
     }
+  }
+  .tool-btn.full-day {
+    width: auto;
+    padding: 0 8px;
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    white-space: nowrap;
   }
   .tool-btn.active {
     color: var(--accent-strong);
@@ -479,6 +496,16 @@
   @media (max-width: 1020px) {
     .zoom {
       display: none;
+    }
+  }
+  /* A very narrow desktop window: the controls wrap instead of leaving the page. */
+  @media (max-width: 420px) {
+    .cal-bar {
+      flex-wrap: wrap;
+      padding: 8px;
+    }
+    .bar-right {
+      gap: 4px;
     }
   }
 </style>

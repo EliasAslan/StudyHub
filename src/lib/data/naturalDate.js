@@ -224,6 +224,24 @@ export function parseClockTime(raw, prevRaw = '', nextRaw = '') {
 }
 
 /**
+ * Parse a clock range starting at `words[0]`: "14-16 Uhr", "14:00–15:30",
+ * "von 14 bis 16 Uhr". Plain number ranges ("S. 84-86") are not times.
+ * Returns `{ time, end, minutes, count }` (count = words used) or null.
+ */
+export function parseClockRange(words) {
+  const m = /^(?:(?:von|um|at|@)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(uhr)?\s*(?:-|–|—|bis)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(uhr)?(?=[,;!?)]*(?:\s|$))/i.exec(words.join(' '));
+  if (!m) return null;
+  const [text, h1, m1 = '00', uhr1, h2, m2 = '00', uhr2] = m;
+  // Without "Uhr" only a colon says that this is a time.
+  if (!uhr1 && !uhr2 && !(/:/.test(text) && Number(m1) % 5 === 0)) return null;
+  const from = Number(h1) * 60 + Number(m1);
+  const to = Number(h2) * 60 + Number(m2);
+  if (Number(m1) > 59 || Number(m2) > 59 || to > 24 * 60 || to <= from) return null;
+  const clock = (h, min) => `${pad2(h)}:${min}`;
+  return { time: clock(h1, m1), end: clock(h2, m2), minutes: to - from, count: text.trim().split(/\s+/).length };
+}
+
+/**
  * Parse a standalone date phrase (used by DatePicker.svelte).
  * Returns '' for empty input, 'YYYY-MM-DD' for valid date, or null if invalid.
  */
@@ -348,13 +366,14 @@ function formatDurationChip(minutes) {
  * @param {{ modules?: Array }} state
  * @param {Date} now
  * @param {{
- *   allow?: { date?: boolean, time?: boolean, module?: boolean, estimate?: boolean, important?: boolean },
+ *   allow?: { date?: boolean, time?: boolean, range?: boolean, module?: boolean, estimate?: boolean, important?: boolean },
  *   overrides?: Record<string, string>
  * }} options
  * @returns {{
  *   title: string,
  *   dueDate: string | null,
  *   time: string | null,
+ *   rangeMinutes: number | null, // length of "14-16 Uhr"; only with allow.range
  *   moduleId: string | null,
  *   important: boolean,
  *   estimateMinutes: number | null,
@@ -362,6 +381,8 @@ function formatDurationChip(minutes) {
  *   tokens: Array<{
  *     id: string,
  *     raw: string,
+ *     from: number,   // character range in `input`, for drawing the token in place
+ *     to: number,
  *     kind: 'date'|'time'|'module'|'estimate'|'important'|'literal',
  *     label: string,
  *     value: any,
@@ -375,6 +396,7 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
   const allow = {
     date: true,
     time: true,
+    range: false,
     module: true,
     estimate: true,
     important: true,
@@ -388,6 +410,7 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
     title: '',
     dueDate: null,
     time: null,
+    rangeMinutes: null,
     moduleId: null,
     important: false,
     estimateMinutes: null,
@@ -395,7 +418,9 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
     tokens: [],
   };
 
-  const rawWords = String(input || '').split(/\s+/).filter(Boolean);
+  const found = [...String(input || '').matchAll(/\S+/g)];
+  const rawWords = found.map((m) => m[0]);
+  const endOf = (i) => found[i].index + rawWords[i].length;
   if (!rawWords.length) return out;
 
   // Track which word indices are consumed by recognized tokens.
@@ -433,7 +458,10 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
     }
 
     if (picked.kind === 'date' && !out.dueDate) out.dueDate = picked.value;
-    else if (picked.kind === 'time' && !out.time) out.time = picked.value;
+    else if (picked.kind === 'time' && !out.time) {
+      out.time = picked.value;
+      out.rangeMinutes = picked.minutes || null;
+    }
     else if (picked.kind === 'module' && !out.moduleId) out.moduleId = picked.value;
     else if (picked.kind === 'estimate' && !out.estimateMinutes) out.estimateMinutes = picked.value;
     else if (picked.kind === 'important') out.important = true;
@@ -441,14 +469,29 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
     out.tokens.push({
       id,
       raw: rawText,
+      from: found[start].index,
+      to: endOf(start + count - 1),
       kind: picked.kind,
       label: picked.label,
       value: picked.value,
+      ...(picked.end ? { end: picked.end } : {}),
       ambiguous: ambiguous && picked.kind !== 'literal',
       chosen: picked.id,
       alternatives: allOptions,
     });
   };
+
+  // Pass 0: Clock ranges, before "bis" can start a date
+  if (allow.time && allow.range) {
+    for (let i = 0; i < rawWords.length && !out.time; i++) {
+      const range = parseClockRange(rawWords.slice(i, i + 6));
+      if (!range) continue;
+      const rawText = rawWords.slice(i, i + range.count).join(' ');
+      const opt = { id: 'time', kind: 'time', value: range.time, end: range.end, minutes: range.minutes, label: `${range.time}–${range.end} Uhr` };
+      registerToken({ start: i, count: range.count, rawText, defaultOption: opt, alternatives: [opt] });
+      break;
+    }
+  }
 
   // Pass 1: Multi-word date phrases (highest specificity)
   if (allow.date) {
@@ -697,6 +740,7 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
   // Trailing "!" on the last word sets importance (when allowed)
   if (allow.important && !out.important && remaining.length && /!+$/.test(remaining[remaining.length - 1])) {
     const id = makeId('!');
+    const lastFree = used.lastIndexOf(false);
     if (overrides[id] !== 'literal') {
       out.important = true;
       remaining[remaining.length - 1] = remaining[remaining.length - 1].replace(/!+$/, '');
@@ -704,6 +748,8 @@ export function parseCapture(input, state = {}, now = new Date(), options = {}) 
       out.tokens.push({
         id,
         raw: '!',
+        from: endOf(lastFree) - /!+$/.exec(rawWords[lastFree])[0].length,
+        to: endOf(lastFree),
         kind: 'important',
         label: 'Wichtig',
         value: true,
