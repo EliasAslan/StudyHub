@@ -859,12 +859,6 @@
     grid-template-columns: 1fr 1fr;
     gap: var(--space-3);
   }
-  .check-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
-  }
   .quiet {
     border: 0;
     background: transparent;

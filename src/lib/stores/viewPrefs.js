@@ -38,6 +38,23 @@ export function applyLayout(mode) {
 export const calendarPrefs = persistedStore('studyhub_calendar_prefs', { agenda: 'list' });
 
 /**
+ * Calendar experience per device: 'workspace' (new spatial Calendar workspace
+ * with its own dedicated sidebar, default) or 'classic' (the previous calendar
+ * inside the Study shell). Both modes read and write the exact same data layer.
+ */
+export const CALENDAR_EXPERIENCES = ['workspace', 'classic'];
+
+export function resolveCalendarExperience(pref) {
+  const mode = typeof pref === 'string' ? pref : pref?.mode;
+  return CALENDAR_EXPERIENCES.includes(mode) ? mode : 'workspace';
+}
+
+export const calendarExperiencePref = persistedStore('studyhub_calendar_experience', {
+  mode: 'workspace',
+  migrated: true,
+});
+
+/**
  * What the focus timer is working on: { kind: 'homework' | 'exam' | 'session', id } or
  * null. Device-local, like the timer itself.
  */

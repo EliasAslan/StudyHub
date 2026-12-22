@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#252522" />
+      <stop offset="100%" stop-color="#141412" />
+    </linearGradient>
+    <linearGradient id="boardTop" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fcfbf8" />
+      <stop offset="100%" stop-color="#eceae3" />
+    </linearGradient>
+    <linearGradient id="capBase" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#dcd9d1" />
+      <stop offset="100%" stop-color="#c7c3ba" />
+    </linearGradient>
+    <linearGradient id="indigoTassel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#4f46e5" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)" />
+
+  <!-- Cap skull base -->
+  <path d="M 328 552
+           L 328 650
+           C 328 700, 410 734, 512 734
+           C 614 734, 696 700, 696 650
+           L 696 552
+           L 530 628
+           C 518 634, 506 634, 494 628
+           Z"
+        fill="url(#capBase)" />
+
+  <!-- Top mortarboard diamond -->
+  <path d="M 496 308
+           C 506 303, 518 303, 528 308
+           L 802 434
+           C 819 442, 819 466, 802 474
+           L 528 600
+           C 518 605, 506 605, 496 600
+           L 222 474
+           C 205 466, 205 442, 222 434
+           Z"
+        fill="url(#boardTop)" />
+
+  <!-- Study Hub Indigo tassel cord -->
+  <path d="M 512 454
+           L 734 454
+           C 758 454, 766 466, 766 490
+           L 766 606"
+        fill="none"
+        stroke="url(#indigoTassel)"
+        stroke-width="18"
+        stroke-linecap="round"
+        stroke-linejoin="round" />
+
+  <!-- Center button -->
+  <circle cx="512" cy="454" r="21" fill="#6366f1" />
+
+  <!-- Tassel bell -->
+  <path d="M 747 598
+           C 747 584, 756 576, 766 576
+           C 776 576, 785 584, 785 598
+           L 796 678
+           C 798 690, 789 698, 777 698
+           L 755 698
+           C 743 698, 734 690, 736 678
+           Z"
+        fill="url(#indigoTassel)" />
+</svg>

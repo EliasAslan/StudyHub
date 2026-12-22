@@ -30,7 +30,7 @@
     isLessonNow,
   } from '../data/schedule.js';
   import { toast } from '../stores/toast.js';
-  import { calendarPrefs, layoutPref, mobilePref } from '../stores/viewPrefs.js';
+  import { calendarPrefs, calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
   import { cloud, signIn, signUp, signOut, resetPassword, runSync, loadCloud } from '../stores/cloud.js';
   import { sendDeadlineReminders } from '../services/sendDeadlineReminders.js';
@@ -70,12 +70,14 @@
   let now = new Date();
 
   // Design back to how a new install looks; data stays untouched.
+  $: calendarExpMode = resolveCalendarExperience($calendarExperiencePref);
   $: designIsDefault =
     settings.theme === DESIGN_DEFAULTS.theme &&
     (settings.accent || 'blue') === DESIGN_DEFAULTS.accent &&
     !settings.focusOnly &&
     !settings.navCollapsed &&
     $layoutPref.mode === 'zen' &&
+    calendarExpMode === 'workspace' &&
     $calendarPrefs.agenda === 'list';
 
   function resetDesign() {
@@ -83,9 +85,11 @@
       settings: { theme: settings.theme, accent: settings.accent, focusOnly: settings.focusOnly, navCollapsed: settings.navCollapsed },
       layout: $layoutPref,
       calendar: $calendarPrefs,
+      calendarExperience: $calendarExperiencePref,
     };
     updateSettings({ theme: DESIGN_DEFAULTS.theme, accent: DESIGN_DEFAULTS.accent, focusOnly: false, navCollapsed: false });
     layoutPref.set({ mode: 'zen' });
+    calendarExperiencePref.set({ mode: 'workspace', migrated: true });
     calendarPrefs.set({ ...$calendarPrefs, agenda: 'list' });
     toast('Design zurückgesetzt', {
       action: {
@@ -93,6 +97,7 @@
         fn: () => {
           updateSettings(before.settings);
           layoutPref.set(before.layout);
+          calendarExperiencePref.set(before.calendarExperience);
           calendarPrefs.set(before.calendar);
         },
       },
@@ -769,6 +774,32 @@
               <span class="lp-side"><i></i><i></i><i></i></span>
               <span class="lp-main"><i></i><i></i></span>
             </span>
+            <span class="layout-text">
+              <strong>{option.label}</strong>
+              <span>{option.text}</span>
+            </span>
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <div class="layout-block" id="settings-calendar-experience">
+      <span class="accent-label" id="cal-exp-label">Kalender-Erlebnis <span class="hint-inline">gilt für dieses Gerät</span></span>
+      <p class="phone-text">
+        Wähle zwischen dem neuen räumlichen Kalender-Workspace (eigene Seitenleiste, Jahr/Monat/Woche/Tag) und dem bisherigen klassischen Kalender. Beide nutzen dieselben Daten.
+      </p>
+      <div class="layout-row" role="group" aria-labelledby="cal-exp-label">
+        {#each [
+          { value: 'workspace', label: 'Workspace', text: 'Räumlicher Kalender mit eigener Seitenleiste (Empfohlen)' },
+          { value: 'classic', label: 'Klassisch', text: 'Bisheriger Kalender mit klassischer Seitenleiste' },
+        ] as option (option.value)}
+          <button
+            class="layout-opt"
+            class:active={calendarExpMode === option.value}
+            type="button"
+            aria-pressed={calendarExpMode === option.value}
+            on:click={() => calendarExperiencePref.set({ mode: option.value, migrated: true })}
+          >
             <span class="layout-text">
               <strong>{option.label}</strong>
               <span>{option.text}</span>

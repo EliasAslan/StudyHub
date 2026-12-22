@@ -4,6 +4,7 @@
    * asks to sign in once. After that it works offline and syncs when it can.
    */
   import { invoke } from '../native.js';
+  import BrandMark from '../../../../src/lib/components/brand/BrandMark.svelte';
 
   export let cloud = null;
   export let cloudState = {};
@@ -36,7 +37,7 @@
 </script>
 
 <div class="sign-in">
-  <span class="mark" aria-hidden="true">S</span>
+  <BrandMark size={36} />
   <h2>Mit Study Hub verbinden</h2>
   <p>Melde dich mit deinem Study-Hub-Konto an. Die App zeigt dann deine Daten, teilt den Timer mit der Website und funktioniert auch offline weiter.</p>
   {#if cloud}

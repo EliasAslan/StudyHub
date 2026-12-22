@@ -263,23 +263,23 @@
       </div>
 
       {#if phoneTab === 'day'}
-        <section class="phone-card" role="tabpanel" aria-labelledby="day-title">
+        <div class="phone-card" role="tabpanel" aria-labelledby="day-title">
           <div class="phone-card-head">
             <h2 id="day-title">Tagesablauf</h2>
             <a href="#/calendar?view=day" class="aside link">Kalender</a>
           </div>
           <DayTimeline onPlan={planFromTimeline} />
-        </section>
+        </div>
       {:else if phoneTab === 'ahead'}
-        <section class="phone-card" role="tabpanel" aria-labelledby="ahead-title">
+        <div class="phone-card" role="tabpanel" aria-labelledby="ahead-title">
           <div class="phone-card-head">
             <h2 id="ahead-title">Demnächst</h2>
             <a href="#/calendar?view=agenda" class="aside link">Agenda</a>
           </div>
           <LookAhead onPlan={planFromAhead} />
-        </section>
+        </div>
       {:else}
-        <section class="phone-card" role="tabpanel" aria-labelledby="checklist-title">
+        <div class="phone-card" role="tabpanel" aria-labelledby="checklist-title">
           <div class="phone-card-head">
             <h2 id="checklist-title">Checkliste</h2>
             <span class="aside" aria-live="polite">{ownRemaining === 0 ? 'alles abgehakt' : `${ownRemaining} offen`}</span>
@@ -290,7 +290,7 @@
             on:add={(e) => addChecklistItem(e.detail)}
             on:remove={(e) => deleteChecklistItem(e.detail.id)}
           />
-        </section>
+        </div>
       {/if}
 
       {#if shortcuts.length}

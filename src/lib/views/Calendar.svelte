@@ -16,8 +16,10 @@
   import WeekPlanner from '../components/WeekPlanner.svelte';
   import CalendarToolbar from '../components/calendar/CalendarToolbar.svelte';
   import CalendarSidebar from '../components/calendar/CalendarSidebar.svelte';
+  import CalendarWorkspace from '../components/calendar/CalendarWorkspace.svelte';
   import MonthGrid from '../components/calendar/MonthGrid.svelte';
   import SessionPeek from '../components/calendar/SessionPeek.svelte';
+  import { isCalendarWorkspaceMode } from '../stores/workspace.js';
   import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import QuickAdd from '../components/QuickAdd.svelte';
@@ -153,7 +155,7 @@
 
   // #/calendar?session=<id> opens that session; ?date=<key> jumps to its week;
   // ?plan=today opens "Lernzeit planen"; ?view=week|month|agenda switches.
-  $: if ($route.name === 'calendar' && ($route.query?.session || $route.query?.date || $route.query?.plan || $route.query?.view)) {
+  $: if (!$isCalendarWorkspaceMode && $route.name === 'calendar' && ($route.query?.session || $route.query?.date || $route.query?.plan || $route.query?.view)) {
     const q = $route.query;
     replacePath('/calendar');
     if (VIEWS.some((v) => v.id === q.view)) {
@@ -388,6 +390,7 @@
   let lastKey = '';
   let lastKeyAt = 0;
   function calendarKey(event) {
+    if ($isCalendarWorkspaceMode) return;
     const prevKey = lastKey;
     const prevAt = lastKeyAt;
     lastKey = event.key;
@@ -526,7 +529,9 @@
 
 <svelte:window on:click={(e) => menuOpen && !e.target.closest?.('.add-menu') && (menuOpen = false)} on:keydown={calendarKey} />
 
-{#if $mobileMode}
+{#if $isCalendarWorkspaceMode}
+  <CalendarWorkspace />
+{:else if $mobileMode}
   <div class="page phone-cal">
     <header class="phone-cal-head">
       <div class="phone-cal-title-wrap">
@@ -1007,6 +1012,7 @@
 </div>
 {/if}
 
+{#if !$isCalendarWorkspaceMode}
 <HomeworkDialog
   open={addOpen && addKind === 'homework'}
   initialDate={addDate}
@@ -1052,6 +1058,7 @@
 
 {#if planOpen}
   <PlanSessionDialog open session={planSession} homeworkId={planHomeworkId} examId={planExamId} date={planDate} start={planStart} initialTitle={planTitle} initialMinutes={planMinutes} moduleId={planModule} on:close={() => { planOpen = false; planSession = null; planHomeworkId = null; planExamId = null; }} />
+{/if}
 {/if}
 
 <style>
