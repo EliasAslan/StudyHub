@@ -51,7 +51,8 @@
   }, {});
 
   // #/exams?id=<id> (from Kalender or Heute) lands on that exam.
-  $: if ($route.query?.id) {
+  // The name check matters: this view stays up while the next one is loading.
+  $: if ($route.name === 'exams' && $route.query?.id) {
     const id = $route.query.id;
     replacePath('/exams');
     revealItem(id);

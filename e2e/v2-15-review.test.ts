@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { useClassicCalendar } from './classicCalendar';
 
 /** Flows added after the audit of December 2026. */
 const BASE_URL = 'http://127.0.0.1:5173';
@@ -21,6 +22,8 @@ async function seed(page: Page, extra: Record<string, unknown> = {}) {
 }
 
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('studyhub_v1') || '{}'));
+
+test.beforeEach(({ page }) => useClassicCalendar(page));
 
 test.describe('Desktop', () => {
   test.use({ viewport: { width: 1440, height: 900 } });

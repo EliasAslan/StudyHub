@@ -30,7 +30,7 @@
     isLessonNow,
   } from '../data/schedule.js';
   import { toast } from '../stores/toast.js';
-  import { calendarPrefs, calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref } from '../stores/viewPrefs.js';
+  import { calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
   import { cloud, signIn, signUp, signOut, resetPassword, runSync, loadCloud } from '../stores/cloud.js';
   import { sendDeadlineReminders } from '../services/sendDeadlineReminders.js';
@@ -74,7 +74,10 @@
     { value: 'neutral', label: 'Grau', hint: 'Ruhiges Grau' },
     { value: 'plain', label: 'Wie die Seite', hint: 'Gleiche Farbe wie der Inhalt' },
     { value: 'accent', label: 'Akzent', hint: 'Zarter Ton deiner Akzentfarbe' },
-    { value: 'program', label: 'Programm', hint: 'Wechselt mit EMVs und BM' },
+    { value: 'program', label: 'Programm', hint: 'Wechselt mit dem gewählten Programm' },
+    { value: 'sand', label: 'Sand', hint: 'Warmer, heller Ton' },
+    { value: 'sage', label: 'Salbei', hint: 'Ruhiges Grün' },
+    { value: 'sky', label: 'Himmel', hint: 'Kühles Blau' },
   ];
   $: chromeTone = $layoutPref.tone || 'neutral';
 
@@ -86,29 +89,21 @@
     !settings.focusOnly &&
     !settings.navCollapsed &&
     $layoutPref.mode === 'zen' &&
-    calendarExpMode === 'workspace' &&
-    chromeTone === 'neutral' &&
-    $calendarPrefs.agenda === 'list';
+    chromeTone === 'neutral';
 
   function resetDesign() {
     const before = {
       settings: { theme: settings.theme, accent: settings.accent, focusOnly: settings.focusOnly, navCollapsed: settings.navCollapsed },
       layout: $layoutPref,
-      calendar: $calendarPrefs,
-      calendarExperience: $calendarExperiencePref,
     };
     updateSettings({ theme: DESIGN_DEFAULTS.theme, accent: DESIGN_DEFAULTS.accent, focusOnly: false, navCollapsed: false });
     layoutPref.set({ mode: 'zen', tone: 'neutral' });
-    calendarExperiencePref.set({ mode: 'workspace', migrated: true });
-    calendarPrefs.set({ ...$calendarPrefs, agenda: 'list' });
     toast('Design zurückgesetzt', {
       action: {
         label: 'Rückgängig',
         fn: () => {
           updateSettings(before.settings);
           layoutPref.set(before.layout);
-          calendarExperiencePref.set(before.calendarExperience);
-          calendarPrefs.set(before.calendar);
         },
       },
     });
@@ -117,14 +112,14 @@
   // macOS-style accent swatches; values match the palettes in app.css.
   const accentOptions = [
     { value: 'ink', label: 'Graphit', swatch: '#2c2c2e' },
-    { value: 'blue', label: 'Blau', swatch: '#0066d6' },
-    { value: 'indigo', label: 'Indigo', swatch: '#4f46e5' },
-    { value: 'purple', label: 'Lila', swatch: '#8a3ec9' },
-    { value: 'pink', label: 'Pink', swatch: '#c22e72' },
-    { value: 'red', label: 'Rot', swatch: '#d12f26' },
-    { value: 'orange', label: 'Orange', swatch: '#c05300' },
-    { value: 'green', label: 'Grün', swatch: '#1d7f3e' },
-    { value: 'ochre', label: 'Ocker', swatch: '#8a6a1f' },
+    { value: 'blue', label: 'Blau', swatch: '#1d5fd6' },
+    { value: 'indigo', label: 'Indigo', swatch: '#4338ca' },
+    { value: 'purple', label: 'Lila', swatch: '#7c3aed' },
+    { value: 'pink', label: 'Pink', swatch: '#be2669' },
+    { value: 'red', label: 'Rot', swatch: '#c4271d' },
+    { value: 'orange', label: 'Orange', swatch: '#b84d00' },
+    { value: 'green', label: 'Grün', swatch: '#15803d' },
+    { value: 'ochre', label: 'Ocker', swatch: '#856318' },
   ];
   $: currentAccent = accentOptions.find((o) => o.value === (settings.accent || 'blue')) || accentOptions[1];
   let scheduleOpen = true;
@@ -135,7 +130,11 @@
   // One page per category (see data/settingsNav.js).
   // An old link (?section=) decides the page itself, so it never depends on
   // the route store updating mid-render.
-  $: category = ($route.query?.section && categoryForSection($route.query.section)) || $route.section || 'overview';
+  // Another route name means the next view is still loading: keep this page as it is.
+  let category = 'overview';
+  $: if ($route.name === 'settings') {
+    category = ($route.query?.section && categoryForSection($route.query.section)) || $route.section || 'overview';
+  }
 
   // From search: #/settings?section=<id> opens that card, scrolls to it and flashes it once.
   $: if ($route.name === 'settings' && $route.query?.section) revealSection($route.query.section);
@@ -751,8 +750,15 @@
     </div>
     </div>
 
-    <div class="layout-block">
-      <span class="accent-label" id="layout-label">Layout <span class="hint-inline">gilt für dieses Gerät</span></span>
+  </section>
+
+  <section class="card section compact-section" id="settings-layout" aria-labelledby="layout-title">
+    <div class="section-title">
+      <h2 id="layout-title">Layout und Seitenleiste</h2>
+      <span class="hint">gilt für dieses Gerät</span>
+    </div>
+    <div class="layout-block first">
+      <span class="accent-label" id="layout-label">Layout</span>
       <div class="layout-row" role="group" aria-labelledby="layout-label">
         {#each [
           { value: 'zen', label: 'Zen', text: 'Ruhig: Seite im Rahmen, Seitenleiste verschwindet beim Einklappen ganz' },
@@ -778,32 +784,6 @@
       </div>
     </div>
 
-    <div class="layout-block" id="settings-calendar-experience">
-      <span class="accent-label" id="cal-exp-label">Kalender-Erlebnis <span class="hint-inline">gilt für dieses Gerät</span></span>
-      <p class="phone-text">
-        Wähle zwischen dem neuen räumlichen Kalender-Workspace (eigene Seitenleiste, Jahr/Monat/Woche/Tag) und dem bisherigen klassischen Kalender. Beide nutzen dieselben Daten.
-      </p>
-      <div class="layout-row" role="group" aria-labelledby="cal-exp-label">
-        {#each [
-          { value: 'workspace', label: 'Workspace', text: 'Räumlicher Kalender mit eigener Seitenleiste (Empfohlen)' },
-          { value: 'classic', label: 'Klassisch', text: 'Bisheriger Kalender mit klassischer Seitenleiste' },
-        ] as option (option.value)}
-          <button
-            class="layout-opt"
-            class:active={calendarExpMode === option.value}
-            type="button"
-            aria-pressed={calendarExpMode === option.value}
-            on:click={() => calendarExperiencePref.set({ mode: option.value, migrated: true })}
-          >
-            <span class="layout-text">
-              <strong>{option.label}</strong>
-              <span>{option.text}</span>
-            </span>
-          </button>
-        {/each}
-      </div>
-    </div>
-
     <div class="layout-block" id="settings-sidebar">
       <span class="accent-label" id="tone-label">Farbe der Seitenleiste <span class="accent-current">{(CHROME_TONES.find((t) => t.value === chromeTone) || CHROME_TONES[0]).label}</span></span>
       <div class="accent-row" role="group" aria-labelledby="tone-label">
@@ -815,34 +795,43 @@
             aria-pressed={chromeTone === tone.value}
             title={tone.hint}
             on:click={() => layoutPref.update((p) => ({ ...p, tone: tone.value }))}
-          ><i aria-hidden="true"></i>{tone.label}</button>
-        {/each}
-      </div>
-    </div>
-
-    <div class="layout-block" id="settings-phone">
-      <span class="accent-label" id="phone-label">Handy-Modus <span class="hint-inline">gilt für dieses Gerät</span></span>
-      <p class="phone-text">
-        Eigene Navigation fürs Handy: ein Dock unten, ein Knopf für Schnellaktionen in der Mitte, Wischen auf Listen.
-        «Automatisch» schaltet ihn auf Handys ein (schmaler Bildschirm mit Touch), nicht in schmalen Desktop-Fenstern.
-      </p>
-      <div class="segmented phone-seg" role="group" aria-labelledby="phone-label" style:--seg-index={['auto', 'on', 'off'].indexOf($mobilePref.mode || 'auto')}>
-        {#each [{ value: 'auto', label: 'Automatisch' }, { value: 'on', label: 'Immer' }, { value: 'off', label: 'Aus' }] as option (option.value)}
-          <button
-            class="seg"
-            class:active={($mobilePref.mode || 'auto') === option.value}
-            type="button"
-            aria-pressed={($mobilePref.mode || 'auto') === option.value}
-            on:click={() => mobilePref.set({ mode: option.value })}
           >
-            {option.label}
+            <span class="tone-preview" aria-hidden="true"><i></i><i></i><i></i></span>
+            {tone.label}
           </button>
         {/each}
       </div>
-      <p class="phone-state" aria-live="polite">{$mobileMode ? 'Auf diesem Gerät gerade an.' : 'Auf diesem Gerät gerade aus.'}</p>
     </div>
 
-    <div class="reset-row">
+  </section>
+
+  <section class="card section compact-section" id="settings-phone" aria-labelledby="phone-label">
+    <div class="section-title">
+      <h2 id="phone-label">Handy-Modus</h2>
+      <span class="hint">gilt für dieses Gerät</span>
+    </div>
+    <p class="phone-text">
+      Eigene Navigation fürs Handy: ein Dock unten, ein Knopf für Schnellaktionen in der Mitte, Wischen auf Listen.
+      «Automatisch» schaltet ihn auf Handys ein (schmaler Bildschirm mit Touch), nicht in schmalen Desktop-Fenstern.
+    </p>
+    <div class="segmented phone-seg" role="group" aria-labelledby="phone-label" style:--seg-index={['auto', 'on', 'off'].indexOf($mobilePref.mode || 'auto')}>
+      {#each [{ value: 'auto', label: 'Automatisch' }, { value: 'on', label: 'Immer' }, { value: 'off', label: 'Aus' }] as option (option.value)}
+        <button
+          class="seg"
+          class:active={($mobilePref.mode || 'auto') === option.value}
+          type="button"
+          aria-pressed={($mobilePref.mode || 'auto') === option.value}
+          on:click={() => mobilePref.set({ mode: option.value })}
+        >
+          {option.label}
+        </button>
+      {/each}
+    </div>
+    <p class="phone-state" aria-live="polite">{$mobileMode ? 'Auf diesem Gerät gerade an.' : 'Auf diesem Gerät gerade aus.'}</p>
+  </section>
+
+  <section class="card section compact-section" id="settings-design-reset" aria-label="Design zurücksetzen">
+    <div class="reset-row first">
       <span>
         <strong>Design zurücksetzen</strong>
         <span class="reset-hint">Hell, Blau, Zen-Layout, graue Seitenleiste. Deine Daten bleiben.</span>
@@ -882,6 +871,33 @@
     <p class="muted small">Diese Werte bleiben auf diesem Gerät.</p>
   </section>
   {:else if category === 'schedule'}
+  <section class="card section compact-section" id="settings-calendar-experience" aria-labelledby="calendar-view-title">
+    <div class="section-title">
+      <h2 id="calendar-view-title">Kalender-Ansicht</h2>
+      <span class="hint">gilt für dieses Gerät</span>
+    </div>
+    <div class="layout-row" role="group" aria-labelledby="calendar-view-title">
+      {#each [
+        { value: 'workspace', label: 'Workspace', text: 'Eigene Kalender-Seitenleiste; Jahr, Monat, Woche und Tag gehen ineinander über' },
+        { value: 'classic', label: 'Klassisch', text: 'Der bisherige Kalender; dazu eine Agenda und die Tagesleiste rechts' },
+      ] as option (option.value)}
+        <button
+          class="layout-opt"
+          class:active={calendarExpMode === option.value}
+          type="button"
+          aria-pressed={calendarExpMode === option.value}
+          on:click={() => calendarExperiencePref.set({ mode: option.value, migrated: true })}
+        >
+          <span class="layout-text">
+            <strong>{option.label}</strong>
+            <span>{option.text}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+    <p class="muted small">Beide zeigen dieselben Termine und Aufgaben. Auf dem Handy gibt es eine eigene Ansicht.</p>
+  </section>
+
   <section class="card section" id="settings-schedule" aria-labelledby="schedule-title">
     <div class="section-title">
       <h2 id="schedule-title">Stundenplan</h2>
@@ -900,18 +916,6 @@
 
     {#if scheduleOpen}
     <div id="settings-schedule-body" class="section-body">
-    <label class="pref-row pref-select">
-      <span>Kalender-Ansicht</span>
-      <select
-        class="select"
-        value={$calendarPrefs.agenda}
-        on:change={(e) => calendarPrefs.update((prefs) => ({ ...prefs, agenda: e.target.value }))}
-      >
-        <option value="list">Liste</option>
-        <option value="grid">Raster</option>
-      </select>
-    </label>
-
     <div class="schedule">
       {#each scheduleDays as group (group.value)}
         <div class="day-block" class:today={group.value === todayDow}>
@@ -1528,10 +1532,8 @@
     gap: var(--space-2);
     margin-top: var(--space-4);
   }
-  .hint-inline {
-    margin-left: var(--space-1);
-    color: var(--ink-3);
-    font-weight: 500;
+  .layout-block.first {
+    margin-top: var(--space-1);
   }
   .phone-text,
   .phone-state {
@@ -1689,21 +1691,44 @@
     box-shadow: 0 0 0 1px var(--accent);
     color: var(--ink);
   }
-  .tone-opt i {
-    width: 20px;
-    height: 20px;
+  /* A small sidebar in exactly the colour the real one gets. */
+  .tone-preview {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    width: 26px;
+    height: 24px;
+    padding: 0 5px;
     border-radius: 6px;
-    background: var(--chrome-neutral);
+    background: var(--tone, var(--chrome-neutral));
     box-shadow: inset 0 0 0 1px var(--rule-strong);
   }
-  .tone-opt.plain i {
-    background: var(--frame);
+  .tone-preview i {
+    height: 2px;
+    border-radius: 1px;
+    background: var(--ink-3);
   }
-  .tone-opt.accent i {
-    background: color-mix(in srgb, var(--accent) 22%, var(--chrome-neutral));
+  .tone-preview i:first-child {
+    background: var(--accent);
   }
-  .tone-opt.program i {
-    background: color-mix(in srgb, var(--space) 22%, var(--chrome-neutral));
+  .tone-opt.plain {
+    --tone: var(--chrome-plain);
+  }
+  .tone-opt.accent {
+    --tone: var(--chrome-accent);
+  }
+  .tone-opt.program {
+    --tone: var(--chrome-program);
+  }
+  .tone-opt.sand {
+    --tone: var(--chrome-sand);
+  }
+  .tone-opt.sage {
+    --tone: var(--chrome-sage);
+  }
+  .tone-opt.sky {
+    --tone: var(--chrome-sky);
   }
   .accent-current {
     margin-left: var(--space-1);
@@ -1785,7 +1810,7 @@
   }
   .schedule {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
     gap: var(--space-2);
   }
   .day-block {
@@ -2598,6 +2623,11 @@
     border-top: 1px solid var(--rule);
     font-size: var(--text-sm);
   }
+  .reset-row.first {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
   .reset-hint {
     color: var(--ink-3);
     font-size: var(--text-xs);
@@ -2615,12 +2645,6 @@
     border-radius: 0;
     background: transparent;
     color: var(--ink-3);
-    font-size: var(--text-xs);
-  }
-  .pref-select .select {
-    width: auto;
-    min-width: 96px;
-    min-height: 30px;
     font-size: var(--text-xs);
   }
 
@@ -3128,5 +3152,35 @@
     font-size: var(--text-xs);
     line-height: 1.45;
     color: var(--ink-3);
+  }
+
+  /* Lessons: the name gets the full width; the bin appears with the pointer or focus. */
+  @media (hover: hover) and (min-width: 900px) {
+    .day-block .lesson-row {
+      position: relative;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .day-block .lesson-main {
+      width: 100%;
+      padding-inline: 3px;
+    }
+    .day-block .lesson-line {
+      padding: 0;
+    }
+    .day-block .lesson-name {
+      overflow-wrap: break-word;
+      hyphens: auto;
+    }
+    .day-block .lesson-row .icon {
+      position: absolute;
+      top: 1px;
+      right: 1px;
+      background: var(--surface);
+      opacity: 0;
+    }
+    .day-block .lesson-row:hover .icon,
+    .day-block .lesson-row:focus-within .icon {
+      opacity: 1;
+    }
   }
 </style>

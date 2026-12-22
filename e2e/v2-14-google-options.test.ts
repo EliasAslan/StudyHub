@@ -4,6 +4,7 @@
  * Uses events Study Hub already read (stored), so no Google account is needed.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { useClassicCalendar } from './classicCalendar';
 
 const BASE_URL = 'http://127.0.0.1:5173';
 
@@ -53,6 +54,8 @@ async function seed(page: Page) {
     [JSON.stringify(data), JSON.stringify(links), JSON.stringify(busy)],
   );
 }
+
+test.beforeEach(({ page }) => useClassicCalendar(page));
 
 test.describe('Google-Termine wie in Google', () => {
   test.beforeEach(async ({ page }) => {

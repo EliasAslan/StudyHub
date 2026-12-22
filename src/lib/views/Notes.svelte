@@ -74,8 +74,13 @@
     filters.update((f) => ({ ...f, tag: $route.query.tag }));
   }
 
-  $: isDetail = $route.name === 'note';
-  $: activeId = isDetail ? $route.id : null;
+  // Keep the page as it is while the next view is loading.
+  let isDetail = false;
+  let activeId = null;
+  $: if (['notes', 'note'].includes($route.name)) {
+    isDetail = $route.name === 'note';
+    activeId = isDetail ? $route.id : null;
+  }
 
   $: colors = moduleColorMap(modules);
   $: moduleCounts = modules

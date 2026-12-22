@@ -117,6 +117,8 @@
     prefs = getPomodoroPrefs();
     const saved = Number(prefs.workMinutes);
     if (Number.isFinite(saved) && saved >= 1 && saved <= 480) minutes = Math.round(saved);
+    // A length from the settings that has no button here stands in the field beside them.
+    if (!presets.includes(minutes)) custom = minutes;
     const unsubscribe = subscribePomodoro((detail) => {
       state = detail.state;
       prefs = detail.prefs;
@@ -156,7 +158,6 @@
   $: progress = state ? progressPct(state, now) : 0;
   $: label = state ? phaseLabel(state) : 'Bereit';
   $: round = state ? roundLabel(state).replace('/', ' von ') : '';
-  $: remainingPercent = Math.max(0, Math.ceil(remainingMs(state, now) / 60000));
   $: timerStatus = !state ? 'Wähle eine Dauer und starte deine erste Runde.' : paused ? 'Pausiert. Setze fort, wenn du bereit bist.' : workDone ? 'Runde geschafft. Gönn dir eine Pause.' : breakDone ? 'Pause vorbei. Starte die nächste Runde.' : isWork ? 'Eine Sache. Ein Timer. Kein Multitasking.' : 'Kurz weg vom Bildschirm. Du kommst zurück.';
 
   const RADIUS = 108;
@@ -331,7 +332,6 @@
     {#if state}
       <div class="timer-context">
         <p>{timerStatus}</p>
-        <span class="remaining-label">{remainingPercent} Min verbleibend</span>
       </div>
     {/if}
 
@@ -373,7 +373,6 @@
         </button>
         <button class="btn btn-ghost end-btn" class:visible={paused} type="button" on:click={stop} tabindex={paused ? 0 : -1} aria-hidden={!paused}>Beenden</button>
       </div>
-      <p class="hint">{paused ? 'Pausiert' : 'Läuft'}</p>
     {:else if workDone}
       <div class="actions">
         <button class="btn btn-primary" type="button" on:click={() => chooseBreak(recommended)}>
@@ -390,7 +389,6 @@
           Lang · {cycle.longBreakMinutes} Min
         </button>
       </div>
-      <p class="hint">Fokus beendet</p>
     {:else if breakDone}
       <div class="actions">
         <button class="btn btn-primary" type="button" on:click={next}>Nächste Runde</button>
@@ -400,7 +398,6 @@
         <button class="chip" type="button" on:click={() => chooseBreak('short')}>Kurz · {cycle.shortBreakMinutes} Min</button>
         <button class="chip" type="button" on:click={() => chooseBreak('long')}>Lang · {cycle.longBreakMinutes} Min</button>
       </div>
-      <p class="hint">Pause vorbei.</p>
     {:else}
       <div class="actions">
         <button class="btn btn-primary" type="button" on:click={toggle}>
@@ -409,7 +406,6 @@
         <button class="btn" type="button" on:click={() => skipBreak()}>Pause beenden</button>
         <button class="btn btn-ghost" type="button" on:click={stop}>Beenden</button>
       </div>
-      <p class="hint">{paused ? 'Pause · Pausiert' : 'Pause · Läuft'}</p>
     {/if}
   </section>
 
@@ -546,7 +542,7 @@
   .focus-mode .timer-card:focus { outline:none; }
   .focus-mode .ring-wrap { width:min(44vh, 400px, 72vw); }
   .focus-mode .clock { font-size:clamp(3.5rem, 10vw, 7rem); }
-  .focus-mode .hint, .focus-mode .remaining-label { display:none; }
+  .focus-mode .hint { display:none; }
   .focus-exit {
     position:fixed;
     top:max(16px, env(safe-area-inset-top, 0px));
@@ -781,7 +777,6 @@
   }
   .timer-context { max-width:48ch; text-align:center; }
   .timer-context p { color:var(--ink-2); font-size:var(--text-sm); }
-  .remaining-label { display:inline-block; margin-top:var(--space-1); color:var(--ink-3); font-size:var(--text-xs); font-variant-numeric:tabular-nums; }
 
   .prefs {
     padding: 0 var(--space-5);

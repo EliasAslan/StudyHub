@@ -309,10 +309,6 @@
     calendarPrefs.update((prefs) => ({ ...prefs, view: value }));
   }
 
-  function setAgenda(value) {
-    calendarPrefs.update((prefs) => ({ ...prefs, agenda: value }));
-  }
-
   // Subtle compositor-only motion ONLY for pointer/wheel navigation (never keyboard).
   let viewMotion = ''; // '' | 'fade' | 'shift-left' | 'shift-right'
   let motionTimer = 0;

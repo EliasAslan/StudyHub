@@ -4,8 +4,11 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { useClassicCalendar } from './classicCalendar';
 
 const BASE_URL = 'http://127.0.0.1:5173';
+
+test.beforeEach(({ page }) => useClassicCalendar(page));
 
 test.describe('Study Hub v2 — Core Flows', () => {
   test('Heute answers "what now?" with one clear start action', async ({ page }) => {

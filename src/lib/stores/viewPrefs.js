@@ -29,8 +29,8 @@ export function persistedStore(key, initial) {
 export const LAYOUTS = ['zen', 'classic'];
 export const layoutPref = persistedStore('studyhub_layout', { mode: 'zen', tone: 'neutral' });
 
-/** Colour of the sidebar: grey, like the page, or a light tint of the accent or programme. */
-export const CHROME_TONES = ['neutral', 'plain', 'accent', 'program'];
+/** Colour of the sidebar: grey, like the page, or a light tint (app.css, --chrome-*). */
+export const CHROME_TONES = ['neutral', 'plain', 'accent', 'program', 'sand', 'sage', 'sky'];
 
 export function applyLayout(mode, tone = 'neutral') {
   if (typeof document === 'undefined') return;
@@ -38,8 +38,8 @@ export function applyLayout(mode, tone = 'neutral') {
   document.documentElement.dataset.chrome = CHROME_TONES.includes(tone) ? tone : 'neutral';
 }
 
-/** Shared layout preference used by the calendar and its settings control. */
-export const calendarPrefs = persistedStore('studyhub_calendar_prefs', { agenda: 'list' });
+/** Shared layout preference of the classic calendar. */
+export const calendarPrefs = persistedStore('studyhub_calendar_prefs', {});
 
 /**
  * Calendar experience per device: 'workspace' (new spatial Calendar workspace

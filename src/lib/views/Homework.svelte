@@ -223,9 +223,10 @@
   }
 
   // #/homework?id=<id> (from Kalender or Heute) lands on that entry.
-  $: if ($route.query?.id) reveal($route.query.id);
+  // The name check matters: this view stays up while the next one is loading.
+  $: if ($route.name === 'homework' && $route.query?.id) reveal($route.query.id);
   // #/homework?module=<id> (from Prüfungen) shows that module's open work.
-  $: if ($route.query?.module) {
+  $: if ($route.name === 'homework' && $route.query?.module) {
     const id = $route.query.module;
     replacePath('/homework');
     setFilter({ programId: 'all', moduleId: id });

@@ -195,14 +195,31 @@
 }
 
 /* Sidebar colour (Einstellungen > Darstellung). Light tints only, so text keeps its contrast. */
+[data-chrome] {
+  --chrome-plain: var(--frame);
+  --chrome-accent: color-mix(in srgb, var(--accent) 9%, var(--chrome-neutral));
+  --chrome-program: color-mix(in srgb, var(--space) 9%, var(--chrome-neutral));
+  --chrome-sand: color-mix(in srgb, #c98a2b 13%, var(--chrome-neutral));
+  --chrome-sage: color-mix(in srgb, #3f8f63 13%, var(--chrome-neutral));
+  --chrome-sky: color-mix(in srgb, #3b7fc4 13%, var(--chrome-neutral));
+}
 [data-chrome="plain"] {
-  --chrome: var(--frame);
+  --chrome: var(--chrome-plain);
 }
 [data-chrome="accent"] {
-  --chrome: color-mix(in srgb, var(--accent) 9%, var(--chrome-neutral));
+  --chrome: var(--chrome-accent);
 }
 [data-chrome="program"] {
-  --chrome: color-mix(in srgb, var(--space) 9%, var(--chrome-neutral));
+  --chrome: var(--chrome-program);
+}
+[data-chrome="sand"] {
+  --chrome: var(--chrome-sand);
+}
+[data-chrome="sage"] {
+  --chrome: var(--chrome-sage);
+}
+[data-chrome="sky"] {
+  --chrome: var(--chrome-sky);
 }
 
 /* Accent choices (harmonized to the graphite ramp, >= 4.5:1 contrast). Graphite Ink is default. */

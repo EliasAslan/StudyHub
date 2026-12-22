@@ -4,6 +4,7 @@
  * appearance presets.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { useClassicCalendar } from './classicCalendar';
 
 const BASE_URL = 'http://127.0.0.1:5173';
 
@@ -34,6 +35,8 @@ async function seed(page: Page) {
   });
 }
 
+test.beforeEach(({ page }) => useClassicCalendar(page));
+
 test.describe('Laptop 1366 × 768', () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -42,6 +45,7 @@ test.describe('Laptop 1366 × 768', () => {
     const sizes = new Set<string>();
     for (const hash of ['', 'calendar', 'homework', 'exams', 'focus', 'notes', 'modules']) {
       await page.goto(`${BASE_URL}/#/${hash}`);
+      await page.reload(); // the last view stays up until the next one is loaded
       const h1 = page.locator('main h1').first();
       await expect(h1).toBeVisible();
       sizes.add(await h1.evaluate((e) => getComputedStyle(e).fontSize));
