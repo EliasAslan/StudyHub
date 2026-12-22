@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMarkdown, parseInline, extractTags, setTaskChecked } from '../src/lib/data/markdown.js';
+import { parseMarkdown, parseInline, extractTags, setTaskChecked, plainExcerpt } from '../src/lib/data/markdown.js';
 
 describe('parseMarkdown', () => {
   it('parses headings, paragraphs and lists', () => {
@@ -57,5 +57,13 @@ describe('extractTags', () => {
   it('ignores headings, code fences and inline code', () => {
     const body = '# Titel #ignorier\n\nText #PrüfungsRelevant und #notiz\n\n`#code` hier\n\n```\n#block\n```\n\n#notiz doppelt';
     expect(extractTags(body)).toEqual(['prufungsrelevant', 'notiz']);
+  });
+});
+
+describe('plainExcerpt', () => {
+  it('drops the marks and keeps the words', () => {
+    expect(plainExcerpt('# Titel\n\nEin **wichtiger** Satz, siehe [[SQL Basics|SQL]].\n- [ ] offen\n1. eins\n---\n2 * 3 * 4')).toBe(
+      'Titel · Ein wichtiger Satz, siehe SQL. · offen · eins · 2 * 3 * 4',
+    );
   });
 });

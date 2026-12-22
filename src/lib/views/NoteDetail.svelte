@@ -2,6 +2,8 @@
   import { noteFavorites, toggleNoteFavorite } from '../stores/notes.js';
   import LiveEditor from '../components/LiveEditor.svelte';
   import { onDestroy, tick } from 'svelte';
+  import { immersive } from '../stores/ui.js';
+  import { mobileMode } from '../stores/mobile.js';
   import {
     appState,
     createNote,
@@ -151,6 +153,40 @@
   $: isFavorite = !!note && Array.isArray($noteFavorites) && $noteFavorites.includes(note.id);
   $: mentions = note ? unlinkedMentions($appState, note.id) : [];
   $: hasConnections = outgoing.length || back.length || mentions.length;
+
+  $: recent = notes
+    .filter((n) => n.id !== note?.id)
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .slice(0, 7);
+  $: words = (body.match(/[\p{L}\p{N}]+/gu) || []).length;
+  let recentEl;
+
+  /** Reading turns into writing with a click into the text, at that place. */
+  function writeHere(event) {
+    if ($mobileMode || !(event.target instanceof Element)) return;
+    if (event.target.closest('a, button, input, label') || !window.getSelection()?.isCollapsed) return;
+    const sel = window.getSelection();
+    const before = sel.focusNode?.nodeType === 3 ? sel.focusNode.data.slice(0, sel.focusOffset).slice(-24) : '';
+    const at = before ? body.indexOf(before) : -1;
+    openedAt = at >= 0 ? at + before.length : body.length;
+    mode = 'edit';
+  }
+  let openedAt = null;
+  // The editor loads on demand, so the caret waits for it.
+  function onEditorReady() {
+    if (openedAt === null) return;
+    const pos = openedAt;
+    openedAt = null;
+    tick().then(() => focusBody(pos));
+  }
+
+  function toggleImmersive() {
+    $immersive = !$immersive;
+    if ($immersive && mode === 'read') {
+      openedAt = body.length;
+      mode = 'edit';
+    } else if ($immersive) tick().then(() => focusBody());
+  }
 
   $: if (isNewRoute && loadedId !== 'new') resetDraft();
   $: if (!isNewRoute && note && note.id !== loadedId) {
@@ -594,9 +630,19 @@
       saveNow();
       return;
     }
+    if (mod && event.shiftKey && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      toggleImmersive();
+      return;
+    }
     if (event.key === 'Escape') {
       if (suggestOpen) {
         suggestOpen = false;
+        return;
+      }
+      if ($immersive) {
+        event.preventDefault();
+        $immersive = false;
         return;
       }
       if (standalone || !noteId) {
@@ -628,6 +674,7 @@
   }
 
   onDestroy(() => {
+    $immersive = false;
     clearTimeout(saveTimer);
     if (loadedId === 'new') {
       if (title.trim() || body.trim()) ensureCreated({ navigate: false });
@@ -641,43 +688,52 @@
 <!-- Note shortcuts (Ctrl/Cmd+E toggle, Ctrl/Cmd+S save, Esc) live on the
      window: the page div is a plain container, and a keydown handler on it
      would need an ARIA role (a11y_no_static_element_interactions). -->
-<svelte:window on:keydown={onKeydown} />
+<svelte:window
+  on:keydown={onKeydown}
+  on:pointerdown={(e) => recentEl?.open && !recentEl.contains(e.target) && (recentEl.open = false)}
+/>
 
 {#if !note && !isNewRoute}
   <div class="page">
     <EmptyState title="Notiz nicht gefunden" text="Vielleicht wurde sie gelöscht." actionLabel="Zu den Notizen" action={() => navigate('/notes')} />
   </div>
 {:else}
-  <div class="page">
-    <nav class="crumbs" aria-label="Brotkrümelnavigation">
-      <a href="#/notes">Notizen</a>
-      {#if note?.moduleId}
-        {@const mod = modules.find((m) => m.id === note.moduleId)}
-        {#if mod}
-          <span aria-hidden="true">/</span>
-          <a href="#{modulePath(mod.id)}">{mod.code || mod.title}</a>
-          {#if noteTopic}
+  <div class="page" class:immersive={$immersive}>
+    <div class="note-bar">
+      <nav class="crumbs" aria-label="Brotkrümelnavigation">
+        <a href="#/notes">Notizen</a>
+        {#if note?.moduleId}
+          {@const mod = modules.find((m) => m.id === note.moduleId)}
+          {#if mod}
             <span aria-hidden="true">/</span>
-            <a href="#{modulePath(mod.id)}">{noteTopic.name}</a>
+            <a href="#{modulePath(mod.id)}">{mod.code || mod.title}</a>
+            {#if noteTopic}
+              <span aria-hidden="true">/</span>
+              <a href="#{modulePath(mod.id)}">{noteTopic.name}</a>
+            {/if}
           {/if}
         {/if}
-      {/if}
-      {#if siblings.length > 1}
-        <span class="sib">
-          {#if prevNote}<a href="#{notePath(prevNote.id)}" title={prevNote.title || 'Ohne Titel'} aria-label={`Vorherige Notiz: ${prevNote.title || 'Ohne Titel'}`}>‹ Vorherige</a>{/if}
-          <span class="mono">{siblingIndex + 1}/{siblings.length}</span>
-          {#if nextNote}<a href="#{notePath(nextNote.id)}" title={nextNote.title || 'Ohne Titel'} aria-label={`Nächste Notiz: ${nextNote.title || 'Ohne Titel'}`}>Nächste ›</a>{/if}
-        </span>
-      {/if}
-    </nav>
-
-    <div class="note-head">
+        {#if recent.length}
+          <details class="recent" bind:this={recentEl}>
+            <summary>Zuletzt <Icon name="chevronDown" size={12} /></summary>
+            <div class="recent-menu">
+              {#each recent as n (n.id)}
+                <a href="#{notePath(n.id)}" on:click={() => (recentEl.open = false)}>
+                  <span>{n.title || 'Ohne Titel'}</span>
+                  <small>{formatDate(dateKey(new Date(n.updatedAt || n.createdAt)), 'short')}</small>
+                </a>
+              {/each}
+              <a class="new" href="#/notes/new" on:click={() => (recentEl.open = false)}><Icon name="plus" size={14} /> Neue Notiz</a>
+            </div>
+          </details>
+        {/if}
+      </nav>
       <div class="head-meta">
-        <span class="type">{typeLabel(type)}</span>
+        {#if type !== 'note'}<span class="type">{typeLabel(type)}</span>{/if}
         {#if isNewRoute}
-          <span class="saved mono">neu</span>
+          <span class="saved">neu</span>
         {:else if savedAt}
-          <span class="saved mono">{dirty || titleDirty ? 'speichert…' : `gespeichert ${formatDate(dateKey(new Date(savedAt)), 'short')}`}</span>
+          <span class="saved">{dirty || titleDirty ? 'speichert…' : `gespeichert ${formatDate(dateKey(new Date(savedAt)), 'short')}`}</span>
         {/if}
       </div>
       <div class="head-actions">
@@ -708,38 +764,19 @@
             on:click={() => toggleNoteFavorite(note.id)}
           ><Icon name="star" size={16} /></button>
         {/if}
+        {#if !$mobileMode}
+          <button
+            class="icon-btn"
+            type="button"
+            aria-pressed={$immersive}
+            aria-label={$immersive ? 'Schreibmodus beenden' : 'Nur schreiben'}
+            title={$immersive ? 'Beenden (Esc)' : 'Nur schreiben, alles andere ausblenden (Ctrl Shift F)'}
+            on:click={toggleImmersive}
+          ><Icon name={$immersive ? 'compress' : 'expand'} size={16} /></button>
+        {/if}
         <button class="icon-btn danger" type="button" aria-label="Notiz löschen" on:click={remove}><Icon name="trash" size={16} /></button>
       </div>
     </div>
-
-    <!-- Reading mode stays clean: type, module and topic are edited while writing. -->
-    {#if mode !== 'read'}
-    <div class="meta-grid">
-      <label class="field">
-        <span>Typ</span>
-        <select class="select" bind:value={type} on:change={() => scheduleSave()}>
-          <option value="note">Notiz</option>
-          <option value="mistake">Fehler</option>
-          <option value="question">Frage</option>
-          <option value="summary">Zusammenfassung</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>Modul</span>
-        <select class="select" bind:value={moduleId} on:change={onModuleChange}>
-          <option value="">Kein Modul</option>
-          {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
-        </select>
-      </label>
-      <label class="field">
-        <span>Thema</span>
-        <select class="select" bind:value={topicId} on:change={() => scheduleSave()}>
-          <option value="">Kein Thema</option>
-          {#each topics as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-        </select>
-      </label>
-    </div>
-    {/if}
 
     {#if mode !== 'read'}
       <input
@@ -750,11 +787,42 @@
         aria-label="Titel"
         on:input={() => (titleDirty = true)}
         on:blur={() => commitTitle()}
-        on:keydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        on:keydown={(e) => {
+          if (e.key !== 'Enter' && e.key !== 'ArrowDown') return;
+          e.preventDefault();
+          e.currentTarget.blur();
+          focusBody(e.key === 'Enter' ? 0 : null);
+        }}
       />
+      <div class="props">
+        <label>
+          <span class="sr-only">Typ</span>
+          <select class="prop" bind:value={type} on:change={() => scheduleSave()}>
+            <option value="note">Notiz</option>
+            <option value="mistake">Fehler</option>
+            <option value="question">Frage</option>
+            <option value="summary">Zusammenfassung</option>
+          </select>
+        </label>
+        <label>
+          <span class="sr-only">Modul</span>
+          <select class="prop" class:unset={!moduleId} bind:value={moduleId} on:change={onModuleChange}>
+            <option value="">Kein Modul</option>
+            {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
+          </select>
+        </label>
+        {#if topics.length}
+          <label>
+            <span class="sr-only">Thema</span>
+            <select class="prop" class:unset={!topicId} bind:value={topicId} on:change={() => scheduleSave()}>
+              <option value="">Kein Thema</option>
+              {#each topics as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+            </select>
+          </label>
+        {/if}
       {#if !body.trim()}
         <details class="templates">
-          <summary>Vorlage einfügen <span class="optional">optional</span></summary>
+          <summary>Vorlage <span class="optional">optional</span></summary>
           <div class="tpl-chips">
             {#each TEMPLATES as tpl (tpl.key)}
               <button class="chip tpl-chip" type="button" title={tpl.hint} on:click={() => applyTemplate(tpl)}>
@@ -764,17 +832,19 @@
           </div>
         </details>
       {/if}
+      </div>
       <div class="editor-wrap" bind:this={editorWrapEl}>
         {#if mode === 'edit'}
           <LiveEditor
             bind:value={body}
             bind:api={liveApi}
             label="Notiztext"
-            placeholder="Schreib los… # Überschrift, **fett**, - Liste, [[Andere Notiz]] verlinkt."
+            placeholder="Schreib los…"
             onKeydown={(e) => (onBodyKeydown(e), e.defaultPrevented)}
             on:input={(e) => { liveSuggest(e.detail.caret); scheduleSave(); }}
             on:caret={(e) => suggestOpen && liveSuggest(e.detail.caret)}
             on:blur={() => (suggestOpen = false)}
+            on:ready={onEditorReady}
           />
         {:else}
         <textarea
@@ -814,7 +884,9 @@
       </div>
     {:else}
       <h1 class="read-title">{title || 'Ohne Titel'}</h1>
-      <div class="reading note-body">
+      <!-- Shortcut only; «Schreiben» in the bar and Ctrl+E do the same by keyboard. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="reading note-body" on:click={writeHere}>
         {#if body.trim()}
           <MarkdownBody
             {body}
@@ -830,7 +902,11 @@
       </div>
     {/if}
 
-    {#if note && hasConnections}
+    {#if mode !== 'read'}
+      <p class="foot-note">{words} {words === 1 ? 'Wort' : 'Wörter'}<span class="syntax">&nbsp;· # Überschrift · **fett** · - Liste · [[Andere Notiz]]</span></p>
+    {/if}
+
+    {#if note && hasConnections && !$immersive}
       <section class="connections" aria-label="Verbindungen">
         <div class="section-title"><h2>Verbindungen</h2></div>
 
@@ -894,11 +970,18 @@
       </section>
     {/if}
 
-    {#if note}
+    {#if note && !$immersive}
       <section class="attachments-block">
-        <div class="section-title"><h2>Dateien</h2></div>
+        {#if note.attachments?.length}<div class="section-title"><h2>Dateien</h2></div>{/if}
         <AttachmentList attachments={note.attachments || []} ownerId={note.id} on:change={(e) => updateNote(note.id, { attachments: e.detail })} />
       </section>
+    {/if}
+    {#if siblings.length > 1 && !$immersive}
+      <nav class="sib" aria-label="Notizen im selben Modul">
+        {#if prevNote}<a href="#{notePath(prevNote.id)}" title={prevNote.title || 'Ohne Titel'} aria-label={`Vorherige Notiz: ${prevNote.title || 'Ohne Titel'}`}>‹ Vorherige</a>{:else}<span></span>{/if}
+        <span class="mono">{siblingIndex + 1}/{siblings.length}</span>
+        {#if nextNote}<a href="#{notePath(nextNote.id)}" title={nextNote.title || 'Ohne Titel'} aria-label={`Nächste Notiz: ${nextNote.title || 'Ohne Titel'}`}>Nächste ›</a>{:else}<span></span>{/if}
+      </nav>
     {/if}
   </div>
 {/if}
@@ -907,44 +990,168 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    max-width: 860px;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
     min-width: 0;
+  }
+  .note-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 36px;
+    margin-bottom: var(--space-4);
   }
   .crumbs {
     display: flex;
+    align-items: center;
     gap: var(--space-2);
-    font-size: var(--text-xs);
+    min-width: 0;
+    font-size: var(--text-sm);
     color: var(--ink-3);
+    white-space: nowrap;
   }
-  .crumbs a {
-    color: var(--ink-3);
+  .crumbs > a {
+    color: var(--ink-2);
     text-decoration: none;
   }
-  .sib {
-    display: inline-flex;
-    gap: var(--space-2);
-    margin-left: auto;
-  }
-  .crumbs a:hover {
-    color: var(--accent-strong);
+  .crumbs > a:hover {
+    color: var(--ink);
     text-decoration: underline;
   }
-  .note-head {
+  .recent {
+    position: relative;
+    margin-left: 4px;
+  }
+  .recent summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 7px;
+    color: var(--ink-2);
+    cursor: pointer;
+    list-style: none;
+  }
+  .recent summary::-webkit-details-marker {
+    display: none;
+  }
+  .recent summary:hover,
+  .recent[open] summary {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .recent-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 45;
+    width: 280px;
+    padding: 4px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow-2);
+  }
+  .recent-menu a {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: 12px;
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 7px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .recent-menu a:hover,
+  .recent-menu a:focus-visible {
+    background: var(--surface-2);
+  }
+  .recent-menu a span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .recent-menu small {
+    flex: none;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .recent-menu .new {
+    justify-content: flex-start;
+    gap: 6px;
+    margin-top: 4px;
+    border-top: 1px solid var(--rule);
+    border-radius: 0 0 7px 7px;
+    color: var(--accent-strong);
+    font-weight: 550;
   }
   .head-meta {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: 10px;
+    margin-left: auto;
     color: var(--ink-3);
+    font-size: var(--text-xs);
+    white-space: nowrap;
   }
   .type {
+    color: var(--ink-2);
     font-weight: 600;
+  }
+  .sib {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: var(--space-3);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+  .sib a {
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .sib a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .sib > :last-child {
+    text-align: right;
+  }
+  .foot-note {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  /* Writing only: the page is the text. The bar comes back under the pointer. */
+  .immersive {
+    max-width: 720px;
+    padding-top: 6vh;
+  }
+  .immersive .note-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    margin: 0;
+    padding: 14px 20px;
+    opacity: 0;
+    transition: opacity var(--motion-smooth);
+  }
+  .immersive .note-bar:hover,
+  .immersive .note-bar:focus-within {
+    opacity: 1;
+  }
+  .immersive .props,
+  .immersive .syntax {
+    display: none;
+  }
+  .immersive .foot-note {
+    position: fixed;
+    right: 20px;
+    bottom: 14px;
+    margin: 0;
   }
   .head-actions {
     display: flex;
@@ -955,9 +1162,13 @@
   }
   /* Narrow screens: status on its own line, the view switch gets the full width below. */
   @media (max-width: 600px) {
-    .note-head {
+    .note-bar {
       flex-wrap: wrap;
       gap: var(--space-2);
+      margin-bottom: 0;
+    }
+    .syntax {
+      display: none;
     }
     .head-meta {
       white-space: nowrap;
@@ -1042,63 +1253,70 @@
   }
   .title-input {
     width: 100%;
-    margin-bottom: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid transparent;
-    border-radius: var(--radius-soft);
+    padding: 0;
+    border: 0;
     background: transparent;
     color: var(--ink);
     font-family: var(--font-read);
     font-size: clamp(1.8rem, 4vw, 2.4rem);
     font-weight: 600;
     letter-spacing: -0.02em;
-    transition: background var(--motion), border-color var(--motion);
   }
-  .title-input:hover {
-    background: var(--surface-soft);
+  .title-input::placeholder {
+    color: var(--ink-3);
+    opacity: 0.7;
   }
   .title-input:focus {
     outline: none;
-    border-color: var(--accent);
-    background: var(--surface);
   }
-  .title-input:focus-visible {
-    box-shadow: 0 0 0 3px var(--accent-soft);
+  .props {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 4px;
+    margin: 0 -8px;
+  }
+  .prop {
+    height: 28px;
+    max-width: 220px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    field-sizing: content;
+    cursor: pointer;
+  }
+  .prop.unset {
+    color: var(--ink-3);
+  }
+  .prop:hover,
+  .prop:focus-visible {
+    background: var(--surface-2);
+    color: var(--ink);
   }
   .templates {
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-2);
-    background: var(--surface-soft);
-    color: var(--ink-2);
+    color: var(--ink-3);
     font-size: var(--text-sm);
   }
   .templates summary {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 7px;
     cursor: pointer;
     list-style: none;
   }
   .templates summary::-webkit-details-marker {
     display: none;
   }
-  .templates summary::before {
-    content: '+';
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    flex: none;
-    border-radius: 50%;
-    background: var(--surface-tint);
-    font-family: var(--font-mono);
-    transition: transform var(--motion);
-  }
-  .templates[open] summary::before {
-    transform: rotate(45deg);
-  }
   .templates summary:hover {
+    background: var(--surface-2);
     color: var(--ink);
   }
   .optional {
@@ -1110,9 +1328,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-    margin-top: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--rule);
+    padding: 6px 8px;
   }
   .tpl-chip {
     cursor: pointer;
@@ -1208,20 +1424,11 @@
     font-family: var(--font-read);
     font-size: clamp(1.8rem, 4vw, 2.4rem);
     font-weight: 600;
+    letter-spacing: -0.02em;
   }
   .note-body {
     min-height: 200px;
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--rule);
-  }
-  .meta-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: var(--space-4);
-    padding: var(--space-4);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-soft);
-    background: var(--surface-soft);
+    cursor: text;
   }
   .connections,
   .attachments-block {

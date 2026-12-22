@@ -67,3 +67,9 @@ export function requestCapture(mode = 'note', opts = {}) {
  * pulling the cloud chunk into the first load.
  */
 export const syncProblem = writable(null);
+
+/** Notes: only the text is on screen (Ctrl Shift F, Esc leaves). */
+export const immersive = writable(false);
+if (typeof document !== 'undefined') {
+  immersive.subscribe((on) => document.body?.classList.toggle('writing-only', on));
+}

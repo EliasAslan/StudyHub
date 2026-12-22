@@ -135,3 +135,14 @@ describe('sentence-style quick entry', () => {
     expect(r.tokens[0].alternatives.some((o) => o.kind === 'module')).toBe(true);
   });
 });
+
+describe('token positions', () => {
+  it('point at the typed characters, also with extra spaces and phrases', () => {
+    const state = { modules: [{ id: 'ma', code: 'MA', title: 'Mathematik' }] };
+    for (const text of ['Blatt  4 bis FR  MA 45 min', 'MA nächsten Freitag Serie 3!']) {
+      const { tokens } = parseCapture(text, state, new Date('2026-12-22T10:00:00'));
+      expect(tokens.length).toBeGreaterThan(2);
+      for (const t of tokens) expect(text.slice(t.from, t.to).replace(/\s+/g, ' ')).toBe(t.raw);
+    }
+  });
+});

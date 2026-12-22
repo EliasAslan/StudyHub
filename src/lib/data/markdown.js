@@ -200,3 +200,16 @@ export function setTaskChecked(body, lineIndex, checked) {
   lines[lineIndex] = `${m[1]}${checked ? 'x' : ' '}${m[3]}${m[4]}`;
   return lines.join('\n');
 }
+
+/** Note text without its Markdown marks, for previews in lists. */
+export function plainExcerpt(body, max = 160) {
+  return String(body || '')
+    .replace(/```[^\n]*\n?/g, '')
+    .replace(/!?\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]/g, (_, target, alias) => alias || target)
+    .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
+    .split('\n')
+    .map((line) => line.replace(/^\s*(?:#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)/, '').replace(/\*\*|~~|`/g, '').replace(/(^|\W)[*_]([^*_\n]+)[*_](?=\W|$)/g, '$1$2').trim())
+    .filter((line) => line && !/^[-*_]{3,}$/.test(line))
+    .join(' · ')
+    .slice(0, max);
+}

@@ -15,6 +15,8 @@
   /** Plan a session: ({ homeworkId, examId, date }). */
   export let onPlan = () => {};
   export let limit = 5;
+  /** Off where a homework list stands next to it: nothing is listed twice. */
+  export let homework = true;
   /** Open a date or a session; the app goes to the calendar. */
   export let onOpen = (path) => navigate(path);
 
@@ -24,7 +26,8 @@
 
   $: nowDate = new Date($clockNow);
   $: ahead = lookAhead($planningState, nowDate);
-  $: rows = showAll ? ahead.attention : ahead.attention.slice(0, limit);
+  $: attention = homework ? ahead.attention : ahead.attention.filter((row) => row.kind !== 'unplanned');
+  $: rows = showAll ? attention : attention.slice(0, limit);
 
   function shortDay(key) {
     const d = parseDateKey(key);
@@ -102,13 +105,13 @@
         </li>
       {/each}
     </ul>
-    {#if ahead.attention.length > limit}
+    {#if attention.length > limit}
       <button class="more" type="button" on:click={() => (showAll = !showAll)}>
-        {showAll ? 'Weniger zeigen' : `${ahead.attention.length - limit} weitere`}
+        {showAll ? 'Weniger zeigen' : `${attention.length - limit} weitere`}
       </button>
     {/if}
   {:else}
-    <p class="calm">Nichts zu entscheiden: Prüfungen haben Lernzeit, grössere Aufgaben sind eingeplant.</p>
+    <p class="calm">{homework ? 'Nichts zu entscheiden: Prüfungen haben Lernzeit, grössere Aufgaben sind eingeplant.' : 'Keine Prüfung in den nächsten zwei Wochen und nichts überschneidet sich.'}</p>
   {/if}
 </div>
 

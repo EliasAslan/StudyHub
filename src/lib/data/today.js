@@ -540,3 +540,37 @@ export function lookAhead(state, now = new Date(), days = 7) {
   attention.sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : order[a.kind] - order[b.kind]));
   return { week, attention };
 }
+
+/**
+ * The homework that matters today, once and in reading order: what is late,
+ * what is due today, what comes in the next days, and what was finished today.
+ * When nothing falls in that window, the nearest later deadline stands in for
+ * it, so the list never hides that something is coming.
+ */
+export function homeworkOverview(state, now = new Date(), { days = 7 } = {}) {
+  const today = todayKey(now);
+  const horizon = addDays(today, days);
+  const planned = new Set(
+    (state?.sessions || [])
+      .filter((s) => s.status === 'planned' && s.homeworkId && s.date && s.date >= today)
+      .map((s) => s.homeworkId),
+  );
+  const all = state?.homework || [];
+  const open = all
+    .filter((h) => !h.done)
+    .map((h) => ({ ...h, planned: planned.has(h.id) }));
+  const dated = open
+    .filter((h) => h.dueDate)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || Number(!!b.important) - Number(!!a.important) || (a.createdAt || 0) - (b.createdAt || 0));
+  const later = dated.filter((h) => h.dueDate > horizon);
+  const within = dated.filter((h) => h.dueDate > today && h.dueDate <= horizon);
+  return {
+    overdue: dated.filter((h) => h.dueDate < today),
+    today: dated.filter((h) => h.dueDate === today),
+    upcoming: within,
+    next: within.length ? null : later[0] || null,
+    done: all.filter((h) => h.done && Number.isFinite(h.doneAt) && todayKey(new Date(h.doneAt)) === today),
+    openCount: open.length,
+    undatedCount: open.length - dated.length,
+  };
+}

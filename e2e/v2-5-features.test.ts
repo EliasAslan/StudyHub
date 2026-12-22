@@ -190,7 +190,7 @@ test.describe('Calendar', () => {
     await card.getByRole('button', { name: 'Mehr Optionen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Neue Hausaufgabe' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('textbox').first()).toHaveValue('Vokabeln Unit 5');
+    await expect(dialog.getByLabel('Titel')).toHaveText('Vokabeln Unit 5');
   });
 
   test('month: drag an entry onto another day moves it; undo puts it back', async ({ page }) => {

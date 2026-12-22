@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { normalizeState } from '../src/lib/data/entities.js';
-import { recommendNext, rankCandidates, dayContext, todayTimeline, lookAhead, currentGap, TIERS } from '../src/lib/data/today.js';
+import { recommendNext, rankCandidates, dayContext, todayTimeline, lookAhead, currentGap, homeworkOverview, TIERS } from '../src/lib/data/today.js';
 
 // Wednesday 2 December 2026.
 const at = (h, m = 0, day = 2) => new Date(2026, 11, day, h, m);
@@ -157,5 +157,33 @@ describe('lookAhead', () => {
     expect(kinds).not.toContain('unplanned:tiny');
     expect(kinds).toContain('exam:ex');
     expect(kinds).toContain('conflict:clash');
+  });
+});
+
+describe('homeworkOverview', () => {
+  it('groups late, today, next days and finished today', () => {
+    const s = state({
+      homework: [
+        hw('late', '2026-12-01'),
+        hw('now', '2026-12-02'),
+        hw('soon', '2026-12-04'),
+        hw('far', '2026-12-24'),
+        hw('none', null),
+        hw('fin', '2026-12-02', { done: true, doneAt: at(12).getTime() }),
+        hw('old', '2026-11-20', { done: true, doneAt: at(12).getTime() - 3 * 86400000 }),
+      ],
+      sessions: [{ id: 's', homeworkId: 'soon', status: 'planned', date: '2026-12-03', start: '16:00', minutes: 30 }],
+    });
+    const o = homeworkOverview(s, at(12));
+    const ids = (list) => list.map((h) => h.id);
+    expect([ids(o.overdue), ids(o.today), ids(o.upcoming), ids(o.done)]).toEqual([['late'], ['now'], ['soon'], ['fin']]);
+    expect(o.upcoming[0].planned).toBe(true);
+    expect(o).toMatchObject({ next: null, openCount: 5, undatedCount: 1 });
+  });
+
+  it('shows the nearest later deadline when the next days are empty', () => {
+    const o = homeworkOverview(state({ homework: [hw('b', '2027-02-01'), hw('a', '2027-01-10')] }), at(12));
+    expect(o.upcoming).toEqual([]);
+    expect(o.next.id).toBe('a');
   });
 });
