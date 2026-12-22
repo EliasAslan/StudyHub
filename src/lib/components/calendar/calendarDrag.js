@@ -100,15 +100,17 @@ export function autoScrollDelta(clientY, viewportTop, viewportBottom, edgeZone =
 
 /**
  * Snapshot visible column rects ONCE on pointerdown so pointermove never calls
- * querySelectorAll() or getBoundingClientRect().
+ * querySelectorAll() or getBoundingClientRect(). Both calendars use it: the
+ * classic planner marks its days with data-day, the workspace timeline with
+ * data-day-key (and leaves out the hidden columns beside its visible week).
  */
-export function snapshotColumns(bodyEl) {
+export function snapshotColumns(bodyEl, { selector = '[data-day]', key = 'day' } = {}) {
   if (!bodyEl) return [];
-  const cols = bodyEl.querySelectorAll('[data-day]');
+  const cols = bodyEl.querySelectorAll(selector);
   const out = [];
   for (const col of cols) {
     const r = col.getBoundingClientRect();
-    out.push({ key: col.dataset.day, left: r.left, right: r.right, top: r.top });
+    out.push({ key: col.dataset[key], left: r.left, right: r.right, top: r.top });
   }
   return out;
 }

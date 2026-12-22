@@ -520,6 +520,8 @@
   // without interfering with horizontal period navigation inside the Calendar canvas.
   let wsSwipeAt = 0;
   function onSidebarWheel(event) {
+    // With several programmes the same swipe already pages through those (Sidebar.svelte).
+    if (event.defaultPrevented) return;
     if (!$isCalendarWorkspaceMode || event.ctrlKey || event.metaKey) return;
     if (Math.abs(event.deltaX) < 28 || Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.5) return;
     const nowTs = Date.now();
@@ -751,6 +753,9 @@
     <div class="shortcut-row"><span><kbd>T</kbd></span><span>Heute</span></div>
     <div class="shortcut-row"><span><kbd>{isMac ? '⌥1' : 'Alt 1'}</kbd> / <kbd>{isMac ? '⌥2' : 'Alt 2'}</kbd></span><span>Study / Kalender-Workspace</span></div>
     <div class="shortcut-row"><span><kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>Y</kbd></span><span>Tag, Woche, Monat, Jahr</span></div>
+    {#if $isCalendarWorkspaceMode}
+      <div class="shortcut-row"><span><kbd>+</kbd>/<kbd>−</kbd> oder <kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> + Mausrad</span><span>Stunden grösser oder kleiner</span></div>
+    {/if}
     <div class="shortcut-row"><span><kbd>J</kbd>/<kbd>K</kbd> oder <kbd>←</kbd>/<kbd>→</kbd></span><span>Zurück, weiter</span></div>
     <div class="shortcut-row"><span><kbd>C</kbd></span><span>Schnell erfassen</span></div>
     <div class="shortcut-row"><span><kbd>{isMac ? '⌫' : 'Entf'}</kbd></span><span>Angeklickten Termin löschen</span></div>

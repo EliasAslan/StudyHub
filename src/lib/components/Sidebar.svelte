@@ -160,6 +160,8 @@
   $: dueNow = $openHomework.filter((h) => h.dueDate && h.dueDate <= today).length;
   $: currentProgram = programs.find((p) => p.id === currentProgramId) || programs[0] || null;
   $: programIndex = Math.max(0, programs.findIndex((p) => p.id === currentProgramId));
+  $: nextProgram = programs[(programIndex + 1) % programs.length];
+  $: nextProgramLabel = nextProgram?.code || nextProgram?.name || '–';
   $: programModules = modules
     .filter((m) => m.programId === currentProgramId)
     .sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -409,10 +411,10 @@
             on:click={cycleProgram}
             style:--dot={currentProgram?.accent}
             title={`Programm wechseln (aktuell ${currentProgram?.name || '–'})`}
-            aria-label={`Programm wechseln, aktuell ${currentProgram?.name || '–'}`}
+            aria-label={`Zu ${nextProgramLabel} wechseln, aktuell ${currentProgram?.name || '–'}`}
           >
             <span class="prog-dot" aria-hidden="true"></span>
-            <span>{programs[(programIndex + 1) % programs.length]?.code || programs[(programIndex + 1) % programs.length]?.name}</span>
+            <span>{nextProgramLabel}</span>
           </button>
         {/if}
       </div>

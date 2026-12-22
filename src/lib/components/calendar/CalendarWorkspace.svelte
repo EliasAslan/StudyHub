@@ -4,11 +4,13 @@
    * Interconnected four-scale environment (Jahr -> Monat -> Woche -> Tag) with:
    * - True Dual-Layer Apple Calendar-style spatial zoom: both outgoing and incoming
    *   views animate simultaneously around the clicked/hovered origin (zero flash)
-   * - Cursor-anchored Ctrl/Cmd+wheel and trackpad pinch scale zoom
+   * - Ctrl/Cmd+wheel and pinch: in Week/Day the hours grow around the pointer, and a new
+   *   gesture at the limit moves on to the next scale; in Year/Month it steps the scale
    * - Shift+wheel and horizontal trackpad period navigation with dual-layer slide
-   * - Unhijacked native vertical scrolling on the 60px/hour Week/Day timeline
+   * - Unhijacked native vertical scrolling on the Week/Day timeline
    */
   import { onMount, onDestroy } from 'svelte';
+  import { get } from 'svelte/store';
   import { appState, getState } from '../../stores/app.js';
   import { planningState } from '../../stores/planning.js';
   import { openExternalEvent } from '../../stores/externalEvent.js';
@@ -22,6 +24,7 @@
     setCalendarScale,
     setCalendarAnchor,
     setCalendarSelected,
+    setCalendarHourHeight,
     calendarCommand,
   } from '../../stores/workspace.js';
   import { monthModel } from '../../data/calendar.js';
@@ -48,8 +51,9 @@
     computeInteractiveSwipeOffset,
     shouldCommitSwipe,
     yearModel,
+    wheelZoomFactor,
   } from './spatialCalendar.js';
-  import { isDiscreteMouseWheel } from './wheelPhysics.js';
+  import { isDiscreteMouseWheel, normalizeWheelDelta } from './wheelPhysics.js';
   import YearGrid from './YearGrid.svelte';
   import SpatialMonthGrid from './SpatialMonthGrid.svelte';
   import SpatialTimeline from './SpatialTimeline.svelte';
@@ -80,6 +84,17 @@
    */
   let transition = null;
   let transitionTimer = 0;
+  // The visible layer is rebuilt when a transition starts, never when it ends:
+  // a rebuild at the end would lose the scroll position and a running drag.
+  let layerSeq = 0;
+
+  // Zoom of the hour grid. Kept here while the wheel turns, stored once it rests.
+  let hourHeight = normalizeCalendarWorkspace(get(calendarWorkspace)).hourHeight;
+  let hourHeightTimer = 0;
+  let hourZoomAt = -Infinity;
+  let hourZoomPastLimit = false;
+  let hourZoomLabel = '';
+  let hourZoomLabelTimer = 0;
 
   // 1:1 continuous touchpad pinch / Ctrl+wheel zoom state (direct DOM transform, zero per-frame re-renders)
   let zoomIntent = 0;
@@ -237,6 +252,8 @@
     clearTimeout(swipeSettleTimer);
     clearTimeout(resetTransformTimer);
     clearTimeout(anchorCommitTimer);
+    clearTimeout(hourZoomLabelTimer);
+    if (hourHeightTimer) storeHourHeight();
     if (pendingAnchorCommit) setCalendarAnchor(pendingAnchorCommit);
   });
 
@@ -394,6 +411,7 @@
       month,
       weeks,
       yearMonths: scale === 'year' ? yearMonths : [],
+      hourHeight,
       scrollTop: timelineRef?.getScrollTop?.() ?? null,
     };
   }
@@ -405,6 +423,9 @@
     }
     clearTimeout(transitionTimer);
     const from = snapshotCurrentLayer();
+    // Paging keeps the time of day that is on screen.
+    if (kind.startsWith('shift')) preservedScrollTop = from.scrollTop;
+    layerSeq += 1;
     const seq = Date.now() + Math.random();
     transition = { kind, origin, from, seq, fromScale };
     transitionTimer = setTimeout(() => {
@@ -436,6 +457,66 @@
 
     if (anchor) setCalendarAnchor(anchor);
     setCalendarScale(targetScale);
+  }
+
+  /* ---------- Zoom of the hour grid (Week and Day) ---------- */
+  function storeHourHeight() {
+    clearTimeout(hourHeightTimer);
+    hourHeightTimer = 0;
+    setCalendarHourHeight(hourHeight);
+  }
+
+  function setHourHeight(height) {
+    hourHeight = height;
+    clearTimeout(hourHeightTimer);
+    hourHeightTimer = setTimeout(storeHourHeight, 300);
+    hourZoomLabel = `${Math.round((height / DEFAULT_HOUR_HEIGHT) * 100)} %`;
+    clearTimeout(hourZoomLabelTimer);
+    hourZoomLabelTimer = setTimeout(() => (hourZoomLabel = ''), 900);
+  }
+
+  /**
+   * Zoom the hours. Returns false when the grid was already at its limit as the
+   * gesture began: only then may the gesture change the scale, so that one long
+   * turn of the wheel never falls through into another view.
+   */
+  function zoomHours(factor, clientY = null, at = performance.now()) {
+    if (!timelineRef || (scale !== 'week' && scale !== 'day')) return false;
+    const newGesture = at - hourZoomAt > 260;
+    hourZoomAt = at;
+    if (newGesture) hourZoomPastLimit = false;
+    if (hourZoomPastLimit) return false;
+    const next = timelineRef.zoomBy(factor, clientY);
+    if (next == null && newGesture) {
+      hourZoomPastLimit = true;
+      return false;
+    }
+    return true;
+  }
+
+  /** Leaving a zoomed grid: the next view starts at the normal size, around the same time. */
+  function scrollTopAtDefaultZoom(scrollTop) {
+    if (scrollTop == null) return null;
+    const half = (stageEl?.clientHeight || 600) / 2;
+    return Math.max(0, ((scrollTop + half) * DEFAULT_HOUR_HEIGHT) / hourHeight - half);
+  }
+
+  function stepScaleFromGesture(target, options = {}) {
+    const fromTimeline = scale === 'week' || scale === 'day';
+    transitionToScale(target, {
+      ...options,
+      ...(fromTimeline ? { scrollTop: scrollTopAtDefaultZoom(timelineRef?.getScrollTop?.() ?? null) } : {}),
+    });
+    if (fromTimeline && hourHeight !== DEFAULT_HOUR_HEIGHT) {
+      hourHeight = DEFAULT_HOUR_HEIGHT;
+      storeHourHeight();
+    }
+  }
+
+  function zoomFromKeyboard(dir) {
+    if (zoomHours(dir > 0 ? 1.2 : 1 / 1.2)) return;
+    const target = stepScale(scale, dir);
+    if (target) stepScaleFromGesture(target);
   }
 
   /* ---------- 1:1 Continuous Touchpad Zoom & Horizontal Swipe ---------- */
@@ -476,7 +557,7 @@
     if (target) {
       zoomLockUntil = Date.now() + 340;
       resetLiveLayerTransform({ springBack: false });
-      transitionToScale(target, { ...(ctx || {}), origin: handoffOrigin, fromScale: handoffScale });
+      stepScaleFromGesture(target, { ...(ctx || {}), origin: handoffOrigin, fromScale: handoffScale });
     } else {
       resetLiveLayerTransform({ springBack: true });
     }
@@ -544,7 +625,17 @@
     // 1) Continuous 1:1 Touchpad Pinch / Ctrl+Cmd + Wheel Zoom
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
-      if (nowTs < zoomLockUntil || event.deltaY === 0) return;
+      const discrete = isDiscreteMouseWheel(event, event.deltaY);
+      if (nowTs < zoomLockUntil) {
+        // The rest of a pinch that has just changed the scale.
+        if (!discrete) zoomLockUntil = Math.max(zoomLockUntil, nowTs + 120);
+        return;
+      }
+      if (event.deltaY === 0) return;
+      if (zoomIntent === 0) {
+        const factor = wheelZoomFactor(normalizeWheelDelta(event, event.deltaY), discrete);
+        if (zoomHours(factor, event.clientY)) return;
+      }
 
       if (zoomIntent === 0) {
         zoomAnchorCtx = resolveZoomAnchorAtPoint(event.clientX, event.clientY);
@@ -559,7 +650,7 @@
       }
 
       // Discrete mouse wheel (Ctrl + notched wheel): 1 deliberate click zooms 1 scale cleanly!
-      if (isDiscreteMouseWheel(event, event.deltaY)) {
+      if (discrete) {
         const dir = event.deltaY < 0 ? 1 : -1;
         const target = stepScale(scale, dir);
         zoomIntent = 0;
@@ -569,7 +660,7 @@
           zoomLockUntil = nowTs + 320;
           const ctx = zoomAnchorCtx || resolveZoomAnchorAtPoint(event.clientX, event.clientY);
           zoomAnchorCtx = null;
-          transitionToScale(target, { ...(ctx || {}), origin: zoomOrigin });
+          stepScaleFromGesture(target, { ...(ctx || {}), origin: zoomOrigin });
         } else {
           zoomAnchorCtx = null;
         }
@@ -628,7 +719,7 @@
       event.preventDefault();
       if (nowTs < swipeInertiaUntil) {
         // Absorb trailing trackpad momentum until fingers stop or inertia decays
-        if (Math.abs(event.deltaX) > 4) swipeInertiaUntil = Math.min(swipeInertiaUntil, nowTs + 160);
+        if (Math.abs(event.deltaX) > 4) swipeInertiaUntil = Math.max(swipeInertiaUntil, nowTs + 140);
         return;
       }
 
@@ -737,12 +828,7 @@
     if (typeof document !== 'undefined' && document.querySelector('[role="dialog"], .focus-mode, [role="listbox"]')) return;
     if (prevKey.toLowerCase() === 'g' && Date.now() - prevAt < 1200) return;
 
-    if ((event.ctrlKey || event.metaKey) && (event.key === '+' || event.key === '=' || event.key === '-')) {
-      event.preventDefault();
-      const target = stepScale(scale, event.key === '-' ? -1 : 1);
-      if (target) transitionToScale(target);
-      return;
-    }
+    // Ctrl/Cmd and + or - stay with the browser: that is its own page zoom.
     if (event.ctrlKey || event.metaKey) return;
 
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -750,6 +836,9 @@
     if (scaleMap[key]) {
       event.preventDefault();
       transitionToScale(scaleMap[key]);
+    } else if (key === '+' || key === '-') {
+      event.preventDefault();
+      zoomFromKeyboard(key === '-' ? -1 : 1);
     } else if (key === 't') {
       event.preventDefault();
       goToday();
@@ -860,14 +949,14 @@
     addOpen = true;
   }
 
-  function openPlanDialog({ date, start }) {
+  function openPlanDialog({ date, start, minutes = 0 }) {
     closeQuick();
     peek = null;
     sessionPeek = null;
     planHomeworkId = null;
     planExamId = null;
     planTitle = '';
-    planMinutes = 0;
+    planMinutes = minutes;
     planModule = '';
     planSession = null;
     planDate = date || anchorDate;
@@ -1023,6 +1112,9 @@
         <span class="zp-track" aria-hidden="true"><i style={`transform:scaleX(${zoomHint.pct / 100})`}></i></span>
       </div>
     {/if}
+    {#if hourZoomLabel && !zoomHint}
+      <div class="zoom-pill" aria-live="polite"><span class="zp-to">{hourZoomLabel}</span></div>
+    {/if}
     {#if swipeHintDir !== 0}
       <div class="swipe-cue" class:left={swipeHintDir < 0} class:right={swipeHintDir > 0} aria-hidden="true">
         <Icon name={swipeHintDir < 0 ? 'chevronLeft' : 'chevronRight'} size={18} />
@@ -1055,7 +1147,7 @@
               anchor={transition.from.anchorDate}
               weekStart={transition.from.weekStart}
               {categories}
-              hourHeight={DEFAULT_HOUR_HEIGHT}
+              hourHeight={transition.from.hourHeight}
               initialScrollTop={transition.from.scrollTop}
             />
           {/if}
@@ -1063,7 +1155,7 @@
       {/key}
     {/if}
 
-    {#key transition ? transition.seq : 'steady'}
+    {#key layerSeq}
       <div
         bind:this={activeLayerEl}
         class="stage-layer active {transition ? `entering ${transition.kind}` : ''}"
@@ -1103,14 +1195,16 @@
             weekStart={effectiveWeekStart}
             {categories}
             {ghost}
-            hourHeight={DEFAULT_HOUR_HEIGHT}
+            {hourHeight}
+            on:hourHeight={(e) => setHourHeight(e.detail)}
             initialScrollTop={preservedScrollTop}
             on:tapeShift={onWeekTapeShift}
+            on:quickAddKind={(e) => openAdd(e.detail.kind, e.detail.date)}
             on:openDay={(e) => openDay(e.detail.key, e.detail.rect, e.detail.scrollTop)}
             on:openSession={(e) => openSessionPeek(e.detail)}
             on:editSession={(e) => openSessionDialog(e.detail)}
             on:editExam={(e) => (editExam = e.detail)}
-            on:openFullCreate={(e) => openPlanDialog({ date: e.detail.date, start: e.detail.start })}
+            on:openFullCreate={(e) => openPlanDialog(e.detail)}
             on:peek={(e) => openPeek(e.detail)}
             on:newSlot={(e) => openQuickAtSlot(e.detail)}
             on:updateGhost={(e) => updateQuickFromGhost(e.detail)}
@@ -1122,12 +1216,13 @@
             anchor={anchorDate}
             {categories}
             {ghost}
-            hourHeight={DEFAULT_HOUR_HEIGHT}
+            {hourHeight}
+            on:hourHeight={(e) => setHourHeight(e.detail)}
             initialScrollTop={preservedScrollTop}
             on:openSession={(e) => openSessionPeek(e.detail)}
             on:editSession={(e) => openSessionDialog(e.detail)}
             on:editExam={(e) => (editExam = e.detail)}
-            on:openFullCreate={(e) => openPlanDialog({ date: e.detail.date, start: e.detail.start })}
+            on:openFullCreate={(e) => openPlanDialog(e.detail)}
             on:peek={(e) => openPeek(e.detail)}
             on:newSlot={(e) => openQuickAtSlot(e.detail)}
             on:updateGhost={(e) => updateQuickFromGhost(e.detail)}

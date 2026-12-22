@@ -5,13 +5,14 @@
    *   ribbon: 1 before + 7 visible + 1 after) so you can scroll horizontally at your
    *   own tempo across weeks and month boundaries, gently snapping to the nearest
    *   day column grid line on settle.
-   * - 60px per hour (1 px/min), genuinely vertically scrollable via normal vertical scroll.
+   * - The whole day at 60px per hour, scrolled with the normal wheel. Ctrl/Cmd + wheel or a
+   *   pinch changes the hour height around the pointer (see zoomBy).
    * - Full mouse interaction matrix: single-click QuickAdd, drag-create (up or down),
    *   double-click full dialog, right-click context menus, middle-click quick actions,
    *   interactive ghost drag/resize, and editable Google Calendar drag/resize.
    */
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
-  import { appState, updateSession, deleteSession, createSession, toggleHomework } from '../../stores/app.js';
+  import { appState, updateSession, deleteSession, createSession, restoreEntity, toggleHomework } from '../../stores/app.js';
   import { planningState } from '../../stores/planning.js';
   import { now as clockNow } from '../../stores/clock.js';
   import { toast } from '../../stores/toast.js';
@@ -19,7 +20,7 @@
   import { openContextMenu } from '../../stores/contextMenu.js';
   import { startFocusOn } from '../../services/focusStart.js';
   import { moveToSlot } from '../../services/calendarMoves.js';
-  import { updateExternalEvent, deleteExternalEvent } from '../../services/calendarSync/index.js';
+  import { updateExternalEvent } from '../../services/calendarSync/index.js';
   import {
     toMinutes,
     fromMinutes,
@@ -41,8 +42,10 @@
     snapshotColumns,
     findColumnInSnapshot,
   } from './calendarDrag.js';
-  import { DEFAULT_HOUR_HEIGHT } from './spatialCalendar.js';
+  import { DEFAULT_HOUR_HEIGHT, nextHourHeight } from './spatialCalendar.js';
+  import { computeZoomAnchor, computeAnchoredScrollTop } from './calendarZoom.js';
   import { createTapeScroller, isDiscreteMouseWheel, normalizeWheelDelta } from './wheelPhysics.js';
+  import { isDeleteKey } from '../../actions/deleteKey.js';
   import { spawnCompletionBurst, hapticTap, hapticSuccess } from '../../services/vfx.js';
   import Icon from '../Icon.svelte';
 
@@ -59,6 +62,8 @@
   const dispatch = createEventDispatcher();
   const SNAP = 15;
   const PAD = 12;
+  // Always the whole day: nothing outside school hours is ever cut off or unreachable.
+  const range = { start: 0, end: 24 * 60 };
 
   let scrollEl;
   let bodyEl;
@@ -77,12 +82,12 @@
   let create = null;
   let ghostDrag = null;
   let draggingId = null;
+  /** Day that a drop into the all-day row (or a due date) would land on. */
+  let dropDay = '';
   let lastPointerX = 0;
   let lastPointerY = 0;
   let scrollRaf = 0;
   let dragRaf = 0;
-  let lastClickTime = 0;
-  let lastClickSlotKey = '';
   let lastDragEndedAt = 0;
 
   // Infinite-tape horizontal pan state (Week mode: zero-flicker shared TapeScroller)
@@ -128,9 +133,8 @@
   $: colors = moduleColorMap($appState.modules || []);
   $: conflictsBySession = sessionConflictMap($planningState, $planningState.sessions || []);
 
-  $: range = computeHourRange($planningState, days);
   $: totalHeight = (range.end - range.start) * PX + PAD * 2;
-  $: hours = Array.from({ length: Math.floor((range.end - range.start) / 60) + 1 }, (_, i) => range.start + i * 60);
+  const hours = Array.from({ length: 25 }, (_, i) => i * 60);
 
   // Day view companion summary
   $: activeDay = single ? days[0] || null : null;
@@ -142,6 +146,7 @@
   $: hasAllDayRow = days.some((d) => {
     if (d.freeDay) return true;
     if (categories.homework !== false && d.due?.length) return true;
+    if (categories.exams !== false && untimedExams(d).length) return true;
     if (categories.external !== false && ($planningState.externalAllDay?.[d.key] || []).length) return true;
     if (categories.sessions !== false && ($planningState.sessions || []).some((s) => s.date === d.key && !s.start && s.status !== 'skipped')) return true;
     return false;
@@ -151,8 +156,44 @@
     return scrollEl?.scrollTop ?? 0;
   }
 
-  export function setScrollTop(y) {
-    if (scrollEl && Number.isFinite(y)) scrollEl.scrollTop = y;
+  /* ---------- Ctrl/Cmd + wheel and pinch: hour height around the pointer ---------- */
+  let zoomRun = null; // { anchorMin, cursorY, height, at }
+  let zoomRaf = 0;
+
+  /**
+   * Change the hour height by `factor`, keeping the time under the pointer in
+   * place. Returns the new height, or null when the limit is already reached.
+   */
+  export function zoomBy(factor, clientY = null) {
+    if (!scrollEl) return null;
+    if (drag || create || ghostDrag) return hourHeight;
+    const box = scrollEl.getBoundingClientRect();
+    const cursorY = clientY == null ? box.height / 2 : Math.max(0, Math.min(box.height, clientY - box.top));
+    const nowTs = performance.now();
+    if (!zoomRun || nowTs - zoomRun.at > 260 || Math.abs(zoomRun.cursorY - cursorY) > 4) {
+      zoomRun = {
+        anchorMin: computeZoomAnchor({ scrollTop: scrollEl.scrollTop, cursorY, pad: PAD, oldPxPerMin: PX, rangeStart: range.start }),
+        cursorY,
+        height: hourHeight,
+        at: nowTs,
+      };
+    }
+    zoomRun.at = nowTs;
+    const next = nextHourHeight(zoomRun.height, factor);
+    if (next === zoomRun.height) return null;
+    zoomRun.height = next;
+    hideHoverGuide();
+    if (!zoomRaf) zoomRaf = requestAnimationFrame(applyZoom);
+    return next;
+  }
+
+  async function applyZoom() {
+    zoomRaf = 0;
+    if (!zoomRun) return;
+    const { anchorMin, cursorY, height } = zoomRun;
+    dispatch('hourHeight', height);
+    await tick();
+    if (scrollEl) scrollEl.scrollTop = computeAnchoredScrollTop({ anchorMin, rangeStart: range.start, newPxPerMin: height / 60, pad: PAD, cursorY });
   }
 
   function applyTapeTransform(px) {
@@ -268,42 +309,9 @@
     cleanupGhostListeners();
     stopAutoScroll();
     if (dragRaf) cancelAnimationFrame(dragRaf);
+    if (zoomRaf) cancelAnimationFrame(zoomRaf);
+    if (drag?.moved && typeof document !== 'undefined') document.body.style.cursor = '';
   });
-
-  function computeHourRange(state, wk) {
-    let start = 360;
-    let end = 1320;
-    const prefStart = toMinutes(state.settings?.dayStartsAt);
-    const prefEnd = toMinutes(state.settings?.dayEndsAt);
-    if (prefStart != null) start = Math.min(start, prefStart);
-    if (prefEnd != null) end = Math.max(end, prefEnd);
-    for (const d of wk) {
-      for (const l of d.lessons || []) {
-        const s = toMinutes(l.start);
-        const e = toMinutes(l.end);
-        if (s != null) start = Math.min(start, s);
-        if (e != null) end = Math.max(end, e);
-      }
-      for (const se of state.sessions || []) {
-        if (se.date !== d.key || !se.start) continue;
-        const s = toMinutes(se.start);
-        if (s != null) {
-          start = Math.min(start, s);
-          end = Math.max(end, s + (Number(se.minutes) || 30));
-        }
-      }
-      for (const ex of d.exams || []) {
-        const s = toMinutes(ex.time);
-        if (s != null) {
-          start = Math.min(start, s);
-          end = Math.max(end, s + (Number(ex.durationMinutes) || 60));
-        }
-      }
-    }
-    start = Math.max(0, Math.floor(start / 60) * 60);
-    end = Math.min(24 * 60, Math.ceil(end / 60) * 60);
-    return { start, end: Math.max(end, start + 360) };
-  }
 
   function blocksFor(day, state, cats) {
     const out = [];
@@ -415,6 +423,21 @@
     return ($planningState.sessions || []).filter((s) => s.date === dayKey && !s.start && s.status !== 'skipped');
   }
 
+  /** Tests without a time still need a place in the week. */
+  function untimedExams(day) {
+    if (categories.exams === false) return [];
+    return (day.exams || []).filter((e) => toMinutes(e.time) == null);
+  }
+
+  /** What the pointer can do with a block; cursor, handles and drag all use it. */
+  function canMove(b) {
+    return b.kind === 'session' || b.kind === 'exam' || (b.kind === 'external' && !!b.item?.editable);
+  }
+
+  function columns() {
+    return snapshotColumns(bodyEl, { selector: '.day-col:not(.buffer-col)', key: 'dayKey' });
+  }
+
   function moduleCode(id) {
     return modules.get(id)?.code || '';
   }
@@ -514,7 +537,7 @@
           const snap = { ...se };
           deleteSession(se.id);
           toast('Lernzeit gelöscht', {
-            action: { label: 'Rückgängig', fn: () => createSession(snap) },
+            action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snap) },
           });
         },
       });
@@ -522,20 +545,8 @@
       items.push({ label: 'Prüfung bearbeiten', icon: 'edit', run: () => dispatch('editExam', b.item) });
       items.push({ label: 'Lernzeit planen', icon: 'plan', run: () => dispatch('quickAddKind', { kind: 'session', date: dayKey }) });
     } else if (b.kind === 'external') {
-      items.push({ label: 'In Google/Outlook bearbeiten', icon: 'edit', run: () => openExternalEvent(b.item) });
-      if (b.item.editable !== false) {
-        items.push({ separator: true });
-        items.push({
-          label: 'Aus Kalender löschen',
-          icon: 'trash',
-          danger: true,
-          run: () => {
-            deleteExternalEvent(b.item)
-              .then(() => toast('Termin gelöscht'))
-              .catch((e) => toast(e?.message || 'Löschen fehlgeschlagen.'));
-          },
-        });
-      }
+      // Deleting there cannot be undone here, so it stays in the dialog, which asks first.
+      items.push({ label: b.item.editable ? 'Bearbeiten oder löschen' : 'Details anzeigen', icon: 'edit', run: () => openExternalEvent(b.item) });
     }
     if (items.length) openContextMenu(event, items, { label: b.title });
   }
@@ -669,12 +680,9 @@
 
   function startBlockDrag(event, b, dayKey, resizeEdge = null) {
     if (event.button !== 0 || event.pointerType === 'touch') return;
-    const isEditableExternal = b.kind === 'external' && !!b.item?.editable;
-    if (b.kind !== 'session' && b.kind !== 'exam' && !isEditableExternal) return;
-    if (resizeEdge && b.kind !== 'session' && !isEditableExternal) return;
+    if (!canMove(b)) return;
     event.stopPropagation();
-    const colEls = bodyEl ? [...bodyEl.querySelectorAll('.day-col[data-day-key]')] : [];
-    const cols = snapshotColumns(colEls);
+    const cols = columns();
     const bodyRect = bodyEl?.getBoundingClientRect();
     const blockRect = event.currentTarget.closest('.ev-block')?.getBoundingClientRect();
     drag = {
@@ -704,6 +712,43 @@
     window.addEventListener('pointercancel', cancelDrag);
   }
 
+  /** Entries of the all-day row: to another day, or down into the grid to give them a time. */
+  function startPillDrag(event, kind, item, dayKey) {
+    if (event.button !== 0 || event.pointerType === 'touch') return;
+    drag = {
+      kind,
+      rawId: item.id,
+      id: `pill-${item.id}`,
+      item,
+      title: item.title || 'Lernzeit',
+      color: colorOf(colors, item.moduleId, kind === 'exam' ? 'var(--ev-exam)' : 'var(--ev-session)'),
+      fromDate: dayKey,
+      origStart: 0,
+      origEnd: 0,
+      minutes: Number(kind === 'exam' ? item.durationMinutes : item.minutes) || 60,
+      allDay: true,
+      resizeEdge: null,
+      grabOffset: 10,
+      x0: event.clientX,
+      y0: event.clientY,
+      scrollStart: scrollEl?.scrollTop || 0,
+      bodyLeft: bodyEl?.getBoundingClientRect()?.left || 0,
+      cols: columns(),
+      moved: false,
+      lastSnappedKey: '',
+      preview: null,
+    };
+    window.addEventListener('pointermove', onDragMove);
+    window.addEventListener('pointerup', onDragUp);
+    window.addEventListener('pointercancel', cancelDrag);
+  }
+
+  function onPillClick(event, kind, item) {
+    if (Date.now() - lastDragEndedAt < 180) return;
+    if (kind === 'session') dispatch('openSession', { session: item, x: event.clientX, y: event.clientY });
+    else dispatch('peek', { kind, id: item.id, x: event.clientX, y: event.clientY });
+  }
+
   function onDragMove(event) {
     if (!drag) return;
     lastPointerX = event.clientX;
@@ -731,6 +776,17 @@
     let targetCol = originCol;
     let startMin = drag.origStart;
     let minutes = drag.minutes;
+
+    if (drag.allDay) {
+      targetCol = findColumnInSnapshot(drag.cols, lastPointerX) || originCol;
+      const overGrid = drag.kind !== 'homework' && lastPointerY > (scrollEl?.getBoundingClientRect().top ?? Infinity);
+      dropDay = overGrid ? '' : targetCol.key;
+      if (!overGrid) {
+        drag.preview = { date: targetCol.key, start: '', startMin: null, minutes: null };
+        dragOverlayEl.style.opacity = '0';
+        return;
+      }
+    }
 
     if (drag.resizeEdge) {
       const pointerMin = range.start + (lastPointerY - originCol.top + scrollDelta - PAD) / PX;
@@ -790,28 +846,28 @@
     const finished = drag;
     drag = null;
     draggingId = null;
+    dropDay = '';
+    if (!finished) return;
     if (finished.moved) lastDragEndedAt = Date.now();
-    if (!finished?.moved || !finished.preview) return;
+    if (!finished.moved || !finished.preview) return;
     const { date, start, startMin, minutes } = finished.preview;
     hapticTap(8);
 
     if (finished.kind === 'external') {
-      updateExternalEvent(finished.item, {
-        title: finished.title,
-        date,
-        startMin,
-        endMin: startMin + minutes,
-        allDay: false,
-      })
-        .then(() => toast('Google-Termin aktualisiert'))
-        .catch((e) => toast(e?.message || 'Aktualisieren fehlgeschlagen.'));
+      if (date === finished.fromDate && startMin === finished.origStart && minutes === finished.minutes) return;
+      const place = (d, from, to) => updateExternalEvent(finished.item, { title: finished.title, date: d, startMin: from, endMin: to, allDay: false });
+      const failed = (e) => toast(e?.message || 'Aktualisieren fehlgeschlagen.');
+      place(date, startMin, startMin + minutes)
+        .then(() =>
+          toast('Termin verschoben', {
+            action: { label: 'Rückgängig', fn: () => place(finished.fromDate, finished.origStart, finished.origEnd).catch(failed) },
+          }),
+        )
+        .catch(failed);
       return;
     }
-    if (finished.resizeEdge && finished.kind === 'session') {
-      updateSession(finished.rawId, { start, minutes });
-      return;
-    }
-    moveToSlot(finished.kind, finished.rawId, date, start);
+    // Same rules, conflict note and undo as in the classic calendar.
+    moveToSlot(finished.kind, finished.rawId, { date, start, minutes: finished.resizeEdge ? minutes : null });
   }
 
   function cancelDrag() {
@@ -820,9 +876,10 @@
     hideDragOverlay();
     drag = null;
     draggingId = null;
+    dropDay = '';
   }
 
-  /* ---------- Drag-create (up or down), single-click QuickAdd, double-click full dialog ---------- */
+  /* ---------- Drag-create (up or down), single-click QuickAdd (double-click: see the ghost block) ---------- */
   function cleanupCreateListeners() {
     window.removeEventListener('pointermove', onCreateMove);
     window.removeEventListener('pointerup', onCreateUp);
@@ -884,7 +941,7 @@
     const currentMin = range.start + (clientY - create.colTop + scrollDelta - PAD) / PX;
     const slot = computeCreateSlot({
       anchorMin: create.anchorMin,
-      currentMin,
+      pointerMin: currentMin,
       rangeStart: range.start,
       rangeEnd: range.end,
       snap: SNAP,
@@ -909,18 +966,6 @@
     const done = create;
     create = null;
     if (!done) return;
-
-    const slotKey = `${done.dayKey}-${done.startMin}`;
-    const nowTs = Date.now();
-    // Double-click on empty slot opens full PlanSessionDialog immediately
-    if (!done.moved && slotKey === lastClickSlotKey && nowTs - lastClickTime < 320) {
-      lastClickTime = 0;
-      lastClickSlotKey = '';
-      dispatch('openFullCreate', { date: done.dayKey, start: fromMinutes(done.startMin) });
-      return;
-    }
-    lastClickTime = nowTs;
-    lastClickSlotKey = slotKey;
 
     // Keep QuickAdd anchored right beside the created column even if pointer drifted sideways while dragging
     const clampedX = done.moved
@@ -957,8 +1002,7 @@
     const origStart = toMinutes(ghost.start);
     if (origStart == null) return;
     const origMinutes = Number(ghost.minutes) || 60;
-    const colEls = bodyEl ? [...bodyEl.querySelectorAll('.day-col[data-day-key]')] : [];
-    const cols = snapshotColumns(colEls);
+    const cols = columns();
     const ghostRect = event.currentTarget.closest('.ghost-block')?.getBoundingClientRect();
     ghostDrag = {
       edge: modeEdge,
@@ -1022,6 +1066,39 @@
   function onGhostUp() {
     cleanupGhostListeners();
     ghostDrag = null;
+  }
+
+  /** Same keys as in the classic calendar: Entf, Enter, Alt + arrows, Alt + Shift + arrows. */
+  function onBlockKey(event, b, dayKey) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const r = event.currentTarget.getBoundingClientRect();
+      onBlockClick({ clientX: r.left + r.width / 2, clientY: r.top + 12, stopPropagation() {} }, b);
+      return;
+    }
+    if (b.kind === 'session' && isDeleteKey(event)) {
+      event.preventDefault();
+      const snap = { ...b.item };
+      deleteSession(b.rawId);
+      toast('Lernzeit gelöscht', { action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snap) } });
+      return;
+    }
+    if (!event.altKey || !['session', 'exam'].includes(b.kind)) return;
+    if (b.kind === 'session' && b.item.status !== 'planned') return;
+    const length = b.end - b.start;
+    const slot = { date: dayKey, start: fromMinutes(b.start), silent: true };
+    if (event.shiftKey && event.key === 'ArrowDown') slot.minutes = Math.min(range.end - b.start, length + SNAP);
+    else if (event.shiftKey && event.key === 'ArrowUp') slot.minutes = Math.max(SNAP, length - SNAP);
+    else if (event.shiftKey) return;
+    else if (event.key === 'ArrowUp') slot.start = fromMinutes(Math.max(0, b.start - SNAP));
+    else if (event.key === 'ArrowDown') slot.start = fromMinutes(Math.min(range.end - SNAP, b.start + SNAP));
+    else if (event.key === 'ArrowLeft') slot.date = addDays(dayKey, -1);
+    else if (event.key === 'ArrowRight') slot.date = addDays(dayKey, 1);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    moveToSlot(b.kind, b.rawId, slot);
   }
 
   function ghostTimeLabel(g) {
@@ -1097,7 +1174,7 @@
               {@const extAllDay = categories.external !== false ? ($planningState.externalAllDay?.[d.key] || []) : []}
               {@const untimed = untimedSessions(d.key)}
               {@const dueHw = categories.homework !== false ? (d.due || []) : []}
-              <div class="allday-cell">
+              <div class="allday-cell" class:drop={dropDay === d.key}>
                 {#if d.freeDay}
                   <span class="ad-pill free">{d.freeDay.label || 'Frei'}</span>
                 {/if}
@@ -1106,20 +1183,36 @@
                     {ext.title || 'Termin'}
                   </button>
                 {/each}
+                {#each untimedExams(d) as ex (ex.id)}
+                  <button
+                    class="ad-pill exam movable"
+                    class:dimmed={draggingId === `pill-${ex.id}`}
+                    type="button"
+                    on:pointerdown={(e) => startPillDrag(e, 'exam', ex, d.key)}
+                    on:click={(e) => onPillClick(e, 'exam', ex)}
+                  >
+                    <i class="ad-dot exam" aria-hidden="true"></i>
+                    <span>{ex.title}</span>
+                  </button>
+                {/each}
                 {#each untimed as se (se.id)}
                   <button
-                    class="ad-pill session"
+                    class="ad-pill session movable"
+                    class:dimmed={draggingId === `pill-${se.id}`}
                     type="button"
-                    on:click={(e) => dispatch('openSession', { session: se, x: e.clientX, y: e.clientY })}
+                    on:pointerdown={(e) => startPillDrag(e, 'session', se, d.key)}
+                    on:click={(e) => onPillClick(e, 'session', se)}
                   >
                     {se.title || 'Lernzeit'}
                   </button>
                 {/each}
                 {#each dueHw as hw (hw.id)}
                   <button
-                    class="ad-pill hw"
+                    class="ad-pill hw movable"
+                    class:dimmed={draggingId === `pill-${hw.id}`}
                     type="button"
-                    on:click={(e) => dispatch('peek', { kind: 'homework', id: hw.id, x: e.clientX, y: e.clientY })}
+                    on:pointerdown={(e) => startPillDrag(e, 'homework', hw, d.key)}
+                    on:click={(e) => onPillClick(e, 'homework', hw)}
                   >
                     <i class="ad-dot" aria-hidden="true"></i>
                     <span>{hw.title}</span>
@@ -1140,7 +1233,7 @@
         <div class="time-gutter" aria-hidden="true">
           {#each hours as m (m)}
             <span class="hour-label mono" style={`top:${(m - range.start) * PX + PAD}px`}>
-              {fromMinutes(m)}
+              {m === 24 * 60 ? '24:00' : fromMinutes(m)}
             </span>
           {/each}
         </div>
@@ -1162,6 +1255,7 @@
                 class:today={d.key === today}
                 class:weekend={isWeekend}
                 class:month-seam={!single && isFirstOfMonth}
+                class:drop={dropDay === d.key}
                 data-day-key={d.key}
                 aria-hidden={isBuffer ? 'true' : undefined}
                 inert={isBuffer || undefined}
@@ -1189,7 +1283,8 @@
                   <div
                     class="ghost-block"
                     style={ghostStyle(ghost)}
-                    title="Ziehen zum Verschieben, oben/unten ziehen für Länge"
+                    title="Ziehen verschiebt, oben und unten ändert die Länge, Doppelklick öffnet alle Felder"
+                    on:dblclick|stopPropagation={() => dispatch('openFullCreate', { date: ghost.date, start: ghost.start, minutes: Number(ghost.minutes) || 60 })}
                     on:pointerdown={(e) => startGhostDrag(e, null)}
                   >
                     <div class="ghost-handle top" on:pointerdown={(e) => startGhostDrag(e, 'top')}></div>
@@ -1201,8 +1296,8 @@
 
                 {#each dayBlocks as b (b.id)}
                   {@const isDone = b.kind === 'session' && b.item.status === 'done'}
-                  {@const hasConflict = b.kind === 'session' && conflictsBySession.has(b.rawId)}
-                  {@const canResize = b.kind === 'session' || (b.kind === 'external' && !!b.item?.editable)}
+                  {@const hasConflict = b.kind === 'session' && (conflictsBySession.get(b.rawId) || []).length > 0}
+                  {@const canResize = canMove(b)}
                   <div
                     class="ev-block {b.kind}"
                     class:done={isDone}
@@ -1211,13 +1306,14 @@
                     class:detailed={single}
                     class:editable={canResize}
                     style={blockStyle(b, PX)}
-                    role="button"
-                    tabindex="0"
+                    title={b.kind === 'lesson' ? 'Lektion aus dem Stundenplan' : undefined}
+                    role={b.kind === 'lesson' ? 'group' : 'button'}
+                    tabindex={b.kind === 'lesson' ? -1 : 0}
                     on:click={(e) => onBlockClick(e, b)}
                     on:dblclick={(e) => onBlockDblClick(e, b)}
                     on:auxclick={(e) => onBlockAuxClick(e, b)}
                     on:contextmenu={(e) => onBlockContextMenu(e, b, d.key)}
-                    on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onBlockClick(e, b))}
+                    on:keydown={(e) => onBlockKey(e, b, d.key)}
                     on:pointerdown={(e) => startBlockDrag(e, b, d.key)}
                   >
                     {#if canResize}
@@ -1232,9 +1328,9 @@
                           <span class="ev-mod mono">{moduleCode(b.item.moduleId)}</span>
                         {/if}
                       </div>
-                      {#if (b.end - b.start) * PX >= 34}
+                      {#if (b.end - b.start) * PX >= 40}
                         <div class="ev-sub mono">
-                          {fromMinutes(b.start)}–{fromMinutes(b.end)}{#if b.sub && b.kind !== 'session'} · {b.sub}{/if}
+                          {fromMinutes(b.start)}–{fromMinutes(b.end)}{b.sub && b.kind !== 'session' ? ` · ${b.sub}` : ''}
                         </div>
                       {/if}
                       {#if single && (b.item.notes || b.item.topic)}
@@ -1540,10 +1636,14 @@
     white-space: nowrap;
   }
   .ad-pill.free { background: var(--ok-soft); color: var(--ok); font-weight: 500; cursor: default; }
+  .ad-pill.movable { cursor: grab; }
+  .ad-pill.dimmed { opacity: 0.4; }
+  .ad-pill.exam { background: var(--ev-exam-bg); color: var(--ink); font-weight: 500; }
   .ad-pill.hw { background: var(--ev-homework-bg); color: var(--ink); }
   .ad-pill.session { background: var(--ev-session-bg); color: var(--ink); }
   .ad-pill.ext { background: color-mix(in srgb, var(--sys-blue) 12%, var(--surface)); color: var(--ink); }
   .ad-dot { width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--ev-homework); }
+  .ad-dot.exam { background: var(--ev-exam); }
 
   /* Scrollable hourly timeline */
   .tl-scroll {
@@ -1582,6 +1682,11 @@
     border-left: 1px solid var(--rule-soft);
     min-width: 0;
     height: 100%;
+    cursor: cell;
+  }
+  .day-col.drop,
+  .allday-cell.drop {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
   }
   .day-col.month-seam {
     border-left: 1.5px solid var(--rule-strong);
@@ -1665,6 +1770,7 @@
     border-color: color-mix(in srgb, var(--c) 38%, transparent);
   }
   .ev-block.session,
+  .ev-block.exam,
   .ev-block.external.editable {
     z-index: 4;
     cursor: grab;
@@ -1719,7 +1825,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    height: 7px;
+    height: min(7px, 28%);
     cursor: ns-resize;
     z-index: 2;
   }

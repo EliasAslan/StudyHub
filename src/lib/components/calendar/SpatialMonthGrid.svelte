@@ -91,7 +91,7 @@
 
   function updateCachedRowH() {
     const h = viewportEl?.clientHeight;
-    if (h && h > 0) cachedRowH = Math.max(76, h / VISIBLE_ROWS);
+    if (h && h > 0) cachedRowH = h / VISIBLE_ROWS;
   }
 
   function applyTapeY(px) {
@@ -520,8 +520,10 @@
   }
   /* 8-row continuous multi-month tape: 1 row above + 6 visible + 1 row below */
   .sp-month-grid.is-tape {
+    /* `top` counts from the viewport's height; a margin in % would count from its width. */
+    position: absolute;
+    inset: calc(-100% / 6) 0 auto;
     height: calc(800% / 6);
-    margin-top: calc(-100% / 6);
     will-change: transform;
   }
 

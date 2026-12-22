@@ -3,6 +3,7 @@ import { route, navigate } from '../router.js';
 import { persistedStore, calendarExperiencePref, resolveCalendarExperience } from './viewPrefs.js';
 import { mobileMode } from './mobile.js';
 import { todayKey } from '../data/dates.js';
+import { DEFAULT_HOUR_HEIGHT, clampHourHeight } from '../components/calendar/spatialCalendar.js';
 
 export const WORKSPACES = ['study', 'calendar'];
 export const CALENDAR_SCALES = ['year', 'month', 'week', 'day'];
@@ -36,6 +37,7 @@ export const calendarWorkspace = persistedStore('studyhub_calendar_workspace', {
   anchorDate: '',
   selectedDate: '',
   sidebarCollapsed: false,
+  hourHeight: DEFAULT_HOUR_HEIGHT,
   categories: { ...DEFAULT_CALENDAR_CATEGORIES },
 });
 
@@ -54,6 +56,7 @@ export function normalizeCalendarWorkspace(raw, fallbackDate = todayKey()) {
     anchorDate,
     selectedDate,
     sidebarCollapsed: !!src.sidebarCollapsed,
+    hourHeight: clampHourHeight(src.hourHeight ?? DEFAULT_HOUR_HEIGHT),
     categories,
   };
 }
@@ -120,6 +123,11 @@ export function toggleWorkspace() {
 export function setCalendarScale(scale) {
   if (!CALENDAR_SCALES.includes(scale)) return;
   calendarWorkspace.update((s) => ({ ...normalizeCalendarWorkspace(s), scale }));
+}
+
+/** Zoom of the week and day grid, in pixels per hour. */
+export function setCalendarHourHeight(height) {
+  calendarWorkspace.update((s) => ({ ...normalizeCalendarWorkspace(s), hourHeight: clampHourHeight(height) }));
 }
 
 export function setCalendarAnchor(dateKeyStr) {

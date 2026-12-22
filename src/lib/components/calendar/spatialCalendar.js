@@ -12,6 +12,31 @@ export const SPATIAL_SCALES = ['year', 'month', 'week', 'day'];
 
 /** Readable default hour height in Week and Day views (within 56-64px spec). */
 export const DEFAULT_HOUR_HEIGHT = 60;
+/** At the lower end the whole day nearly fits, at the upper end 15 minutes hold a title. */
+export const MIN_HOUR_HEIGHT = 40;
+export const MAX_HOUR_HEIGHT = 160;
+
+/** Any stored or computed value as a usable hour height. */
+export function clampHourHeight(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return DEFAULT_HOUR_HEIGHT;
+  return Math.max(MIN_HOUR_HEIGHT, Math.min(MAX_HOUR_HEIGHT, n));
+}
+
+/** Hour height after one zoom step; equal to `current` once the limit is reached. */
+export function nextHourHeight(current, factor) {
+  return clampHourHeight(Math.round(current * factor * 100) / 100);
+}
+
+/**
+ * Zoom factor of one Ctrl/Cmd + wheel event. A notched wheel sends few large
+ * steps, a trackpad pinch many small ones, so each gets its own scale.
+ */
+export function wheelZoomFactor(deltaPx, discrete = false) {
+  if (!deltaPx) return 1;
+  if (discrete) return deltaPx < 0 ? 1.15 : 1 / 1.15;
+  return Math.exp(-Math.max(-40, Math.min(40, deltaPx)) * 0.008);
+}
 
 /**
  * Step between scales: direction > 0 zooms in (year -> month -> week -> day),
