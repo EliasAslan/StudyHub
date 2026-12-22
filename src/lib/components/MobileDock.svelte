@@ -85,7 +85,7 @@
     aria-haspopup="dialog"
     aria-expanded={commandOpen}
   >
-    <Icon name="plus" size={24} stroke={2.2} />
+    <Icon name="plus" size={22} stroke={1.75} />
     {#if timerRunning}<span class="live" aria-hidden="true"></span>{/if}
   </button>
   {#each PLACES.slice(2) as place (place.id)}
@@ -104,25 +104,25 @@
   .dock {
     position: fixed;
     left: 50%;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     z-index: 60;
     display: grid;
     grid-template-columns: 1fr 1fr 64px 1fr 1fr;
     align-items: center;
-    width: min(440px, calc(100vw - 20px));
+    width: min(440px, calc(100vw - 24px));
     height: 64px;
-    padding: 0 6px;
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--surface) 88%, transparent);
-    backdrop-filter: blur(20px) saturate(1.45);
-    -webkit-backdrop-filter: blur(20px) saturate(1.45);
+    padding: 0 8px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(20px) saturate(1.2);
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--rule-strong) 75%, transparent),
-      0 10px 28px rgb(0 0 0 / 0.14);
+      0 0 0 1px var(--rule),
+      var(--shadow-2);
     transform: translateX(-50%);
     transition:
       transform 240ms var(--ease-out),
-      opacity 160ms ease;
+      opacity 160ms var(--ease-out);
   }
   .dock.hidden {
     opacity: 0;
@@ -158,7 +158,7 @@
     max-width: 100%;
     overflow: hidden;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: 0.01em;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -182,18 +182,18 @@
     display: grid;
     place-items: center;
     justify-self: center;
-    width: 50px;
-    height: 50px;
+    width: 48px;
+    height: 48px;
     padding: 0;
     border: 0;
-    border-radius: 17px;
+    border-radius: 12px;
     background: var(--accent);
     color: var(--accent-ink);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 32%, transparent);
+    box-shadow: var(--shadow-1);
     -webkit-tap-highlight-color: transparent;
     transition:
       transform 160ms var(--ease-out),
-      background var(--motion-quick);
+      background-color var(--motion-quick);
   }
   .command:active {
     transform: scale(0.93);

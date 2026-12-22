@@ -144,10 +144,10 @@
   }
   h1 {
     font-family: var(--font-display);
-    font-size: clamp(1.75rem, 4vw, 2.5rem);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
+    font-size: clamp(1.75rem, 4vw, 2.25rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.12;
   }
   .lead {
     color: var(--ink-2);
@@ -184,9 +184,8 @@
     position: relative;
     height: 400px;
     overflow: hidden;
-    border-radius: 16px;
-    background:
-      linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, var(--surface-2)), var(--surface-2));
+    border-radius: var(--radius-xl);
+    background: var(--surface-2);
     box-shadow: 0 0 0 1px var(--rule);
   }
   .pill {
@@ -228,7 +227,8 @@
     font-style: normal;
   }
   .pill-clock {
-    font-size: 16px;
+    font-family: var(--font-mono);
+    font-size: 15px;
     font-variant-numeric: tabular-nums;
   }
   .sheet {
@@ -271,10 +271,9 @@
   }
   .sheet-card em {
     color: var(--ink-3);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0;
   }
   .sheet-card b {
     font-size: 14px;

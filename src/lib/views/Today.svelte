@@ -374,12 +374,12 @@
     container-type: inline-size;
     display: flex;
     flex-direction: column;
-    gap: 36px;
+    gap: 32px;
     max-width: 1000px;
     margin: 8px auto 0;
   }
   .today.phone {
-    gap: 14px;
+    gap: 16px;
     margin-top: 0;
   }
   /* Large monitors: a little more room, so the page does not sit as a narrow
@@ -460,31 +460,31 @@
     justify-content: space-between;
     gap: 2px;
     min-height: 68px;
-    padding: 9px 11px;
+    padding: 10px 12px;
     border: 1px solid var(--rule);
-    border-radius: 14px;
+    border-radius: var(--radius-large);
     background: var(--surface);
     box-shadow: var(--card-shadow);
     color: var(--ink);
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background var(--motion-quick), transform 100ms var(--ease-out);
+    transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
   .glance-tile:active {
     background: var(--surface-2);
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
   .glance-k {
     color: var(--ink-2);
-    font-size: 0.7rem;
-    font-weight: 550;
+    font-size: 0.75rem;
+    font-weight: 500;
   }
   .glance-v {
-    font-family: var(--font-display);
-    font-size: 1.0625rem;
-    font-weight: 650;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
-    line-height: 1.2;
+    line-height: 1.25;
     letter-spacing: -0.01em;
     color: var(--ink);
     overflow: hidden;
@@ -518,29 +518,29 @@
   .phone-switcher {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 3px;
-    padding: 3px;
+    gap: 4px;
+    padding: 4px;
     border: 1px solid var(--rule);
-    border-radius: 13px;
+    border-radius: var(--radius-large);
     background: var(--surface-2);
   }
   .phone-tab {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    min-height: 38px;
-    padding: 0 6px;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 8px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-medium);
     background: transparent;
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick);
   }
   .phone-tab.active {
     background: var(--surface);
@@ -553,11 +553,12 @@
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
-    border-radius: 6px;
+    border-radius: 5px;
     background: var(--surface-2);
     color: var(--ink-2);
+    font-family: var(--font-mono);
     font-size: 0.6875rem;
-    font-weight: 700;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .phone-tab.active .tab-count {
@@ -573,10 +574,10 @@
   .phone-card {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 14px 14px 16px;
+    gap: 12px;
+    padding: 16px;
     border: 1px solid var(--rule);
-    border-radius: 18px;
+    border-radius: var(--radius-large);
     background: var(--surface);
     box-shadow: var(--card-shadow);
   }
@@ -588,8 +589,8 @@
   }
   .phone-card-head h2 {
     font-size: 1rem;
-    font-weight: 650;
-    letter-spacing: -0.005em;
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
 
   /* Horizontal quick links rail */
@@ -643,10 +644,10 @@
     font-family: var(--font-display);
   }
   .date {
-    margin-top: 6px;
+    margin-top: 8px;
     color: var(--ink);
     font-size: var(--text-base);
-    font-weight: 550;
+    font-weight: 500;
   }
   .nowrap {
     white-space: nowrap;

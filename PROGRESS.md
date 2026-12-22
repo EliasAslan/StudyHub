@@ -42,3 +42,12 @@ Abgleich Punkt für Punkt mit dem Auftrag; was in Runde 1 fehlte oder bewusst au
 ## Offen / nächste Schritte
 - Favoriten bleiben nur auf dem Gerät (Cloud-Schema hat keine Spalte).
 - Lektionen sind im Kalender absichtlich nicht ziehbar (kommen aus dem Stundenplan).
+
+## Kalender-Redesign (18.12.2026)
+- **Workspace-Shell (`Shell.svelte`, `App.svelte`, `CalendarToolbar`, `CalendarSidebar`):** Doppelte `.card`-Einrahmung und toten unteren Weissraum vollständig entfernt; Desktop-Kalender füllt `.main-wrap` randabfallend, Sidebar klappt bei 900–1279 px standardmässig ein (ab 1280 px offen, manuelle Wahl bleibt gespeichert) und persistiert Breite erst bei `pointerup`.
+- **Logik & `MonthGrid.svelte`:** Einheitliche `shouldShowWeekend`-Regel, vorab berechnete `sessionConflictMap`, `moveToSlot` (Sessions + frei ziehbare Prüfungen mit 15-Min-Raster/Konflikt/Rückgängig; Hausaufgaben strikt datumsbasiert) sowie Hairline-Monatsraster ohne verschachtelte Buttons mit Floating-Drag-Pill.
+- **Direkte Manipulation (`calendarDrag.js`, `WeekPlanner.svelte`):** Gecachte Spaltengeometrie, GPU-kompositierte Drag-/Resize-Vorschau ohne per-Frame-Re-Render über alle Spalten, Top-/Bottom-Resize, Auf-/Abwärts-Drag-Create, Edge-Autoscroll, Hover-Zeitraster-Linie und Hover-Schnellaktionen (Erledigt/Fokus).
+- **Zoom & Navigation (`calendarZoom.js`):** Stufenloser `Ctrl+Wheel`/Pinch-Zoom lokal auf dem Zeitraster mit verifizierter Fokus-Verankerung (`scrollAfter: 165`), Live-%-Anzeige, verzögertem `localStorage`-Commit und horizontalem Trackpad-Swipe mit Inertia-Sperre.
+- **Popovers & Motion (`SessionPeek.svelte`, `QuickAdd.svelte`, `EventPeek.svelte`):** Einheitliches zeigerverankertes `SessionPeek` in Woche/Tag/Monat/Sidebar/Agenda, dynamisches `transform-origin`, nur Compositor-Animationen bei Pointer/Wheel (Tastatur sofort), `prefers-reduced-motion` respektiert.
+- **Aufräumen & Mobile:** ~580 Zeilen totes CSS aus `Calendar.svelte` entfernt (0 Kalender-CSS/A11y-Warnungen im Build); `PhoneDaySchedule` und Handy-Kalender unverändert belassen.
+- **Verifikation:** 489/489 Unit-Tests grün (42 Dateien), Build `2.53s` ok, 15/15 Kalender-E2E-Tests grün, finale Screenshots bei 1080 px & 1440 px geprüft (`e2e/a11y.test.ts` scheitert weiterhin nur am bestehenden globalen Sidebar-Kontrast `--ink-3`/`--chrome` = 4.2:1).

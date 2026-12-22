@@ -287,8 +287,8 @@
     align-items: center;
     gap: 12px;
     min-height: 64px;
-    padding: 10px 12px;
-    border-radius: 16px;
+    padding: 12px;
+    border-radius: var(--radius-large);
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--rule);
   }
@@ -297,11 +297,11 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     padding: 0;
     border: 0;
-    border-radius: 14px;
+    border-radius: var(--radius-medium);
     -webkit-tap-highlight-color: transparent;
   }
   .play {
@@ -333,6 +333,7 @@
   }
   .row-clock {
     color: var(--accent-strong);
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
   .row-why {
@@ -345,10 +346,10 @@
   .now {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 22px 24px 20px;
+    gap: 8px;
+    padding: 24px;
     border: 1px solid var(--rule);
-    border-radius: 14px;
+    border-radius: var(--radius-large);
     background: var(--surface);
     box-shadow: var(--card-elevated);
   }
@@ -359,23 +360,23 @@
   .eyebrow {
     color: var(--accent-strong);
     font-size: var(--text-xs);
-    font-weight: 600;
-    letter-spacing: 0;
+    font-weight: 500;
+    letter-spacing: 0.01em;
   }
   .now.quiet .eyebrow {
     color: var(--ink-3);
   }
   .title {
     font-family: var(--font-display);
-    font-size: 1.375rem;
-    font-weight: 650;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
   .quiet-title {
     color: var(--ink-2);
-    font-weight: 600;
+    font-weight: 500;
   }
   .meta {
     display: flex;
@@ -384,6 +385,7 @@
     gap: 0 8px;
     color: var(--ink-2);
     font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
   }
   .meta > * + *::before {
     content: '·';
@@ -395,22 +397,24 @@
     align-items: center;
     gap: 6px;
     color: var(--ink);
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 500;
   }
   .mod i {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
   }
   .why {
     margin-top: 4px;
     color: var(--ink-2);
     font-size: var(--text-sm);
-    line-height: 1.45;
+    line-height: 1.5;
   }
   .why-label {
     color: var(--ink);
-    font-weight: 600;
+    font-weight: 500;
   }
   .why-label::after {
     content: ' · ';
@@ -421,24 +425,26 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: 8px;
+    min-width: 0;
     margin-top: 12px;
   }
   .spacer {
-    flex: 1;
+    flex: 1 1 8px;
   }
   .text-btn {
-    min-height: 34px;
+    min-height: 32px;
     padding: 0 8px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
     background: none;
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-sm);
-    font-weight: 550;
+    font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick);
   }
   .text-btn:hover {
     background: var(--surface-2);
@@ -497,11 +503,11 @@
   }
   .clock {
     flex: none;
-    font-family: var(--font-display);
-    font-size: 2.5rem;
-    font-weight: 300;
+    font-family: var(--font-mono);
+    font-size: 2.25rem;
+    font-weight: 400;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
     line-height: 1;
   }
   .timer.running .clock {

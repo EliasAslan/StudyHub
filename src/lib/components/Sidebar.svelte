@@ -246,7 +246,7 @@
           style:--tile={place.color}
           aria-current={place.active ? 'page' : undefined}
         >
-          <span class="tile-icon" aria-hidden="true"><Icon name={place.icon} size={14} stroke={2.2} /></span>
+          <span class="tile-icon" aria-hidden="true"><Icon name={place.icon} size={15} stroke={1.6} /></span>
           <span class="tile-count">{place.count}</span>
           <span class="tile-label">{place.label}</span>
         </a>
@@ -467,11 +467,11 @@
   .brand {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     flex: 1;
     min-width: 0;
     padding: 4px;
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
     color: var(--ink);
     text-decoration: none;
   }
@@ -481,34 +481,34 @@
   .brand-word {
     font-family: var(--font-display);
     font-size: 0.9375rem;
-    font-weight: 650;
+    font-weight: 600;
     letter-spacing: -0.015em;
     white-space: nowrap;
   }
   .brand-mark {
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     flex: none;
-    border-radius: 6px;
+    border-radius: var(--radius-small);
     background: var(--accent);
     color: var(--accent-ink);
-    font-size: 0.6875rem;
-    font-weight: 800;
+    font-size: 0.75rem;
+    font-weight: 600;
   }
   .collapse {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     flex: none;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
     background: transparent;
     color: var(--ink-2);
-    transition: background var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick);
   }
   .collapse:hover {
     background: var(--chrome-hover);
@@ -518,10 +518,10 @@
     background: var(--chrome-active);
   }
 
-  /* ---------- search (Zen address bar) ---------- */
+  /* ---------- search (address bar) ---------- */
   .search-row {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
   .sidebar.collapsed .search-row {
     flex-direction: column;
@@ -531,15 +531,15 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--frame) 62%, transparent);
-    box-shadow: inset 0 0 0 0.5px var(--frame-edge);
+    border-radius: var(--radius-medium);
+    background: color-mix(in srgb, var(--frame) 72%, transparent);
+    box-shadow: inset 0 0 0 1px var(--frame-edge);
     color: var(--ink-2);
-    transition: background var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick);
   }
   .capture:hover {
     background: var(--frame);
@@ -555,20 +555,20 @@
     flex: 1;
     min-width: 0;
     width: 100%;
-    height: 34px;
+    height: 32px;
     padding: 0 8px 0 10px;
     border: 0;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--frame) 62%, transparent);
-    box-shadow: inset 0 0 0 0.5px var(--frame-edge);
+    border-radius: var(--radius-medium);
+    background: color-mix(in srgb, var(--frame) 72%, transparent);
+    box-shadow: inset 0 0 0 1px var(--frame-edge);
     color: var(--ink-2);
     font-size: 0.8125rem;
     text-align: left;
-    transition: background var(--motion-quick), box-shadow var(--motion-quick), transform 80ms var(--ease-out);
+    transition: background-color var(--motion-quick), box-shadow var(--motion-quick), transform 80ms var(--ease-out);
   }
   .search:hover {
     background: var(--frame);
-    box-shadow: inset 0 0 0 0.5px var(--frame-edge), 0 1px 3px rgb(0 0 0 / 0.06);
+    box-shadow: inset 0 0 0 1px var(--rule-strong);
     color: var(--ink);
   }
   .search:active {
@@ -582,13 +582,15 @@
     white-space: nowrap;
   }
   .search kbd {
-    padding: 1px 5px;
-    border-radius: 5px;
-    background: var(--chrome-hover);
-    color: var(--ink-2);
-    font-family: var(--font-ui);
+    padding: 2px 5px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--ink-3);
+    font-family: var(--font-mono);
     font-size: 0.6875rem;
-    font-weight: 550;
+    font-weight: 500;
+    line-height: 1;
   }
 
   /* ---------- list ---------- */
@@ -671,11 +673,11 @@
   .quiet {
     color: var(--ink-2);
   }
-  /* Tiles: quiet fill, a small coloured glyph, the count and the name. */
+  /* Tiles: quiet fill, calm semantic glyph, tabular mono count and label. */
   .tiles {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    gap: 8px;
     flex: none;
   }
   .tile {
@@ -684,12 +686,12 @@
     align-items: center;
     row-gap: 8px;
     min-width: 0;
-    padding: 9px 10px 8px;
+    padding: 10px 12px;
     border-radius: 10px;
     background: var(--chrome-hover);
     color: var(--ink);
     text-decoration: none;
-    transition: background var(--motion-quick);
+    transition: background-color var(--motion-quick), box-shadow var(--motion-quick);
   }
   .tile:hover {
     background: var(--chrome-active);
@@ -709,17 +711,18 @@
   .tile-icon {
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--tile) 13%, transparent);
+    background: color-mix(in srgb, var(--tile) 10%, transparent);
     color: var(--tile);
   }
   .tile-count {
     justify-self: end;
     color: var(--ink);
-    font-size: 1.0625rem;
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     line-height: 1;
   }
@@ -728,7 +731,7 @@
     overflow: hidden;
     color: var(--ink-2);
     font-size: 0.75rem;
-    font-weight: 600;
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -741,9 +744,10 @@
   }
   .nav-count {
     margin-left: auto;
-    color: var(--ink-2);
+    color: var(--ink-3);
+    font-family: var(--font-mono);
     font-size: 0.75rem;
-    font-weight: 500;
+    font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
   .sidebar.collapsed .nav-count {
@@ -764,28 +768,28 @@
     align-items: baseline;
     gap: 6px;
     width: 100%;
-    margin-top: 4px;
-    padding: 6px 9px 4px;
+    margin-top: 12px;
+    padding: 4px 8px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-small);
     background: transparent;
-    color: var(--ink-2);
+    color: var(--ink-3);
     text-align: left;
   }
   .section-name {
-    color: var(--ink);
+    color: var(--ink-2);
     font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    font-weight: 600;
+    letter-spacing: 0;
   }
   .section-sub,
   .section-label {
     font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--ink-2);
+    font-weight: 500;
+    color: var(--ink-3);
   }
   .section-label {
-    margin: 12px 9px 4px;
+    margin: 16px 8px 4px;
   }
   /* Finder: the disclosure chevron only shows on hover/focus. */
   .section-chevron {
@@ -846,8 +850,10 @@
   }
   .module-code {
     flex: none;
-    color: var(--ink-2);
+    color: var(--ink-3);
+    font-family: var(--font-mono);
     font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }

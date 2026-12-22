@@ -282,13 +282,13 @@
     height: 32px;
     padding: 0 10px;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
     background: transparent;
     color: var(--ink-3);
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 500;
     text-decoration: none;
-    transition: border-color var(--motion-quick), background var(--motion-quick), color var(--motion-quick);
+    transition: border-color var(--motion-quick), background-color var(--motion-quick), color var(--motion-quick);
   }
   .hw-row:hover .focus-btn,
   .focus-btn:focus-visible {
@@ -304,13 +304,14 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 36px;
-    height: 40px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-medium);
     background: none;
     color: var(--ink-3);
+    transition: background-color var(--motion-quick), color var(--motion-quick);
   }
   .more-btn:hover,
   .more-btn[aria-expanded='true'] {

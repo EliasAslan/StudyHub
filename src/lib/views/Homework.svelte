@@ -274,7 +274,7 @@
   <header class="page-head">
     <div>
       <h1>Hausaufgaben</h1>
-      <p class="sub">Nach Fälligkeit gruppiert, Überfälliges zuerst.</p>
+      <p class="sub">Nach Fälligkeit gruppiert, Überfälliges zuerst</p>
     </div>
     <div class="head-actions">
       <span class="count mono" aria-live="polite">{open.length} offen</span>

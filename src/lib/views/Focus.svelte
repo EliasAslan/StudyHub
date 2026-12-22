@@ -753,16 +753,18 @@
     color: var(--ink-3);
   }
   .phase {
-    font-weight: 700;
+    font-weight: 500;
     color: var(--accent-strong);
   }
   .round,
   .rounds {
-    padding: 3px var(--space-3);
+    padding: 4px var(--space-3);
     border-radius: var(--radius-2);
     background: var(--surface-2);
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--ink-2);
     letter-spacing: 0;
   }
@@ -785,15 +787,14 @@
   .ring-track {
     fill: none;
     stroke: color-mix(in srgb, var(--ink) 10%, transparent);
-    stroke-width: 7;
+    stroke-width: 5;
   }
   .ring-progress {
     fill: none;
     stroke: var(--accent);
-    stroke-width: 8;
+    stroke-width: 5;
     stroke-linecap: round;
-    transition: stroke-dashoffset 900ms cubic-bezier(0.25, 0.8, 0.35, 1);
-    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 22%, transparent));
+    transition: stroke-dashoffset 900ms var(--ease-out);
   }
   .clock-wrap {
     position: absolute;
@@ -805,15 +806,17 @@
     gap: var(--space-1);
   }
   .clock {
-    font-size: clamp(2.8rem, 9.5vw, 3.9rem);
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-family: var(--font-mono);
+    font-size: clamp(2.6rem, 9vw, 3.6rem);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
     line-height: 1;
   }
   .clock-label {
     margin-top: 6px;
     font-size: var(--text-xs);
-    font-weight: 550;
+    font-weight: 500;
     letter-spacing: 0.01em;
     color: var(--ink-3);
   }

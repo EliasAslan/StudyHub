@@ -162,7 +162,7 @@
   <header class="page-head">
     <div>
       <h1>Prüfungen</h1>
-      <p class="sub">Termine im Blick, Vorbereitung notiert, Noten danach.</p>
+      <p class="sub">Termine im Blick, Vorbereitung notiert, Noten danach</p>
     </div>
     <button class="btn btn-primary" type="button" on:click={openCreate}>
       <Icon name="plus" size={16} /> Prüfung erfassen
@@ -420,20 +420,22 @@
     color: var(--ev-exam);
   }
   .cd-num {
-    font-size: 1.875rem;
-    font-weight: 700;
+    font-family: var(--font-mono);
+    font-size: 1.75rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
     letter-spacing: -0.02em;
   }
   .cd-unit {
     margin-top: 2px;
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 500;
   }
   .cd-unit.solo {
     margin: 0;
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: 600;
   }
   .next-body {
     display: flex;
@@ -559,14 +561,16 @@
     color: var(--ev-exam);
   }
   .day {
+    font-family: var(--font-mono);
     font-size: var(--text-base);
-    font-weight: 700;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
   }
   .month {
-    margin-top: 1px;
-    font-size: 10px;
-    font-weight: 600;
+    margin-top: 2px;
+    font-size: 0.6875rem;
+    font-weight: 500;
   }
   .past .date-block {
     background: var(--surface-2);
@@ -608,26 +612,29 @@
     gap: 3px;
   }
   .note {
-    font-style: italic;
+    color: var(--ink-2);
   }
   .rel-pill {
     flex: none;
     padding: 0 4px;
     color: var(--ink-2);
+    font-family: var(--font-mono);
     font-size: var(--text-xs);
-    font-weight: 550;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   .grade {
     flex: none;
     min-width: 44px;
-    padding: 5px 10px;
+    padding: 4px 10px;
     border-radius: var(--radius-2);
     background: var(--surface-2);
     color: var(--ink-2);
+    font-family: var(--font-mono);
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     text-align: center;
   }
   .grade.good {

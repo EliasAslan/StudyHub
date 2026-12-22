@@ -40,6 +40,7 @@
   let card;
   let left = x;
   let top = y;
+  let originX = 'left';
   let moreOpen = false;
 
   $: item = kind === 'exam' ? ($appState.exams || []).find((e) => e.id === id) : ($appState.homework || []).find((h) => h.id === id);
@@ -67,7 +68,12 @@
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     let l = x + 14;
-    if (l + w > vw - 12) l = x - w - 14;
+    if (l + w > vw - 12) {
+      l = x - w - 14;
+      originX = 'right';
+    } else {
+      originX = 'left';
+    }
     left = Math.max(12, Math.min(l, vw - w - 12));
     top = Math.max(12, Math.min(y - 30, vh - h - 12));
   }
@@ -167,8 +173,9 @@
       class="peek"
       bind:this={card}
       role="dialog"
+      tabindex="-1"
       aria-labelledby="{uid}-title"
-      style={`left:${left}px;top:${top}px;--c:${color}`}
+      style={`left:${left}px;top:${top}px;--c:${color};transform-origin:top ${originX};`}
       on:keydown={onKey}
     >
       <div class="peek-body">
@@ -260,16 +267,16 @@
     overflow-y: auto;
     padding: 10px 14px 14px;
     border: 1px solid var(--rule);
-    border-top: 3px solid var(--c);
-    border-radius: 14px;
+    border-top: 2px solid var(--c);
+    border-radius: 12px;
     background: var(--surface);
     box-shadow: var(--shadow-3, 0 12px 32px rgb(0 0 0 / 0.18));
-    animation: p-in 120ms var(--ease-out, ease-out);
+    animation: p-in 140ms var(--ease-out, ease-out);
   }
   @keyframes p-in {
     from {
       opacity: 0;
-      transform: translateY(4px) scale(0.98);
+      transform: translateY(3px) scale(0.97);
     }
   }
   @media (prefers-reduced-motion: reduce) {

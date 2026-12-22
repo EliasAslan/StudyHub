@@ -3,35 +3,34 @@
    Rules: no hard-coded hex outside this block, no colour-only status. */
 
 :root {
-  --accent: #2c2c2e;
-  --accent-strong: #1c1c1e;
-  --accent-soft: #ebebef;
+  --accent: #171717;
+  --accent-strong: #0a0a0a;
+  --accent-soft: #ededef;
   --accent-ink: #ffffff;
 
-  --bg: #f2f2f5;
+  --bg: #f4f4f5;
   --surface: #ffffff;
-  --surface-2: #f2f2f5;
-  --surface-sunken: #f7f7f9;
-  --ink: #1d1d1f;
-  --ink-2: #4a4a51;
-  --ink-3: #64646c;
-  --rule: #dadadf;
-  --rule-strong: #bdbdc4;
+  --surface-2: #f4f4f5;
+  --surface-sunken: #f7f7f8;
+  --ink: #171717;
+  --ink-2: #525252;
+  --ink-3: #696969;
+  --rule: rgb(23 23 23 / 0.09);
+  --rule-strong: rgb(23 23 23 / 0.16);
 
-  --tint-today: #f7f7f9;
-  --tint-homework: #eaf1fd;
-  --tint-exams: #fdf0e4;
-  --tint-notes: #e8f5ec;
+  --tint-today: #f7f7f8;
+  --tint-homework: #edf3fc;
+  --tint-exams: #fcf2e8;
+  --tint-notes: #ecf6ef;
 
-
-  --ok: #1b7a3d;
-  --ok-soft: #e4f5e9;
+  --ok: #15803d;
+  --ok-soft: #edf7f0;
   --warn: #9a5300;
-  --warn-soft: #fff2dd;
+  --warn-soft: #fdf4e7;
   --danger: #c4271d;
-  --danger-soft: #fdecea;
+  --danger-soft: #fceeed;
 
-  --overlay: rgb(16 16 20 / 42%);
+  --overlay: rgb(15 15 16 / 0.42);
 
   /* Calendar entries: one look per kind everywhere (Heute, Kalender, Monat).
      Lesson = flat and quiet, exam = red, homework = amber, study time = accent. */
@@ -41,49 +40,48 @@
   --ev-homework: var(--warn);
   --ev-homework-bg: var(--warn-soft);
   --ev-session: var(--accent);
-  --ev-session-bg: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --ev-session-bg: color-mix(in srgb, var(--accent) 10%, var(--surface));
 
-  /* Window chrome (Zen / macOS): the sidebar sits on a tinted canvas and the
-     page floats on it as one rounded frame. --space is the current programme
-     colour; Shell sets it so every programme gets its own gentle tint. */
+  /* Window chrome (small-OS editorial frame): the sidebar sits on a quiet
+     graphite canvas and the workspace floats as one hairline-bordered frame. */
   --space: #6b7280;
-  --chrome: #ededf0;
+  --chrome: #f1f1f3;
   --chrome-tint: var(--chrome);
-  --chrome-hover: rgb(0 0 0 / 0.055);
-  --chrome-active: rgb(0 0 0 / 0.085);
-  --chrome-ink: #3a3a40;
+  --chrome-hover: rgb(23 23 23 / 0.045);
+  --chrome-active: rgb(23 23 23 / 0.075);
+  --chrome-ink: #3f3f46;
   --frame: #ffffff;
-  --frame-edge: rgb(0 0 0 / 0.07);
-  --frame-shadow: 0 0 0 1px rgb(0 0 0 / 0.07);
+  --frame-edge: rgb(23 23 23 / 0.08);
+  --frame-shadow: 0 0 0 1px rgb(23 23 23 / 0.08);
   --frame-gap: 8px;
   --frame-radius: 12px;
   --glass: var(--surface);
-  --glass-edge: rgb(0 0 0 / 0.08);
+  --glass-edge: rgb(23 23 23 / 0.08);
 
-  /* macOS system colours for smart-list tiles. */
-  --sys-blue: #0a7aff;
-  --sys-orange: #f08300;
-  --sys-red: #ff3b30;
-  --sys-green: #28a745;
-  --sys-gray: #8e8e93;
+  /* Toned system hues for semantic indicators. */
+  --sys-blue: #1d6fd6;
+  --sys-orange: #c96a00;
+  --sys-red: #d4382c;
+  --sys-green: #168a45;
+  --sys-gray: #737373;
 
-  /* Radius tokens — all names stay defined so no view renders square corners. */
+  /* Nested radius scale (4px grid): inner = outer - padding. */
   --radius-1: 6px;
-  --radius-2: 9px;
-  --radius-3: 14px;
+  --radius-2: 8px;
+  --radius-3: 12px;
   --radius-small: 6px;
-  --radius-medium: 9px;
-  --radius-large: 14px;
+  --radius-medium: 8px;
+  --radius-large: 12px;
   --radius-pill: 999px;
 
-  /* Calm Canvas — moderately soft surfaces (dock-like, not pillowy). */
-  --radius-soft: 0.875rem;
-  --radius-xl: 1rem;
-  --surface-soft: #f5f5f7;
-  --surface-tint: #ebebef;
-  --shadow-hover: 0 6px 20px rgb(26 32 38 / 0.08);
-  --space-emvs: #e7ebf0;
-  --space-bm: #ebe8ef;
+  /* Calm editorial surfaces. */
+  --radius-soft: 12px;
+  --radius-xl: 16px;
+  --surface-soft: #f7f7f8;
+  --surface-tint: #ededf0;
+  --shadow-hover: 0 4px 16px rgb(23 23 23 / 0.06);
+  --space-emvs: #ebedf0;
+  --space-bm: #eeecf0;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -94,10 +92,10 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", Inter, Roboto, sans-serif;
+  --font-ui: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-read: "Iowan Old Style", "Palatino Linotype", Charter, Georgia, serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
 
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
@@ -105,23 +103,23 @@
   --text-lg: 1.125rem;
   --text-xl: 1.375rem;
   --text-2xl: 1.75rem;
-  --text-3xl: 2.25rem;
-  --text-title: clamp(1.875rem, 1.35rem + 0.9vw, 2.25rem);
+  --text-3xl: 2.125rem;
+  --text-title: clamp(1.75rem, 1.35rem + 0.8vw, 2.125rem);
 
-  --rule-soft: rgb(20 24 31 / 0.06);
-  --card-shadow: 0 1px 2px rgb(20 24 31 / 0.04);
-  --card-elevated: 0 1px 2px rgb(20 24 31 / 0.05), 0 8px 24px rgb(20 24 31 / 0.045);
-  --shadow-1: 0 1px 2px rgb(26 32 38 / 0.06), 0 6px 16px rgb(26 32 38 / 0.05);
-  --shadow-2: 0 10px 32px rgb(20 26 34 / 0.1);
-  --shadow-3: 0 20px 60px rgb(0 0 0 / 0.14);
+  --rule-soft: rgb(23 23 23 / 0.06);
+  --card-shadow: 0 1px 2px rgb(23 23 23 / 0.04);
+  --card-elevated: 0 1px 2px rgb(23 23 23 / 0.05), 0 8px 24px rgb(23 23 23 / 0.05);
+  --shadow-1: 0 1px 2px rgb(23 23 23 / 0.05), 0 4px 12px rgb(23 23 23 / 0.04);
+  --shadow-2: 0 8px 24px rgb(23 23 23 / 0.08);
+  --shadow-3: 0 16px 48px rgb(0 0 0 / 0.12);
 
-  --motion: 160ms cubic-bezier(0.2, 0.7, 0.3, 1);
-  /* macOS / iOS-like curves: quick start, long soft settle. */
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  /* One easing curve everywhere: crisp feedback, unhurried settle. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion: 150ms var(--ease-out);
   --motion-quick: 140ms var(--ease-out);
-  --motion-smooth: 320ms var(--ease-spring);
-  --motion-page: 280ms var(--ease-out);
+  --motion-smooth: 260ms var(--ease-out);
+  --motion-page: 240ms var(--ease-out);
   --sidebar-w: 264px;
   --sidebar-w-collapsed: 72px;
   --tabbar-h: 60px;
@@ -131,179 +129,179 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --accent: #e5e5ea;
-  --accent-strong: #f5f5f7;
-  --accent-soft: #2c2c30;
-  --accent-ink: #1c1c1e;
+  --accent: #ededed;
+  --accent-strong: #ffffff;
+  --accent-soft: #27272a;
+  --accent-ink: #141415;
 
-  --bg: #111113;
-  --surface: #1e1e22;
-  --surface-2: #27272c;
-  --surface-sunken: #151518;
-  --ink: #f5f5f7;
-  --ink-2: #bdbdc4;
-  --ink-3: #9d9da5;
-  --rule: #303037;
-  --rule-soft: rgb(255 255 255 / 0.06);
-  --rule-strong: #46464f;
+  --bg: #0f0f10;
+  --surface: #19191b;
+  --surface-2: #232325;
+  --surface-sunken: #121214;
+  --ink: #ededed;
+  --ink-2: #a1a1a6;
+  --ink-3: #85858b;
+  --rule: rgb(237 237 237 / 0.09);
+  --rule-soft: rgb(237 237 237 / 0.06);
+  --rule-strong: rgb(237 237 237 / 0.16);
 
-  --tint-today: #16181a;
-  --tint-homework: #182029;
-  --tint-exams: #262219;
-  --tint-notes: #17231c;
+  --tint-today: #161618;
+  --tint-homework: #171e26;
+  --tint-exams: #241f18;
+  --tint-notes: #15211a;
 
-  --surface-soft: #222227;
-  --surface-tint: #2b2b31;
-  --shadow-hover: 0 8px 24px rgb(0 0 0 / 0.35);
-  --space-emvs: #262c33;
-  --space-bm: #2b2830;
+  --surface-soft: #1d1d20;
+  --surface-tint: #27272a;
+  --shadow-hover: 0 8px 24px rgb(0 0 0 / 0.28);
+  --space-emvs: #21252b;
+  --space-bm: #25232a;
 
+  --ok: #4cc38a;
+  --ok-soft: #13281d;
+  --warn: #e8a849;
+  --warn-soft: #2b2112;
+  --danger: #e5534b;
+  --danger-soft: #311716;
 
-  --ok: #5fd38a;
-  --ok-soft: #14291c;
-  --warn: #ffc062;
-  --warn-soft: #33250f;
-  --danger: #ff8a80;
-  --danger-soft: #3a1b19;
+  --overlay: rgb(0 0 0 / 0.56);
 
-  --overlay: rgb(0 0 0 / 55%);
-
-  --chrome: #131316;
+  --chrome: #0f0f10;
   --chrome-tint: var(--chrome);
-  --chrome-hover: rgb(255 255 255 / 0.06);
-  --chrome-active: rgb(255 255 255 / 0.1);
-  --chrome-ink: #d1d1d6;
-  --frame: #161619;
-  --frame-edge: rgb(255 255 255 / 0.07);
-  --frame-shadow: 0 0 0 1px rgb(255 255 255 / 0.07);
+  --chrome-hover: rgb(237 237 237 / 0.055);
+  --chrome-active: rgb(237 237 237 / 0.09);
+  --chrome-ink: #c7c7cc;
+  --frame: #141415;
+  --frame-edge: rgb(237 237 237 / 0.08);
+  --frame-shadow: 0 0 0 1px rgb(237 237 237 / 0.08);
   --glass: var(--surface);
-  --glass-edge: rgb(255 255 255 / 0.09);
+  --glass-edge: rgb(237 237 237 / 0.09);
 
-  --sys-blue: #3c9bff;
-  --sys-orange: #ffa53a;
-  --sys-red: #ff5f56;
-  --sys-green: #3fd36b;
-  --sys-gray: #98989f;
+  --sys-blue: #52a4ff;
+  --sys-orange: #e89b42;
+  --sys-red: #e8635b;
+  --sys-green: #4cc38a;
+  --sys-gray: #85858b;
 
-  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.28);
-  --card-elevated: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 6px 20px rgb(0 0 0 / 0.36);
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-2: 0 6px 24px rgb(0 0 0 / 0.35);
-  --shadow-3: 0 18px 60px rgb(0 0 0 / 0.5);
+  /* On dark themes, depth comes from surface steps + hairlines, not heavy shadows. */
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --card-elevated: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px rgb(0 0 0 / 0.32);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.24);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.36);
+  --shadow-3: 0 16px 48px rgb(0 0 0 / 0.48);
 }
 
-/* Accent choices (macOS-like). Graphite ("ink") is the default above. */
+/* Accent choices (harmonized to the graphite ramp, >= 4.5:1 contrast). Graphite Ink is default. */
 
 [data-accent="blue"] {
-  --accent: #0066d6;
-  --accent-strong: #004fa8;
-  --accent-soft: #e6f0ff;
+  --accent: #1d5fd6;
+  --accent-strong: #1549ab;
+  --accent-soft: #eaf1fd;
   --accent-ink: #ffffff;
 }
 
 [data-accent="indigo"] {
-  --accent: #4f46e5;
-  --accent-strong: #3730a3;
-  --accent-soft: #eef0ff;
+  --accent: #4338ca;
+  --accent-strong: #312e81;
+  --accent-soft: #eef0fd;
   --accent-ink: #ffffff;
 }
 
 [data-accent="purple"] {
-  --accent: #8a3ec9;
-  --accent-strong: #6a2a9e;
-  --accent-soft: #f5ecfd;
+  --accent: #7c3aed;
+  --accent-strong: #5b21b6;
+  --accent-soft: #f3effe;
   --accent-ink: #ffffff;
 }
 
 [data-accent="pink"] {
-  --accent: #c22e72;
-  --accent-strong: #9b1f58;
-  --accent-soft: #fdebf3;
+  --accent: #be2669;
+  --accent-strong: #941b50;
+  --accent-soft: #fcecf3;
   --accent-ink: #ffffff;
 }
 
 [data-accent="red"] {
-  --accent: #d12f26;
-  --accent-strong: #a6221b;
-  --accent-soft: #fdecea;
+  --accent: #c4271d;
+  --accent-strong: #9c1d15;
+  --accent-soft: #fceeed;
   --accent-ink: #ffffff;
 }
 
 [data-accent="orange"] {
-  --accent: #c05300;
-  --accent-strong: #933f00;
-  --accent-soft: #fff1e3;
+  --accent: #b84d00;
+  --accent-strong: #8f3b00;
+  --accent-soft: #fdf2e6;
   --accent-ink: #ffffff;
 }
 
 [data-accent="green"] {
-  --accent: #1d7f3e;
-  --accent-strong: #145e2d;
-  --accent-soft: #e6f6eb;
+  --accent: #15803d;
+  --accent-strong: #11632f;
+  --accent-soft: #edf7f0;
   --accent-ink: #ffffff;
 }
 
 [data-accent="ochre"] {
-  --accent: #8a6a1f;
-  --accent-strong: #6b5114;
-  --accent-soft: #f6efdd;
+  --accent: #856318;
+  --accent-strong: #664b10;
+  --accent-soft: #f6efe0;
   --accent-ink: #ffffff;
 }
 
 [data-theme="dark"][data-accent="blue"] {
-  --accent: #4ea4ff;
-  --accent-strong: #a3ccff;
-  --accent-soft: #13263f;
-  --accent-ink: #04111f;
+  --accent: #68adff;
+  --accent-strong: #9cc9ff;
+  --accent-soft: #162438;
+  --accent-ink: #0a1422;
 }
 
 [data-theme="dark"][data-accent="indigo"] {
   --accent: #9aa6ff;
-  --accent-strong: #c7ceff;
-  --accent-soft: #20244a;
-  --accent-ink: #0e1026;
+  --accent-strong: #c2caff;
+  --accent-soft: #1d203d;
+  --accent-ink: #0d0f24;
 }
 
 [data-theme="dark"][data-accent="purple"] {
-  --accent: #c792f7;
-  --accent-strong: #e0c2fc;
-  --accent-soft: #2b1d3b;
-  --accent-ink: #190a27;
+  --accent: #c494f6;
+  --accent-strong: #dcc0fb;
+  --accent-soft: #261b34;
+  --accent-ink: #170b24;
 }
 
 [data-theme="dark"][data-accent="pink"] {
-  --accent: #f57fb2;
-  --accent-strong: #fab7d4;
-  --accent-soft: #3a1a29;
-  --accent-ink: #25070f;
+  --accent: #f083b3;
+  --accent-strong: #f7b3d1;
+  --accent-soft: #331926;
+  --accent-ink: #220813;
 }
 
 [data-theme="dark"][data-accent="red"] {
-  --accent: #ff6e64;
-  --accent-strong: #ffaaa4;
-  --accent-soft: #3b1a18;
-  --accent-ink: #210505;
+  --accent: #f0746c;
+  --accent-strong: #f7a7a1;
+  --accent-soft: #331817;
+  --accent-ink: #210706;
 }
 
 [data-theme="dark"][data-accent="orange"] {
-  --accent: #ffa54a;
-  --accent-strong: #ffc992;
-  --accent-soft: #3a2511;
-  --accent-ink: #1f1000;
+  --accent: #f2a152;
+  --accent-strong: #f7c38f;
+  --accent-soft: #322112;
+  --accent-ink: #1e0f02;
 }
 
 [data-theme="dark"][data-accent="green"] {
-  --accent: #53d47e;
-  --accent-strong: #9ae8b2;
-  --accent-soft: #14301f;
-  --accent-ink: #04170b;
+  --accent: #4cc38a;
+  --accent-strong: #87dbb1;
+  --accent-soft: #13281d;
+  --accent-ink: #06180f;
 }
 
 [data-theme="dark"][data-accent="ochre"] {
-  --accent: #e0bf72;
-  --accent-strong: #f0d69a;
-  --accent-soft: #2e2717;
-  --accent-ink: #1c1608;
+  --accent: #dbb96b;
+  --accent-strong: #ecd297;
+  --accent-soft: #2b2416;
+  --accent-ink: #1a1407;
 }
 
 *,
@@ -339,19 +337,19 @@ h3,
 h4 {
   margin: 0;
   line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
 h1 { font-size: var(--text-3xl); }
-/* One page title everywhere: same size, weight and tracking on every page. */
+/* One page title everywhere: editorial weight, size and tracking carry the hierarchy. */
 main h1 {
   font-family: var(--font-display);
   font-size: var(--text-title);
-  font-weight: 680;
-  letter-spacing: -0.022em;
-  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
 }
 [data-phone] main h1 {
   font-size: 1.75rem;
@@ -499,8 +497,9 @@ ol {
   transform: translateY(0);
 }
 
-/* Tabular figures for times and dates; the code font stays for code. */
+/* Tabular mono figures for times, durations, module codes and dates. */
 .mono {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -517,27 +516,27 @@ ol {
 
 /* ---------- shared controls ---------- */
 
- .btn {
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 40px;
-  padding: var(--space-2) var(--space-4);
+  min-height: 36px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--rule-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-medium);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-sm);
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
-  transition: background var(--motion), border-color var(--motion), transform var(--motion), box-shadow var(--motion), color var(--motion);
+  transition: background-color var(--motion), border-color var(--motion), transform var(--motion), box-shadow var(--motion), color var(--motion);
 }
 
 .btn:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
   transition: transform 80ms var(--ease-out);
 }
 
@@ -545,7 +544,7 @@ ol {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(0 0 0 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
 
 .btn-ghost {
@@ -561,42 +560,42 @@ ol {
 
 .btn-sm {
   min-height: 32px;
-  padding: var(--space-1) var(--space-3);
+  padding: 0 var(--space-3);
   font-size: var(--text-sm);
 }
 
 .btn-xs {
   min-height: 28px;
-  padding: 4px 10px;
+  padding: 0 10px;
   font-size: var(--text-xs);
-  border-radius: 6px;
+  border-radius: var(--radius-small);
 }
 
-/* Shared icon-only button primitive (consistent sizing, focus, active, touch target). */
+/* Shared icon-only button primitive (4px grid sizing, focus, active, touch target). */
 .icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-medium);
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;
   flex: none;
-  transition: background var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+  transition: background-color var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
 }
 
 .icon-btn:active {
-  transform: scale(0.94);
+  transform: scale(0.96);
 }
 
 .icon-btn-sm {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-small);
 }
 
 .icon-btn-circle {
@@ -658,7 +657,7 @@ ol {
 
 .field > span {
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink-2);
 }
 
@@ -898,12 +897,12 @@ ol {
   background: var(--surface-2);
   color: var(--ink-2);
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
   flex: none;
@@ -932,7 +931,7 @@ ol {
 
 .section-title h2 {
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.01em;
   text-transform: none;
   color: var(--ink);
@@ -952,7 +951,7 @@ ol {
 .empty h2,
 .empty h3 {
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 500;
   color: var(--ink);
 }
 .empty .btn {

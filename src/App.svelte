@@ -93,4 +93,11 @@
   .route-loading {
     min-height: 40vh;
   }
+  .view-enter:has(:global(.cal-page)) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+  }
 </style>
