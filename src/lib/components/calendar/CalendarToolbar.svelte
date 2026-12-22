@@ -498,4 +498,14 @@
       display: none;
     }
   }
+  /* A very narrow desktop window: the controls wrap instead of leaving the page. */
+  @media (max-width: 420px) {
+    .cal-bar {
+      flex-wrap: wrap;
+      padding: 8px;
+    }
+    .bar-right {
+      gap: 4px;
+    }
+  }
 </style>

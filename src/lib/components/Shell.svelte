@@ -665,7 +665,7 @@
     <div class="shortcut-row"><span><kbd>{isMac ? '⌘⇧H' : 'Ctrl Shift H'}</kbd></span><span>Nur das Wichtigste</span></div>
     <div class="shortcut-row"><span><kbd>{isMac ? '⌥S' : 'Alt S'}</kbd></span><span>Jetzt speichern</span></div>
     <div class="shortcut-row"><span><kbd>N</kbd></span><span>Neue Notiz</span></div>
-    <div class="shortcut-row"><span><kbd>{isMac ? '⌘⇧F' : 'Ctrl Shift F'}</kbd></span><span>In einer Notiz: nur schreiben</span></div>
+    <div class="shortcut-row"><span><kbd>{isMac ? '⌘⇧F' : 'Ctrl Shift F'}</kbd></span><span>Notiz ablenkungsfrei schreiben</span></div>
     <div class="shortcut-row"><span><kbd>H</kbd></span><span>Neue Hausaufgabe</span></div>
     <div class="shortcut-row"><span><kbd>L</kbd></span><span>Lernzeit planen</span></div>
     <div class="shortcut-row"><span><kbd>S</kbd></span><span>Seitenleiste ein- oder ausklappen</span></div>

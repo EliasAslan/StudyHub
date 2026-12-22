@@ -1482,12 +1482,13 @@
   }
   @media (min-width: 900px) {
     .theme-grid {
-      grid-template-columns: minmax(260px, 1fr) minmax(240px, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: center;
       gap: var(--space-6);
     }
   }
   .accent-block {
+    min-width: 0;
     display: grid;
     gap: var(--space-2);
   }

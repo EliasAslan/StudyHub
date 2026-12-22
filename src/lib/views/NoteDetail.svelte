@@ -769,8 +769,8 @@
             class="icon-btn"
             type="button"
             aria-pressed={$immersive}
-            aria-label={$immersive ? 'Schreibmodus beenden' : 'Nur schreiben'}
-            title={$immersive ? 'Beenden (Esc)' : 'Nur schreiben, alles andere ausblenden (Ctrl Shift F)'}
+            aria-label={$immersive ? 'Ablenkungsfrei beenden' : 'Ablenkungsfrei'}
+            title={$immersive ? 'Beenden (Esc)' : 'Ablenkungsfrei: alles ausser dem Text ausblenden (Ctrl Shift F)'}
             on:click={toggleImmersive}
           ><Icon name={$immersive ? 'compress' : 'expand'} size={16} /></button>
         {/if}
@@ -1155,8 +1155,8 @@
   }
   .head-actions {
     display: flex;
+    flex: none;
     align-items: center;
-    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-2);
   }
@@ -1217,7 +1217,7 @@
     z-index: 1;
     min-width: 0;
     height: 100%;
-    padding: 0 var(--space-4);
+    padding: 0 12px;
     border: 0;
     border-radius: 7px;
     background: transparent;
