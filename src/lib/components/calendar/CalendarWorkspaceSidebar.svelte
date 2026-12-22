@@ -39,6 +39,10 @@
   import CalendarSyncChip from '../CalendarSyncChip.svelte';
   import { hint } from '../../actions/hint.js';
 
+  /** Below 900px the sidebar is a drawer, opened and closed by the shell. */
+  export let open = false;
+  export let onClose = null;
+
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
   const searchKey = isMac ? '⌥K' : 'Alt K';
 
@@ -105,7 +109,12 @@
     if (hidden && !event.currentTarget.contains(event.relatedTarget)) hidePeekSoon();
   }
 
+  function closeDrawer() {
+    if (!isDesktop) onClose?.();
+  }
+
   function pickMiniDate(key) {
+    closeDrawer();
     miniOffset = 0;
     setCalendarAnchor(key);
     dispatchCalendarCommand('jumpTo', { date: key });
@@ -113,6 +122,7 @@
 
   function triggerQuickCreate(kind) {
     quickMenuOpen = false;
+    closeDrawer();
     dispatchCalendarCommand('create', { kind, date: ws.selectedDate || ws.anchorDate });
   }
 
@@ -121,6 +131,7 @@
   }
 
   function openUpcoming(item) {
+    closeDrawer();
     if (item.date) {
       setCalendarAnchor(item.date);
       dispatchCalendarCommand('jumpTo', { date: item.date });
@@ -136,6 +147,9 @@
   class:collapsed={compact}
   class:hidden
   class:peek
+  class:open
+  role={open && !isDesktop ? 'dialog' : undefined}
+  aria-modal={open && !isDesktop ? 'true' : undefined}
   id="app-sidebar"
   aria-label="Kalender-Workspace-Navigation"
   on:mouseenter={() => hidden && showPeek()}
@@ -148,15 +162,21 @@
       <BrandMark size={24} />
       {#if !compact}<span class="brand-word">Study Hub</span>{/if}
     </a>
-    <button
-      class="collapse"
-      type="button"
-      on:click={() => { peek = false; toggleCalendarSidebarCollapsed(); }}
-      aria-label={collapsed ? 'Kalender-Sidebar anheften' : 'Kalender-Sidebar einklappen'}
-      use:hint={{ text: collapsed ? 'Sidebar anheften' : 'Sidebar einklappen' }}
-    >
-      <Icon name="sidebar" size={18} />
-    </button>
+    {#if !isDesktop}
+      <button class="collapse" type="button" on:click={() => onClose?.()} aria-label="Navigation schliessen" title="Schliessen">
+        <Icon name="x" size={18} />
+      </button>
+    {:else}
+      <button
+        class="collapse"
+        type="button"
+        on:click={() => { peek = false; toggleCalendarSidebarCollapsed(); }}
+        aria-label={collapsed ? 'Kalender-Sidebar anheften' : 'Kalender-Sidebar einklappen'}
+        use:hint={{ text: collapsed ? 'Sidebar anheften' : 'Sidebar einklappen' }}
+      >
+        <Icon name="sidebar" size={18} />
+      </button>
+    {/if}
   </div>
 
   <div class="sidebar-body" class:ws-slide-in={$workspaceTransition.dir > 0}>
@@ -367,6 +387,24 @@
     pointer-events: auto;
     box-shadow: var(--shadow-3);
     border-right: 1px solid var(--frame-edge);
+  }
+  @media (max-width: 899.98px) {
+    .cal-ws-sidebar {
+      z-index: 80;
+      width: min(var(--sidebar-w), 86vw);
+      border-radius: 0 16px 16px 0;
+      transform: translateX(-104%);
+      visibility: hidden;
+      box-shadow: var(--shadow-3);
+      transition:
+        transform var(--motion-smooth),
+        visibility 0s linear 320ms;
+    }
+    .cal-ws-sidebar.open {
+      transform: none;
+      visibility: visible;
+      transition: transform var(--motion-smooth);
+    }
   }
   .peek-zone {
     position: fixed;

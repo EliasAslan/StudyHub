@@ -1350,6 +1350,12 @@
     background: var(--frame);
     flex: none;
   }
+  @media (max-width: 899.98px) {
+    .ws-bar {
+      flex-wrap: wrap;
+      padding: 8px 12px;
+    }
+  }
   .ws-left,
   .ws-right {
     display: flex;

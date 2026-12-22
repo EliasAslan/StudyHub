@@ -6,6 +6,14 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.16.2
+
+_22.12.2026_
+
+- **Neuer Kalender im schmalen Fenster:** Neben einem zweiten Fenster (halber Bildschirm) blieb der
+  Kalender leer und die Seitenleiste lag darüber. Jetzt füllt er das Fenster, und die Seitenleiste
+  öffnet sich über den Menü-Knopf oben links.
+
 ## 2.16.1
 
 _22.12.2026_

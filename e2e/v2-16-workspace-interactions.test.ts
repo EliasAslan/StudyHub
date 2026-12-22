@@ -299,3 +299,25 @@ test('entries stay on their hour when «24 h» changes the hours but not their h
   await expect(page.locator('.hour-label').first()).toHaveText('00:00');
   await expect.poll(offset).toBe(before);
 });
+
+test('a narrow window shows the calendar, the sidebar opens as a drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 820 });
+  await expect(block(page, 'Analysis')).toBeInViewport();
+  const sidebar = page.locator('#app-sidebar');
+  await expect(sidebar).toBeHidden();
+  const [grid, tabs] = await Promise.all([page.locator('.tl-scroll').boundingBox(), page.locator('.tabbar').boundingBox()]);
+  expect(grid!.height).toBeGreaterThan(400);
+  expect(grid!.y + grid!.height).toBeLessThanOrEqual(tabs!.y + 1);
+
+  await page.getByRole('button', { name: 'Navigation öffnen' }).click();
+  await expect(sidebar).toBeVisible();
+  // A real click: nothing may lie on top of the drawer.
+  await sidebar.getByRole('button', { name: 'Navigation schliessen' }).click();
+  await expect(sidebar).toBeHidden();
+  await page.getByRole('button', { name: 'Navigation öffnen' }).click();
+  await page.keyboard.press('Escape');
+  await expect(sidebar).toBeHidden();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(sidebar).toBeVisible();
+});

@@ -561,7 +561,7 @@
   ></button>
   <div inert={captureMenuOpen} on:wheel={onSidebarWheel}>
     {#if $showCalendarSidebar}
-      <CalendarWorkspaceSidebar />
+      <CalendarWorkspaceSidebar open={drawerOpen} onClose={() => closeDrawer({ restoreFocus: true })} />
     {:else}
       <Sidebar open={drawerOpen} onClose={() => closeDrawer({ restoreFocus: true })} />
     {/if}
@@ -831,6 +831,22 @@
     .ws-canvas.ws-enter-right,
     .ws-canvas.ws-enter-left {
       animation: none;
+    }
+  }
+  /* The workspace calendar scrolls inside, so on a narrow window too it needs the
+     exact height between the head and the tab bar. */
+  @media (max-width: 899.98px) {
+    .main-wrap:has(:global(.cal-workspace)) {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+    }
+    .main-wrap:has(:global(.cal-workspace)) main {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      padding: 0;
     }
   }
   /* ---- phone mode: the dock replaces header, tab bar and round button ---- */
