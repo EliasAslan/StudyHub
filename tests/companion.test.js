@@ -189,6 +189,24 @@ describe('islandContent', () => {
     expect(islandContent({ state, timer: null, now: at(8, 30) })).toMatchObject({ kind: 'lesson', title: 'Mathematik', detail: 'bis 09:30 · B2' });
   });
 
+  it('shows only the lessons of the quarter that counts today', () => {
+    const quarters = normalizeState({
+      settings: {
+        timetables: [
+          { id: 'q2', name: 'Quartal 2', from: '2026-11-02', to: '2027-01-31' },
+          { id: 'q3', name: 'Quartal 3', from: '2027-02-01', to: '2027-04-18' },
+        ],
+      },
+      modules: [{ id: 'm', title: 'Mathematik' }, { id: 'g', title: 'Geschichte' }],
+      lessons: [
+        { id: 'new', dayOfWeek: 3, start: '08:00', end: '09:30', moduleId: 'g', timetableId: 'q3' },
+        { id: 'old', dayOfWeek: 3, start: '08:00', end: '09:30', moduleId: 'm', timetableId: 'q2' },
+      ],
+    });
+    expect(islandContent({ state: quarters, timer: null, now: at(8, 30) })).toMatchObject({ kind: 'lesson', title: 'Mathematik' });
+    expect(islandContent({ state: quarters, timer: null, now: new Date(2027, 1, 3, 8, 30) })).toMatchObject({ kind: 'lesson', title: 'Geschichte' });
+  });
+
   it('otherwise the next action, or a quiet line', () => {
     const primary = { title: 'Aufgaben S. 84', reasons: ['Morgen fällig'] };
     expect(islandContent({ state, timer: null, now: at(12), primary })).toMatchObject({ kind: 'next', detail: 'Morgen fällig' });

@@ -8,5 +8,5 @@ Stand 24.12.2026, Website 2.18.0. Frühere Einträge stehen in der Git-Historie 
 - **Looks:** Farben in `src/looks.css`, Liste in `data/looks.js`; `tests/looks.test.js` prüft den Kontrast. Neue Flächen in der Seitenleiste nutzen `--chrome-raised`.
 - **Notiz gehört zu Prüfung/Hausaufgabe:** letzte Zeile `[[exam:<id>|Titel]]` im Text (`splitItemLink` in `data/wikiLinks.js`), keine eigene Spalte.
 - **Sync-Regel:** Zeilen mit verschiedenen Spalten nie in einer Anfrage senden (`groupByColumns` in `neonData.js`), sonst scheitert das Speichern mit Fehler 23502.
-- **Desktop-App 1.4.1:** teilt `src/lib`; damit sie Quartale beachtet, braucht sie eine eigene neue Version.
+- **Desktop-App 1.4.2:** teilt `src/lib` und beachtet Quartale; Änderungen dort erreichen sie erst mit einer eigenen neuen Version.
 - **Offen:** Mit echtem Touchpad sowie echten Google- und Outlook-Konten prüfen. Notiz-Favoriten bleiben auf dem Gerät.
