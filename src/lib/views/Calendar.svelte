@@ -1,6 +1,6 @@
 <script>
-  import { onMount, tick } from 'svelte';
-  import { appState, updateHomework, updateExam, updateSession, openHomework, toggleHomework } from '../stores/app.js';
+  import { onMount } from 'svelte';
+  import { appState, openHomework, toggleHomework } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { monthModel } from '../data/calendar.js';
   import { formatMonth, formatDate, todayKey, weekdayShort, relativeDayLabel, addDays, parseDateKey } from '../data/dates.js';
@@ -13,7 +13,6 @@
   import { route, replacePath } from '../router.js';
   import { downloadIcs } from '../services/calendarExport.js';
   import Icon from '../components/Icon.svelte';
-  import { rowMenu } from '../stores/contextMenu.js';
   import WeekPlanner from '../components/WeekPlanner.svelte';
   import CalendarToolbar from '../components/calendar/CalendarToolbar.svelte';
   import CalendarSidebar from '../components/calendar/CalendarSidebar.svelte';

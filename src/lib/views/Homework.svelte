@@ -10,7 +10,7 @@
     deleteHomework,
     restoreEntity,
   } from '../stores/app.js';
-  import { todayKey, addDays, parseDateKey, daysUntil, formatDate } from '../data/dates.js';
+  import { todayKey, addDays, parseDateKey, daysUntil } from '../data/dates.js';
   import { parseCapture } from '../data/naturalDate.js';
   import {
     RECURRENCE_OPTIONS,
@@ -50,7 +50,6 @@
   let addOpen = false;
   let titleInputEl = null;
   let editing = null;
-  const ESTIMATES = [15, 30, 45, 60, 90];
 
   $: modules = $appState.modules || [];
   $: programs = $appState.programs || [];

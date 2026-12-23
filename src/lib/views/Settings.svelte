@@ -4,17 +4,11 @@
     appState,
     updateSettings,
     updateProgram,
-    exportBackup,
-    importBackup,
     resetAll,
   } from '../stores/app.js';
   import { downloadBackup, downloadFullBackup, importBackupFile } from '../services/backup.js';
   import { formatBytes } from '../services/attachments.js';
   import DataSafety from '../components/DataSafety.svelte';
-  import {
-    downloadWidgetSnapshotJson,
-    downloadWidgetSnapshotText,
-  } from '../services/widgetSnapshot.js';
   import { formatDate, dateKey, todayKey, WEEKDAYS } from '../data/dates.js';
   import { LOOKS, lookOf } from '../data/looks.js';
   import { COLOR_PRESETS, defaultSettings } from '../data/entities.js';
@@ -26,7 +20,6 @@
   import { calendarPrefs, calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
   import { cloud, signIn, signUp, signOut, resetPassword, runSync, loadCloud } from '../stores/cloud.js';
-  import { sendDeadlineReminders } from '../services/sendDeadlineReminders.js';
   import { aiSettings, aiHealth } from '../stores/ai.js';
   import AiSettings from '../components/AiSettings.svelte';
   import FocusSettings from '../components/FocusSettings.svelte';
@@ -50,7 +43,6 @@
   let programCode = '';
   let programColor = '#2b2b28';
   let busy = false;
-  let widgetBusy = false;
   let widgetAutoSave = $appState.settings.widgetAutoSave || false;
 
 
@@ -116,7 +108,6 @@
     { value: 'ochre', label: 'Ocker', swatch: '#856318' },
   ];
   $: currentAccent = accentOptions.find((o) => o.value === (settings.accent || 'blue')) || accentOptions[1];
-  let widgetsOpen = false;
   let remindersOpen = true;
 
   // One page per category (see data/settingsNav.js).
@@ -133,7 +124,6 @@
 
   async function revealSection(id) {
     if (id === 'settings-email') remindersOpen = true;
-    if (id === 'settings-schedule') scheduleOpen = true;
     // Old links (#/settings?section=...) land on the page that holds the card.
     const target = categoryForSection(id);
     replacePath(target ? categoryHref(target).slice(1) : '/settings');
@@ -404,38 +394,6 @@
     }
   }
 
-  async function downloadWidgetJson() {
-    widgetBusy = true;
-    try {
-      downloadWidgetSnapshotJson();
-      toast('Widget-Snapshot gespeichert (JSON)');
-    } catch (e) {
-      toast(e.message || 'Widget-Export fehlgeschlagen');
-    } finally {
-      widgetBusy = false;
-    }
-  }
-
-  async function downloadWidgetText() {
-    widgetBusy = true;
-    try {
-      downloadWidgetSnapshotText();
-      toast('Widget-Snapshot gespeichert (TXT)');
-    } catch (e) {
-      toast(e.message || 'Widget-Export fehlgeschlagen');
-    } finally {
-      widgetBusy = false;
-    }
-  }
-
-  function saveWidgetAutoSave() {
-    updateSettings({ widgetAutoSave });
-  }
-
-  function openShortcuts() {
-    window.dispatchEvent(new CustomEvent('studyhub:shortcuts'));
-  }
-
   async function onImport(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -500,28 +458,6 @@
       else await loadCloud();
     } catch {
       // The cloud store already holds the translated error.
-    }
-  }
-
-  async function sendReminderTest() {
-    if (!remindersOptIn) return;
-    remindersBusy = true;
-    remindersError = '';
-    remindersMessage = '';
-    try {
-      const result = await sendDeadlineReminders();
-      if (result?.note) {
-        remindersMessage = result.note;
-      } else if (result?.error) {
-        remindersError = result.error;
-      } else if (result?.content) {
-        remindersMessage = `E-Mail-Inhalt: ${result.content.slice(0, 100)}...`;
-      }
-    } catch (e) {
-      remindersError = e?.message || 'Fehler beim Senden der Test-E-Mail';
-      remindersMessage = '';
-    } finally {
-      remindersBusy = false;
     }
   }
 </script>
@@ -2297,7 +2233,7 @@
   /* Looks: a small window drawn with each look's own colours. */
   .looks {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(168px, 44%), 1fr));
     gap: var(--space-3);
     margin: 4px 0 var(--space-4);
   }

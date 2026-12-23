@@ -3,7 +3,7 @@
  * block. Pure and DOM-free so Node tests can import it.
  */
 
-import { todayKey, daysUntil, relativeDayLabel, formatDate } from './dates.js';
+import { todayKey, relativeDayLabel, formatDate } from './dates.js';
 import { pickStartHere, openHomework, doneHomework } from './startHere.js';
 import { checklistForDay } from './checklist.js';
 import { upcomingDeadlines } from './deadlines.js';

@@ -20,8 +20,6 @@ import {
   activeElapsedMs,
   remainingMs,
   recommendedBreakType,
-  phaseLabel,
-  roundLabel,
   normalizeCycle,
   normalizeLink,
   focusedMinutes,

@@ -15,9 +15,10 @@
     restoreEntity,
     createOverviewNote,
     updateNote,
+    updateModule,
   } from '../stores/app.js';
   import { route, navigate, modulePath, notePath } from '../router.js';
-  import { todayKey, formatDate, relativeDayLabel, daysUntil } from '../data/dates.js';
+  import { todayKey, formatDate, relativeDayLabel } from '../data/dates.js';
   import { bodySegments, resolveLink } from '../data/wikiLinks.js';
   import { parseCapture } from '../data/naturalDate.js';
   import {

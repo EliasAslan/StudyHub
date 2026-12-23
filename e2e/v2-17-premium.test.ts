@@ -3,6 +3,7 @@
  * that belong to an exam, months side by side, event details in quick add.
  */
 import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const BASE_URL = 'http://127.0.0.1:5173';
 
@@ -31,9 +32,8 @@ test('timetable: four quarters, each with its own week', async ({ page }) => {
   const section = page.locator('#settings-schedule');
   await section.getByRole('button', { name: 'Quartale einrichten' }).click();
   await expect(section.locator('.period')).toHaveCount(4);
-  const state = await stored(page);
-  const periods = state.settings.timetables;
-  expect(periods).toHaveLength(4);
+  await expect.poll(async () => (await stored(page)).settings?.timetables?.length).toBe(4);
+  const periods = (await stored(page)).settings.timetables;
   // They touch, so no school day falls between two quarters.
   for (let i = 1; i < 4; i += 1) expect(periods[i].from > periods[i - 1].to).toBe(true);
   // The third quarter starts empty and can take over the week from before.
@@ -50,7 +50,7 @@ test('looks: one click changes surfaces and accent, and stays after a reload', a
   await looks.getByRole('button', { name: /^Wald/ }).click();
   await expect(page.locator('html')).toHaveAttribute('data-look', 'wald');
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'green');
-  expect(await background()).not.toBe(before);
+  await expect.poll(background).not.toBe(before);
   // Already there before the app has started (index.html).
   await page.waitForTimeout(500);
   await page.reload({ waitUntil: 'commit' });
@@ -236,3 +236,59 @@ test('quick add: place, guests and repeat go to Google with the event', async ({
   expect(event.body.recurrence).toEqual(['RRULE:FREQ=WEEKLY']);
   expect(event.url).toContain('sendUpdates=all');
 });
+
+test('files can be attached to a module', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE_URL}/#/module/ma/files`);
+  await page.locator('input[type="file"]').first().setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+  await expect.poll(async () => (await stored(page)).modules[0].attachments?.length).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+/** Serious axe findings on the page, as readable lines. */
+async function serious(page: Page, where: string) {
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  return result.violations
+    .filter((v) => ['serious', 'critical'].includes(v.impact || ''))
+    .map((v) => `${where}: ${v.id} ${v.nodes.slice(0, 3).map((n) => `${n.target} ${n.any[0]?.message || ''}`).join(' | ')}`);
+}
+
+for (const theme of ['Hell', 'Dunkel']) {
+  test.describe(`accessibility, ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(`${BASE_URL}/#/settings/appearance`);
+      await page.getByRole('group', { name: 'Design wählen' }).getByRole('button', { name: theme }).click();
+    });
+
+    test('every look is readable', async ({ page }) => {
+      const findings: string[] = [];
+      for (const look of ['Stein', 'Papier', 'Nebel', 'Wald', 'Pflaume', 'Tinte']) {
+        await page.goto(`${BASE_URL}/#/settings/appearance`);
+        await page.getByRole('group', { name: 'Look wählen' }).getByRole('button', { name: new RegExp(`^${look}`) }).click();
+        await page.goto(`${BASE_URL}/#/`);
+        await expect(page.getByRole('heading', { name: 'Heute', level: 1 })).toBeVisible();
+        await page.waitForTimeout(250);
+        findings.push(...(await serious(page, look)));
+      }
+      expect(findings).toEqual([]);
+    });
+
+    test('the changed pages have no serious findings', async ({ page }) => {
+      const findings: string[] = [];
+      for (const path of ['settings/appearance', 'settings/schedule', 'exams', 'notes/new', 'calendar?view=month']) {
+        await page.goto(`${BASE_URL}/#/${path}`);
+        await page.waitForTimeout(500);
+        findings.push(...(await serious(page, path)));
+      }
+      await page.goto(`${BASE_URL}/#/focus`);
+      await page.getByRole('button', { name: 'Vollbild' }).click();
+      await page.getByRole('button', { name: 'Ansicht' }).click();
+      await page.locator('.look-panel').getByRole('button', { name: 'Wellen' }).click();
+      await page.waitForTimeout(500);
+      findings.push(...(await serious(page, 'focus')));
+      expect(findings).toEqual([]);
+    });
+  });
+}

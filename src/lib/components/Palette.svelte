@@ -2,7 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { appState, createNote, updateHomework } from '../stores/app.js';
   import { route } from '../router.js';
-  import { todayKey, addDays } from '../data/dates.js';
+  import { todayKey } from '../data/dates.js';
   import { subscribePomodoro, startPomodoro, pausePomodoro, resumePomodoro, dismissPomodoro } from '../services/pomodoroEngine.js';
   import { downloadIcs } from '../services/calendarExport.js';
   import { weekKeys } from '../data/planning.js';

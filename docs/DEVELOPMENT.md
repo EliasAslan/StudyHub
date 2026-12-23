@@ -89,6 +89,7 @@ see [Upgrading](#upgrading-from-v20).
   +1 week). Pure helpers in `src/lib/data/planning.js`.
 - **Ferien und freie Tage** and the planning window (*Lernzeit ab / bis*) in
   *Einstellungen → Stundenplan & Kalender*; lessons disappear on free days everywhere.
+  Timetable periods (quarters) live in `settings.timetables`; `lessonsOnDate()` picks the period of the day.
 - **Fokus** — lengths for focus, short and long break, the long-break rhythm, optional
   auto-continue (5 s, cancellable), three looks (Ring, Grosse Ziffern, Ruhige Fläche). The
   settings that were saved but ignored before (*Lange Pause nach*, *Pause automatisch starten*)
@@ -478,6 +479,10 @@ The schema applied to this Neon project is recorded in
 `focus_timer` tables and the new homework, exam and settings columns. **It is not applied
 automatically**: run it once in the Neon console (SQL editor) on the production branch; every
 statement is idempotent.
+
+`neon/migrations/20261223_timetable_periods.sql` adds `lessons.teacher`,
+`lessons.timetable_id` and `user_settings.timetables` (level 3). Older clouds keep
+working; the periods then stay on the device.
 
 Until then the app detects the older schema (the `study_sessions` table is missing) and keeps
 syncing at level 1: new columns are left out of every row, rows read back without them keep the

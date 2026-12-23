@@ -6,6 +6,30 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.17.0
+
+_23.12.2026_
+
+- **Stundenplan pro Quartal:** Unter Einstellungen, Stundenplan & Kalender, legst du vier Quartale mit
+  Beginn und Ende an. Jedes hat seine eigene Woche mit Fach, Lehrperson, Raum und Zeiten und gilt an
+  seinen Tagen von selbst; frühere bleiben erhalten. Eine Woche lässt sich ins nächste Quartal
+  übernehmen. Ohne Quartale bleibt alles wie bisher.
+- **Sechs Looks:** Stein, Papier, Nebel, Wald, Pflaume und Tinte, je hell und dunkel, mit Vorschau unter
+  Darstellung. Im dunklen Design liegt die Seitenleiste jetzt sichtbar vor der Seite.
+- **Fokus im Vollbild:** Wähle eine Umgebung (Wasser, Wellen, Blätter, Lichtpunkte oder keine) und
+  unabhängig davon den Timer (Ring, Ziffern, Welle, Quadrat, Balken, Fläche). Knöpfe blenden sich aus,
+  solange du arbeitest. Mit «Bewegung reduzieren» steht das Bild still.
+- **Notizen:** Eine neue Notiz ist ein leeres Blatt, du schreibst sofort. Ohne eigenen Titel gilt die
+  erste Zeile. Eine Notiz kann zu einer Prüfung oder Hausaufgabe gehören und ist dort direkt verlinkt.
+- **Prüfungen:** Du siehst, wie viel du schon gelernt und noch eingeplant hast.
+- **Neuer Kalender:** Monate schiebst du seitlich weiter, mit Touchpad, Finger, Maus oder Pfeiltasten.
+  Lieber senkrecht? Das stellst du bei der Kalender-Ansicht ein. Das Jahr hat einen eigenen Knopf.
+- **Google-Termine:** Einladungen beantwortest du mit Ja, Vielleicht oder Nein. Ort, Beschreibung, Gäste
+  und Wiederholung gibst du gleich beim Erfassen an.
+- **Uhrzeiten** stehen überall im 24-Stunden-Format, egal in welcher Sprache der Browser läuft.
+- **Behoben:** Dateien an ein Modul anhängen ging nicht. Im senkrechten Monat sprang die Ansicht beim
+  Scrollen zurück. Links auf ein Datum öffneten manchmal die falsche Woche.
+
 ## 2.16.2
 
 _22.12.2026_

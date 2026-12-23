@@ -351,6 +351,7 @@
           aria-hidden={isBuffer ? 'true' : undefined}
           inert={isBuffer || undefined}
         >
+          <div class="wk-cell" role="rowheader">
           <button
             class="wk-num mono"
             type="button"
@@ -360,6 +361,7 @@
           >
             {isoWeekNum(week[0].key)}
           </button>
+          </div>
 
           {#each week as day, di (day.key)}
             {@const entries = entriesForFn(day)}
@@ -380,7 +382,6 @@
               role="gridcell"
               tabindex={selected === day.key ? 0 : -1}
               aria-selected={selected === day.key}
-              aria-label={`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}`}
               on:click={(e) => onCellClick(e, day.key)}
               on:dblclick={() => dispatch('openDay', day.key)}
               on:auxclick={(e) => onCellAuxClick(e, day.key)}
@@ -392,11 +393,12 @@
                   class="num-btn mono"
                   type="button"
                   tabindex="-1"
-                  aria-label={`${formatDate(day.key, 'long')} öffnen`}
+                  aria-label={`${formatDate(day.key, 'long')}${day.isToday ? ', heute,' : ''} öffnen`}
                   on:click|stopPropagation={() => dispatch('openDay', day.key)}
                 >
-                  {dayNum}{#if isMonthFirst}<span class="m-tag">{shortMonthLabel(day.key)}</span>{/if}
+                  {dayNum}
                 </button>
+                {#if isMonthFirst}<span class="m-tag" aria-hidden="true">{shortMonthLabel(day.key)}</span>{/if}
                 <button
                   class="cell-add"
                   type="button"
@@ -536,9 +538,14 @@
     border-bottom: 1px solid var(--rule-soft);
   }
   .week-row:last-child {
-    border-bottom: 0;
+    border-bottom-color: transparent;
   }
 
+  .wk-cell {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+  }
   .wk-num {
     display: flex;
     align-items: flex-start;
@@ -635,6 +642,7 @@
     font-weight: 600;
   }
   .m-tag {
+    margin: 0 auto 0 -4px;
     font-family: var(--font-ui);
     font-size: 0.65rem;
     font-weight: 600;

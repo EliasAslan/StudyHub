@@ -163,7 +163,14 @@
   $: month = anchorObj.getMonth();
 
   // Keep tape windows synced whenever anchorDate changes externally (sidebar, Heute, arrows, URL)
-  $: if (anchorDate && anchorDate !== lastTapeAnchor) {
+  $: followAnchor(anchorDate);
+
+  /**
+   * In a function, so that only a new anchor runs it: scrolling the tape sets
+   * lastTapeAnchor first, and would otherwise be put back to where it was.
+   */
+  function followAnchor() {
+    if (!anchorDate || anchorDate === lastTapeAnchor) return;
     lastTapeAnchor = anchorDate;
     const d = parseDateKey(anchorDate) || todayNow;
     weekStart = dateKey(startOfWeek(d));
@@ -822,6 +829,8 @@
     // Reset tape windows cleanly to today's week / month
     lastTapeAnchor = '';
     setCalendarAnchor(today);
+    // Already the anchor, only the tape had moved on: back to it by hand.
+    if (anchorDate === today) followAnchor();
   }
 
   function openDay(key, rect = null, topMinute = null) {
