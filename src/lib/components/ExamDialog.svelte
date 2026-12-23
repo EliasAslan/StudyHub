@@ -16,6 +16,8 @@
   import NumberStepper from './NumberStepper.svelte';
   import SmartInput from './SmartInput.svelte';
   import Icon from './Icon.svelte';
+  import ItemNotes from './ItemNotes.svelte';
+  import { navigate } from '../router.js';
   import DueSuggestions from './DueSuggestions.svelte';
 
   export let open = false;
@@ -149,6 +151,12 @@
     dispatch('close');
   }
 
+  /** Leaving for a note keeps what was changed here. */
+  function openNote(path) {
+    save();
+    if (!open) navigate(path);
+  }
+
   function remove() {
     if (!exam) return;
     const snapshot = { ...exam };
@@ -228,6 +236,8 @@
         placeholder="Was kommt dran? Kapitel, Themen, Hilfsmittel …"
       ></textarea>
     </label>
+
+    {#if exam}<ItemNotes kind="exam" id={exam.id} on:open={(e) => openNote(e.detail)} />{/if}
 
     {#if showResult}
       <fieldset class="result">

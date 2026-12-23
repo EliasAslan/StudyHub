@@ -62,17 +62,19 @@
     margin-top: 0;
   }
   .md-heading {
+    font-family: inherit;
+    font-weight: 600;
     letter-spacing: -0.01em;
     line-height: 1.3;
   }
   h2.md-heading {
-    font-size: var(--text-xl);
+    font-size: 1.5em;
   }
   h3.md-heading {
-    font-size: var(--text-lg);
+    font-size: 1.25em;
   }
   h4.md-heading {
-    font-size: var(--text-base);
+    font-size: 1.05em;
   }
   .md-p {
     white-space: pre-wrap;

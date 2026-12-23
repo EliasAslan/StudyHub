@@ -121,6 +121,10 @@
     visibility = next.visibility || 'default';
     location = next.location || '';
     description = next.description || '';
+    if (next.draft) {
+      repeat = next.repeat || '';
+      guestsTouched = !!next.guests?.length;
+    }
     guests = (next.guests || []).map((g) => ({ ...g }));
     const r = next.reminders;
     const list = next.draft && next.reminderMinutes != null ? (next.reminderMinutes === 'none' ? [] : [{ method: 'popup', minutes: next.reminderMinutes }]) : !r || r.useDefault ? next.defaultReminders || defaultsOf(calendarId) : r.overrides;

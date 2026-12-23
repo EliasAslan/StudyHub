@@ -16,6 +16,9 @@
   import { route, navigate, replacePath, notePath, modulePath } from '../router.js';
   import {
     resolveLink,
+    splitItemLink,
+    joinItemLink,
+    itemOf,
     backlinks,
     outgoingLinks,
     unlinkedMentions,
@@ -66,6 +69,10 @@
   }
   let dirty = false;
   let titleDirty = false;
+  /** No title typed yet: it follows the first line, the field stays empty. */
+  let autoTitle = false;
+  /** The homework entry or exam this note belongs to: { kind, id } or null. */
+  let item = null;
   let saveTimer = null;
   let savedAt = null;
 
@@ -154,6 +161,8 @@
   $: mentions = note ? unlinkedMentions($appState, note.id) : [];
   $: hasConnections = outgoing.length || back.length || mentions.length;
 
+  $: firstLine = fallbackTitle(body);
+
   $: recent = notes
     .filter((n) => n.id !== note?.id)
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
@@ -195,10 +204,18 @@
     loadNote(note);
   }
 
+  // Below the two lines above on purpose: they set `item`.
+  $: itemEntry = item ? (($appState[item.kind === 'exam' ? 'exams' : 'homework'] || []).find((x) => x.id === item.id) || null) : null;
+  $: homeworkChoices = ($appState.homework || []).filter((h) => !h.done || (item?.kind === 'homework' && h.id === item.id));
+  $: examChoices = ($appState.exams || [])
+    .filter((e) => !e.date || e.date >= dateKey(new Date()) || (item?.kind === 'exam' && e.id === item.id))
+    .sort((a, b) => ((a.date || '9') < (b.date || '9') ? -1 : 1));
+
   function loadNote(n) {
     loadedId = n.id;
     title = n.title;
-    body = n.body;
+    ({ text: body, item } = splitItemLink(n.body));
+    autoTitle = false;
     type = n.type || 'note';
     moduleId = n.moduleId || '';
     topicId = n.topicId || '';
@@ -208,7 +225,7 @@
     suggestOpen = false;
     // An existing note opens in reading mode so you can read it first;
     // empty/draft notes stay ready to type in.
-    if (String(n.body || '').trim()) mode = 'read';
+    if (body.trim()) mode = 'read';
     else mode = 'edit';
   }
 
@@ -217,40 +234,49 @@
     createdId = null;
     title = '';
     body = '';
+    autoTitle = true;
     type = 'note';
-    moduleId = '';
+    // #/notes/new?for=exam:<id> starts a note that belongs to that exam.
+    item = itemOf($route.query?.for);
+    const owner = item && ($appState[item.kind === 'exam' ? 'exams' : 'homework'] || []).find((x) => x.id === item.id);
+    if (!owner) item = null;
+    moduleId = owner?.moduleId || '';
     topicId = '';
     dirty = false;
     titleDirty = false;
     savedAt = null;
     mode = 'edit';
     suggestOpen = false;
-    tick().then(() => titleEl?.focus());
+    // A blank page: write first, the title is up to you.
+    openedAt = 0;
+    if (liveApi) onEditorReady();
   }
 
-  function fallbackTitle() {
-    const line = String(body || '')
+  function fallbackTitle(text) {
+    const line = String(text || '')
       .split('\n')
-      .map((l) => l.replace(/^\s*(#{1,3}|[-*]|\d+[.)])\s*/, '').trim())
-      .find(Boolean);
-    return (line || '').slice(0, 80);
+      .map((l) => l.replace(/^\s*(#{1,3}|[-*]|\d+[.)])\s*/, '').replace(/\*\*|`|\[\[(?:[^\]|]*\|)?|\]\]/g, '').trim())
+      .find(Boolean) || '';
+    if (line.length <= 80) return line;
+    return `${line.slice(0, 80).replace(/\s+\S*$/, '')}…`;
   }
 
   /** Create the note on first keystroke, then swap /notes/new for its real URL. */
   function ensureCreated({ navigate = true } = {}) {
     if (createdId) return null;
     if (!title.trim() && !body.trim()) return null;
-    const finalTitle = title.trim() || fallbackTitle() || 'Notiz';
+    autoTitle = !title.trim();
+    const finalTitle = title.trim() || firstLine || fallbackTitle(body) || 'Notiz';
     const created = createNote({
       title: finalTitle,
-      body,
+      body: fullBody(),
       type,
       moduleId: moduleId || null,
       topicId: topicId || null,
     });
     createdId = created.id;
     loadedId = created.id;
-    title = finalTitle;
+    title = autoTitle ? '' : finalTitle;
     titleDirty = false;
     dirty = false;
     savedAt = created.updatedAt;
@@ -261,6 +287,18 @@
   /* ---------------------------------------------------------------- */
   /* Saving                                                            */
   /* ---------------------------------------------------------------- */
+
+  /** What is stored: the text and, as its last line, what the note belongs to. */
+  function fullBody() {
+    return joinItemLink(body, item, itemEntry?.title);
+  }
+
+  function setItem(value) {
+    item = itemOf(value);
+    const owner = item && ($appState[item.kind === 'exam' ? 'exams' : 'homework'] || []).find((x) => x.id === item.id);
+    if (owner?.moduleId && !moduleId) moduleId = owner.moduleId;
+    if (loadedId !== 'new') scheduleSave();
+  }
 
   function scheduleSave() {
     dirty = true;
@@ -275,8 +313,13 @@
     }
     if (!note) return;
     if (!dirty && !force) return;
+    const auto = autoTitle && !titleDirty ? fallbackTitle(body) || 'Notiz' : '';
+    if (auto && auto !== note.title) {
+      if (back.length) renameNote(note.id, auto);
+      else updateNote(note.id, { title: auto });
+    }
     updateNote(note.id, {
-      body,
+      body: fullBody(),
       type,
       moduleId: moduleId || null,
       topicId: topicId || null,
@@ -292,15 +335,19 @@
     }
     if (!note) return;
     if (!titleDirty) {
-      title = note.title;
+      title = autoTitle ? '' : note.title;
       return;
     }
     const trimmed = title.trim();
     if (!trimmed) {
-      title = note.title;
+      // Emptied on purpose: the first line takes over again.
+      title = '';
       titleDirty = false;
+      autoTitle = true;
+      save(true);
       return;
     }
+    autoTitle = false;
     if (norm(trimmed) === norm(note.title)) {
       title = note.title;
       titleDirty = false;
@@ -357,8 +404,8 @@
     else if (entry.kind === 'topic') {
       if (entry.moduleId) navigate(modulePath(entry.moduleId));
       else navigate('/modules');
-    } else if (entry.kind === 'homework') navigate('/homework');
-    else if (entry.kind === 'exam') navigate('/exams');
+    } else if (entry.kind === 'homework') navigate(`/homework?id=${encodeURIComponent(entry.id)}`);
+    else if (entry.kind === 'exam') navigate(`/exams?id=${encodeURIComponent(entry.id)}`);
     else if (entry.kind === 'link') navigate('/links');
   }
 
@@ -396,7 +443,7 @@
     if (next === body) return;
     body = next;
     if (note) {
-      updateNote(note.id, { body: next });
+      updateNote(note.id, { body: fullBody() });
       dirty = false;
       savedAt = Date.now();
     }
@@ -781,9 +828,10 @@
     {#if mode !== 'read'}
       <input
         class="title-input"
+        class:quiet={autoTitle && !title}
         bind:this={titleEl}
         bind:value={title}
-        placeholder="Titel"
+        placeholder={autoTitle ? (firstLine ? `Titel: ${firstLine}` : 'Titel, wenn du einen willst') : 'Titel'}
         aria-label="Titel"
         on:input={() => (titleDirty = true)}
         on:blur={() => commitTitle()}
@@ -820,6 +868,23 @@
             </select>
           </label>
         {/if}
+        <label>
+          <span class="sr-only">Gehört zu</span>
+          <select class="prop" class:unset={!item} value={item ? `${item.kind}:${item.id}` : ''} on:change={(e) => setItem(e.currentTarget.value)}>
+            <option value="">Gehört zu …</option>
+            {#if item && !itemEntry}<option value={`${item.kind}:${item.id}`}>Eintrag gelöscht</option>{/if}
+            {#if examChoices.length}
+              <optgroup label="Prüfungen">
+                {#each examChoices as e (e.id)}<option value={`exam:${e.id}`}>{e.title}</option>{/each}
+              </optgroup>
+            {/if}
+            {#if homeworkChoices.length}
+              <optgroup label="Hausaufgaben">
+                {#each homeworkChoices as h (h.id)}<option value={`homework:${h.id}`}>{h.title}</option>{/each}
+              </optgroup>
+            {/if}
+          </select>
+        </label>
       {#if !body.trim()}
         <details class="templates">
           <summary>Vorlage <span class="optional">optional</span></summary>
@@ -883,7 +948,7 @@
         {/if}
       </div>
     {:else}
-      <h1 class="read-title">{title || 'Ohne Titel'}</h1>
+      <h1 class="read-title" class:sr-only={firstLine && firstLine === (title || note?.title)}>{title || note?.title || 'Ohne Titel'}</h1>
       <!-- Shortcut only; «Schreiben» in the bar and Ctrl+E do the same by keyboard. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="reading note-body" on:click={writeHere}>
@@ -1265,6 +1330,16 @@
   .title-input::placeholder {
     color: var(--ink-3);
     opacity: 0.7;
+  }
+  /* Without a title of its own the page belongs to the text. */
+  .title-input.quiet {
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 450;
+    letter-spacing: 0;
+  }
+  .title-input.quiet::placeholder {
+    opacity: 1;
   }
   .title-input:focus {
     outline: none;

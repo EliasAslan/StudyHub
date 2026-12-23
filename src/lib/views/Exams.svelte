@@ -11,6 +11,10 @@
   import { rowMenu } from '../stores/contextMenu.js';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import { revealItem } from '../actions/reveal.js';
+  import { examPreparation, formatMinutes } from '../data/planning.js';
+  import { notesForItem } from '../data/wikiLinks.js';
+  import { noteLinkIndex } from '../stores/notes.js';
+  import { notePath } from '../router.js';
   import { focusPath } from '../stores/viewPrefs.js';
 
   let open = false;
@@ -57,6 +61,11 @@
     replacePath('/exams');
     revealItem(id);
   }
+
+  /** One line per upcoming exam: learned, planned, notes. */
+  $: prep = Object.fromEntries(
+    upcoming.map((e) => [e.id, { ...examPreparation($appState, e, dayNow), notes: notesForItem($appState, 'exam', e.id, $noteLinkIndex) }]),
+  );
 
   function byDateAsc(a, b) {
     if (a.date !== b.date) return (a.date || '') < (b.date || '') ? -1 : 1;
@@ -118,6 +127,7 @@
               { separator: true },
               { label: 'Lernen mit Fokus', icon: 'focus', run: () => navigate(focusPath('exam', exam.id)) },
               { label: 'Lernzeit einplanen', icon: 'plan', run: () => (planExam = exam.id) },
+              { label: 'Notiz dazu schreiben', icon: 'notes', run: () => navigate(`/notes/new?for=exam:${exam.id}`) },
             ]
           : [{ label: typeof exam.grade === 'number' ? 'Note ändern' : 'Note eintragen', icon: 'exams', run: () => openEdit(exam, 'grade') }]),
         { separator: true },
@@ -196,6 +206,10 @@
               <span>{whenLabel(next)}</span>
               {#if next.gradeNote}<span class="note">{next.gradeNote}</span>{/if}
             </span>
+            <span class="prep">
+              <span class="prep-part" class:none={!prep[next.id].done}><strong>{prep[next.id].done ? formatMinutes(prep[next.id].done) : 'Noch nicht'}</strong> gelernt</span>
+              <span class="prep-part" class:none={!prep[next.id].planned}><strong>{prep[next.id].planned ? formatMinutes(prep[next.id].planned) : 'Nichts'}</strong> geplant</span>
+            </span>
             {#if next.notes?.trim()}
               <span class="next-notes">{next.notes.trim()}</span>
             {/if}
@@ -216,6 +230,10 @@
           {#if hw}
             <a class="btn btn-sm btn-ghost" href={`#/homework?module=${next.moduleId}`}>{homeworkLabel(hw)}</a>
           {/if}
+          {#each prep[next.id].notes.slice(0, 3) as note (note.id)}
+            <a class="btn btn-sm btn-ghost" href={`#${notePath(note.id)}`}><Icon name="notes" size={14} /> {note.title}</a>
+          {/each}
+          <a class="btn btn-sm btn-ghost" href={`#/notes/new?for=exam:${next.id}`}><Icon name="plus" size={14} /> Notiz</a>
           {#if !next.notes?.trim()}
             <button class="btn btn-sm btn-ghost" type="button" on:click={() => openEdit(next, 'notes')}>
               <Icon name="edit" size={14} /> Vorbereitung notieren
@@ -243,6 +261,9 @@
                     {#if exam.notes?.trim()}
                       <span class="has-notes"><Icon name="notes" size={12} /> Vorbereitung</span>
                     {/if}
+                    {#if prep[exam.id].done}<span>{formatMinutes(prep[exam.id].done)} gelernt</span>{/if}
+                    {#if prep[exam.id].planned}<span>{formatMinutes(prep[exam.id].planned)} geplant</span>{/if}
+                    {#if prep[exam.id].notes.length}<span>{prep[exam.id].notes.length === 1 ? '1 Notiz' : `${prep[exam.id].notes.length} Notizen`}</span>{/if}
                     {#if hw}<span>{homeworkLabel(hw)}</span>{/if}
                   </span>
                 </span>
@@ -783,5 +804,21 @@
     .result-grid {
       grid-template-columns: 1fr;
     }
+  }
+  .prep {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-top: 6px;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+  .prep-part strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .prep-part.none strong {
+    color: inherit;
+    font-weight: 400;
   }
 </style>

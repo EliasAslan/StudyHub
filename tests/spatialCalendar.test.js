@@ -37,7 +37,8 @@ describe('spatialCalendar scale & period navigation', () => {
 
     expect(stepScale('day', -1)).toBe('week');
     expect(stepScale('week', -1)).toBe('month');
-    expect(stepScale('month', -1)).toBe('year');
+    // The year is a separate overview: no gesture falls into it.
+    expect(stepScale('month', -1)).toBeNull();
     expect(stepScale('year', -1)).toBeNull();
   });
 

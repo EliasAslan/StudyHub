@@ -245,7 +245,7 @@
               {fmtTime(cloudState.lastMerge.at)}{cloudState.lastMerge.overwritten ? ` · ${cloudState.lastMerge.overwritten} Einträge kamen neuer aus der Cloud` : ''}
             </dd>
             <dt>Cloud-Schema</dt>
-            <dd>{cloudState.lastMerge.level >= 2 ? 'aktuell' : 'älter: Lernzeiten, neue Felder und der Live-Timer bleiben auf diesem Gerät, bis die Migration eingespielt ist'}</dd>
+            <dd>{cloudState.lastMerge.level >= 3 ? 'aktuell' : cloudState.lastMerge.level === 2 ? 'fast aktuell: Stundenplan-Zeiträume und Lehrpersonen bleiben auf diesem Gerät, bis die Migration eingespielt ist' : 'älter: Lernzeiten, neue Felder und der Live-Timer bleiben auf diesem Gerät, bis die Migration eingespielt ist'}</dd>
           {/if}
           {#if cloudState.lastError}<dt>Fehler</dt><dd class="warn">{cloudState.lastError.message}{cloudState.lastError.action ? ` ${cloudState.lastError.action}` : ''}</dd>{/if}
         </dl>

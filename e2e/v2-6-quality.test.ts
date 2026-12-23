@@ -69,11 +69,11 @@ test.describe('Laptop 1366 × 768', () => {
     await expect(page.getByRole('button', { name: 'Fokus starten' })).toBeInViewport({ ratio: 1 });
   });
 
-  test('Darstellung: theme, accent and layout, without a second set of presets', async ({ page }) => {
+  test('Darstellung: one set of looks, then theme, accent and layout', async ({ page }) => {
     await seed(page);
     await page.goto(`${BASE_URL}/#/settings/appearance`);
     await expect(page.getByRole('group', { name: 'Design wählen' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Voreinstellungen' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Look wählen' }).getByRole('button')).toHaveCount(6);
   });
 });
 

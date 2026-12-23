@@ -23,7 +23,7 @@
   import { lessonsInForce } from '../data/timetables.js';
   import { now as clockNow } from '../stores/clock.js';
   import { toast } from '../stores/toast.js';
-  import { calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref } from '../stores/viewPrefs.js';
+  import { calendarPrefs, calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
   import { cloud, signIn, signUp, signOut, resetPassword, runSync, loadCloud } from '../stores/cloud.js';
   import { sendDeadlineReminders } from '../services/sendDeadlineReminders.js';
@@ -734,7 +734,7 @@
     </div>
     <div class="layout-row" role="group" aria-labelledby="calendar-view-title">
       {#each [
-        { value: 'workspace', label: 'Workspace', text: 'Eigene Kalender-Seitenleiste; Jahr, Monat, Woche und Tag gehen ineinander über' },
+        { value: 'workspace', label: 'Workspace', text: 'Eigene Kalender-Seitenleiste; Monat, Woche und Tag gehen ineinander über' },
         { value: 'classic', label: 'Klassisch', text: 'Der bisherige Kalender; dazu eine Agenda und die Tagesleiste rechts' },
       ] as option (option.value)}
         <button
@@ -751,6 +751,15 @@
         </button>
       {/each}
     </div>
+    {#if calendarExpMode === 'workspace'}
+      <div class="month-flow">
+        <span id="month-flow-label">Monate blättern</span>
+        <div class="chip-row" role="group" aria-labelledby="month-flow-label">
+          <button class="chip" type="button" aria-pressed={$calendarPrefs.monthFlow !== 'vertical'} on:click={() => calendarPrefs.update((p) => ({ ...p, monthFlow: 'horizontal' }))}>Seitlich, Monat für Monat</button>
+          <button class="chip" type="button" aria-pressed={$calendarPrefs.monthFlow === 'vertical'} on:click={() => calendarPrefs.update((p) => ({ ...p, monthFlow: 'vertical' }))}>Senkrecht, Woche für Woche</button>
+        </div>
+      </div>
+    {/if}
     <p class="muted small">Beide zeigen dieselben Termine und Aufgaben. Auf dem Handy gibt es eine eigene Ansicht.</p>
   </section>
 
@@ -2273,6 +2282,17 @@
     color: var(--ink-3);
   }
   /* Lessons: the name gets the full width; the bin appears with the pointer or focus. */
+
+  .month-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 10px 0;
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
 
   /* Looks: a small window drawn with each look's own colours. */
   .looks {

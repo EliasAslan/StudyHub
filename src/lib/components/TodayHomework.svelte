@@ -191,6 +191,7 @@
     white-space: nowrap;
   }
   .imp {
+    display: inline-flex;
     margin-right: 5px;
     color: var(--warn);
     vertical-align: -1px;

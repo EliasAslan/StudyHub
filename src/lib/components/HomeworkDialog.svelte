@@ -15,6 +15,8 @@
   import DatePicker from './DatePicker.svelte';
   import SmartInput from './SmartInput.svelte';
   import Icon from './Icon.svelte';
+  import ItemNotes from './ItemNotes.svelte';
+  import { navigate } from '../router.js';
   import DueSuggestions from './DueSuggestions.svelte';
 
   export let open = false;
@@ -166,6 +168,13 @@
     dispatch('saved', saved);
     dispatch('close');
   }
+
+  /** Leaving for a note keeps what was changed here. */
+  function openNote(path) {
+    if (!title.trim()) return;
+    save();
+    navigate(path);
+  }
 </script>
 
 <Modal {open} title={homework ? 'Hausaufgabe bearbeiten' : 'Neue Hausaufgabe'} on:close={close}>
@@ -296,6 +305,8 @@
         <button class="btn btn-sm" type="button" disabled={!newStep.trim()} on:click={addStep}>Hinzufügen</button>
       </div>
     </fieldset>
+
+    {#if homework}<ItemNotes kind="homework" id={homework.id} on:open={(e) => openNote(e.detail)} />{/if}
 
     <div class="checks">
       <label class="check-row">

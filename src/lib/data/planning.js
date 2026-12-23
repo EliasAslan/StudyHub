@@ -82,6 +82,25 @@ export function plannedMinutesFor(state, homeworkId) {
     .reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
 }
 
+/**
+ * How far the preparation for an exam is, from what is there anyway: study
+ * time done and still planned, and open homework of the module.
+ */
+export function examPreparation(state, exam, now = new Date()) {
+  const today = todayKey(now);
+  let done = 0;
+  let planned = 0;
+  for (const s of sessionsFor(state, 'exam', exam.id)) {
+    if (s.status === 'done') done += Number(s.focusedMinutes) || Number(s.minutes) || 0;
+    else {
+      done += Number(s.focusedMinutes) || 0;
+      if (s.status === 'planned' && s.date >= today) planned += Math.max(0, (Number(s.minutes) || 0) - (Number(s.focusedMinutes) || 0));
+    }
+  }
+  const openHomework = exam.moduleId ? (state?.homework || []).filter((h) => !h.done && h.moduleId === exam.moduleId).length : 0;
+  return { done, planned, openHomework };
+}
+
 export function subtaskCount(hw) {
   const list = Array.isArray(hw?.subtasks) ? hw.subtasks : [];
   return { done: list.filter((s) => s.done).length, total: list.length };

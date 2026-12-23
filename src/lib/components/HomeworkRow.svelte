@@ -11,6 +11,8 @@
   import Sheet from './Sheet.svelte';
   import { subtaskCount, nextSessionFor, formatMinutes } from '../data/planning.js';
   import { describeRecurrence } from '../data/recurrence.js';
+  import { notesForItem } from '../data/wikiLinks.js';
+  import { noteLinkIndex } from '../stores/notes.js';
   import { hint } from '../actions/hint.js';
   import { focusPath } from '../stores/viewPrefs.js';
   import { contextMenu, openContextMenu, rowMenu } from '../stores/contextMenu.js';
@@ -31,6 +33,7 @@
   $: module = hw.moduleId ? moduleTitle($appState, hw.moduleId) : '';
   $: recurrenceLabel = describeRecurrence(hw.recurrence);
   $: steps = subtaskCount(hw);
+  $: noteCount = notesForItem($appState, 'homework', hw.id, $noteLinkIndex).length;
   $: nextSession = hw.done ? null : nextSessionFor($appState, 'homework', hw.id, now);
   let stepsOpen = false;
   let newStep = '';
@@ -96,6 +99,7 @@
         { label: 'Auf morgen', icon: 'move', disabled: hw.dueDate === addDays(todayKey(now), 1), run: postpone },
         { label: 'Verschieben…', icon: 'calendar', run: () => (moveOpen = true) },
         { label: hw.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren', icon: 'star', run: toggleImportant },
+        { label: 'Notiz dazu schreiben', icon: 'notes', run: () => navigate(`/notes/new?for=homework:${hw.id}`) },
         { label: 'Schritt hinzufügen', icon: 'plus', disabled: steps.total >= MAX_SUBTASKS, run: openSteps },
       );
     }
@@ -173,6 +177,7 @@
       {/if}
       {#if recurrenceLabel}<span class="recur">{recurrenceLabel}</span>{/if}
       {#if hw.estimateMinutes}<span class="est">≈ {formatMinutes(hw.estimateMinutes)}</span>{/if}
+      {#if noteCount}<span class="noted"><Icon name="notes" size={12} /> {noteCount === 1 ? 'Notiz' : `${noteCount} Notizen`}</span>{/if}
       {#if nextSession}<span class="planned">geplant {sessionLabel(nextSession)}</span>{/if}
     </span>
   </button>
@@ -492,6 +497,11 @@
   .done .box {
     background: var(--accent);
     border-color: var(--accent);
+  }
+  .noted {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   .body {
     display: flex;

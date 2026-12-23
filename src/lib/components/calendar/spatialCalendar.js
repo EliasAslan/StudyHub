@@ -39,14 +39,15 @@ export function wheelZoomFactor(deltaPx, discrete = false) {
 }
 
 /**
- * Step between scales: direction > 0 zooms in (year -> month -> week -> day),
- * direction < 0 zooms out (day -> week -> month -> year).
+ * Step between scales: direction > 0 zooms in (month -> week -> day), < 0 out.
+ * The year is an overview of its own, reached by its button or the key Y: no
+ * pinch falls out of the month into it, but zooming in from it works.
  */
 export function stepScale(current, direction) {
   const idx = SPATIAL_SCALES.indexOf(current);
   if (idx < 0 || !direction) return null;
   const nextIdx = idx + (direction > 0 ? 1 : -1);
-  if (nextIdx < 0 || nextIdx >= SPATIAL_SCALES.length) return null;
+  if (nextIdx < 1 || nextIdx >= SPATIAL_SCALES.length) return null;
   return SPATIAL_SCALES[nextIdx];
 }
 
@@ -153,6 +154,19 @@ export function shouldCommitSwipe(accumX, { commitThreshold = 98, settleThreshol
   const threshold = settling ? settleThreshold : commitThreshold;
   if (Math.abs(accumX) < threshold) return 0;
   return accumX > 0 ? 1 : -1;
+}
+
+/**
+ * Where a month being dragged settles: 1 next, -1 previous, 0 back. `offset` is
+ * how far it has moved (negative = towards the next month), `velocity` in px/ms.
+ */
+export function pagerTarget(offset, width, velocity = 0) {
+  if (!offset || width <= 0) return 0;
+  const flick = Math.abs(velocity) > 0.45 && Math.abs(offset) > 24;
+  // Pushed back at the end: it stays, however far it was.
+  if (flick && Math.sign(velocity) !== Math.sign(offset)) return 0;
+  if (!flick && Math.abs(offset) < width * 0.28) return 0;
+  return offset < 0 ? 1 : -1;
 }
 
 /**

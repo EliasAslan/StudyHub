@@ -18,6 +18,8 @@
 
   /** Monday YYYY-MM-DD of the first visible week row (or derived from year/month). */
   export let firstWeekStart = '';
+  /** One month exactly, no tape: MonthPager.svelte moves it sideways. */
+  export let fixed = false;
   export let weeks = []; // Fallback when passed from legacy/snapshot callers
   export let weekdayLabels = [];
   export let selected = '';
@@ -62,7 +64,7 @@
   }
 
   $: tapeWeeks = appStateData
-    ? Array.from({ length: VISIBLE_ROWS + 2 }, (_, wi) => buildWeekRow(addDays(effectiveStart, (wi - 1) * 7), appStateData))
+    ? Array.from({ length: fixed ? VISIBLE_ROWS : VISIBLE_ROWS + 2 }, (_, wi) => buildWeekRow(addDays(effectiveStart, (fixed ? wi : wi - 1) * 7), appStateData))
     : weeks;
 
   // Determine the dominant visible month (from the middle visible row) for subtle alternate-month tinting
@@ -122,7 +124,7 @@
   }
 
   onMount(() => {
-    if (viewportEl && appStateData) {
+    if (viewportEl && appStateData && !fixed) {
       tapeScroller = createTapeScroller({
         getStepSize: () => cachedRowH,
         onShift: async (steps) => {
@@ -333,14 +335,14 @@
   <div class="month-viewport" bind:this={viewportEl}>
     <div
       class="sp-month-grid"
-      class:is-tape={!!appStateData}
+      class:is-tape={!!appStateData && !fixed}
       bind:this={tapeEl}
       role="grid"
       aria-label="Monatsraster"
       style={`--rows:${tapeWeeks.length}`}
     >
       {#each tapeWeeks as week, wi (week[0]?.key || wi)}
-        {@const isBuffer = !!appStateData && (wi === 0 || wi === tapeWeeks.length - 1)}
+        {@const isBuffer = !!appStateData && !fixed && (wi === 0 || wi === tapeWeeks.length - 1)}
         <div
           class="week-row"
           class:buffer-row={isBuffer}

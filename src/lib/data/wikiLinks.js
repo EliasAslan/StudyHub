@@ -44,6 +44,46 @@ export function norm(value) {
     .trim();
 }
 
+/*
+ * A note can belong to one homework entry or exam. That is a link like any
+ * other, kept as the last line of the note: [[exam:<id>|Titel]]. It names the
+ * id, so renaming the exam or giving the note the same title breaks nothing,
+ * and it travels with the text (sync, backup, older versions) without a
+ * column of its own.
+ */
+const ITEM_RE = /^(homework|exam):(\S+)$/;
+const ITEM_LINE_RE = /(?:^|\n+)\[\[((?:homework|exam):[^\s|\]]+)(?:\|[^\]\n]*)?\]\]\s*$/;
+
+/** 'exam:<id>' -> { kind, id }, anything else -> null. */
+export function itemOf(target) {
+  const m = ITEM_RE.exec(String(target || '').trim());
+  return m ? { kind: m[1], id: m[2] } : null;
+}
+
+/** The text without its last-line link, and what that link points at. */
+export function splitItemLink(body) {
+  const text = String(body || '');
+  const m = ITEM_LINE_RE.exec(text);
+  return m ? { text: text.slice(0, m.index), item: itemOf(m[1]) } : { text, item: null };
+}
+
+export function joinItemLink(text, item, title = '') {
+  const body = String(text || '');
+  if (!item) return body;
+  const label = String(title).replace(/[\[\]|\n]/g, ' ').trim().slice(0, 120);
+  return `${body.replace(/\s+$/, '')}${body.trim() ? '\n\n' : ''}[[${item.kind}:${item.id}${label ? `|${label}` : ''}]]`;
+}
+
+/** Notes that link to a homework entry or exam, newest first. */
+export function notesForItem(state, kind, id, index = linkIndex(state)) {
+  return (state.notes || [])
+    .filter((n) => String(n.body || '').includes('[[') && parseWikiLinks(n.body).some((l) => {
+      const entry = resolveIn(index, l.target);
+      return entry?.kind === kind && entry.id === id;
+    }))
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+
 /** Map of normalized name -> {kind, id, label}. Later entries win deterministically. */
 export function linkIndex(state) {
   const index = new Map();
@@ -62,11 +102,18 @@ export function linkIndex(state) {
   for (const t of state.topics || []) {
     add(t.name, { kind: 'topic', id: t.id, label: t.name, moduleId: t.moduleId || null });
   }
+  // Two entries can share a title; a link by id still finds its own one.
+  index.items = new Map([
+    ...(state.homework || []).map((h) => [`homework:${h.id}`, { kind: 'homework', id: h.id, label: h.title }]),
+    ...(state.exams || []).map((e) => [`exam:${e.id}`, { kind: 'exam', id: e.id, label: e.title }]),
+  ]);
   return index;
 }
 
 export function resolveIn(index, target) {
   if (!index) return null;
+  const item = itemOf(target);
+  if (item) return index.items?.get(`${item.kind}:${item.id}`) || null;
   return index.get(norm(target)) || null;
 }
 

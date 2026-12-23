@@ -1,7 +1,7 @@
 <script>
   /**
    * Spatial Calendar Workspace Canvas.
-   * Interconnected four-scale environment (Jahr -> Monat -> Woche -> Tag) with:
+   * Monat, Woche and Tag are one environment at three scales, Jahr is an overview beside it:
    * - True Dual-Layer Apple Calendar-style spatial zoom: both outgoing and incoming
    *   views animate simultaneously around the clicked/hovered origin (zero flash)
    * - Ctrl/Cmd+wheel and pinch: in Week/Day the hours grow around the pointer, and a new
@@ -56,6 +56,7 @@
   } from './spatialCalendar.js';
   import { isDiscreteMouseWheel, normalizeWheelDelta } from './wheelPhysics.js';
   import YearGrid from './YearGrid.svelte';
+  import MonthPager from './MonthPager.svelte';
   import SpatialMonthGrid from './SpatialMonthGrid.svelte';
   import SpatialTimeline from './SpatialTimeline.svelte';
   import QuickAdd from '../QuickAdd.svelte';
@@ -67,7 +68,6 @@
   import Icon from '../Icon.svelte';
 
   const SCALE_TABS = [
-    { id: 'year', label: 'Jahr' },
     { id: 'month', label: 'Monat' },
     { id: 'week', label: 'Woche' },
     { id: 'day', label: 'Tag' },
@@ -76,6 +76,7 @@
   let stageEl;
   let activeLayerEl;
   let timelineRef;
+  let pagerRef;
   let preservedTopMinute = null;
 
   /**
@@ -153,6 +154,8 @@
   $: anchorDate = ws.anchorDate;
   $: selectedDate = ws.selectedDate;
   $: categories = ws.categories;
+  // Months side by side, or (Einstellungen) one long tape of weeks up and down.
+  $: monthsSideways = $calendarPrefs.monthFlow !== 'vertical';
   $: fullDay = $calendarPrefs.fullDay === true;
 
   $: anchorObj = parseDateKey(anchorDate) || todayNow;
@@ -754,7 +757,7 @@
 
   // Touchscreen 1:1 horizontal swipe support (for Day & Year; Week has its own infinite tape)
   function onStagePointerDown(event) {
-    if (event.pointerType !== 'touch' || scale === 'week') return;
+    if (event.pointerType !== 'touch' || scale === 'week' || (scale === 'month' && monthsSideways)) return;
     touchSwipe = { id: event.pointerId, x0: event.clientX, y0: event.clientY, locked: false, dx: 0 };
   }
 
@@ -798,6 +801,10 @@
 
   function shiftPeriod(delta, { animate = false } = {}) {
     if (!delta) return;
+    if (animate && scale === 'month' && monthsSideways && pagerRef) {
+      pagerRef.turn(delta);
+      return;
+    }
     if (animate) {
       startDualLayerTransition(delta > 0 ? 'shift-next' : 'shift-prev', '50% 50%', 460);
       hapticTap(6);
@@ -1094,11 +1101,19 @@
         </button>
       {/if}
       <div
-        class="scale-seg"
+        class="scale-group"
         role="group"
         aria-label="Kalender-Skala"
-        style={`--idx:${SPATIAL_SCALES.indexOf(scale)}`}
       >
+        <button
+          class="bar-btn year-btn"
+          class:away={scale === 'year'}
+          type="button"
+          aria-pressed={scale === 'year'}
+          title="Jahresübersicht (Y)"
+          on:click={() => transitionToScale(scale === 'year' ? 'month' : 'year')}
+        >Jahr</button>
+        <div class="scale-seg" class:none={scale === 'year'} style={`--idx:${Math.max(0, SCALE_TABS.findIndex((t) => t.id === scale))}`}>
         <span class="seg-thumb" aria-hidden="true"></span>
         {#each SCALE_TABS as tab (tab.id)}
           <button
@@ -1111,6 +1126,7 @@
             {tab.label}
           </button>
         {/each}
+        </div>
       </div>
     </div>
   </header>
@@ -1189,6 +1205,23 @@
             on:openMonth={(e) => transitionToScale('month', { anchor: dateKey(new Date(e.detail.year, e.detail.monthIndex, 1)), rect: e.detail.rect })}
             on:selectDay={(e) => setCalendarSelected(e.detail.key)}
             on:openDay={(e) => transitionToScale('day', { anchor: e.detail.key, rect: e.detail.rect })}
+          />
+        {:else if scale === 'month' && monthsSideways}
+          <MonthPager
+            bind:this={pagerRef}
+            {weekdayLabels}
+            selected={selectedDate}
+            {year}
+            {month}
+            appStateData={$appState}
+            entriesForFn={entriesForMonthDay}
+            dayMenuFn={dayMenu}
+            on:turn={(e) => setCalendarAnchor(shiftAnchorByScale(anchorDate, 'month', e.detail))}
+            on:select={(e) => setCalendarSelected(e.detail)}
+            on:entryClick={(e) => onMonthEntryClick(e.detail.event, e.detail.entry)}
+            on:dayClick={(e) => openQuickOnMonthDay(e.detail.event, e.detail.key)}
+            on:openDay={(e) => openDay(e.detail)}
+            on:openWeek={(e) => transitionToScale('week', { anchor: e.detail.anchor, rect: e.detail.rect })}
           />
         {:else if scale === 'month'}
           <SpatialMonthGrid
@@ -1450,10 +1483,18 @@
     vertical-align: middle;
   }
 
+  .scale-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .scale-seg.none .seg-thumb {
+    opacity: 0;
+  }
   .scale-seg {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: 2px;
     border-radius: 9px;
     background: var(--surface-2);
@@ -1464,7 +1505,7 @@
     top: 2px;
     bottom: 2px;
     left: 2px;
-    width: calc((100% - 4px) / 4);
+    width: calc((100% - 4px) / 3);
     border-radius: 7px;
     background: var(--surface);
     box-shadow: var(--card-shadow);

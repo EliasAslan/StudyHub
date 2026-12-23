@@ -18,6 +18,8 @@
   import { moduleColorMap } from '../data/moduleColors.js';
   import { calendarLinks, calendarBusy, writableCalendars, createExternalEvent } from '../services/calendarSync/index.js';
   import { openNewExternalEvent } from '../stores/externalEvent.js';
+  import { REPEATS } from '../services/calendarSync/google.js';
+  import { RECURRENCE_OPTIONS, recurrenceFromValue } from '../data/recurrence.js';
   import { TIMED_PRESETS, ALLDAY_PRESETS, reminderLabel } from '../data/reminders.js';
 
   /** Where the pointer was, in viewport pixels. */
@@ -52,6 +54,35 @@
   ];
   $: if (reminder !== 'default' && reminder !== 'none' && !reminderOptions.some((o) => String(o.value) === String(reminder))) reminder = 'default';
   let saving = false;
+
+  /* Details: each one is a small button until it is wanted, then a field. */
+  const DETAILS = {
+    event: [
+      { id: 'location', label: 'Ort', icon: 'pin' },
+      { id: 'description', label: 'Beschreibung', icon: 'file' },
+      { id: 'guests', label: 'Gäste', icon: 'user' },
+      { id: 'repeat', label: 'Wiederholen', icon: 'repeat' },
+    ],
+    homework: [{ id: 'repeat', label: 'Wiederholen', icon: 'repeat' }],
+    exam: [{ id: 'description', label: 'Vorbereitung', icon: 'file' }],
+  };
+  const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+  let shown = {};
+  let location = '';
+  let description = '';
+  let guestText = '';
+  let eventRepeat = '';
+  let homeworkRepeat = 'none';
+  let detailError = '';
+  $: details = DETAILS[kind] || [];
+  $: guestList = [...new Set(guestText.split(/[,;\s]+/).filter(Boolean))];
+
+  async function showDetail(id) {
+    shown = { ...shown, [id]: true };
+    await tick();
+    place();
+    card?.querySelector(`[data-detail="${id}"] :is(input, textarea, button)`)?.focus();
+  }
   const TIMES = Array.from({ length: 96 }, (_, i) => fromMinutes(i * 15));
 
   let title = '';
@@ -177,11 +208,21 @@
       to: start ? fromMinutes(Math.min(24 * 60 - 1, sm + len)) : '10:00',
       calendarId,
       reminderMinutes: reminder === 'default' ? null : reminder,
+      location: location.trim(),
+      description: description.trim(),
+      repeat: eventRepeat,
+      guests: guestList.filter((g) => EMAIL.test(g)).map((email) => ({ email, name: '', status: 'needsAction', fresh: true })),
     };
   }
 
   async function saveEvent() {
     if (saving) return;
+    const wrong = guestList.find((g) => !EMAIL.test(g));
+    if (wrong) {
+      detailError = `«${wrong}» ist keine E-Mail-Adresse.`;
+      return;
+    }
+    detailError = '';
     saving = true;
     const d = eventDraft();
     const reminders = d.reminderMinutes == null ? { useDefault: true } : { useDefault: false, overrides: d.reminderMinutes === 'none' ? [] : [{ method: 'popup', minutes: Number(d.reminderMinutes) }] };
@@ -195,6 +236,10 @@
         endMin: toMinutes(d.to),
         calendarId: d.calendarId,
         reminders,
+        ...(d.location ? { location: d.location } : {}),
+        ...(d.description ? { description: d.description } : {}),
+        ...(d.repeat ? { repeat: { every: d.repeat, until: '' } } : {}),
+        ...(d.guests.length ? { guests: d.guests.map(({ email, status }) => ({ email, status })), notify: true } : {}),
       });
       toast(`Termin in ${cals.find((c) => c.id === d.calendarId)?.name || 'Google'} eingetragen`);
       dispatch('saved');
@@ -218,10 +263,10 @@
       createSession({ title: t, date, start: start || '', minutes: Number(minutes) || 60, moduleId: moduleId || null });
       toast(`Lernzeit geplant${where}`);
     } else if (kind === 'homework') {
-      createHomework({ title: t, dueDate: date, moduleId: moduleId || null, estimateMinutes: words.estimateMinutes });
+      createHomework({ title: t, dueDate: date, moduleId: moduleId || null, estimateMinutes: words.estimateMinutes, recurrence: recurrenceFromValue(homeworkRepeat) });
       toast(`Hausaufgabe erfasst${where}`);
     } else {
-      createExam({ title: t, date, time: start || '', durationMinutes: start || words.estimateMinutes ? Number(minutes) || 60 : null, moduleId: moduleId || null });
+      createExam({ title: t, date, time: start || '', durationMinutes: start || words.estimateMinutes ? Number(minutes) || 60 : null, moduleId: moduleId || null, notes: description.trim() });
       toast(`Prüfung erfasst${where}`);
     }
     dispatch('saved');
@@ -337,6 +382,33 @@
     </div>
   {/if}
 
+  {#each details.filter((d) => shown[d.id]) as d (kind + d.id)}
+    <div class="q-row q-detail" data-detail={d.id}>
+      <Icon name={d.icon} size={16} />
+      {#if d.id === 'location'}
+        <input class="input" bind:value={location} placeholder="Ort" aria-label="Ort" />
+      {:else if d.id === 'description'}
+        <textarea class="textarea" rows="2" bind:value={description} placeholder={kind === 'exam' ? 'Was kommt dran?' : 'Beschreibung'} aria-label={d.label}></textarea>
+      {:else if d.id === 'guests'}
+        <div class="q-guests">
+          <input class="input" type="text" inputmode="email" autocomplete="off" bind:value={guestText} placeholder="E-Mail, mit Komma getrennt" aria-label="Gäste (E-Mail)" on:input={() => (detailError = '')} />
+          {#if detailError}<p class="q-error" role="alert">{detailError}</p>{:else if guestList.length}<p>Google schickt beim Speichern eine Einladung.</p>{/if}
+        </div>
+      {:else if kind === 'event'}
+        <Picker bind:value={eventRepeat} options={REPEATS} ariaLabel="Wiederholen" wide />
+      {:else}
+        <Picker bind:value={homeworkRepeat} options={RECURRENCE_OPTIONS} ariaLabel="Wiederholen" wide />
+      {/if}
+    </div>
+  {/each}
+  {#if details.some((d) => !shown[d.id])}
+    <div class="q-more" role="group" aria-label="Details hinzufügen">
+      {#each details.filter((d) => !shown[d.id]) as d (d.id)}
+        <button type="button" on:click={() => showDetail(d.id)}><Icon name="plus" size={12} /> {d.label}</button>
+      {/each}
+    </div>
+  {/if}
+
   <div class="q-actions">
     <button class="btn btn-sm btn-ghost" type="button" on:click={more}>Mehr Optionen</button>
     <button class="btn btn-sm btn-primary" type="button" disabled={!canSave || saving} on:click={save}>Speichern</button>
@@ -447,6 +519,57 @@
   }
   .q-when {
     flex-wrap: nowrap;
+  }
+  .q-detail {
+    align-items: flex-start;
+  }
+  .q-detail > :global(svg) {
+    margin-top: 8px;
+    flex: none;
+  }
+  .q-detail .input,
+  .q-detail .textarea {
+    flex: 1;
+    width: 100%;
+    min-height: 32px;
+    padding: 5px 9px;
+    font-size: var(--text-sm);
+  }
+  .q-guests {
+    flex: 1;
+  }
+  .q-guests p {
+    margin: 4px 0 0;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+  }
+  .q-guests .q-error {
+    color: var(--danger);
+  }
+  .q-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    margin-left: 20px;
+  }
+  .q-more button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .q-more button:hover {
+    background: var(--surface-2);
+    color: var(--ink);
   }
   .q-actions {
     display: flex;
