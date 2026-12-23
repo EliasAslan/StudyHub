@@ -406,6 +406,18 @@
       transition: transform var(--motion-smooth);
     }
   }
+  /* Dark: a raised panel in front of the page, like the Study sidebar. */
+  @media (min-width: 900px) {
+    :global([data-theme='dark'][data-layout='zen']) .cal-ws-sidebar:not(.hidden):not(.collapsed) {
+      inset: var(--frame-gap) auto var(--frame-gap) var(--frame-gap);
+      z-index: 42;
+      width: calc(var(--sidebar-w) - var(--frame-gap));
+      height: auto;
+      padding-top: 10px;
+      border-radius: 14px;
+      box-shadow: var(--sidebar-lift);
+    }
+  }
   .peek-zone {
     position: fixed;
     inset: 0 auto 0 0;
@@ -712,7 +724,7 @@
     border-radius: 0;
   }
   .mini-day.selected {
-    background: var(--frame);
+    background: var(--chrome-raised);
     box-shadow: inset 0 0 0 1px var(--rule-strong);
     color: var(--ink);
     font-weight: 600;

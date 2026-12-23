@@ -5,6 +5,7 @@
    * given homework/exam (or a free title).
    */
   import { createEventDispatcher } from 'svelte';
+  import TimeField from './TimeField.svelte';
   import { appState, createSession, updateSession, deleteSession, restoreEntity } from '../stores/app.js';
   import { todayKey } from '../data/dates.js';
   import { sessionConflicts, conflictText, firstFreeStart, formatMinutes, dayLoad } from '../data/planning.js';
@@ -129,7 +130,7 @@
       </label>
       <label class="field time">
         <span>Beginn</span>
-        <input class="input mono" type="time" step="900" bind:value={time} aria-describedby="session-time-hint" />
+        <TimeField bind:value={time} optional describedby="session-time-hint" />
       </label>
     </div>
     <p class="hint" id="session-time-hint">

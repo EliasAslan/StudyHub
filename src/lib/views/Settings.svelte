@@ -4,9 +4,6 @@
     appState,
     updateSettings,
     updateProgram,
-    createLesson,
-    updateLesson,
-    deleteLesson,
     exportBackup,
     importBackup,
     resetAll,
@@ -18,17 +15,13 @@
     downloadWidgetSnapshotJson,
     downloadWidgetSnapshotText,
   } from '../services/widgetSnapshot.js';
-  import { formatDate, dateKey, WEEKDAYS } from '../data/dates.js';
+  import { formatDate, dateKey, todayKey, WEEKDAYS } from '../data/dates.js';
+  import { LOOKS, lookOf } from '../data/looks.js';
   import { COLOR_PRESETS, defaultSettings } from '../data/entities.js';
 
   const DESIGN_DEFAULTS = defaultSettings();
-  import {
-    sortedLessons,
-    lessonLabel as lessonTitle,
-    lessonConflicts,
-    lessonDuration,
-    isLessonNow,
-  } from '../data/schedule.js';
+  import { lessonsInForce } from '../data/timetables.js';
+  import { now as clockNow } from '../stores/clock.js';
   import { toast } from '../stores/toast.js';
   import { calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
@@ -42,6 +35,7 @@
   import Icon from '../components/Icon.svelte';
   import ColorPicker from '../components/ColorPicker.svelte';
   import SettingsLayout from '../components/SettingsLayout.svelte';
+  import TimetableSettings from '../components/TimetableSettings.svelte';
   import PlanningSettings from '../components/PlanningSettings.svelte';
   import ChangelogView from '../components/ChangelogView.svelte';
   import { WEB_VERSION, WEB_CHANGELOG } from '../data/changelogs.js';
@@ -59,16 +53,6 @@
   let widgetBusy = false;
   let widgetAutoSave = $appState.settings.widgetAutoSave || false;
 
-  let lessonEditing = null;
-  let lessonDay = 1;
-  let lessonStart = '08:00';
-  let lessonEnd = '09:00';
-  let lessonModule = '';
-  let lessonLabel = '';
-  let lessonRoom = '';
-  let formEl;
-  let formTouched = false;
-  let now = new Date();
 
   const CHROME_TONES = [
     { value: 'neutral', label: 'Grau', hint: 'Ruhiges Grau' },
@@ -85,6 +69,7 @@
   $: calendarExpMode = resolveCalendarExperience($calendarExperiencePref);
   $: designIsDefault =
     settings.theme === DESIGN_DEFAULTS.theme &&
+    settings.look === DESIGN_DEFAULTS.look &&
     (settings.accent || 'blue') === DESIGN_DEFAULTS.accent &&
     !settings.focusOnly &&
     !settings.navCollapsed &&
@@ -93,10 +78,10 @@
 
   function resetDesign() {
     const before = {
-      settings: { theme: settings.theme, accent: settings.accent, focusOnly: settings.focusOnly, navCollapsed: settings.navCollapsed },
+      settings: { theme: settings.theme, accent: settings.accent, look: settings.look, focusOnly: settings.focusOnly, navCollapsed: settings.navCollapsed },
       layout: $layoutPref,
     };
-    updateSettings({ theme: DESIGN_DEFAULTS.theme, accent: DESIGN_DEFAULTS.accent, focusOnly: false, navCollapsed: false });
+    updateSettings({ theme: DESIGN_DEFAULTS.theme, accent: DESIGN_DEFAULTS.accent, look: DESIGN_DEFAULTS.look, focusOnly: false, navCollapsed: false });
     layoutPref.set({ mode: 'zen', tone: 'neutral' });
     toast('Design zurückgesetzt', {
       action: {
@@ -107,6 +92,15 @@
         },
       },
     });
+  }
+
+  // The previews show the mode the app is in right now.
+  $: previewTheme = settings.theme === 'system' ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : settings.theme;
+
+  /** A look is complete: it brings its accent and a sidebar that belongs to it. */
+  function pickLook(look) {
+    updateSettings({ look: look.id, accent: look.accent });
+    layoutPref.update((p) => ({ ...p, tone: 'neutral' }));
   }
 
   // macOS-style accent swatches; values match the palettes in app.css.
@@ -122,8 +116,6 @@
     { value: 'ochre', label: 'Ocker', swatch: '#856318' },
   ];
   $: currentAccent = accentOptions.find((o) => o.value === (settings.accent || 'blue')) || accentOptions[1];
-  let scheduleOpen = true;
-  let lessonFormOpen = false;
   let widgetsOpen = false;
   let remindersOpen = true;
 
@@ -283,23 +275,7 @@
   $: settings = $appState.settings;
   $: programs = $appState.programs || [];
   $: modules = $appState.modules || [];
-  $: lessons = sortedLessons($appState);
-  $: lessonGroups = WEEKDAYS.map((day) => ({
-    ...day,
-    lessons: lessons.filter((l) => l.dayOfWeek === day.value),
-  }));
-  $: lessonsByDay = new Map(lessonGroups.map((group) => [group.value, group.lessons]));
-  // Keep the week compact: weekends only appear once they have lessons or are today.
-  $: scheduleDays = lessonGroups.filter(
-    (group) => group.value <= 5 || group.lessons.length > 0 || group.value === todayDow,
-  );
-  $: todayDow = now.getDay() === 0 ? 7 : now.getDay();
-  $: formActive = !!lessonEditing || formTouched;
-  $: formConflicts = lessonConflicts(
-    lessons,
-    { dayOfWeek: Number(lessonDay), start: lessonStart, end: lessonEnd },
-    lessonEditing?.id,
-  );
+  $: lessons = lessonsInForce($appState, todayKey(new Date($clockNow)));
   $: lastExport = settings.lastExportAt ? formatDate(dateKey(new Date(settings.lastExportAt)), 'long') : 'nie';
   $: ai = $aiSettings;
 
@@ -318,7 +294,7 @@
       id: 'appearance',
       icon: 'palette',
       title: 'Darstellung',
-      detail: `${THEME_LABELS[settings.theme] || 'System'} · ${currentAccent.label} · ${$layoutPref.mode === 'classic' ? 'Klassisch' : 'Zen'}`,
+      detail: `${lookOf(settings.look).label} · ${THEME_LABELS[settings.theme] || 'System'} · ${currentAccent.label} · ${$layoutPref.mode === 'classic' ? 'Klassisch' : 'Zen'}`,
       tone: 'neutral',
     },
     {
@@ -399,55 +375,10 @@
     const stopFocus = subscribePomodoro((detail) => {
       if (detail.prefs) focusPrefs = detail.prefs;
     });
-    const timer = setInterval(() => (now = new Date()), 60_000);
     return () => {
       stopFocus();
-      clearInterval(timer);
     };
   });
-
-  function moduleFor(lesson) {
-    return modules.find((m) => m.id === lesson.moduleId) || null;
-  }
-
-  function shiftTime(time, minutes) {
-    const [hours, mins] = String(time || '08:00')
-      .split(':')
-      .map(Number);
-    const total = Math.min((hours || 0) * 60 + (mins || 0) + minutes, 23 * 60 + 59);
-    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-  }
-
-  const DURATION_PRESETS = [45, 60, 90];
-  $: lessonMinutes = lessonDuration({ start: lessonStart, end: lessonEnd });
-
-  function setLessonDuration(minutes) {
-    lessonEnd = shiftTime(lessonStart, minutes);
-    formTouched = true;
-  }
-
-  function pickLessonDay(day) {
-    lessonDay = day;
-    formTouched = true;
-  }
-
-  // Arrow keys move through the days like a native radio group.
-  function dayKeydown(event) {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    const edge = { Home: 1, End: 7 }[event.key];
-    if (!step && !edge) return;
-    event.preventDefault();
-    const next = edge || ((((Number(lessonDay) - 1 + step) % 7) + 7) % 7) + 1;
-    pickLessonDay(next);
-    event.currentTarget.parentElement?.querySelectorAll('button')[next - 1]?.focus();
-  }
-
-  async function revealForm() {
-    lessonFormOpen = true;
-    await tick();
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    formEl?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
-  }
 
   async function doFullExport() {
     busy = true;
@@ -549,85 +480,6 @@
     toast('Programm gespeichert');
   }
 
-  function resetLessonForm() {
-    lessonEditing = null;
-    lessonDay = 1;
-    lessonStart = '08:00';
-    lessonEnd = '09:00';
-    lessonModule = '';
-    lessonLabel = '';
-    lessonRoom = '';
-    formTouched = false;
-  }
-
-  function editLesson(lesson) {
-    lessonEditing = lesson;
-    lessonDay = lesson.dayOfWeek;
-    lessonStart = lesson.start;
-    lessonEnd = lesson.end;
-    lessonModule = lesson.moduleId || '';
-    lessonLabel = lesson.label || '';
-    lessonRoom = lesson.room || '';
-    formTouched = false;
-    revealForm();
-  }
-
-  function addLessonOn(day) {
-    resetLessonForm();
-    lessonDay = day;
-    const dayLessons = lessonsByDay.get(day) || [];
-    const last = dayLessons[dayLessons.length - 1];
-    lessonStart = last?.end || '08:00';
-    lessonEnd = shiftTime(lessonStart, 60);
-    revealForm();
-  }
-
-  function saveLesson() {
-    const payload = {
-      dayOfWeek: Number(lessonDay),
-      start: lessonStart || '08:00',
-      end: lessonEnd || '09:00',
-      moduleId: lessonModule || null,
-      label: lessonLabel.trim(),
-      room: lessonRoom.trim(),
-    };
-    if (payload.end <= payload.start) {
-      toast('Ende muss nach dem Start liegen.');
-      return;
-    }
-    if (!payload.moduleId && !payload.label) {
-      toast('Modul oder Bezeichnung angeben.');
-      return;
-    }
-    if (lessonEditing) {
-      updateLesson(lessonEditing.id, payload);
-      toast('Lektion gespeichert');
-    } else {
-      createLesson(payload);
-      toast('Lektion erfasst');
-    }
-    // Keep the day so the next lesson can be added quickly.
-    const day = payload.dayOfWeek;
-    resetLessonForm();
-    lessonDay = day;
-    lessonFormOpen = false;
-  }
-
-  function removeLesson(lesson) {
-    const snapshot = { ...lesson };
-    deleteLesson(lesson.id);
-    if (lessonEditing?.id === lesson.id) resetLessonForm();
-    toast('Lektion gelöscht', {
-      action: {
-        label: 'Rückgängig',
-        fn: () => {
-          createLesson(snapshot);
-          toast('Lektion wiederhergestellt');
-        },
-      },
-    });
-  }
-
   async function doSignOut() {
     authError = '';
     authBusy = true;
@@ -698,21 +550,25 @@
   {:else if category === 'appearance'}
   <section class="card section compact-section" id="settings-theme" aria-labelledby="theme-title">
     <div class="section-title">
-      <h2 id="theme-title">Thema und Farbe</h2>
-      <span class="hint">Hell, dunkel oder automatisch</span>
+      <h2 id="theme-title">Look</h2>
+      <span class="hint">gilt sofort, auf diesem Gerät</span>
     </div>
-    <figure class="live-preview {$layoutPref.mode}" aria-label="Vorschau mit der aktuellen Darstellung">
-      <span class="lp2-side">
-        <i class="lp2-brand"></i>
-        <i class="lp2-nav active"></i><i class="lp2-nav"></i><i class="lp2-nav"></i>
-      </span>
-      <span class="lp2-main">
-        <span class="lp2-head"><b>Heute</b><em>Fokus starten</em></span>
-        <span class="lp2-card"><i class="lp2-check on"></i><span>Aufsatz Geschichte</span></span>
-        <span class="lp2-card"><i class="lp2-check"></i><span>Vokabeln Englisch</span></span>
-      </span>
-      <figcaption>Live mit deiner Auswahl</figcaption>
-    </figure>
+    <div class="looks" role="group" aria-label="Look wählen">
+      {#each LOOKS as look (look.id)}
+        <button class="look" class:active={settings.look === look.id} type="button" aria-pressed={settings.look === look.id} on:click={() => pickLook(look)}>
+          <span class="look-window" data-look={look.id} data-theme={previewTheme} data-accent={look.accent} aria-hidden="true">
+            <span class="lw-side"><i></i><i class="on"></i><i></i><i></i></span>
+            <span class="lw-page">
+              <b>Heute</b>
+              <span class="lw-card"><i class="on"></i><u></u></span>
+              <span class="lw-card"><i></i><u></u></span>
+              <em></em>
+            </span>
+          </span>
+          <span class="look-text"><strong>{look.label}</strong><span>{look.text}</span></span>
+        </button>
+      {/each}
+    </div>
 
     <div class="theme-grid">
       <div class="segmented" role="group" aria-label="Design wählen" style:--seg-index={['light', 'dark', 'system'].indexOf(settings.theme)}>
@@ -834,7 +690,7 @@
     <div class="reset-row first">
       <span>
         <strong>Design zurücksetzen</strong>
-        <span class="reset-hint">Hell, Blau, Zen-Layout, graue Seitenleiste. Deine Daten bleiben.</span>
+        <span class="reset-hint">Look «Stein», hell, Blau, Zen-Layout. Deine Daten bleiben.</span>
       </span>
       <button class="btn btn-sm" type="button" on:click={resetDesign} disabled={designIsDefault}>Zurücksetzen</button>
     </div>
@@ -898,178 +754,7 @@
     <p class="muted small">Beide zeigen dieselben Termine und Aufgaben. Auf dem Handy gibt es eine eigene Ansicht.</p>
   </section>
 
-  <section class="card section" id="settings-schedule" aria-labelledby="schedule-title">
-    <div class="section-title">
-      <h2 id="schedule-title">Stundenplan</h2>
-      <span class="hint">{lessons.length} {lessons.length === 1 ? 'Lektion' : 'Lektionen'} pro Woche</span>
-      <button
-        class="section-toggle"
-        type="button"
-        aria-expanded={scheduleOpen}
-        aria-controls="settings-schedule-body"
-        aria-label={scheduleOpen ? 'Stundenplan einklappen' : 'Stundenplan ausklappen'}
-        on:click={() => (scheduleOpen = !scheduleOpen)}
-      >
-        <Icon name={scheduleOpen ? 'chevronDown' : 'chevronRight'} size={14} />
-      </button>
-    </div>
-
-    {#if scheduleOpen}
-    <div id="settings-schedule-body" class="section-body">
-    <div class="schedule">
-      {#each scheduleDays as group (group.value)}
-        <div class="day-block" class:today={group.value === todayDow}>
-          <div class="day-head">
-            <p class="day-name">
-              {group.short}
-              {#if group.value === todayDow}<span class="day-badge">Heute</span>{/if}
-            </p>
-            <div class="day-tools">
-              {#if group.lessons.length}<span class="day-count">{group.lessons.length}</span>{/if}
-              <button
-                class="icon add"
-                type="button"
-                aria-label={`Lektion am ${group.label} erfassen`}
-                title="Lektion erfassen"
-                on:click={() => addLessonOn(group.value)}
-              >
-                <Icon name="plus" size={13} />
-              </button>
-            </div>
-          </div>
-          {#if group.lessons.length}
-            {#each group.lessons as lesson (lesson.id)}
-              {@const mod = moduleFor(lesson)}
-              <div class="lesson-row" class:editing={lessonEditing?.id === lesson.id}>
-                <button class="lesson-main" type="button" on:click={() => editLesson(lesson)}>
-                  <span class="lesson-line">
-                    {#if mod}<span class="mod-dot" style:--dot={mod.accent} aria-hidden="true"></span>{/if}
-                    <span class="lesson-name">{lessonTitle($appState, lesson)}</span>
-                  </span>
-                  <span class="lesson-meta mono">
-                    <span>{lesson.start}–{lesson.end}{#if lessonDuration(lesson)}{' · '}{lessonDuration(lesson)} Min{/if}</span>
-                    {#if isLessonNow(lesson, now)}<span class="now-badge">Jetzt</span>{/if}
-                    {#if lesson.room}<span class="lesson-room">{lesson.room}</span>{/if}
-                  </span>
-                </button>
-                <button class="icon" type="button" aria-label={`${lessonTitle($appState, lesson)} löschen`} on:click={() => removeLesson(lesson)}>
-                  <Icon name="trash" size={14} />
-                </button>
-              </div>
-            {/each}
-          {:else}
-            <button class="free" type="button" on:click={() => addLessonOn(group.value)}>
-              <Icon name="plus" size={12} /> Lektion erfassen
-            </button>
-          {/if}
-        </div>
-      {/each}
-    </div>
-
-      <button class="form-toggle" type="button" aria-expanded={lessonFormOpen} on:click={() => (lessonFormOpen = !lessonFormOpen)}>
-        <Icon name={lessonFormOpen ? 'chevronDown' : 'plus'} size={14} />
-        {lessonFormOpen ? 'Formular schliessen' : 'Lektion hinzufügen'}
-      </button>
-      {#if lessonFormOpen}
-    <form
-      class="lesson-form"
-      bind:this={formEl}
-      on:submit|preventDefault={saveLesson}
-      on:input={() => (formTouched = true)}
-    >
-      <p class="form-title">{lessonEditing ? 'Lektion bearbeiten' : 'Neue Lektion'}</p>
-      <div class="lesson-fields">
-        <div class="lesson-row">
-          <span class="row-label" id="lesson-day-label">Tag</span>
-          <div class="day-picker" role="radiogroup" aria-labelledby="lesson-day-label">
-            {#each WEEKDAYS as day (day.value)}
-              <button
-                class="day-option"
-                class:is-weekend={day.value >= 6}
-                type="button"
-                role="radio"
-                aria-checked={Number(lessonDay) === day.value}
-                aria-label={day.label}
-                title={day.label}
-                tabindex={Number(lessonDay) === day.value ? 0 : -1}
-                on:click={() => pickLessonDay(day.value)}
-                on:keydown={dayKeydown}
-              >{day.short}</button>
-            {/each}
-          </div>
-        </div>
-        <div class="lesson-row">
-          <span class="row-label" id="lesson-time-label">Zeit</span>
-          <div class="time-control" role="group" aria-labelledby="lesson-time-label">
-            <div class="time-range" class:is-invalid={!lessonMinutes}>
-              <label class="time-field">
-                <span class="sr-only">Start</span>
-                <input class="input" type="time" bind:value={lessonStart} />
-              </label>
-              <span class="time-dash" aria-hidden="true">–</span>
-              <label class="time-field">
-                <span class="sr-only">Ende</span>
-                <input class="input" type="time" bind:value={lessonEnd} />
-              </label>
-            </div>
-            <div class="duration-presets" role="group" aria-label="Dauer wählen">
-              {#each DURATION_PRESETS as mins (mins)}
-                <button class="chip" type="button" aria-pressed={lessonMinutes === mins} on:click={() => setLessonDuration(mins)}>{mins} Min</button>
-              {/each}
-            </div>
-            {#if !lessonMinutes}
-              <span class="duration-note is-warn" role="status">Ende vor Start</span>
-            {:else if !DURATION_PRESETS.includes(lessonMinutes)}
-              <span class="duration-note">{lessonMinutes} Min</span>
-            {/if}
-          </div>
-        </div>
-        <div class="lesson-row">
-          <label class="row-label" for="lesson-module">Modul</label>
-          <div class="module-control">
-            <select id="lesson-module" class="select" bind:value={lessonModule}>
-              <option value="">Kein Modul</option>
-              {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
-            </select>
-            {#if lessonModule}
-              {@const selectedModule = modules.find((m) => m.id === lessonModule)}
-              {#if selectedModule}
-                <span class="mod-dot" style:--dot={selectedModule.accent} aria-hidden="true"></span>
-              {/if}
-            {/if}
-          </div>
-        </div>
-        <div class="lesson-row">
-          <label class="row-label" for="lesson-label">Details</label>
-          <div class="detail-control">
-            <input
-              id="lesson-label"
-              class="input"
-              bind:value={lessonLabel}
-              placeholder={lessonModule ? 'Bezeichnung' : 'Name, z. B. Sport'}
-              aria-label="Bezeichnung"
-            />
-            <input class="input room-input" bind:value={lessonRoom} placeholder="Raum" aria-label="Raum" />
-          </div>
-        </div>
-      </div>
-      {#if formActive && formConflicts.length}
-        <p class="conflict" role="status">
-          Überschneidet sich mit
-          {formConflicts.map((l) => `${lessonTitle($appState, l)} (${l.start}–${l.end})`).join(', ')}.
-        </p>
-      {/if}
-      <div class="form-actions">
-        {#if lessonEditing}
-          <button class="btn btn-ghost" type="button" on:click={resetLessonForm}>Abbrechen</button>
-        {/if}
-        <button class="btn btn-primary" type="submit">{lessonEditing ? 'Speichern' : 'Erfassen'}</button>
-      </div>
-    </form>
-      {/if}
-    </div>
-    {/if}
-  </section>
+  <TimetableSettings />
 
   <PlanningSettings />
 
@@ -1345,11 +1030,6 @@
     padding: var(--space-4);
     scroll-margin-top: 110px;
   }
-  .auth-intro {
-    max-width: 58ch;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-  }
   .auth-card {
     display: flex;
     flex-direction: column;
@@ -1359,18 +1039,6 @@
     border: 1px solid var(--rule);
     border-radius: var(--radius-3);
     background: var(--surface-2);
-  }
-  .auth-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-1);
-    padding: 3px;
-    border-radius: var(--radius-2);
-    background: var(--surface);
-  }
-  .auth-note, .auth-help {
-    color: var(--ink-2);
-    font-size: var(--text-xs);
   }
   .auth-form {
     display: flex;
@@ -1813,143 +1481,6 @@
     grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
     gap: var(--space-2);
   }
-  .day-block {
-    display: flex;
-    flex-direction: column;
-    padding: var(--space-2);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-2);
-    background: var(--surface-2);
-    min-height: 84px;
-    overflow: hidden;
-  }
-  .day-block.today {
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
-    background: color-mix(in srgb, var(--accent) 6%, var(--surface-2));
-  }
-  .day-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-1);
-    margin-bottom: var(--space-1);
-  }
-  .day-name {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    color: var(--ink-3);
-  }
-  .day-block.today .day-name {
-    color: var(--accent-strong);
-  }
-  .day-badge {
-    padding: 1px 5px;
-    border-radius: var(--radius-pill);
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: 8.5px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-  }
-  .day-tools {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-  .day-count {
-    font-family: var(--font-mono);
-    font-size: 9px;
-    color: var(--ink-3);
-  }
-  .lesson-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 1px;
-    margin-bottom: var(--space-1);
-    padding: 1px;
-    border-radius: var(--radius-1);
-    min-width: 0;
-  }
-  .lesson-row.editing {
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--accent);
-  }
-  .lesson-main {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    min-width: 0;
-    padding: 2px 3px;
-    border: 0;
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--ink);
-    text-align: left;
-    line-height: 1.25;
-  }
-  .lesson-main:hover {
-    background: var(--surface);
-  }
-  .lesson-line {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    max-width: 100%;
-  }
-  .lesson-name {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-size: 0.78125rem;
-    font-weight: 550;
-  }
-  .lesson-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px 5px;
-    max-width: 100%;
-    font-size: 9.5px;
-    color: var(--ink-3);
-  }
-  .lesson-room {
-    overflow-wrap: anywhere;
-  }
-  .now-badge {
-    flex: none;
-    padding: 1px 5px;
-    border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--ok) 16%, transparent);
-    color: var(--ok);
-    font-size: 8.5px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-  }
-  .free {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    width: 100%;
-    min-height: 30px;
-    margin-top: 2px;
-    padding: 0 4px;
-    border: 1px dashed var(--rule);
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--ink-3);
-    font-size: 9.5px;
-  }
-  .free:hover {
-    border-color: var(--accent);
-    background: var(--surface);
-    color: var(--accent-strong);
-  }
   .icon {
     display: grid;
     place-items: center;
@@ -1964,39 +1495,12 @@
     width: 20px;
     height: 20px;
   }
-  .lesson-row .icon {
-    align-self: center;
-  }
   .icon:hover {
     background: var(--surface);
     color: var(--danger);
   }
   .icon.add:hover {
     color: var(--accent-strong);
-  }
-  .conflict {
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-1);
-    background: var(--warn-soft);
-    color: var(--warn);
-    font-size: var(--text-xs);
-  }
-  .lesson-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--rule);
-  }
-  .form-title {
-    font-size: var(--text-sm);
-    font-weight: 650;
-    color: var(--ink);
-  }
-  .form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
   }
   .button-row {
     display: flex;
@@ -2038,12 +1542,6 @@
     gap: var(--space-3);
     max-width: 420px;
   }
-  .sync-account {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
   .sync-error {
     display: flex;
     flex-direction: column;
@@ -2082,9 +1580,6 @@
   @media (max-width: 899px) {
     .schedule {
       grid-template-columns: 1fr;
-    }
-    .day-block {
-      min-height: 0;
     }
   }
 
@@ -2160,8 +1655,7 @@
     background: color-mix(in srgb, var(--surface) 80%, transparent);
   }
   .input,
-  .select,
-  .textarea {
+  .select {
     border-radius: 11px;
     background: var(--surface);
   }
@@ -2169,10 +1663,6 @@
     min-height: 40px;
     border-radius: 8px;
     font-weight: 600;
-  }
-  .auth-intro {
-    max-width: 65ch;
-    line-height: 1.65;
   }
   .auth-layout {
     display: grid;
@@ -2182,56 +1672,6 @@
     border-radius: 20px;
     background: var(--surface);
     box-shadow: var(--shadow-2);
-  }
-  .auth-story {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 19px;
-    min-height: 430px;
-    padding: clamp(25px, 4vw, 42px);
-    background: var(--surface-2);
-  }
-  .auth-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    width: fit-content;
-    color: var(--accent-strong);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    letter-spacing: 0.01em;
-  }
-  .status-pip {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--ok);
-  }
-  .auth-lede {
-    max-width: 40ch;
-    color: var(--ink-2);
-    font-size: var(--text-base);
-    line-height: 1.7;
-  }
-  .auth-benefits {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 3px;
-  }
-  .benefit-icon {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    flex: none;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-medium);
-    background: var(--surface);
-    color: var(--accent-strong);
-    font-size: 1rem;
-    font-weight: 500;
   }
   .auth-card {
     justify-content: center;
@@ -2251,24 +1691,6 @@
   .auth-card-heading h3 {
     font-size: 1.38rem;
     letter-spacing: -0.01em;
-  }
-  .auth-note {
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    line-height: 1.55;
-  }
-  .auth-note {
-    padding: 10px 12px;
-    border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--rule));
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--accent-soft) 48%, var(--surface));
-  }
-  .auth-tabs {
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
-    background: var(--surface-2);
   }
   .auth-form {
     gap: 15px;
@@ -2299,10 +1721,6 @@
   .password-toggle:hover {
     background: var(--accent-soft);
   }
-  .auth-help {
-    margin-top: -2px;
-    color: var(--ink-3);
-  }
   .auth-submit {
     min-height: 40px;
     margin-top: 2px;
@@ -2323,18 +1741,6 @@
     opacity: 1;
     color: var(--ink-3);
     text-decoration: none;
-  }
-  .auth-footnote {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding-top: 12px;
-    border-top: 1px solid var(--rule);
-    color: var(--ink-3);
-    font-size: 0.7rem;
-  }
-  .auth-footnote span {
-    color: var(--ok);
   }
   .auth-feedback {
     max-width: 720px;
@@ -2509,34 +1915,15 @@
     .auth-layout {
       grid-template-columns: 1fr;
     }
-    .auth-story {
-      min-height: 0;
-      gap: 13px;
-      padding: 23px;
-    }
-    .auth-lede {
-      max-width: none;
-    }
-    .auth-benefits {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
     .auth-card {
       border-top: 1px solid var(--rule);
       border-left: 0;
     }
   }
   @media (max-width: 560px) {
-    .page-head {
-      align-items: flex-start;
-    }
     .section {
       padding: 16px;
       border-radius: 15px;
-    }
-    .auth-benefits {
-      grid-template-columns: 1fr;
     }
     .auth-card {
       padding: 19px;
@@ -2587,10 +1974,6 @@
     font-weight: 600;
     letter-spacing: -0.02em;
   }
-  .auth-tabs {
-    background: var(--surface-2);
-    border-color: var(--rule);
-  }
   .auth-form {
     gap: var(--space-3);
   }
@@ -2605,11 +1988,6 @@
   .password-toggle {
     color: var(--ink-2);
     font-weight: 500;
-  }
-  .auth-footnote,
-  .auth-story,
-  .auth-note {
-    display: none;
   }
 
   /* Quieter utility sections */
@@ -2636,16 +2014,6 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-  }
-  .pref-select {
-    justify-content: space-between;
-    min-height: 32px;
-    padding: 4px 2px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--ink-3);
-    font-size: var(--text-xs);
   }
 
   /* Checkboxes as compact switches */
@@ -2744,149 +2112,7 @@
     flex-direction: column;
     gap: var(--space-3);
   }
-  .form-toggle {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-    gap: 6px;
-    min-height: 30px;
-    padding: 0 10px;
-    border: 1px dashed var(--rule-strong);
-    border-radius: var(--radius-pill);
-    background: transparent;
-    color: var(--ink-3);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-  .form-toggle:hover {
-    border-color: var(--accent);
-    color: var(--accent-strong);
-  }
   /* Lesson editor: one row per question, label on the left like a macOS form. */
-  .lesson-fields {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    max-width: 600px;
-  }
-  .lesson-row {
-    display: grid;
-    grid-template-columns: 72px minmax(0, 1fr);
-    align-items: center;
-    gap: 6px 16px;
-  }
-  .row-label {
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-  .day-picker {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 2px;
-    padding: 3px;
-    border-radius: 11px;
-    background: var(--surface-2);
-  }
-  .day-option {
-    min-height: 32px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color var(--motion-quick), color var(--motion-quick), box-shadow var(--motion-quick);
-  }
-  .day-option.is-weekend {
-    color: var(--ink-3);
-  }
-  .day-option:hover {
-    color: var(--ink);
-    background: color-mix(in srgb, var(--surface) 55%, transparent);
-  }
-  .day-option[aria-checked='true'] {
-    background: var(--surface);
-    color: var(--accent-strong);
-    box-shadow: 0 0 0 1px var(--rule-strong), 0 1px 2px rgb(0 0 0 / 0.12);
-  }
-  .day-option:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-  .time-control {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-  }
-  .time-range {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .time-field .input {
-    width: 112px;
-    font-variant-numeric: tabular-nums;
-  }
-  .time-range.is-invalid .input {
-    border-color: var(--warn);
-  }
-  .time-dash {
-    color: var(--ink-3);
-  }
-  .duration-presets {
-    display: inline-flex;
-    gap: 4px;
-  }
-  .duration-presets .chip {
-    min-height: 30px;
-    font-variant-numeric: tabular-nums;
-  }
-  .duration-note {
-    color: var(--ink-3);
-    font-size: var(--text-xs);
-    font-weight: 500;
-  }
-  .duration-note.is-warn {
-    color: var(--warn);
-  }
-  .module-control {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-  .module-control .mod-dot {
-    position: absolute;
-    right: 40px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--dot, var(--accent));
-    pointer-events: none;
-  }
-  .detail-control {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 140px;
-    gap: 8px;
-  }
-  @media (max-width: 640px) {
-    .lesson-row {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .time-field .input {
-      width: 100%;
-    }
-    .time-range {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      width: 100%;
-    }
-    .detail-control {
-      grid-template-columns: minmax(0, 1fr) 110px;
-    }
-  }
   .reminder-banner {
     display: flex;
     flex-wrap: wrap;
@@ -3006,110 +2232,6 @@
 
   /* Darstellung: the live preview */
 
-  .live-preview {
-    position: relative;
-    display: grid;
-    grid-template-columns: 92px minmax(0, 1fr);
-    gap: 8px;
-    height: 150px;
-    margin: 4px 0 0;
-    padding: 8px;
-    border-radius: 14px;
-    background: var(--chrome-tint);
-    box-shadow: inset 0 0 0 1px var(--rule);
-    pointer-events: none;
-  }
-  .live-preview.classic {
-    gap: 0;
-    padding: 0;
-    overflow: hidden;
-  }
-  .lp2-side {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 6px;
-    border-radius: 10px;
-  }
-  .live-preview.classic .lp2-side {
-    border-radius: 0;
-    background: var(--chrome-tint);
-    box-shadow: 1px 0 0 var(--rule);
-  }
-  .lp2-side i {
-    display: block;
-    height: 8px;
-    border-radius: 4px;
-    background: var(--rule-strong);
-  }
-  .lp2-side .lp2-brand {
-    width: 60%;
-    height: 10px;
-    margin-bottom: 4px;
-    background: var(--ink-2);
-  }
-  .lp2-side .lp2-nav.active {
-    background: var(--accent);
-  }
-  .lp2-main {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--surface);
-    box-shadow: 0 0 0 1px var(--rule);
-  }
-  .live-preview.classic .lp2-main {
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .lp2-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .lp2-head b {
-    font-size: 13px;
-  }
-  .lp2-head em {
-    padding: 3px 8px;
-    border-radius: 99px;
-    background: var(--accent);
-    color: var(--accent-ink, #fff);
-    font-size: 10px;
-    font-style: normal;
-    font-weight: 600;
-  }
-  .lp2-card {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: 8px;
-    background: var(--surface-2);
-    font-size: 11px;
-  }
-  .lp2-check {
-    width: 12px;
-    height: 12px;
-    flex: none;
-    border: 1.5px solid var(--ink-3);
-    border-radius: 4px;
-  }
-  .lp2-check.on {
-    border-color: var(--accent);
-    background: var(--accent);
-  }
-  .live-preview figcaption {
-    position: absolute;
-    right: 10px;
-    bottom: 8px;
-    color: var(--ink-3);
-    font-size: 10px;
-  }
-
   /* Rows: title and description left, control right (Lernen). */
   @media (max-width: 600px) {
     .status-row {
@@ -3124,9 +2246,6 @@
       grid-row: 2;
       grid-column: 2 / -1;
       justify-self: start;
-    }
-    .live-preview {
-      grid-template-columns: 70px minmax(0, 1fr);
     }
   }
   .legal-links {
@@ -3153,37 +2272,141 @@
     line-height: 1.45;
     color: var(--ink-3);
   }
-
-  .day-block .lesson-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
   /* Lessons: the name gets the full width; the bin appears with the pointer or focus. */
-  @media (hover: hover) and (min-width: 900px) {
-    .day-block .lesson-row {
-      position: relative;
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .day-block .lesson-main {
-      width: 100%;
-      padding-inline: 3px;
-    }
-    .day-block .lesson-line {
-      padding: 0;
-    }
-    .day-block .lesson-name {
-      overflow-wrap: break-word;
-      hyphens: auto;
-    }
-    .day-block .lesson-row .icon {
-      position: absolute;
-      top: 1px;
-      right: 1px;
-      background: var(--surface);
-      opacity: 0;
-    }
-    .day-block .lesson-row:hover .icon,
-    .day-block .lesson-row:focus-within .icon {
-      opacity: 1;
-    }
+
+  /* Looks: a small window drawn with each look's own colours. */
+  .looks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: var(--space-3);
+    margin: 4px 0 var(--space-4);
+  }
+  .look {
+    display: grid;
+    gap: 8px;
+    padding: 0 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .look-window {
+    display: flex;
+    height: 108px;
+    padding: 6px;
+    border-radius: 12px;
+    background: var(--chrome-neutral);
+    box-shadow: 0 0 0 1px var(--rule-strong);
+    overflow: hidden;
+    transition: box-shadow var(--motion-quick), transform var(--motion-quick);
+  }
+  .look:hover .look-window {
+    transform: translateY(-1px);
+  }
+  .look.active .look-window {
+    box-shadow: 0 0 0 1px var(--surface), 0 0 0 3px var(--accent);
+  }
+  .look:focus-visible {
+    outline: none;
+  }
+  .look:focus-visible .look-window {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .look-text strong,
+  .look-text span {
+    display: block;
+    font-size: var(--text-xs);
+    line-height: 1.4;
+  }
+  .look-text strong {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .look-text span {
+    color: var(--ink-3);
+  }
+  .lw-side {
+    display: flex;
+    flex: 0 0 34px;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 7px 0 3px;
+  }
+  .lw-side i {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ink-3);
+    opacity: 0.45;
+  }
+  .lw-side i.on {
+    background: var(--accent);
+    opacity: 1;
+  }
+  .lw-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: var(--frame);
+    box-shadow: 0 0 0 1px var(--rule);
+    color: var(--ink);
+  }
+  .look-window[data-theme='dark'] {
+    padding: 0;
+    background: var(--frame);
+  }
+  .look-window[data-theme='dark'] .lw-side {
+    margin: 5px 0 5px 5px;
+    padding: 8px 7px 0;
+    border-radius: 7px;
+    background: var(--chrome-neutral);
+    box-shadow: 4px 0 12px rgb(0 0 0 / 0.5);
+  }
+  .look-window[data-theme='dark'] .lw-page {
+    box-shadow: none;
+  }
+  .lw-page b {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .lw-card {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 17px;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: var(--surface-2);
+  }
+  .lw-card i {
+    width: 7px;
+    height: 7px;
+    border: 1px solid var(--ink-3);
+    border-radius: 2px;
+  }
+  .lw-card i.on {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .lw-card u {
+    flex: 0 0 55%;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--ink-2);
+    opacity: 0.6;
+  }
+  .lw-page em {
+    width: 34px;
+    height: 9px;
+    margin-top: auto;
+    border-radius: 3px;
+    background: var(--accent);
   }
 </style>

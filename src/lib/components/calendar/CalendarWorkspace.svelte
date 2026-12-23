@@ -201,7 +201,13 @@
 
   // Route query support (?view=, ?date=, ?plan=, ?session=)
   $: if ($route.name === 'calendar' && ($route.query?.session || $route.query?.date || $route.query?.plan || $route.query?.view)) {
+    // After this update: a store changed in here would not reach the statements
+    // above any more, and the week on screen would stay the old one.
     const q = $route.query;
+    queueMicrotask(() => followQuery(q));
+  }
+
+  function followQuery(q) {
     replacePath('/calendar');
     if (SPATIAL_SCALES.includes(q.view)) setCalendarScale(q.view);
     else if (q.view === 'agenda') setCalendarScale('day');

@@ -15,6 +15,14 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Study Hub" />
     <title>Study Hub</title>
+    <script>
+      // Theme and look of the last visit, before the first paint (stores/app.js).
+      try {
+        const start = JSON.parse(localStorage.getItem('studyhub_start')) || {};
+        for (const key of ['theme', 'look']) if (start[key]) document.documentElement.dataset[key] = start[key];
+        if (/^#[0-9a-f]{3,8}$/i.test(start.colour)) document.documentElement.style.backgroundColor = start.colour;
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

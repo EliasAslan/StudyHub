@@ -420,6 +420,8 @@ export function importData(jsonString) {
       moduleId: moduleIds.has(l?.moduleId) ? l.moduleId : null,
       label: cleanText(l?.label, 120),
       room: cleanText(l?.room, 60),
+      teacher: cleanText(l?.teacher, 80),
+      timetableId: typeof l?.timetableId === 'string' && l.timetableId ? l.timetableId : null,
       createdAt: cleanTimestamp(l?.createdAt, now),
       updatedAt: cleanTimestamp(l?.updatedAt, now),
     }));

@@ -106,7 +106,7 @@ export function searchAll(state, query, limit = 8) {
  */
 export const SETTINGS_INDEX = [
   { id: 'programs', label: 'Programme', section: 'settings-programs', keywords: ['studiengang', 'programm', 'emvs', 'bm', 'semester', 'schule', 'lehrgang'] },
-  { id: 'theme', label: 'Darstellung', section: 'settings-theme', keywords: ['design', 'theme', 'hell', 'dunkel', 'dark mode', 'light mode', 'aussehen', 'modus', 'system'] },
+  { id: 'theme', label: 'Darstellung', section: 'settings-theme', keywords: ['look', 'vorlage', 'preset', 'papier', 'nebel', 'wald', 'design', 'theme', 'hell', 'dunkel', 'dark mode', 'light mode', 'aussehen', 'modus', 'system'] },
   { id: 'accent', label: 'Akzentfarbe', section: 'settings-theme', keywords: ['farbe', 'accent', 'color', 'colour', 'akzent'] },
   { id: 'design-reset', label: 'Design zurücksetzen', section: 'settings-design-reset', keywords: ['reset design', 'reset theme', 'theme zurücksetzen', 'standard', 'zurücksetzen'] },
   { id: 'phone-mode', label: 'Handy-Modus', section: 'settings-phone', keywords: ['handy', 'smartphone', 'mobil', 'mobile', 'telefon', 'dock', 'touch', 'phone'] },

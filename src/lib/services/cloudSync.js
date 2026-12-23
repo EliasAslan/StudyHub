@@ -7,6 +7,7 @@
  */
 
 import { listUserRows, upsertUserRows } from './neonData.js';
+import { mergeTimetables } from '../data/timetables.js';
 import {
   UPLOAD_ORDER,
   TABLE_FOR_COLLECTION,
@@ -17,6 +18,7 @@ import {
   countDataset,
   CLOUD_LEVEL,
   LEVEL_2_TABLES,
+  LEVEL_3_COLUMNS,
   rowForLevel,
 } from './cloudMap.js';
 
@@ -39,9 +41,17 @@ export function isMissingTableError(error) {
   );
 }
 
-/** Schema level of a fetched dataset: 2 when every level-2 table answered. */
+/**
+ * Schema level of a fetched dataset: 2 when every level-2 table answered, 3
+ * when a row shows the level-3 columns. An empty account shows no columns and
+ * counts as 2 until its first settings row is there.
+ */
 export function cloudLevelOf(tables) {
-  return LEVEL_2_TABLES.every((t) => Array.isArray(tables?.[t])) ? CLOUD_LEVEL : 1;
+  if (!LEVEL_2_TABLES.every((t) => Array.isArray(tables?.[t]))) return 1;
+  const shows = Object.entries(LEVEL_3_COLUMNS).some(([table, columns]) =>
+    (tables[table] || []).some((row) => columns.every((c) => Object.hasOwn(row || {}, c))),
+  );
+  return shows ? CLOUD_LEVEL : 2;
 }
 
 const ENTITY_COLLECTIONS = UPLOAD_ORDER.filter((c) => c !== 'settings');
@@ -203,6 +213,7 @@ export const SYNCED_SETTINGS = Object.freeze([
   'dayStartsAt',
   'dayEndsAt',
   'freeDays',
+  'timetables',
   'updatedAt',
 ]);
 
@@ -346,10 +357,16 @@ export function mergeStates(localState = {}, cloudState = {}) {
 
   const localSettings = localState.settings || {};
   const cloudSettings = cloudState.settings || {};
-  const settings =
+  let settings =
     itemTimestamp(localSettings) >= itemTimestamp(cloudSettings)
       ? localSettings
       : mergeCloudSettings(localSettings, cloudSettings);
+  // Lessons point at these periods: merge them one by one, so a theme changed
+  // on another device never throws away the quarters set up on this one.
+  if (Array.isArray(cloudSettings.timetables)) {
+    const timetables = mergeTimetables(localSettings.timetables, cloudSettings.timetables);
+    if (!recordsEqual(timetables, settings.timetables || [])) settings = { ...settings, timetables };
+  }
 
   const mergedState = {
     ...merged,
@@ -425,7 +442,11 @@ export async function uploadMergedData(client, mergedState, { cloudTables = null
   const dataset = {};
   for (const [table, rows] of Object.entries(full)) {
     if (level < 2 && LEVEL_2_TABLES.includes(table)) continue;
-    dataset[table] = rows.map((row) => rowForLevel(table, row, level));
+    // Without the period column another device would show the lessons of all
+    // quarters on top of each other: new ones wait here for the migration.
+    const known = new Set((before[table] || []).map((row) => row?.id));
+    const ready = table === 'lessons' && level < 3 ? rows.filter((row) => !row.timetable_id || known.has(row.id)) : rows;
+    dataset[table] = ready.map((row) => rowForLevel(table, row, level));
   }
   const sent = {};
   const ledger = [];

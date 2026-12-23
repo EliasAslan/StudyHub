@@ -4,6 +4,8 @@
  */
 
 import { normalizeRecurrence } from './recurrence.js';
+import { DEFAULT_LOOK, LOOK_IDS } from './looks.js';
+import { normalizeTimetables } from './timetables.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -46,6 +48,8 @@ export function defaultSettings() {
   return {
     theme: 'light',
     accent: 'blue',
+    // Look of the whole app (data/looks.js), on this device like the accent.
+    look: DEFAULT_LOOK,
     focusOnly: false,
     navCollapsed: false,
     email: '',
@@ -61,6 +65,8 @@ export function defaultSettings() {
     dayEndsAt: '20:00',
     // Holidays and other days without lessons: [{id, from, to, label}].
     freeDays: [],
+    // Timetable periods (quarters), see data/timetables.js.
+    timetables: [],
     updatedAt: 0,
   };
 }
@@ -265,6 +271,8 @@ export function ensureLesson(l, now = Date.now()) {
   l.moduleId = l.moduleId || null;
   l.label = str(l.label);
   l.room = str(l.room);
+  l.teacher = str(l.teacher);
+  l.timetableId = typeof l.timetableId === 'string' && l.timetableId ? l.timetableId : null;
   l.createdAt = num(l.createdAt, now);
   l.updatedAt = num(l.updatedAt, l.createdAt);
   return l;
@@ -303,10 +311,12 @@ export function ensureChecklistItem(c, now = Date.now()) {
 
 export function ensureSettings(s = {}) {
   const next = { ...defaultSettings(), ...(s && typeof s === 'object' ? s : {}) };
+  if (!LOOK_IDS.includes(next.look)) next.look = DEFAULT_LOOK;
   next.dayStartsAt = cleanTime(next.dayStartsAt, '08:00');
   next.dayEndsAt = cleanTime(next.dayEndsAt, '20:00');
   if (next.dayEndsAt <= next.dayStartsAt) next.dayEndsAt = '20:00';
   next.freeDays = normalizeFreeDays(next.freeDays);
+  next.timetables = normalizeTimetables(next.timetables);
   return next;
 }
 

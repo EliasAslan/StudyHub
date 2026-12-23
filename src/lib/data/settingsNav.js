@@ -7,7 +7,7 @@
  */
 export const SETTINGS_CATEGORIES = [
   { id: 'overview', label: 'Übersicht', icon: 'overview', hint: 'Status auf einen Blick', sections: ['settings-overview'] },
-  { id: 'appearance', label: 'Darstellung', icon: 'palette', hint: 'Thema, Farbe, Layout', sections: ['settings-theme', 'settings-layout', 'settings-phone', 'settings-design-reset'] },
+  { id: 'appearance', label: 'Darstellung', icon: 'palette', hint: 'Look, Thema, Farbe, Layout', sections: ['settings-theme', 'settings-layout', 'settings-phone', 'settings-design-reset'] },
   { id: 'study', label: 'Lernen', icon: 'focus', hint: 'Programme, Fokus, Pomodoro', sections: ['settings-programs', 'settings-focus'] },
   { id: 'schedule', label: 'Stundenplan & Kalender', icon: 'calendar', hint: 'Ansicht, Lektionen, Ferien, andere Kalender', sections: ['settings-calendar-experience', 'settings-schedule', 'settings-planning', 'settings-freedays', 'settings-calendars'] },
   { id: 'notifications', label: 'Benachrichtigungen', icon: 'bell', hint: 'Erinnerungen per E-Mail', sections: ['settings-email'] },

@@ -444,6 +444,7 @@ export function eventShape(e, cal) {
   const allDay = !!e.start?.date;
   const writable = cal?.writable !== false;
   const own = !e.organizer || e.organizer.self === true;
+  const me = (e.attendees || []).find((a) => a.self);
   return {
     provider: 'google',
     source: 'Google',
@@ -464,6 +465,9 @@ export function eventShape(e, cal) {
     free: e.transparency === 'transparent',
     visibility: e.visibility || 'default',
     recurring: !!e.recurringEventId,
+    // Invited by someone else: the answer is ours, the event is theirs.
+    canRespond: writable && !own && !!me,
+    response: me?.responseStatus || '',
     editable: writable && (own || !!e.guestsCanModify),
     deletable: writable,
     reminders: {
@@ -524,8 +528,44 @@ function remindersBody(r) {
   return { useDefault: false, overrides: overrides.slice(0, 5) };
 }
 
+/** How often a new event can repeat. */
+export const REPEATS = [
+  { value: '', label: 'Einmalig' },
+  { value: 'daily', label: 'Jeden Tag', rule: 'FREQ=DAILY' },
+  { value: 'weekly', label: 'Jede Woche', rule: 'FREQ=WEEKLY' },
+  { value: 'biweekly', label: 'Alle 2 Wochen', rule: 'FREQ=WEEKLY;INTERVAL=2' },
+  { value: 'monthly', label: 'Jeden Monat', rule: 'FREQ=MONTHLY' },
+  { value: 'yearly', label: 'Jedes Jahr', rule: 'FREQ=YEARLY' },
+];
+
+/** RRULE for {every, until}; `until` (YYYY-MM-DD) is the last possible day. */
+export function recurrenceRule(repeat, allDay = false) {
+  const rule = REPEATS.find((r) => r.value && r.value === repeat?.every)?.rule;
+  if (!rule) return '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(repeat.until || '')) return `RRULE:${rule}`;
+  const [y, m, d] = repeat.until.split('-').map(Number);
+  // Whole days end with a date, timed events with an instant in UTC.
+  const until = allDay
+    ? repeat.until.replaceAll('-', '')
+    : new Date(y, m - 1, d, 23, 59, 59).toISOString().replace(/[-:]|\.\d{3}/g, '');
+  return `RRULE:${rule};UNTIL=${until}`;
+}
+
+/**
+ * Guest list for a change: Google keeps the answers. The dialog may hold an
+ * older copy, and a PATCH replaces the whole list, so every known guest goes
+ * back exactly as Google has them now (pure, for tests).
+ */
+export function mergeAttendees(current = [], guests = []) {
+  const known = new Map(current.map((a) => [String(a.email || '').toLowerCase(), a]));
+  const next = guests.map((g) => known.get(String(g.email || '').toLowerCase()) || { email: g.email, ...(g.optional ? { optional: true } : {}) });
+  const kept = new Set(next.map((a) => a.email));
+  // Rooms are not shown as guests, so they cannot have been removed here.
+  return [...next, ...current.filter((a) => a.resource && !kept.has(a.email))];
+}
+
 /** The writable fields of an event, from the dialog (pure, for tests). */
-export function eventPatch({ title, date, endDate, startIso, endIso, allDay, description, location, reminders, guests, colorId, free, visibility }) {
+export function eventPatch({ title, date, endDate, startIso, endIso, allDay, description, location, reminders, guests, colorId, free, visibility, repeat, timeZone }) {
   const body = { summary: title };
   if (allDay) {
     body.start = { date };
@@ -533,6 +573,16 @@ export function eventPatch({ title, date, endDate, startIso, endIso, allDay, des
   } else {
     body.start = { dateTime: startIso };
     body.end = { dateTime: endIso };
+  }
+  const rule = recurrenceRule(repeat, allDay);
+  if (rule) {
+    body.recurrence = [rule];
+    // A series needs the zone, or it would shift by an hour with summer time.
+    if (!allDay) {
+      const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+      body.start.timeZone = zone;
+      body.end.timeZone = zone;
+    }
   }
   if (description !== undefined) body.description = description;
   if (location !== undefined) body.location = location;
@@ -558,7 +608,21 @@ export async function updateExternal(ev, next) {
     await api(`/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(ev.eventId)}/move?destination=${encodeURIComponent(next.calendarId)}`, { method: 'POST' });
     cal = next.calendarId;
   }
-  await api(`/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(ev.eventId)}${sendUpdatesParam(next.notify)}`, { method: 'PATCH', body: eventPatch(next) });
+  const path = `/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(ev.eventId)}`;
+  const body = eventPatch(next);
+  if (next.guests) body.attendees = mergeAttendees((await api(path))?.attendees, next.guests);
+  await api(`${path}${sendUpdatesParam(next.notify)}`, { method: 'PATCH', body });
+}
+
+/** Answer an invitation: 'accepted', 'tentative' or 'declined'. The organizer hears about it. */
+export async function respondExternal(ev, response) {
+  const path = `/calendars/${encodeURIComponent(ev.calendarId || 'primary')}/events/${encodeURIComponent(ev.eventId)}`;
+  const attendees = (await api(path))?.attendees || [];
+  if (!attendees.some((a) => a.self)) throw new Error('Du stehst nicht mehr auf der Gästeliste.');
+  await api(`${path}${sendUpdatesParam(true)}`, {
+    method: 'PATCH',
+    body: { attendees: attendees.map((a) => (a.self ? { ...a, responseStatus: response } : a)) },
+  });
 }
 
 /** Add a new event to one of the account's calendars. */

@@ -5,6 +5,7 @@
  */
 
 import { addDays, dateKey, parseDateKey, todayKey, daysBetween, weekdayShort } from './dates.js';
+import { lessonActiveOn } from './timetables.js';
 
 export function toMinutes(value) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(value || ''));
@@ -39,12 +40,12 @@ export function freeDayFor(settings, key) {
   return null;
 }
 
-/** Lessons that take place on a date (none on free days). Sorted by start. */
+/** Lessons on a date, from the timetable of that date (none on free days). Sorted by start. */
 export function lessonsOnDate(state, key) {
   if (isFreeDay(state?.settings, key)) return [];
   const dow = isoWeekday(key);
   return (state?.lessons || [])
-    .filter((l) => Number(l.dayOfWeek) === dow)
+    .filter((l) => Number(l.dayOfWeek) === dow && lessonActiveOn(state?.settings, l, key))
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
 }
 
@@ -242,11 +243,11 @@ export function nextSchoolDay(state, key) {
 /** Next date after `key` with a lesson of this module, or null. */
 export function nextLessonDateForModule(state, moduleId, key) {
   if (!moduleId) return null;
-  const days = new Set((state?.lessons || []).filter((l) => l.moduleId === moduleId).map((l) => Number(l.dayOfWeek)));
-  if (!days.size) return null;
+  const lessons = (state?.lessons || []).filter((l) => l.moduleId === moduleId);
+  if (!lessons.length) return null;
   let next = addDays(key, 1);
   for (let i = 0; i < 90; i++) {
-    if (days.has(isoWeekday(next)) && !isFreeDay(state?.settings, next)) return next;
+    if (lessonsOnDate({ lessons, settings: state?.settings }, next).length) return next;
     next = addDays(next, 1);
   }
   return null;

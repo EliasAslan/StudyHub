@@ -4,6 +4,7 @@
 
 import { dateKey, daysBetween, todayKey } from './dates.js';
 import { isFreeDay } from './planning.js';
+import { lessonActiveOn } from './timetables.js';
 
 export function lessonsForDay(state, dayOfWeek) {
   return (state.lessons || [])
@@ -11,8 +12,9 @@ export function lessonsForDay(state, dayOfWeek) {
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
 }
 
-export function sortedLessons(state) {
-  return [...(state.lessons || [])].sort(
+/** Lessons by weekday and time. Pass a period's lessons to sort only those. */
+export function sortedLessons(state, lessons = state.lessons || []) {
+  return [...lessons].sort(
     (a, b) => a.dayOfWeek - b.dayOfWeek || (a.start < b.start ? -1 : a.start > b.start ? 1 : 0),
   );
 }
@@ -27,7 +29,7 @@ function nextOccurrence(lesson, now, settings = null) {
     const jsDay = d.getDay() === 0 ? 7 : d.getDay();
     if (jsDay !== lesson.dayOfWeek) continue;
     if (d.getTime() <= now.getTime()) continue;
-    if (settings && isFreeDay(settings, dateKey(d))) continue;
+    if (settings && (isFreeDay(settings, dateKey(d)) || !lessonActiveOn(settings, lesson, dateKey(d)))) continue;
     return d;
   }
   return null;

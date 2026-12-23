@@ -49,6 +49,9 @@
   --chrome: var(--chrome-neutral);
   --chrome-tint: var(--chrome);
   --chrome-cal: #e2e6e4;
+  /* The chosen thing in the sidebar (tile, switch, day). */
+  --chrome-raised: var(--frame);
+  --sidebar-lift: none;
   --chrome-hover: rgb(20 19 17 / 0.065);
   --chrome-active: rgb(20 19 17 / 0.11);
   --chrome-ink: #24221f;
@@ -136,10 +139,10 @@
   --accent-soft: #27272a;
   --accent-ink: #141415;
 
-  --bg: #0d0d0c;
-  --surface: #20201e;
-  --surface-2: #2a2926;
-  --surface-sunken: #161614;
+  --bg: #141412;
+  --surface: #1e1e1b;
+  --surface-2: #2b2a26;
+  --surface-sunken: #11110f;
   --ink: #f4f3ef;
   --ink-2: #bcb9b1;
   --ink-3: #99968e;
@@ -152,8 +155,8 @@
   --tint-exams: #241f18;
   --tint-notes: #15211a;
 
-  --surface-soft: #1d1d20;
-  --surface-tint: #27272a;
+  --surface-soft: #1e1e1b;
+  --surface-tint: #33312d;
   --shadow-hover: 0 8px 24px rgb(0 0 0 / 0.28);
   --space-emvs: #21252b;
   --space-bm: #25232a;
@@ -167,14 +170,22 @@
 
   --overlay: rgb(0 0 0 / 0.56);
 
-  --chrome-neutral: #0d0d0c;
+  /* In the dark, light means near: the sidebar is the raised panel, the page
+     lies behind it (Shell.svelte, --sidebar-lift). */
+  --chrome-neutral: #252420;
   --chrome: var(--chrome-neutral);
   --chrome-tint: var(--chrome);
-  --chrome-cal: #0c0f0f;
+  --chrome-cal: #212624;
+  --chrome-raised: color-mix(in srgb, #ffffff 11%, var(--chrome-tint, var(--chrome)));
+  --sidebar-lift:
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    0 0 0 1px rgb(255 255 255 / 0.065),
+    1px 0 2px rgb(0 0 0 / 0.5),
+    10px 0 34px -6px rgb(0 0 0 / 0.62);
   --chrome-hover: rgb(244 243 239 / 0.075);
   --chrome-active: rgb(244 243 239 / 0.13);
   --chrome-ink: #e2dfd8;
-  --frame: #1b1b19;
+  --frame: #141412;
   --frame-edge: rgb(244 243 239 / 0.11);
   --frame-shadow: 0 0 0 1px rgb(244 243 239 / 0.10), 0 4px 16px rgb(0 0 0 / 0.36);
   --glass: var(--surface);
@@ -192,6 +203,10 @@
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.24);
   --shadow-2: 0 8px 24px rgb(0 0 0 / 0.36);
   --shadow-3: 0 16px 48px rgb(0 0 0 / 0.48);
+}
+
+[data-theme="dark"][data-chrome="plain"] {
+  --chrome-plain: var(--surface);
 }
 
 /* Sidebar colour (Einstellungen > Darstellung). Light tints only, so text keeps its contrast. */
@@ -223,6 +238,13 @@
 }
 
 /* Accent choices (harmonized to the graphite ramp, >= 4.5:1 contrast). Graphite Ink is default. */
+
+[data-accent="ink"] {
+  --accent: #171717;
+  --accent-strong: #0a0a0a;
+  --accent-soft: #ededef;
+  --accent-ink: #ffffff;
+}
 
 [data-accent="blue"] {
   --accent: #1d5fd6;

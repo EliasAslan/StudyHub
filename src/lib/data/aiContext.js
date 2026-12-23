@@ -8,6 +8,7 @@ import { pickStartHere, openHomework, doneHomework } from './startHere.js';
 import { checklistForDay } from './checklist.js';
 import { upcomingDeadlines } from './deadlines.js';
 import { nextLesson, lessonLabel, sortedLessons } from './schedule.js';
+import { lessonsInForce } from './timetables.js';
 import { describeRecurrence } from './recurrence.js';
 
 export const MAX_REF_CHARS = 8000;
@@ -309,9 +310,10 @@ function calendarText(state, now) {
   for (const entry of deadlines) lines.push(`- ${dueLabel(entry.date, now)}: ${entry.item.title} (${entry.kind})`);
 
   lines.push('', '## Stundenplan');
-  if (!(state.lessons || []).length) lines.push('Keine Lektionen.');
-  for (const lesson of sortedLessons(state)) {
-    lines.push(`- Wochentag ${lesson.dayOfWeek}: ${lesson.start}–${lesson.end} ${line(lessonLabel(state, lesson), lesson.room)}`);
+  const lessons = sortedLessons(state, lessonsInForce(state, todayKey(now)));
+  if (!lessons.length) lines.push('Keine Lektionen.');
+  for (const lesson of lessons) {
+    lines.push(`- Wochentag ${lesson.dayOfWeek}: ${lesson.start}–${lesson.end} ${line(lessonLabel(state, lesson), lesson.room, lesson.teacher)}`);
   }
   return lines.join('\n');
 }
@@ -374,7 +376,7 @@ function hubText(state, now) {
   lines.push(noteTitles.length ? noteTitles.map((t) => `- ${t}`).join('\n') : 'Keine.');
 
   lines.push('', '## Stundenplan');
-  const lessons = sortedLessons(state);
+  const lessons = sortedLessons(state, lessonsInForce(state, todayKey(now)));
   lines.push(lessons.length ? lessons.map((l) => `- Wochentag ${l.dayOfWeek}: ${l.start}–${l.end} ${lessonLabel(state, l)}`).join('\n') : 'Keine Lektionen.');
 
   let text = lines.join('\n');

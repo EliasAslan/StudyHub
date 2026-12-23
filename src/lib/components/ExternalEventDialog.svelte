@@ -5,10 +5,11 @@
    * visibility, place, description, reminders and guests, like Google
    * Calendar's own dialog. Changes go straight to that calendar.
    */
+  import TimeField from './TimeField.svelte';
   import { externalEventOpen } from '../stores/externalEvent.js';
   import { isDeleteKey } from '../actions/deleteKey.js';
-  import { updateExternalEvent, deleteExternalEvent, createExternalEvent, calendarBusy, writableCalendars } from '../services/calendarSync/index.js';
-  import { EVENT_COLORS } from '../services/calendarSync/google.js';
+  import { updateExternalEvent, deleteExternalEvent, createExternalEvent, respondToEvent, calendarBusy, writableCalendars } from '../services/calendarSync/index.js';
+  import { EVENT_COLORS, REPEATS } from '../services/calendarSync/google.js';
   import { dateKey, addDays } from '../data/dates.js';
   import { toMinutes, fromMinutes } from '../data/planning.js';
   import { UNITS, METHODS, timedParts, fromTimedParts, allDayParts, fromAllDayParts, remindersText } from '../data/reminders.js';
@@ -53,6 +54,15 @@
   let guestInput = '';
   let guestError = '';
   let notify = true;
+  let repeat = '';
+  let repeatUntil = '';
+  let answer = '';
+
+  const ANSWERS = [
+    { value: 'accepted', label: 'Ja' },
+    { value: 'tentative', label: 'Vielleicht' },
+    { value: 'declined', label: 'Nein' },
+  ];
 
   $: ev = $externalEventOpen;
   $: if (ev !== current) init(ev);
@@ -81,6 +91,9 @@
     remindersTouched = false;
     guestsTouched = false;
     notify = true;
+    repeat = '';
+    repeatUntil = '';
+    answer = next?.response || '';
     if (!next) return;
     title = next.title || '';
     allDay = !!next.allDay;
@@ -185,7 +198,7 @@
   $: label = ev?.source === 'Outlook' ? 'Outlook' : 'Google Kalender';
   $: startMin = toMinutes(from);
   $: endMin = toMinutes(to);
-  $: canSave = canEdit && !!title.trim() && !!day && (allDay ? lastDay >= day : startMin != null && endMin != null && endMin > startMin);
+  $: canSave = canEdit && !!title.trim() && !!day && (!repeat || !repeatUntil || repeatUntil >= day) && (allDay ? lastDay >= day : startMin != null && endMin != null && endMin > startMin);
   $: invitesNew = guests.some((g) => g.fresh);
 
   function close() {
@@ -198,6 +211,7 @@
     if (guestInput.trim()) addGuest();
     const extra = { calendarId, colorId, free, visibility, location: location.trim(), description };
     if (remindersTouched || isNew) extra.reminders = { useDefault: false, overrides: reminders.map((r) => ({ method: r.method, minutes: rowMinutes(r) })) };
+    if (isNew && repeat) extra.repeat = { every: repeat, until: repeatUntil };
     if (isNew && !remindersTouched) extra.reminders = { useDefault: true };
     if (guestsTouched) {
       extra.guests = guests.map(({ email, optional, status }) => ({ email, optional, status }));
@@ -222,6 +236,22 @@
       close();
     } catch (e) {
       toast(e?.message || (isNew ? 'Eintragen fehlgeschlagen.' : 'Ändern fehlgeschlagen.'));
+      busy = false;
+    }
+  }
+
+  async function respond(value) {
+    if (busy || answer === value) return;
+    const before = answer;
+    answer = value;
+    busy = true;
+    try {
+      await respondToEvent(ev, value);
+      toast(value === 'accepted' ? 'Zugesagt' : value === 'declined' ? 'Abgesagt' : 'Mit «Vielleicht» geantwortet');
+      close();
+    } catch (e) {
+      answer = before;
+      toast(e?.message || 'Antwort konnte nicht gesendet werden.');
       busy = false;
     }
   }
@@ -262,6 +292,14 @@
           Aus {label}{rich && ev.calendarName ? ` · ${ev.calendarName}` : ''}{ev.recurring ? ' · Serientermin: Änderungen gelten nur für diesen Tag' : ''}
         </p>
       {/if}
+      {#if ev.canRespond}
+        <div class="rsvp" role="group" aria-label="Nimmst du teil?">
+          <span class="rsvp-q">Nimmst du teil?</span>
+          {#each ANSWERS as a (a.value)}
+            <button class="chip" class:is-active={answer === a.value} type="button" aria-pressed={answer === a.value} disabled={busy} on:click={() => respond(a.value)}>{a.label}</button>
+          {/each}
+        </div>
+      {/if}
       <label class="field">
         <span>Titel</span>
         <input class="input" bind:value={title} disabled={!canEdit} data-autofocus placeholder={isNew ? 'Titel hinzufügen' : ''} />
@@ -278,11 +316,25 @@
       {:else}
         <div class="row three">
           <label class="field"><span>Tag</span><DatePicker bind:value={day} required disabled={!canEdit} /></label>
-          <label class="field"><span>Beginn</span><input class="input mono" type="time" step="300" bind:value={from} disabled={!canEdit} /></label>
-          <label class="field"><span>Ende</span><input class="input mono" type="time" step="300" bind:value={to} disabled={!canEdit} /></label>
+          <label class="field"><span>Beginn</span><TimeField bind:value={from} disabled={!canEdit} /></label>
+          <label class="field"><span>Ende</span><TimeField bind:value={to} disabled={!canEdit} /></label>
         </div>
       {/if}
 
+      {#if rich && isNew}
+        <div class="opt">
+          <span class="opt-icon" title="Wiederholen"><Icon name="refresh" size={17} /></span>
+          <div class="opt-body inline">
+            <select class="select narrow" aria-label="Wiederholen" bind:value={repeat}>
+              {#each REPEATS as r (r.value)}<option value={r.value}>{r.label}</option>{/each}
+            </select>
+            {#if repeat}
+              <span class="muted small">bis</span>
+              <span class="until"><DatePicker bind:value={repeatUntil} ariaLabel="Wiederholen bis" /></span>
+            {/if}
+          </div>
+        </div>
+      {/if}
       {#if rich}
         <div class="opt">
           <span class="opt-icon" title="Kalender"><Icon name="calendar" size={17} /></span>
@@ -333,7 +385,7 @@
                   {#if allDay}
                     <input class="input num mono" type="number" min="0" max="28" aria-label="Tage vorher" bind:value={r.days} on:input={touchReminders} />
                     <span class="muted small">Tage vorher um</span>
-                    <input class="input mono time" type="time" step="300" aria-label="Uhrzeit" bind:value={r.time} on:input={touchReminders} />
+                    <span class="time"><TimeField ariaLabel="Uhrzeit" bind:value={r.time} on:change={touchReminders} /></span>
                   {:else}
                     <input class="input num mono" type="number" min="0" aria-label="Wie viel vorher" bind:value={r.amount} on:input={touchReminders} />
                     <select class="select narrow" aria-label="Einheit" bind:value={r.unit} on:change={touchReminders}>
@@ -414,7 +466,7 @@
 
       {#if !isNew && !canEdit}
         <p class="muted small">
-          {ev.deletable === false ? 'Aus einem Kalender, den du nur ansehen kannst (zum Beispiel Feiertage).' : 'Eine Einladung von jemand anderem: nur löschen ist möglich.'}
+          {ev.deletable === false ? 'Aus einem Kalender, den du nur ansehen kannst (zum Beispiel Feiertage).' : ev.canRespond ? 'Zeit und Ort kann nur die einladende Person ändern.' : 'Eine Einladung von jemand anderem: nur löschen ist möglich.'}
         </p>
       {/if}
       {#if !isNew}
@@ -436,6 +488,24 @@
 </Modal>
 
 <style>
+  .rsvp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: var(--radius-3);
+    background: var(--surface-soft);
+  }
+  .rsvp-q {
+    flex: 1;
+    min-width: 120px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .until {
+    width: 150px;
+  }
   .stack {
     display: flex;
     flex-direction: column;

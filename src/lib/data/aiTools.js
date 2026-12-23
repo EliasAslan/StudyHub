@@ -127,6 +127,7 @@ export const ENTITY_TYPES = {
       moduleId: { kind: 'ref', to: 'module' },
       label: { kind: 'text' },
       room: { kind: 'text' },
+      teacher: { kind: 'text' },
     },
   },
   session: {

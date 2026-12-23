@@ -3,6 +3,7 @@
    * Settings › Stundenplan & Kalender: the planning window used for free
    * time, free days (holidays), and export to other calendars.
    */
+  import TimeField from './TimeField.svelte';
   import { appState, updateSettings } from '../stores/app.js';
   import { normalizeFreeDays } from '../data/entities.js';
   import { formatDate, todayKey, addDays } from '../data/dates.js';
@@ -90,14 +91,14 @@
         <label for="day-start">Lernzeit ab</label>
         <p>Früher zählt nicht als freie Zeit.</p>
       </div>
-      <input id="day-start" class="input mono time-input" type="time" step="900" value={settings.dayStartsAt || '08:00'} on:change={(e) => setWindow('dayStartsAt', e.target.value)} />
+      <span class="time-input"><TimeField id="day-start" value={settings.dayStartsAt || '08:00'} on:change={(e) => setWindow('dayStartsAt', e.detail)} /></span>
     </div>
     <div class="setting-row">
       <div class="setting-text">
         <label for="day-end">Lernzeit bis</label>
         <p>Danach plant Study Hub nichts mehr ein.</p>
       </div>
-      <input id="day-end" class="input mono time-input" type="time" step="900" value={settings.dayEndsAt || '20:00'} on:change={(e) => setWindow('dayEndsAt', e.target.value)} />
+      <span class="time-input"><TimeField id="day-end" value={settings.dayEndsAt || '20:00'} on:change={(e) => setWindow('dayEndsAt', e.detail)} /></span>
     </div>
   </div>
 </section>

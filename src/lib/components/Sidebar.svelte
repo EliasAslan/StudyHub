@@ -830,7 +830,7 @@
     transform: scale(0.97);
   }
   .tile.active {
-    background: var(--frame);
+    background: var(--chrome-raised);
     box-shadow: 0 0 0 1px var(--frame-edge), 0 1px 2px rgb(25 24 22 / 0.04);
   }
   .sidebar-body {
@@ -1148,7 +1148,7 @@
     left: 2px;
     width: calc((100% - 4px) / var(--seg-count, 2));
     border-radius: 7px;
-    background: var(--frame);
+    background: var(--chrome-raised);
     box-shadow: 0 0 0 0.5px var(--frame-edge), 0 1px 3px rgb(0 0 0 / 0.1);
     transform: translateX(calc(var(--seg-index, 0) * 100%));
     transition: transform var(--motion-smooth);
@@ -1318,6 +1318,17 @@
     }
     .sidebar.collapsed {
       width: var(--sidebar-w-collapsed);
+    }
+    /* Dark: a raised panel in front of the page. */
+    :global([data-theme='dark'][data-layout='zen']) .sidebar:not(.hidden) {
+      inset: var(--frame-gap) auto var(--frame-gap) var(--frame-gap);
+      z-index: 42;
+      width: calc(var(--sidebar-w) - var(--frame-gap));
+      height: auto;
+      padding-top: 10px;
+      border-radius: 14px;
+      background: var(--chrome-tint);
+      box-shadow: var(--sidebar-lift);
     }
   }
   @media (pointer: coarse) {

@@ -443,6 +443,15 @@ export async function createExternalEvent(providerId, next) {
   return id;
 }
 
+/** Answer an invitation in the calendar it came from, then read it back. */
+export async function respondToEvent(ev, response) {
+  const provider = PROVIDERS[ev?.provider];
+  if (!provider?.respondExternal) throw new Error('Hier kannst du nicht antworten.');
+  await ensureToken(provider);
+  await provider.respondExternal(ev, response);
+  await refreshBusy();
+}
+
 /** Calendars of a connected account that accept new events. */
 export function writableCalendars(busy, providerId) {
   const list = (busy?.calendars?.[providerId] || []).filter((c) => c.writable);

@@ -4,6 +4,7 @@
  * their data when imported).
  */
 import '../../../src/app.css';
+import '../../../src/looks.css';
 import './companion.css';
 import { invoke } from './native.js';
 import { setAdapter } from '../../../src/lib/services/storageAdapter.js';

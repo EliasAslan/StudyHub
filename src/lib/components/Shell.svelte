@@ -5,6 +5,7 @@
     appState,
     applyTheme,
     applyAccent,
+    applyLook,
     flush,
     updateSettings,
     logFocusMinutes,
@@ -267,6 +268,7 @@
   onMount(() => {
     const stopRouter = initRouter();
     applyTheme($appState.settings.theme);
+    applyLook($appState.settings.look);
     applyAccent($appState.settings.accent);
     setFocusLogHandler(logFocusMinutes);
     // Keep connected calendars in step after local edits (quietly, token permitting).
@@ -1195,6 +1197,22 @@
     /* Classic collapsed keeps its icon rail; the page must not cover it. */
     :global(:root[data-layout='classic']) .app.collapsed .main-wrap {
       left: var(--sidebar-w-collapsed);
+    }
+    /* Dark: the page lies flat and fills the window, the sidebar floats above it. */
+    :global([data-theme='dark'][data-layout='zen'] body) {
+      background: var(--frame);
+    }
+    :global([data-theme='dark'][data-layout='zen']) .main-wrap {
+      --view-h: 100dvh;
+      top: 0;
+      left: calc(var(--sidebar-w) + 4px);
+      right: 0;
+      bottom: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    :global([data-theme='dark'][data-layout='zen']) .app.collapsed .main-wrap {
+      left: 0;
     }
     /* Classic uses the full window: no frame, no gaps. */
     :global(:root[data-layout='classic']) .main-wrap {

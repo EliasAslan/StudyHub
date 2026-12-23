@@ -1,0 +1,229 @@
+/* Looks (Einstellungen > Darstellung): each one is a whole direction, drawn for
+   light and dark. "stein" is the default in app.css. An element can carry
+   data-look and data-theme itself; that is how the previews are drawn.
+   Text colours keep at least 4.5:1 on --surface-2 (tests/looks.test.js). */
+
+[data-look="papier"] {
+  --bg: #f3ead8;
+  --frame: #fffcf4;
+  --surface: #fffefa;
+  --surface-2: #f4ecdb;
+  --surface-sunken: #faf4e6;
+  --surface-soft: #faf4e6;
+  --surface-tint: #ebe0ca;
+  --ink: #2b2118;
+  --ink-2: #51432f;
+  --ink-3: #695839;
+  --rule: rgb(43 33 24 / 0.1);
+  --rule-soft: rgb(43 33 24 / 0.06);
+  --rule-strong: rgb(43 33 24 / 0.18);
+  --chrome-neutral: #e9dec6;
+  --chrome-cal: #e2dfc9;
+  --chrome-ink: #2b2118;
+  --chrome-hover: rgb(43 33 24 / 0.07);
+  --chrome-active: rgb(43 33 24 / 0.12);
+  --frame-edge: rgb(43 33 24 / 0.12);
+}
+
+[data-theme="dark"][data-look="papier"] {
+  --bg: #1a1611;
+  --frame: #1a1611;
+  --surface: #241f18;
+  --surface-2: #31291f;
+  --surface-sunken: #14110d;
+  --surface-soft: #241f18;
+  --surface-tint: #3a3125;
+  --ink: #f5ecdc;
+  --ink-2: #cdbfa8;
+  --ink-3: #ad9f86;
+  --rule: rgb(245 236 220 / 0.11);
+  --rule-soft: rgb(245 236 220 / 0.07);
+  --rule-strong: rgb(245 236 220 / 0.2);
+  --chrome-neutral: #2d261d;
+  --chrome-cal: #292a1f;
+  --chrome-ink: #f5ecdc;
+  --chrome-hover: rgb(245 236 220 / 0.07);
+  --chrome-active: rgb(245 236 220 / 0.12);
+  --frame-edge: rgb(245 236 220 / 0.12);
+}
+
+[data-look="nebel"] {
+  --bg: #e9eef4;
+  --frame: #fbfcfe;
+  --surface: #ffffff;
+  --surface-2: #e9eef5;
+  --surface-sunken: #f3f6fa;
+  --surface-soft: #f3f6fa;
+  --surface-tint: #dce4ee;
+  --ink: #101923;
+  --ink-2: #33414f;
+  --ink-3: #4b5a69;
+  --rule: rgb(16 25 35 / 0.1);
+  --rule-soft: rgb(16 25 35 / 0.06);
+  --rule-strong: rgb(16 25 35 / 0.18);
+  --chrome-neutral: #d9e1ea;
+  --chrome-cal: #d5e2e8;
+  --chrome-ink: #101923;
+  --chrome-hover: rgb(16 25 35 / 0.07);
+  --chrome-active: rgb(16 25 35 / 0.12);
+  --frame-edge: rgb(16 25 35 / 0.12);
+}
+
+[data-theme="dark"][data-look="nebel"] {
+  --bg: #0f141b;
+  --frame: #0f141b;
+  --surface: #18202a;
+  --surface-2: #243040;
+  --surface-sunken: #0b0f15;
+  --surface-soft: #18202a;
+  --surface-tint: #2b394b;
+  --ink: #eaf0f7;
+  --ink-2: #b5c1cf;
+  --ink-3: #93a2b3;
+  --rule: rgb(234 240 247 / 0.11);
+  --rule-soft: rgb(234 240 247 / 0.07);
+  --rule-strong: rgb(234 240 247 / 0.2);
+  --chrome-neutral: #1f2935;
+  --chrome-cal: #1c2c36;
+  --chrome-ink: #eaf0f7;
+  --chrome-hover: rgb(234 240 247 / 0.07);
+  --chrome-active: rgb(234 240 247 / 0.12);
+  --frame-edge: rgb(234 240 247 / 0.12);
+}
+
+[data-look="wald"] {
+  --bg: #e8efe6;
+  --frame: #fbfdfa;
+  --surface: #ffffff;
+  --surface-2: #e8efe6;
+  --surface-sunken: #f2f6f0;
+  --surface-soft: #f2f6f0;
+  --surface-tint: #dae5d8;
+  --ink: #142019;
+  --ink-2: #35463b;
+  --ink-3: #4c5e52;
+  --rule: rgb(20 32 25 / 0.1);
+  --rule-soft: rgb(20 32 25 / 0.06);
+  --rule-strong: rgb(20 32 25 / 0.18);
+  --chrome-neutral: #d6e1d5;
+  --chrome-cal: #d2e2dc;
+  --chrome-ink: #142019;
+  --chrome-hover: rgb(20 32 25 / 0.07);
+  --chrome-active: rgb(20 32 25 / 0.12);
+  --frame-edge: rgb(20 32 25 / 0.12);
+}
+
+[data-theme="dark"][data-look="wald"] {
+  --bg: #0f1511;
+  --frame: #0f1511;
+  --surface: #18201a;
+  --surface-2: #253028;
+  --surface-sunken: #0b100d;
+  --surface-soft: #18201a;
+  --surface-tint: #2c3930;
+  --ink: #eaf2ec;
+  --ink-2: #b4c3b8;
+  --ink-3: #92a497;
+  --rule: rgb(234 242 236 / 0.11);
+  --rule-soft: rgb(234 242 236 / 0.07);
+  --rule-strong: rgb(234 242 236 / 0.2);
+  --chrome-neutral: #1f2a22;
+  --chrome-cal: #1c2b28;
+  --chrome-ink: #eaf2ec;
+  --chrome-hover: rgb(234 242 236 / 0.07);
+  --chrome-active: rgb(234 242 236 / 0.12);
+  --frame-edge: rgb(234 242 236 / 0.12);
+}
+
+[data-look="pflaume"] {
+  --bg: #f1eaf2;
+  --frame: #fefbfe;
+  --surface: #ffffff;
+  --surface-2: #f2eaf3;
+  --surface-sunken: #f8f3f9;
+  --surface-soft: #f8f3f9;
+  --surface-tint: #e8dcea;
+  --ink: #22162a;
+  --ink-2: #4a3a52;
+  --ink-3: #64526c;
+  --rule: rgb(34 22 42 / 0.1);
+  --rule-soft: rgb(34 22 42 / 0.06);
+  --rule-strong: rgb(34 22 42 / 0.18);
+  --chrome-neutral: #e5dbe7;
+  --chrome-cal: #dfdcea;
+  --chrome-ink: #22162a;
+  --chrome-hover: rgb(34 22 42 / 0.07);
+  --chrome-active: rgb(34 22 42 / 0.12);
+  --frame-edge: rgb(34 22 42 / 0.12);
+}
+
+[data-theme="dark"][data-look="pflaume"] {
+  --bg: #16111a;
+  --frame: #16111a;
+  --surface: #211a26;
+  --surface-2: #302638;
+  --surface-sunken: #110d14;
+  --surface-soft: #211a26;
+  --surface-tint: #392d42;
+  --ink: #f3ebf5;
+  --ink-2: #c8bacd;
+  --ink-3: #a898af;
+  --rule: rgb(243 235 245 / 0.11);
+  --rule-soft: rgb(243 235 245 / 0.07);
+  --rule-strong: rgb(243 235 245 / 0.2);
+  --chrome-neutral: #2a2131;
+  --chrome-cal: #262438;
+  --chrome-ink: #f3ebf5;
+  --chrome-hover: rgb(243 235 245 / 0.07);
+  --chrome-active: rgb(243 235 245 / 0.12);
+  --frame-edge: rgb(243 235 245 / 0.12);
+}
+
+[data-look="tinte"] {
+  --bg: #ffffff;
+  --frame: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f1f1f1;
+  --surface-sunken: #f8f8f8;
+  --surface-soft: #f8f8f8;
+  --surface-tint: #e6e6e6;
+  --ink: #000000;
+  --ink-2: #2e2e2e;
+  --ink-3: #4d4d4d;
+  --rule: rgb(0 0 0 / 0.16);
+  --rule-soft: rgb(0 0 0 / 0.1);
+  --rule-strong: rgb(0 0 0 / 0.34);
+  --chrome-neutral: #f1f1f1;
+  --chrome-cal: #ececec;
+  --chrome-ink: #000000;
+  --chrome-hover: rgb(0 0 0 / 0.07);
+  --chrome-active: rgb(0 0 0 / 0.12);
+  --frame-edge: rgb(0 0 0 / 0.2);
+}
+
+[data-theme="dark"][data-look="tinte"] {
+  --bg: #000000;
+  --frame: #000000;
+  --surface: #0f0f0f;
+  --surface-2: #1f1f1f;
+  --surface-sunken: #000000;
+  --surface-soft: #0f0f0f;
+  --surface-tint: #292929;
+  --ink: #ffffff;
+  --ink-2: #cccccc;
+  --ink-3: #a3a3a3;
+  --rule: rgb(255 255 255 / 0.16);
+  --rule-soft: rgb(255 255 255 / 0.1);
+  --rule-strong: rgb(255 255 255 / 0.34);
+  --chrome-neutral: #171717;
+  --chrome-cal: #141a1a;
+  --chrome-ink: #ffffff;
+  --chrome-hover: rgb(255 255 255 / 0.07);
+  --chrome-active: rgb(255 255 255 / 0.12);
+  --frame-edge: rgb(255 255 255 / 0.2);
+}
+
+/* Paper reads like a notebook: headings in the reading face. */
+[data-look="papier"] {
+  --font-display: "Iowan Old Style", "Palatino Linotype", Charter, Georgia, serif;
+}

@@ -4,6 +4,7 @@
    * Calendar, ModuleDetail, Home/Shell quick capture, and Phone CommandCenter.
    */
   import { createEventDispatcher, tick } from 'svelte';
+  import TimeField from './TimeField.svelte';
   import { appState, createExam, updateExam, deleteExam, restoreEntity } from '../stores/app.js';
   import { now as clockNow } from '../stores/clock.js';
   import { todayKey, addDays } from '../data/dates.js';
@@ -200,7 +201,7 @@
       </div>
       <label class="field time">
         <span>Uhrzeit <em>optional</em></span>
-        <input class="input mono" type="time" value={shownTime} on:change={(e) => { form.time = e.currentTarget.value; timeTouched = true; }} />
+        <TimeField value={shownTime} optional on:change={(e) => { form.time = e.detail; timeTouched = true; }} />
       </label>
       <label class="field dur">
         <span>Dauer <em>Min</em></span>

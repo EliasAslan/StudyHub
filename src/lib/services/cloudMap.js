@@ -47,22 +47,31 @@ const ENTITY_COLLECTIONS = COLLECTIONS.filter((c) => c !== 'settings');
 
 /**
  * Cloud schema levels. Level 2 (migration 20261201) adds the study_sessions
- * table and the columns below. Against a level-1 cloud these are left out of
- * every row, and rows read back without them keep the local values.
+ * table and the columns below, level 3 (migration 20261223) the timetable
+ * periods. Against an older cloud the newer columns are left out of every
+ * row, and rows read back without them keep the local values.
  */
-export const CLOUD_LEVEL = 2;
+export const CLOUD_LEVEL = 3;
 export const LEVEL_2_TABLES = Object.freeze(['study_sessions']);
 export const LEVEL_2_COLUMNS = Object.freeze({
   homework: ['important', 'estimate_minutes', 'subtasks'],
   exams: ['start_time', 'duration_minutes'],
   user_settings: ['day_starts_at', 'day_ends_at', 'free_days'],
 });
+export const LEVEL_3_COLUMNS = Object.freeze({
+  lessons: ['teacher', 'timetable_id'],
+  user_settings: ['timetables'],
+});
 
-/** Drop level-2 columns for an older cloud. Pure; returns a copy. */
+/** Drop the columns an older cloud does not have. Pure; returns a copy. */
 export function rowForLevel(table, row, level = CLOUD_LEVEL) {
-  if (level >= 2 || !LEVEL_2_COLUMNS[table]) return row;
+  const missing = [
+    ...(level < 2 ? LEVEL_2_COLUMNS[table] || [] : []),
+    ...(level < 3 ? LEVEL_3_COLUMNS[table] || [] : []),
+  ];
+  if (!missing.length) return row;
   const copy = { ...row };
-  for (const column of LEVEL_2_COLUMNS[table]) delete copy[column];
+  for (const column of missing) delete copy[column];
   return copy;
 }
 
@@ -251,6 +260,8 @@ function lessonToRow(l) {
     module_id: emptyToNull(l?.moduleId),
     label: str(l?.label),
     room: str(l?.room),
+    teacher: str(l?.teacher),
+    timetable_id: emptyToNull(l?.timetableId),
     created_at: num(l?.createdAt),
     updated_at: num(l?.updatedAt),
     deleted_at: null,
@@ -300,6 +311,7 @@ function settingsToRow(s) {
     day_starts_at: str(s?.dayStartsAt, '08:00'),
     day_ends_at: str(s?.dayEndsAt, '20:00'),
     free_days: Array.isArray(s?.freeDays) ? s.freeDays : [],
+    timetables: Array.isArray(s?.timetables) ? s.timetables : [],
     updated_at: num(s?.updatedAt),
   };
 }
@@ -397,6 +409,8 @@ export function tombstoneToRow(collection, tombstone) {
         module_id: null,
         label: '',
         room: '',
+        teacher: '',
+        timetable_id: null,
       };
     case 'checklistItems':
       return { ...base, text: '', kind: 'custom', sort_order: 0 };
@@ -577,6 +591,8 @@ function rowToLesson(r) {
     moduleId: r?.module_id ?? null,
     label: str(r?.label),
     room: str(r?.room),
+    ...(has(r, 'teacher') ? { teacher: str(r.teacher) } : {}),
+    ...(has(r, 'timetable_id') ? { timetableId: r.timetable_id ?? null } : {}),
     createdAt: num(r?.created_at),
     updatedAt: num(r?.updated_at),
   };
@@ -609,6 +625,7 @@ function rowToSettings(r) {
     ...(has(r, 'day_starts_at') ? { dayStartsAt: str(r.day_starts_at, '08:00') } : {}),
     ...(has(r, 'day_ends_at') ? { dayEndsAt: str(r.day_ends_at, '20:00') } : {}),
     ...(has(r, 'free_days') ? { freeDays: arr(r.free_days) } : {}),
+    ...(has(r, 'timetables') ? { timetables: arr(r.timetables) } : {}),
     updatedAt: num(r.updated_at),
   };
 }

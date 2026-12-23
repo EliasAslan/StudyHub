@@ -6,7 +6,7 @@
  */
 
 import { addDays, todayKey, parseDateKey } from '../data/dates.js';
-import { toMinutes } from '../data/planning.js';
+import { toMinutes, lessonsOnDate } from '../data/planning.js';
 import { lessonLabel } from '../data/schedule.js';
 
 const PRODID = '-//Study Hub//Kalender//DE';
@@ -126,12 +126,9 @@ export function buildEvents(state, { from = todayKey(), to = addDays(todayKey(),
     }
   }
   if (want.lessons) {
-    // One event per date (free days respected) instead of an RRULE.
+    // One event per date (free days and the timetable of that date respected) instead of an RRULE.
     for (let key = from; key <= to; key = addDays(key, 1)) {
-      const dow = parseDateKey(key).getDay() || 7;
-      if ((state?.settings?.freeDays || []).some((r) => key >= r.from && key <= r.to)) continue;
-      for (const l of state?.lessons || []) {
-        if (Number(l.dayOfWeek) !== dow) continue;
+      for (const l of lessonsOnDate(state, key)) {
         const s = toMinutes(l.start);
         const e = toMinutes(l.end);
         if (s == null || e == null || e <= s) continue;
@@ -141,7 +138,7 @@ export function buildEvents(state, { from = todayKey(), to = addDays(todayKey(),
               uid: `lesson-${l.id}-${compactDate(key)}@studyhub`,
               kind: 'lesson',
               summary: lessonLabel(state, l),
-              description: l.room || '',
+              description: [l.room, l.teacher].filter(Boolean).join(' · '),
               updatedAt: l.updatedAt,
               categories: 'Unterricht',
             },

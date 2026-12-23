@@ -15,7 +15,9 @@ import { rewriteWikiTargets, norm as normNote } from '../data/wikiLinks.js';
 import { saveRestorePoint } from '../services/restorePoints.js';
 import { scheduleMirror, writeMirror } from '../services/mirror.js';
 import { ensureSession, ensureExam, normalizeSubtasks, cleanTime, MAX_SUBTASKS } from '../data/entities.js';
+import { LOOK_IDS, DEFAULT_LOOK } from '../data/looks.js';
 import { now as clockNow } from './clock.js';
+import { normalizeTimetables, timetablesOf, nearestTimetable } from '../data/timetables.js';
 
 let saveTimer = null;
 let syncHandler = null;
@@ -493,6 +495,8 @@ export function createLesson(data = {}) {
       moduleId: data.moduleId || null,
       label: String(data.label || '').trim(),
       room: String(data.room || '').trim(),
+      teacher: String(data.teacher || '').trim(),
+      timetableId: data.timetableId || null,
     }),
   );
 }
@@ -560,6 +564,72 @@ export function deleteLesson(id) {
   return commit((s) => store.deleteWithTombstone(s, 'lessons', id));
 }
 
+function setTimetables(s, list, now = Date.now()) {
+  s.settings = { ...s.settings, timetables: normalizeTimetables(list), updatedAt: now };
+}
+
+/** Replace the periods, e.g. after a change of dates or as an undo. */
+export function saveTimetables(list) {
+  return commit((s) => setTimetables(s, list));
+}
+
+/**
+ * Add timetable periods. With the first ones, the lessons that exist belong
+ * to the period of today, because that is the timetable they describe.
+ */
+export function addTimetables(defs, today = todayKey()) {
+  return commit((s) => {
+    const now = Date.now();
+    const first = !timetablesOf(s.settings).length;
+    const created = defs.map((d) => ({ ...d, id: store.generateId(), updatedAt: now }));
+    setTimetables(s, [...(s.settings.timetables || []), ...created], now);
+    if (first) {
+      const target = nearestTimetable(s.settings, today);
+      for (const l of [...(s.lessons || [])]) if (!l.timetableId) store.updateEntity(s, 'lessons', l.id, { timetableId: target.id }, now);
+    }
+    return created;
+  });
+}
+
+/**
+ * Remove a period and its lessons. The last one only goes as a period: its
+ * lessons stay and count all year again. Returns an undo.
+ */
+export function removeTimetable(id) {
+  const before = get(appState);
+  const periods = [...(before.settings.timetables || [])];
+  const own = (before.lessons || []).filter((l) => l.timetableId === id).map((l) => ({ ...l }));
+  const last = timetablesOf(before.settings).length <= 1;
+  commit((s) => {
+    const now = Date.now();
+    setTimetables(s, periods.map((t) => (t.id === id ? { ...t, deleted: true, updatedAt: now } : t)), now);
+    for (const l of own) {
+      if (last) store.updateEntity(s, 'lessons', l.id, { timetableId: null }, now);
+      else store.deleteWithTombstone(s, 'lessons', l.id, now);
+    }
+  });
+  return () =>
+    commit((s) => {
+      const now = Date.now();
+      setTimetables(s, periods.map((t) => (t.id === id ? { ...t, updatedAt: now } : t)), now);
+      for (const l of own) {
+        if (last) store.updateEntity(s, 'lessons', l.id, { timetableId: id }, now);
+        else store.restoreEntity(s, 'lessons', l, now);
+      }
+    });
+}
+
+/** Copy the weekly lessons of one period into another. Returns how many. */
+export function copyLessons(fromId, toId) {
+  return commit((s) => {
+    const source = (s.lessons || []).filter((l) => l.timetableId === fromId);
+    for (const { dayOfWeek, start, end, moduleId, label, room, teacher } of source) {
+      store.addEntity(s, 'lessons', { dayOfWeek, start, end, moduleId, label, room, teacher, timetableId: toId });
+    }
+    return source.length;
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* Checklist                                                           */
 /* ------------------------------------------------------------------ */
@@ -591,6 +661,7 @@ export function updateSettings(patch) {
   });
   if ('theme' in patch) applyTheme(patch.theme);
   if ('accent' in patch) applyAccent(patch.accent);
+  if ('look' in patch) applyLook(patch.look);
   return result;
 }
 
@@ -599,6 +670,24 @@ export const ACCENTS = ['ink', 'blue', 'indigo', 'purple', 'pink', 'red', 'orang
 export function applyAccent(accent) {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.accent = ACCENTS.includes(accent) ? accent : 'blue';
+}
+
+export function applyLook(look) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.look = LOOK_IDS.includes(look) ? look : DEFAULT_LOOK;
+  rememberStart();
+}
+
+/** What index.html sets before the app loads, so a dark start never flashes white. */
+function rememberStart() {
+  const { theme, look } = document.documentElement.dataset;
+  const colour = globalThis.getComputedStyle?.(document.documentElement).getPropertyValue('--bg').trim();
+  if (colour) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', colour));
+  try {
+    localStorage.setItem('studyhub_start', JSON.stringify({ theme, look, colour }));
+  } catch {
+    /* only a nicer start */
+  }
 }
 
 /**
@@ -623,9 +712,7 @@ export function applyTheme(theme) {
         ? 'dark'
         : 'light';
   document.documentElement.dataset.theme = resolved;
-  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) =>
-    meta.setAttribute('content', resolved === 'dark' ? '#0e0f12' : '#f5f5f7'),
-  );
+  rememberStart();
 }
 
 export function exportBackup() {
@@ -652,6 +739,7 @@ export function restoreFromPoint(data) {
   saveRestorePoint(get(appState), 'restore');
   replaceState(next);
   applyTheme(next.settings?.theme);
+  applyLook(next.settings?.look);
   applyAccent(next.settings?.accent);
   return next;
 }
@@ -662,6 +750,7 @@ export function importBackup(jsonString) {
   saveRestorePoint(get(appState), 'import');
   replaceState(result.data);
   applyTheme(result.data.settings.theme);
+  applyLook(result.data.settings.look);
   applyAccent(result.data.settings.accent);
   return result;
 }
@@ -674,6 +763,7 @@ export async function resetAll() {
   writeMirror(fresh);
   replaceState(fresh);
   applyTheme(fresh.settings.theme);
+  applyLook(fresh.settings.look);
   applyAccent(fresh.settings.accent);
   return fresh;
 }

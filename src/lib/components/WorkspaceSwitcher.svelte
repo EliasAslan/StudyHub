@@ -90,7 +90,7 @@
     left: 3px;
     width: calc(50% - 3px);
     border-radius: 7px;
-    background: var(--frame);
+    background: var(--chrome-raised);
     box-shadow: 0 0 0 1px var(--frame-edge), 0 1px 4px rgb(20 19 17 / 0.09);
     transform: translate3d(calc(var(--ws-idx, 0) * 100%), 0, 0);
     transition: transform 360ms cubic-bezier(0.22, 1.12, 0.36, 1);
@@ -151,7 +151,7 @@
     padding: 0;
     border: 0;
     border-radius: 9px;
-    background: var(--frame);
+    background: var(--chrome-raised);
     box-shadow: 0 0 0 1px var(--frame-edge);
     color: var(--ink);
     cursor: pointer;
