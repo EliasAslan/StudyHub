@@ -302,6 +302,13 @@
   --accent-ink: #ffffff;
 }
 
+[data-theme="dark"][data-accent="ink"] {
+  --accent: #ededed;
+  --accent-strong: #ffffff;
+  --accent-soft: #27272a;
+  --accent-ink: #141415;
+}
+
 [data-theme="dark"][data-accent="blue"] {
   --accent: #68adff;
   --accent-strong: #9cc9ff;

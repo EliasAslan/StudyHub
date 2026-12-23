@@ -13,6 +13,7 @@
     requestNotificationPermission,
   } from '../services/pomodoroEngine.js';
   import { normalizeCycle } from '../services/pomodoro.js';
+  import FocusLook from '../focus/FocusLook.svelte';
   import { toast } from '../stores/toast.js';
 
   /** The Focus page picks the round length above the start button already. */
@@ -22,11 +23,6 @@
   const ROUNDS = [15, 25, 30, 45, 50, 60];
   const SHORT = [3, 5, 7, 10, 15];
   const LONG = [10, 15, 20, 25, 30, 45];
-  const LOOKS = [
-    { id: 'ring', label: 'Ring' },
-    { id: 'digits', label: 'Grosse Ziffern' },
-    { id: 'calm', label: 'Ruhige Fläche' },
-  ];
 
   let prefs = getPomodoroPrefs();
   let notify = 'default';
@@ -106,8 +102,8 @@
     </label>
   </section>
 
-  <section aria-labelledby="{uid}-look">
-    <h3 id="{uid}-look">Hinweise und Anzeige</h3>
+  <section aria-labelledby="{uid}-hints">
+    <h3 id="{uid}-hints">Hinweise</h3>
     <label class="setting-row">
       <span class="setting-text"><strong>Ton am Ende</strong><span>Ein kurzer Klang nach Runde und Pause</span></span>
       <input class="switch" type="checkbox" checked={prefs.sound !== false} on:change={(e) => set({ sound: e.currentTarget.checked })} />
@@ -124,18 +120,15 @@
         <button class="btn btn-sm" type="button" on:click={askNotify}>Erlauben</button>
       {/if}
     </div>
-    <div class="setting-row">
-      <span class="setting-text"><strong id="{uid}-timer">Aussehen des Timers</strong></span>
-      <div class="chip-row" role="group" aria-labelledby="{uid}-timer">
-        {#each LOOKS as look (look.id)}
-          <button class="chip" type="button" aria-pressed={(prefs.timerTheme || 'ring') === look.id} on:click={() => set({ timerTheme: look.id })}>{look.label}</button>
-        {/each}
-      </div>
-    </div>
     <label class="setting-row">
       <span class="setting-text"><strong>Verlauf anzeigen</strong><span>Statistik der letzten Tage auf der Fokus-Seite</span></span>
       <input class="switch" type="checkbox" checked={prefs.showStatistics !== false} on:change={(e) => set({ showStatistics: e.currentTarget.checked })} />
     </label>
+  </section>
+
+  <section aria-labelledby="{uid}-look">
+    <h3 id="{uid}-look">Anzeige</h3>
+    <FocusLook {prefs} />
   </section>
 </div>
 
@@ -151,6 +144,7 @@
     font-size: var(--text-xs);
     font-weight: 600;
   }
+  h3 + :global(.pick),
   h3 + .setting-row {
     border-top: 0;
   }

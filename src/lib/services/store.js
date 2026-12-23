@@ -509,6 +509,7 @@ export const DEFAULT_POMODORO_PREFS = Object.freeze({
   shortBreakMinutes: 5,
   longBreakMinutes: 15,
   timerTheme: 'ring',
+  focusScene: 'none',
 });
 
 export function loadPomodoroPrefs() {
