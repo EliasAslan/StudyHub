@@ -183,7 +183,7 @@ automatically on `127.0.0.1:5173`. On systems without Edge, run
 - **Assistent (optional AI)** — a chat page that reads and changes your app data through tools
   (create an exam, move homework, plan study sessions, update notes), plus `@` mentions and
   quiet draft buttons on notes and modules. Off by default; works with FreeLLMAPI, Ollama,
-  OpenRouter, Gemini, OpenAI or any OpenAI-compatible API; chat history is never saved.
+  OpenRouter, Gemini, OpenAI, Claude, Groq, NVIDIA or any OpenAI-compatible API; chat history is never saved.
 - **Mobile shell** — sidebar drawer below 900 px with focus trap and a bottom tab bar.
 - **PWA** — installable, app shell precached, works offline.
 - **Backup** — `.json` (data only) or `.zip` (data plus every PDF/photo); both import.
@@ -298,13 +298,20 @@ request exists anywhere in the app. Turning it off keeps every provider setting 
 | Ollama (lokal) | native `/api` | `http://localhost:11434` | none |
 | OpenRouter | OpenAI-compatible | fixed | required (`:free` models cost nothing) |
 | Google Gemini | OpenAI-compatible endpoint | fixed | required (AI Studio) |
-| OpenAI | OpenAI-compatible | fixed | required |
+| ChatGPT (OpenAI) | OpenAI-compatible | fixed | required |
+| Claude (Anthropic) | native `/v1/messages` | fixed | required, pay per use |
+| Groq | OpenAI-compatible | fixed | required |
+| NVIDIA | OpenAI-compatible, through `api/ai-relay.js` | fixed | required (build.nvidia.com) |
 | Andere | OpenAI-compatible | your own (LM Studio, vLLM, …) | optional |
 
 A provider is one entry in `AI_PROVIDERS`. Adapters translate the app's neutral messages and
 tool calls into each protocol, so the tools never change when the provider does. Errors are
 mapped to stable codes (`auth`, `rate-limit` with Retry-After, `quota`, `model`,
 `tools-unsupported`, `context`, `server`, `unreachable-local`, …) with German messages.
+
+**Relay.** NVIDIA sends no CORS headers, so its requests go to `api/ai-relay.js` on the site's own
+origin, which passes them on with the user's key and stores nothing. It only reaches the addresses
+listed in the file. `npm run dev` does not run the `api/` functions, so NVIDIA works on Vercel only.
 
 **FreeLLMAPI setup.** Run the server (port 3001), copy the unified key from its dashboard and
 paste it in the settings. The server only accepts browser requests from origins in
@@ -334,7 +341,8 @@ context only, with a note in the chat.
 Keys never enter app state, `localStorage`, backups or the cloud. They are encrypted with
 AES-GCM under a non-extractable WebCrypto device key and kept in their own IndexedDB database
 (`studyhub-secrets`). Study Hub has no server of its own, so the browser holds the key to call
-the provider directly; only the provider's own address ever receives it.
+the provider directly; only the provider's own address ever receives it. The one exception is
+NVIDIA, whose requests pass through the site's relay (see Providers).
 
 ### Ollama setup
 

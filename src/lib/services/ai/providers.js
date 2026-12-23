@@ -69,7 +69,7 @@ async function readErrorBody(response) {
       const err = data?.error ?? data;
       if (typeof err === 'string') return { message: err, code: '' };
       return {
-        message: String(err?.message || data?.message || text || ''),
+        message: String(err?.message || data?.message || data?.detail || text || ''),
         code: String(err?.code || err?.type || err?.status || ''),
       };
     } catch {
@@ -91,13 +91,25 @@ export function errorFromResponse(status, body = {}, retryAfter = null) {
   const detail = message.slice(0, 300);
   if (status === 401 || status === 403) return new AiError('auth', { status, detail });
   if (status === 402) return new AiError('quota', { status, detail });
+  // NVIDIA answers 410 for models it has switched off.
+  if (status === 410) return new AiError('model', { status, detail });
+  // Groq: one request larger than the whole per-minute token limit.
+  if (status === 413) return new AiError('context', { status, detail });
   if (status === 429) {
     const quota = /quota|insufficient/i.test(code) || QUOTA_WORDS.test(message);
     return new AiError(quota ? 'quota' : 'rate-limit', { status, detail, retryAfter });
   }
+  // Anthropic reports an empty account as a plain 400.
+  if (status === 400 && /credit balance/i.test(message)) return new AiError('quota', { status, detail });
+  // Groq: the model wrote a broken tool call. It does support tools.
+  if (status === 400 && code === 'tool_use_failed') return new AiError('bad-request', { status, detail });
   const toolsRefused = TOOL_WORDS.test(message) && /support|allow|enabled|invalid|unknown|not/i.test(message);
   if ((status === 400 || status === 404 || status === 422) && toolsRefused) {
     return new AiError('tools-unsupported', { status, detail });
+  }
+  // Anthropic names only the model, NVIDIA only the account.
+  if (status === 404 && (/^model:/i.test(message) || /not found for account/i.test(message))) {
+    return new AiError('model', { status, detail });
   }
   if (/model_not_found|model.*(not found|does not exist|unavailable)/i.test(`${code} ${message}`)) {
     return new AiError('model', { status, detail });
@@ -171,11 +183,15 @@ function parseArgs(raw) {
 }
 
 /* ------------------------------------------------------------------ */
-/* OpenAI-compatible (FreeLLMAPI, OpenAI, OpenRouter, Gemini, custom)  */
+/* OpenAI-compatible (FreeLLMAPI, OpenAI, OpenRouter, Gemini, Groq, …)  */
 /* ------------------------------------------------------------------ */
 
-// Ids that are plainly not chat models (embeddings, images, audio, moderation).
-const NON_CHAT = /embed|whisper|tts|dall-e|imagen|moderation|transcribe|aqa|veo|image-generation|-audio/i;
+// Ids that are plainly not chat models (embeddings, images, audio, safety).
+const NON_CHAT = /embed|whisper|tts|dall-e|imagen|moderation|transcribe|aqa|veo|image-generation|-audio|orpheus|guard|rerank|retriever|reward/i;
+
+// OpenAI models that take tools in /chat/completions only without reasoning.
+// Newer ones refuse tools there altogether and fall back to answers only.
+const TOOLS_NEED_NO_REASONING = /^gpt-(5\.[456]|6-(sol|luna))/;
 
 function openaiHeaders(provider, key) {
   const headers = { 'Content-Type': 'application/json' };
@@ -253,13 +269,16 @@ async function readSse(response, onToken) {
 
 export function openAiAdapter(provider, deps = {}) {
   const base = normalizeBaseUrl(provider.baseUrl, provider.baseUrl);
+  // Relayed requests go to this site, so its address is what can be unreachable.
+  const urlFor = (path) =>
+    provider.relay ? `/api/ai-relay?provider=${provider.id}&path=${encodeURIComponent(path)}` : `${base}${path}`;
 
   async function call(path, { method = 'GET', key, body, signal, timeoutMs = REQUEST_TIMEOUT_MS }) {
     const fetchFn = resolveFetch(deps);
     if (!fetchFn) throw new AiError('unreachable');
     const timed = withTimeout(signal, timeoutMs);
     try {
-      const response = await fetchFn(`${base}${path}`, {
+      const response = await fetchFn(urlFor(path), {
         method,
         headers: openaiHeaders(provider, key),
         body: body ? JSON.stringify(body) : undefined,
@@ -270,6 +289,7 @@ export function openAiAdapter(provider, deps = {}) {
       }
       return response;
     } catch (error) {
+      if (provider.relay) throw networkError(error, base, timed.signal);
       throw await diagnoseNetworkError(error, base, timed.signal, fetchFn);
     } finally {
       timed.done();
@@ -303,13 +323,15 @@ export function openAiAdapter(provider, deps = {}) {
         .filter((m) => m.id && !NON_CHAT.test(m.id));
     },
 
-    async chat({ key, model, messages, tools, json = false, signal, onToken }) {
+    async chat({ key, model, messages, tools, json = false, signal, onToken, maxTokens = provider.maxTokens }) {
       const stream = !!onToken && !tools?.length;
       const body = {
         model,
         messages: toOpenAiMessages(messages),
         stream,
+        ...(maxTokens ? { max_tokens: maxTokens } : {}),
         ...(tools?.length ? { tools: toOpenAiTools(tools), tool_choice: 'auto' } : {}),
+        ...(tools?.length && provider.id === 'openai' && TOOLS_NEED_NO_REASONING.test(model) ? { reasoning_effort: 'none' } : {}),
         ...(json && provider.id === 'openai' ? { response_format: { type: 'json_object' } } : {}),
       };
       const response = await call('/chat/completions', { method: 'POST', key, body, signal });
@@ -336,6 +358,172 @@ export function openAiAdapter(provider, deps = {}) {
       const content = typeof message.content === 'string' ? message.content : '';
       if (content && onToken) onToken(content);
       return { content, toolCalls, finishReason: choice.finish_reason || '' };
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Anthropic (native /v1/messages)                                     */
+/* ------------------------------------------------------------------ */
+
+const ANTHROPIC_VERSION = '2023-06-01';
+// Room for thinking plus the answer; every current Claude model allows it.
+const ANTHROPIC_MAX_TOKENS = 16_000;
+
+/** System text apart, tool results of one step together in one user turn. */
+function toAnthropicMessages(messages) {
+  const system = [];
+  const turns = [];
+  for (const m of messages) {
+    if (m.role === 'system') {
+      system.push(m.content);
+      continue;
+    }
+    if (m.role === 'tool') {
+      const block = { type: 'tool_result', tool_use_id: m.toolCallId, content: m.content };
+      const last = turns.at(-1);
+      if (last?.role === 'user' && Array.isArray(last.content)) last.content.push(block);
+      else turns.push({ role: 'user', content: [block] });
+      continue;
+    }
+    if (m.role === 'assistant' && m.toolCalls?.length) {
+      // Claude wants its own blocks back unchanged (they include its thinking).
+      const content = Array.isArray(m.raw)
+        ? m.raw
+        : [
+            ...(m.content ? [{ type: 'text', text: m.content }] : []),
+            ...m.toolCalls.map((call) => ({ type: 'tool_use', id: call.id, name: call.name, input: call.args || {} })),
+          ];
+      turns.push({ role: 'assistant', content });
+      continue;
+    }
+    // Rejected: empty turns (an aborted answer) and a shortened history that starts with an answer.
+    if (m.content && (turns.length || m.role === 'user')) turns.push({ role: m.role, content: m.content });
+  }
+  return { system: system.join('\n\n'), messages: turns };
+}
+
+function anthropicFinish(stopReason) {
+  if (stopReason === 'refusal') throw new AiError('refusal');
+  return stopReason || '';
+}
+
+async function readAnthropicSse(response, onToken) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let content = '';
+  let stopReason = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      let data;
+      try {
+        data = JSON.parse(line.slice(5));
+      } catch {
+        continue;
+      }
+      if (data.type === 'error') {
+        const type = data.error?.type || '';
+        throw errorFromResponse(type === 'rate_limit_error' ? 429 : 500, { message: data.error?.message, code: type });
+      }
+      if (data.type === 'content_block_delta' && data.delta?.type === 'text_delta') {
+        content += data.delta.text;
+        onToken(data.delta.text);
+      }
+      if (data.type === 'message_delta' && data.delta?.stop_reason) stopReason = data.delta.stop_reason;
+    }
+  }
+  return { content, toolCalls: [], finishReason: anthropicFinish(stopReason) };
+}
+
+export function anthropicAdapter(provider, deps = {}) {
+  const base = normalizeBaseUrl(provider.baseUrl, provider.baseUrl);
+
+  async function call(path, { method = 'GET', key, body, signal, timeoutMs = REQUEST_TIMEOUT_MS }) {
+    const fetchFn = resolveFetch(deps);
+    if (!fetchFn) throw new AiError('unreachable');
+    const timed = withTimeout(signal, timeoutMs);
+    try {
+      const response = await fetchFn(`${base}${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': key || '',
+          'anthropic-version': ANTHROPIC_VERSION,
+          // Anthropic answers browsers only with this opt-in.
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: timed.signal,
+      });
+      if (!response?.ok) {
+        throw errorFromResponse(response?.status || 0, await readErrorBody(response), retryAfterSeconds(response));
+      }
+      return response;
+    } catch (error) {
+      throw await diagnoseNetworkError(error, base, timed.signal, fetchFn);
+    } finally {
+      timed.done();
+    }
+  }
+
+  return {
+    provider,
+    async listModels({ key, signal } = {}) {
+      const response = await call('/models?limit=100', { key, signal, timeoutMs: 15_000 });
+      const data = await response.json().catch(() => null);
+      if (!Array.isArray(data?.data)) throw new AiError('bad-response');
+      return data.data
+        .filter((m) => m?.id)
+        .map((m) => ({ id: m.id, label: m.display_name || m.id, tools: true, ready: true, free: false }));
+    },
+
+    async chat({ key, model, messages, tools, knownTools = [], signal, onToken, maxTokens = ANTHROPIC_MAX_TOKENS }) {
+      const stream = !!onToken && !tools?.length;
+      const turns = toAnthropicMessages(messages);
+      // A conversation with tool calls needs their definitions even when no more calls are wanted.
+      const defined = tools?.length ? tools : knownTools;
+      const body = {
+        model,
+        max_tokens: maxTokens,
+        ...(turns.system ? { system: turns.system } : {}),
+        messages: turns.messages,
+        stream,
+        ...(defined.length
+          ? {
+              tools: defined.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters })),
+              tool_choice: { type: tools?.length ? 'auto' : 'none' },
+            }
+          : {}),
+      };
+      const response = await call('/messages', { method: 'POST', key, body, signal });
+      if (stream && response.body?.getReader) {
+        try {
+          return await readAnthropicSse(response, onToken);
+        } catch (error) {
+          throw networkError(error, base, signal);
+        }
+      }
+      const data = await response.json().catch(() => null);
+      if (!Array.isArray(data?.content)) throw new AiError('bad-response');
+      const finishReason = anthropicFinish(data.stop_reason);
+      const content = data.content
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text)
+        .join('');
+      // A call cut off by the token limit may be incomplete: never run it.
+      const toolCalls =
+        finishReason === 'tool_use'
+          ? data.content.filter((b) => b.type === 'tool_use').map((b) => ({ id: b.id, name: b.name, args: parseArgs(b.input) }))
+          : [];
+      if (content && onToken) onToken(content);
+      return { content, toolCalls, finishReason, raw: data.content };
     },
   };
 }
@@ -474,7 +662,9 @@ export function ollamaAdapter(provider, deps = {}) {
 }
 
 export function createAdapter(provider, deps = {}) {
-  return provider.protocol === 'ollama' ? ollamaAdapter(provider, deps) : openAiAdapter(provider, deps);
+  if (provider.protocol === 'ollama') return ollamaAdapter(provider, deps);
+  if (provider.protocol === 'anthropic') return anthropicAdapter(provider, deps);
+  return openAiAdapter(provider, deps);
 }
 
 /* ------------------------------------------------------------------ */
@@ -509,6 +699,8 @@ export function describeAiError(error, providerLabel = 'Der Anbieter') {
       return `${providerLabel} hat den API-Endpunkt nicht gefunden (HTTP 404). Prüfe die Anbieter-Adresse und den API-Pfad.${typeof error === 'object' && error?.detail ? ` Antwort: ${error.detail.slice(0, 180)}` : ''}`;
     case 'tools-unsupported':
       return 'Dieses Modell kann keine Aktionen ausführen. Es beantwortet nur Fragen.';
+    case 'refusal':
+      return `${providerLabel} hat diese Anfrage aus Sicherheitsgründen abgelehnt. Formuliere sie anders oder wähle ein anderes Modell.`;
     case 'context':
       return 'Die Anfrage ist zu lang für dieses Modell. Starte einen neuen Chat oder wähle weniger Kontext.';
     case 'server':

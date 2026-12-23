@@ -53,6 +53,12 @@ describe('AI settings normalization', () => {
     expect(next.providers.openai.model).toBe('gpt-x');
   });
 
+  it('moves the retired ChatGPT model to the new default, keeps any other', () => {
+    const model = (m) => normalizeAiSettings({ providers: { openai: { model: m } } }).providers.openai.model;
+    expect(model('gpt-4o-mini')).toBe('gpt-6-luna');
+    expect(model('gpt-6-sol')).toBe('gpt-6-sol');
+  });
+
   it('switching off keeps every provider configuration', () => {
     saveAiSettings({ enabled: true, provider: 'openrouter', model: 'meta/llama:free' });
     saveAiSettings({ provider: 'freellmapi', baseUrl: 'http://127.0.0.1:3001/v1', model: 'auto:smart' });

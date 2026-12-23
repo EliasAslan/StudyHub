@@ -72,6 +72,7 @@ export function normalizeAiSettings(raw) {
       baseUrl: p.fixedUrl ? p.baseUrl : normalizeBaseUrl(entry.baseUrl, p.baseUrl),
       model: cleanModel(entry.model, p.id === 'ollama' ? DEFAULT_MODEL : p.defaultModel),
     };
+    if (p.retiredModels?.includes(providers[p.id].model)) providers[p.id].model = p.defaultModel;
   }
   const provider = providerById(source.provider)
     ? source.provider

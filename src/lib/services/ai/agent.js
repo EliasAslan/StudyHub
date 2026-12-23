@@ -19,7 +19,7 @@ function json(value) {
 
 /**
  * @param {object} opts
- * @param {(messages: object[], tools: object[]) => Promise<{content:string, toolCalls:object[]}>} opts.chat
+ * @param {(messages: object[], tools: object[], opts?: {knownTools: object[]}) => Promise<{content:string, toolCalls:object[]}>} opts.chat
  * @param {object[]} opts.messages  neutral conversation: system, history, user
  * @param {() => object} opts.getState
  * @param {(actions: object[]) => object[]} opts.execute
@@ -49,7 +49,13 @@ export async function runAgent({
     if (!calls.length) {
       return { text: reply.content || '', messages: conversation, changed };
     }
-    conversation.push({ role: 'assistant', content: reply.content || '', toolCalls: calls });
+    conversation.push({
+      role: 'assistant',
+      content: reply.content || '',
+      toolCalls: calls,
+      // The provider's own blocks, for those that need them back unchanged.
+      ...(reply.raw ? { raw: reply.raw } : {}),
+    });
 
     const answers = new Map();
     const planned = [];
@@ -106,6 +112,7 @@ export async function runAgent({
   const last = await chat(
     [...conversation, { role: 'user', content: 'Fasse kurz zusammen, was du getan hast. Rufe keine Werkzeuge mehr auf.' }],
     [],
+    { knownTools: AI_TOOLS },
   );
   return { text: last.content || '', messages: conversation, changed };
 }

@@ -6,6 +6,20 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.18.0
+
+_24.12.2026_
+
+- **Drei neue KI-Anbieter:** Claude, Groq und NVIDIA stehen jetzt unter Einstellungen, KI-Assistent, zur
+  Wahl. Du brauchst jeweils einen eigenen API-Schlüssel; er liegt verschlüsselt auf deinem Gerät.
+- **ChatGPT leichter zu finden:** Der Eintrag «OpenAI» heisst jetzt «ChatGPT (OpenAI)» und nutzt das
+  Modell gpt-6-luna. OpenAI schaltet das bisherige gpt-4o-mini am 14.01.2027 ab; wer es eingestellt
+  hat, wechselt von selbst. Auch hier brauchst du einen API-Schlüssel, ein ChatGPT-Abo genügt nicht.
+- **NVIDIA läuft über den Study-Hub-Server:** NVIDIA nimmt keine Anfragen direkt aus dem Browser an. Study Hub
+  leitet sie deshalb samt Schlüssel weiter und speichert nichts davon.
+- **Klarere KI-Fehlermeldungen:** Abgeschaltete Modelle, ein leeres Guthaben bei Claude und zu lange
+  Anfragen bei Groq werden jetzt richtig benannt.
+
 ## 2.17.0
 
 _23.12.2026_

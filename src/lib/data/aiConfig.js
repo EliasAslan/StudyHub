@@ -9,12 +9,19 @@ export const DEFAULT_MODEL = 'qwen3:8b';
 export const DEFAULT_NUM_CTX = 8192;
 
 /**
- * Every provider speaks one of two protocols: `ollama` (native /api/chat) or
- * `openai` (/chat/completions + /models). A new OpenAI-compatible service is
- * one more entry here; the app tools never change.
+ * Every provider speaks one of three protocols: `ollama` (native /api/chat),
+ * `openai` (/chat/completions + /models) or `anthropic` (/messages + /models).
+ * A new OpenAI-compatible service is one more entry here; the app tools never
+ * change.
  *
  * `needsKey`: true = required, 'optional' = sent when present.
  * `fixedUrl`: the address is the provider's own and not shown for editing.
+ * `relay`: the provider refuses browser requests (no CORS), so they pass
+ *   through this site's own api/ai-relay.js, which only forwards them.
+ * `openModelList`: /models answers without a valid key, so a connection check
+ *   also sends a one-token chat request.
+ * `retiredModels`: saved model ids that move to the default model.
+ * `maxTokens`: sent as max_tokens where the provider's default is too short.
  */
 export const AI_PROVIDERS = Object.freeze([
   {
@@ -57,13 +64,48 @@ export const AI_PROVIDERS = Object.freeze([
   },
   {
     id: 'openai',
-    label: 'OpenAI',
+    label: 'ChatGPT (OpenAI)',
     protocol: 'openai',
     baseUrl: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4o-mini',
+    defaultModel: 'gpt-6-luna',
+    // OpenAI switches the old default off on 14.01.2027.
+    retiredModels: ['gpt-4o-mini'],
     needsKey: true,
     fixedUrl: true,
-    hint: 'Kostenpflichtig, nach Verbrauch.',
+    hint: 'Schlüssel aus platform.openai.com. Kostenpflichtig, nach Verbrauch; ein ChatGPT-Abo zählt hier nicht. „gpt-6-luna“ ist günstig und kann Einträge ändern.',
+  },
+  {
+    id: 'anthropic',
+    label: 'Claude (Anthropic)',
+    protocol: 'anthropic',
+    baseUrl: 'https://api.anthropic.com/v1',
+    defaultModel: 'claude-opus-5-6',
+    needsKey: true,
+    fixedUrl: true,
+    hint: 'Schlüssel aus der Claude Console (platform.claude.com). Kostenpflichtig, nach Verbrauch; „claude-haiku-5-5“ ist am günstigsten.',
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    protocol: 'openai',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    defaultModel: 'openai/gpt-oss-120b',
+    needsKey: true,
+    fixedUrl: true,
+    hint: 'Sehr schnelle offene Modelle. Schlüssel aus console.groq.com.',
+  },
+  {
+    id: 'nvidia',
+    label: 'NVIDIA',
+    protocol: 'openai',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    defaultModel: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+    needsKey: true,
+    fixedUrl: true,
+    relay: true,
+    openModelList: true,
+    maxTokens: 8192,
+    hint: 'Offene Modelle, Schlüssel aus build.nvidia.com. NVIDIA erlaubt keine Anfragen direkt aus dem Browser, deshalb leitet der Study-Hub-Server sie samt Schlüssel weiter. Er speichert nichts davon.',
   },
   {
     id: 'custom',

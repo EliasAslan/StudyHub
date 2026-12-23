@@ -84,6 +84,51 @@ test.describe('AI assistant with tools', () => {
     expect(stored).not.toContain('1234');
   });
 
+  test('works with Claude and its own message format', async ({ page }) => {
+    await setup(page);
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    const headers: Record<string, string>[] = [];
+    const bodies: any[] = [];
+    await page.route('https://api.anthropic.com/v1/**', (route) => {
+      const request = route.request();
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      headers.push(request.headers());
+      if (request.url().includes('/models')) {
+        return route.fulfill({ headers: cors, json: { data: [{ id: 'claude-opus-5-6', display_name: 'Claude Opus 5.6' }] } });
+      }
+      bodies.push(request.postDataJSON());
+      return route.fulfill({
+        headers: cors,
+        json:
+          bodies.length === 1
+            ? {
+                stop_reason: 'tool_use',
+                content: [
+                  { type: 'thinking', thinking: '', signature: 'sig' },
+                  { type: 'tool_use', id: 't1', name: 'create_item', input: { type: 'exam', fields: { title: 'Claude-Prüfung', date: '2030-02-08', moduleId: 'MATH' } } },
+                ],
+              }
+            : { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Ist eingetragen.' }] },
+      });
+    });
+    await page.goto(`${BASE_URL}/#/settings/ai`);
+    await page.getByLabel('Anbieter').selectOption('anthropic');
+    await page.getByLabel('API-Schlüssel').fill('sk-ant-test-1234');
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(page.getByText(/Verbunden · 1 Modelle/)).toBeVisible();
+    expect(headers[0]['x-api-key']).toBe('sk-ant-test-1234');
+
+    await page.goto(`${BASE_URL}/#/assistant`);
+    await page.locator('textarea').fill('Trag eine Mathe-Prüfung ein');
+    await page.locator('textarea').press('Enter');
+    await expect(page.getByText('Ist eingetragen.')).toBeVisible();
+    expect(bodies[1].messages.at(-2).content[0]).toEqual({ type: 'thinking', thinking: '', signature: 'sig' });
+    expect(bodies[1].messages.at(-1).content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 't1' });
+    expect(JSON.parse(bodies[1].messages.at(-1).content[0].content)).toMatchObject({ ok: true });
+    // Saving is delayed a moment.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('studyhub_v1') || '')).toContain('Claude-Prüfung');
+  });
+
   test('creates an exam from a sentence and can undo it', async ({ page }) => {
     await setup(page);
     let calls = 0;

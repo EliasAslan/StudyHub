@@ -32,11 +32,21 @@ export async function getConnection(settings = get(aiSettings), deps = {}) {
   return { provider, key, model: provider.model, adapter: createAdapter(provider, deps) };
 }
 
+/** Only a rejected key counts here; a missing model or a rate limit does not. */
+async function checkKey(adapter, key, model) {
+  try {
+    await adapter.chat({ key, model, messages: [{ role: 'user', content: 'Hi' }], maxTokens: 1 });
+  } catch (error) {
+    if (error?.code === 'auth') throw error;
+  }
+}
+
 /** List models for the given (or active) settings. */
 export async function checkAiConnection(settings = get(aiSettings), deps = {}) {
   try {
-    const { adapter, key } = await getConnection(settings, deps);
+    const { adapter, key, model, provider } = await getConnection(settings, deps);
     const models = await adapter.listModels({ key });
+    if (provider.openModelList) await checkKey(adapter, key, model);
     for (const m of models) {
       if (typeof m.tools === 'boolean') rememberToolSupport(adapter.provider.id, m.id, m.tools);
     }

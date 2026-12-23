@@ -366,7 +366,8 @@
       return;
     }
     const { adapter, key, model } = connectionInfo;
-    const chat = (conversation, tools) => adapter.chat({ key, model, messages: conversation, tools, signal });
+    const chat = (conversation, tools, options) =>
+      adapter.chat({ key, model, messages: conversation, tools, signal, ...options });
     try {
       const result = await runAgent({
         chat,
