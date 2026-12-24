@@ -1,6 +1,6 @@
 # Study Hub: Stand
 
-Stand 24.12.2026, Website 2.18.0. Frühere Einträge stehen in der Git-Historie dieser Datei und im `CHANGELOG.md`.
+Stand 24.12.2026, Website 2.18.1. Frühere Einträge stehen in der Git-Historie dieser Datei und im `CHANGELOG.md`.
 
 - **Zwei Kalender, eine Datenbasis:** Arbeitsbereich (`CalendarWorkspace.svelte`, Standard) und klassisch (`Calendar.svelte`, `WeekPlanner.svelte`). Beide verschieben über `services/calendarMoves.js` und `calendarDrag.js`. Monate blättert `MonthPager.svelte` (seitlich) oder das Wochenband in `SpatialMonthGrid.svelte` (senkrecht).
 - **Stundenplan-Zeiträume:** `data/timetables.js`, gespeichert in `settings.timetables`; Lektionen tragen `timetableId`. Lektionen nie direkt nach Wochentag filtern, immer über `lessonsOnDate` oder `lessonsInForce`.

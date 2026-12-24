@@ -879,6 +879,11 @@
   }
 
   function onDragUp() {
+    // The last move may still wait for its frame: count it, so the entry lands where it was dropped.
+    if (dragRaf) {
+      cancelAnimationFrame(dragRaf);
+      paintDragOverlay();
+    }
     cleanupDragListeners();
     stopAutoScroll();
     hideDragOverlay();

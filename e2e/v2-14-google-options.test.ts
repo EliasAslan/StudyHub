@@ -141,6 +141,8 @@ test.describe('Google-Termine im Arbeitsbereich', () => {
   test('Ziehen verschiebt den Termin bei Google, ohne Gäste anzuschreiben', async ({ page }) => {
     const sent: { url: string; body: any }[] = [];
     await page.route('https://www.googleapis.com/**', (route) => {
+      // Reading fails, so the stored events stay: an empty answer would drop the all-day row mid-drag.
+      if (route.request().method() === 'GET') return route.abort();
       if (route.request().method() === 'PATCH') sent.push({ url: route.request().url(), body: route.request().postDataJSON() });
       return route.fulfill({ json: { id: 'e1', items: [] } });
     });
@@ -152,6 +154,9 @@ test.describe('Google-Termine im Arbeitsbereich', () => {
     await page.mouse.move(box.x + 30, box.y + 25);
     await page.mouse.down();
     await page.mouse.move(box.x + 30, box.y + 55, { steps: 4 });
+    await page.waitForTimeout(100);
+    // A slow device: no frame is painted between the last move and letting go.
+    await page.evaluate(() => { window.requestAnimationFrame = () => 1; });
     await page.mouse.move(box.x + 30, box.y + 85, { steps: 4 });
     await page.mouse.up();
     await expect.poll(() => sent.length).toBe(1);

@@ -6,6 +6,13 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.18.1
+
+_24.12.2026_
+
+- **Verschieben im neuen Kalender:** Wer einen Eintrag schnell zog und sofort losliess, konnte ihn auf
+  langsamen Geräten etwas zu früh ablegen. Jetzt landet er genau dort, wo du loslässt.
+
 ## 2.18.0
 
 _24.12.2026_
