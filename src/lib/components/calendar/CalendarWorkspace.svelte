@@ -60,6 +60,8 @@
   import SpatialMonthGrid from './SpatialMonthGrid.svelte';
   import SpatialTimeline from './SpatialTimeline.svelte';
   import QuickAdd from '../QuickAdd.svelte';
+  import AppointmentDialog from '../AppointmentDialog.svelte';
+  import { sessionName, sessionColor, sessionCategory } from '../../data/appointments.js';
   import EventPeek from '../EventPeek.svelte';
   import SessionPeek from './SessionPeek.svelte';
   import PlanSessionDialog from '../PlanSessionDialog.svelte';
@@ -133,6 +135,8 @@
   let editExam = null;
   let planOpen = false;
   let planSession = null;
+  /** A new appointment handed over from the quick add ('Mehr Optionen'). */
+  let appointmentDraft = null;
   let planDate = '';
   let planStart = '';
   let planTitle = '';
@@ -222,7 +226,8 @@
     if (SPATIAL_SCALES.includes(q.view)) setCalendarScale(q.view);
     else if (q.view === 'agenda') setCalendarScale('day');
     if (q.date && parseDateKey(q.date)) setCalendarAnchor(q.date);
-    if (q.plan) openPlanDialog({ date: today, start: '' });
+    if (q.plan === 'event') openAdd('event', q.date || today);
+    else if (q.plan) openPlanDialog({ date: today, start: '' });
     if (q.session) {
       const s = ($appState.sessions || []).find((x) => x.id === q.session);
       if (s) {
@@ -351,11 +356,9 @@
         out.push({ kind: 'exam', id: `e-${e.id}`, title: e.title, time: e.time || '', color: colorOf(colors, e.moduleId, 'var(--ev-exam)') });
       }
     }
-    if (categories.sessions !== false) {
-      const sorted = [...(day.sessions || [])].sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')));
-      for (const s of sorted) {
-        out.push({ kind: 'session', id: `s-${s.id}`, title: s.title || 'Lernzeit', time: s.start || '', color: colorOf(colors, s.moduleId, 'var(--ev-session)') });
-      }
+    const sorted = (day.sessions || []).filter((s) => categories[sessionCategory(s)] !== false).sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')));
+    for (const s of sorted) {
+      out.push({ kind: 'session', id: `s-${s.id}`, title: sessionName(s), time: s.start || '', color: colorOf(colors, s.moduleId, sessionColor(s)) });
     }
     if (categories.external !== false) {
       const extAllDay = $planningState.externalAllDay?.[day.key] || [];
@@ -383,6 +386,7 @@
       items: () => [
         { label: 'Tag öffnen', icon: 'calendar', run: () => openDay(key) },
         { separator: true },
+        { label: 'Termin hier', icon: 'calendar', run: () => openAdd('event', key) },
         { label: 'Lernzeit planen', icon: 'plan', run: () => openAdd('session', key) },
         { label: 'Hausaufgabe hier', icon: 'homework', run: () => openAdd('homework', key) },
         { label: 'Prüfung hier', icon: 'exams', run: () => openAdd('exam', key) },
@@ -848,7 +852,7 @@
     if (event.defaultPrevented || event.altKey) return;
     const t = event.target;
     if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
-    if (addOpen || planOpen || quick || peek || sessionPeek || editHomework || editExam) return;
+    if (addOpen || planOpen || appointmentDraft || quick || peek || sessionPeek || editHomework || editExam) return;
     if (typeof document !== 'undefined' && document.querySelector('[role="dialog"], .focus-mode, [role="listbox"]')) return;
     if (prevKey.toLowerCase() === 'g' && Date.now() - prevAt < 1200) return;
 
@@ -879,16 +883,18 @@
   }
 
   /* ---------- Creation & Peek Actions (same underlying data layer) ---------- */
-  function openQuickCentered() {
+  function openQuickCentered(kind = '', date = '') {
+    peek = null;
+    sessionPeek = null;
     const r = stageEl?.getBoundingClientRect();
     quickDraft = null;
     quick = {
       x: r ? r.left + r.width / 2 - 170 : 280,
       y: r ? r.top + 80 : 140,
-      date: selectedDate || anchorDate,
+      date: date || selectedDate || anchorDate,
       start: '',
       minutes: 60,
-      kind: scale === 'week' || scale === 'day' ? 'session' : 'homework',
+      kind: kind || (scale === 'week' || scale === 'day' ? 'session' : 'homework'),
     };
   }
 
@@ -902,7 +908,7 @@
       date: detail.date,
       start: detail.start || '',
       minutes: detail.minutes || 60,
-      kind: 'session',
+      kind: detail.kind || 'session',
     };
   }
 
@@ -941,6 +947,10 @@
 
   function quickMore(d) {
     closeQuick();
+    if (d.kind === 'event') {
+      appointmentDraft = d;
+      return;
+    }
     if (d.kind === 'session') {
       planSession = null;
       planDate = d.date;
@@ -961,6 +971,10 @@
 
   function openAdd(kind = 'session', date = null) {
     const targetDate = date || selectedDate || anchorDate;
+    if (kind === 'event') {
+      openQuickCentered('event', targetDate);
+      return;
+    }
     if (kind === 'session') {
       openPlanDialog({ date: targetDate, start: '' });
       return;
@@ -1268,6 +1282,7 @@
             on:editSession={(e) => openSessionDialog(e.detail)}
             on:editExam={(e) => (editExam = e.detail)}
             on:openFullCreate={(e) => openPlanDialog(e.detail)}
+            on:newAppointment={(e) => openQuickAtSlot({ ...e.detail, kind: 'event' })}
             on:peek={(e) => openPeek(e.detail)}
             on:newSlot={(e) => openQuickAtSlot(e.detail)}
             on:updateGhost={(e) => updateQuickFromGhost(e.detail)}
@@ -1286,6 +1301,7 @@
             on:editSession={(e) => openSessionDialog(e.detail)}
             on:editExam={(e) => (editExam = e.detail)}
             on:openFullCreate={(e) => openPlanDialog(e.detail)}
+            on:newAppointment={(e) => openQuickAtSlot({ ...e.detail, kind: 'event' })}
             on:peek={(e) => openPeek(e.detail)}
             on:newSlot={(e) => openQuickAtSlot(e.detail)}
             on:updateGhost={(e) => updateQuickFromGhost(e.detail)}
@@ -1354,6 +1370,18 @@
     on:draft={(e) => (quickDraft = e.detail)}
     on:close={closeQuick}
     on:more={(e) => quickMore(e.detail)}
+  />
+{/if}
+
+{#if appointmentDraft}
+  <AppointmentDialog
+    date={appointmentDraft.date}
+    start={appointmentDraft.start}
+    minutes={appointmentDraft.minutes}
+    initialTitle={appointmentDraft.title}
+    initialLocation={appointmentDraft.location}
+    initialDescription={appointmentDraft.description}
+    on:close={() => (appointmentDraft = null)}
   />
 {/if}
 

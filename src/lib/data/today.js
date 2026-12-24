@@ -20,6 +20,7 @@ import {
   toMinutes,
 } from './planning.js';
 import { lessonLabel } from './schedule.js';
+import { isAppointment, sessionName } from './appointments.js';
 
 /** Homework without an estimate counts as this much when time is tight. */
 export const DEFAULT_ESTIMATE = 30;
@@ -94,7 +95,7 @@ export function currentGap(state, now = new Date()) {
     label = lesson ? lessonLabel(state, lesson) : 'Unterricht';
   } else if (next?.kind === 'exam') label = 'Prüfung';
   else if (next?.kind === 'session') label = 'Lernzeit';
-  else if (next?.kind === 'external') label = 'Termin';
+  else if (next?.kind === 'external' || next?.kind === 'appointment') label = 'Termin';
   return { minutes: until - minute, until: fromMinutes(until), next: next ? next.kind : 'end', label };
 }
 
@@ -243,7 +244,7 @@ export function rankCandidates(state, now = new Date(), { dismissed = [], pinned
 
   const out = [];
   for (const s of sessionsOnDate(state, today)) {
-    if (s.status !== 'planned') continue;
+    if (s.status !== 'planned' || isAppointment(s)) continue;
     const c = sessionCandidate(state, s, minute);
     if (c) out.push(c);
   }
@@ -316,7 +317,7 @@ export function dayContext(state, now = new Date()) {
   const left = lessons.filter((l) => toMinutes(l.end) > minute);
   const load = dayLoad(state, key, now);
   const plannedLeft = sessionsOnDate(state, key)
-    .filter((s) => s.status === 'planned' && (!s.start || toMinutes(s.start) + (Number(s.minutes) || 0) > minute))
+    .filter((s) => s.status === 'planned' && !isAppointment(s) && (!s.start || toMinutes(s.start) + (Number(s.minutes) || 0) > minute))
     .reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
   const needed = unplannedDueSoon(state, now);
   const overloaded = needed > 0 && needed > load.freeMinutes;
@@ -408,7 +409,7 @@ export function todayTimeline(state, now = new Date()) {
       continue;
     }
     const start = toMinutes(s.start);
-    items.push({ kind: 'session', id: s.id, start, end: start + (Number(s.minutes) || 0), title: s.title || 'Lernzeit', detail: moduleCode(state, s.moduleId), moduleId: s.moduleId || null, done: s.status === 'done', ref: s });
+    items.push({ kind: 'session', id: s.id, start, end: start + (Number(s.minutes) || 0), title: sessionName(s), detail: (isAppointment(s) && s.external.location) || moduleCode(state, s.moduleId), moduleId: s.moduleId || null, done: s.status === 'done', ref: s });
   }
   for (const [i, b] of (state?.externalBusy?.[key] || []).entries()) {
     if (b && b.end > b.start) items.push({ kind: 'external', id: `ext-${i}`, start: b.start, end: b.end, title: b.title || 'Belegt', detail: b.source || 'Kalender', moduleId: null, ref: b });

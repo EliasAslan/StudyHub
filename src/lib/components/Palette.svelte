@@ -1,4 +1,5 @@
 <script>
+  import { sessionIcon, sessionName } from '../data/appointments.js';
   import { createEventDispatcher } from 'svelte';
   import { appState, createNote, updateHomework } from '../stores/app.js';
   import { route } from '../router.js';
@@ -79,6 +80,7 @@
     { id: 'new-exam', label: 'Neue Prüfung', group: 'Erstellen', icon: 'exams', create: 'exam' },
     { id: 'new-module', label: 'Neues Modul', group: 'Erstellen', icon: 'modules', create: 'module' },
     { id: 'new-link', label: 'Neuer Link', group: 'Erstellen', icon: 'links', create: 'link' },
+    { id: 'new-event', label: 'Neuer Termin', group: 'Erstellen', icon: 'calendar', href: '#/calendar?plan=event' },
     { id: 'new-session', label: 'Lernzeit planen', group: 'Erstellen', icon: 'plan', href: '#/calendar?plan=today' },
   ];
 
@@ -130,7 +132,7 @@
   $: editedItems = [
     ...(($appState.homework || []).filter((h) => !h.done).map((h) => ({ at: h.updatedAt, item: { id: `hw-${h.id}`, label: h.title, icon: 'homework', href: `#/homework?id=${h.id}` } }))),
     ...(($appState.exams || []).map((e) => ({ at: e.updatedAt, item: { id: `exam-${e.id}`, label: e.title, icon: 'exams', href: `#/exams?id=${e.id}` } }))),
-    ...(($appState.sessions || []).filter((x) => x.status === 'planned').map((x) => ({ at: x.updatedAt, item: { id: `session-${x.id}`, label: x.title || 'Lernzeit', icon: 'plan', href: `#/calendar?session=${x.id}` } }))),
+    ...(($appState.sessions || []).filter((x) => x.status === 'planned').map((x) => ({ at: x.updatedAt, item: { id: `session-${x.id}`, label: sessionName(x), icon: sessionIcon(x), href: `#/calendar?session=${x.id}` } }))),
     ...(($appState.notes || []).map((n) => ({ at: n.updatedAt, item: { id: `note-${n.id}`, label: n.title || 'Ohne Titel', icon: 'notes', href: `#${notePath(n.id)}` } }))),
   ]
     .sort((a, b) => (b.at || 0) - (a.at || 0))

@@ -13,6 +13,7 @@
  * Pure and DOM-free so Node tests can import it.
  */
 
+import { isAppointment } from './appointments.js';
 import { addDays, formatDate, isValidDateKey, todayKey } from './dates.js';
 import { upcomingDeadlines } from './deadlines.js';
 import { dayLoad, freeDayFor, fromMinutes, lessonsOnDate, toMinutes } from './planning.js';
@@ -161,6 +162,8 @@ export const ENTITY_TYPES = {
       examId: { kind: 'ref', to: 'exam' },
       moduleId: { kind: 'ref', to: 'module' },
       status: { kind: 'enum', values: SESSION_STATUSES },
+      appointment: { kind: 'bool', appOnly: true, createOnly: true, hint: 'true = normaler Termin in Study Hub (z. B. Zahnarzt), keine Lernzeit; für Termine ohne verbundenen Google-Kalender' },
+      location: { kind: 'text', appOnly: true, hint: 'Ort, nur für Termine' },
     },
   },
   checklist: {
@@ -426,6 +429,8 @@ export function rowFor(state, type, item, { full = false } = {}) {
         examId: item.examId,
         module: mod,
         focusedMinutes: item.focusedMinutes || undefined,
+        appointment: isAppointment(item) || undefined,
+        location: isAppointment(item) ? item.external.location : undefined,
       });
     case 'checklist':
       return compact({ ...base, text: item.text, kind: item.kind !== 'custom' ? item.kind : undefined, checked: checkedForDay(state)[item.id] ? true : undefined });
@@ -1065,7 +1070,7 @@ function planEventCreate(state, fields) {
     return {
       error: calendar?.connected?.length
         ? 'Neue Termine gehen nur in einen verbundenen Google Kalender.'
-        : 'Kein Google Kalender verbunden. Sag dem Nutzer, dass er ihn unter Einstellungen → Stundenplan & Kalender verbinden kann.',
+        : 'Kein Google Kalender verbunden. Lege den Termin als session mit appointment: true an, er steht dann nur in Study Hub.',
     };
   }
   const problem = eventProblem(fields);

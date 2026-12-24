@@ -12,6 +12,7 @@
   import { formatDate, relativeDayLabel } from '../../data/dates.js';
   import { formatMinutes, toMinutes, fromMinutes, sessionConflicts, conflictText } from '../../data/planning.js';
   import { moduleColorMap, moduleColor as colorOf } from '../../data/moduleColors.js';
+  import { isAppointment, sessionColor, sessionIcon, sessionKind, sessionName } from '../../data/appointments.js';
   import { startFocusOn } from '../../services/focusStart.js';
   import { navigate } from '../../router.js';
   import Sheet from '../Sheet.svelte';
@@ -32,12 +33,15 @@
 
   $: session = ($appState.sessions || []).find((s) => s.id === id) || null;
   $: mod = session?.moduleId ? moduleById($appState, session.moduleId) : null;
-  $: color = colorOf(moduleColorMap($appState.modules || []), session?.moduleId, 'var(--ev-session)');
+  $: color = colorOf(moduleColorMap($appState.modules || []), session?.moduleId, sessionColor(session));
+  $: appointment = isAppointment(session);
   $: startMin = session?.start ? toMinutes(session.start) : null;
   $: timeLabel =
     session?.start && startMin != null
       ? `${session.start}–${fromMinutes(startMin + (Number(session.minutes) || 30))}`
-      : 'Ohne Uhrzeit';
+      : appointment
+        ? 'Ganztägig'
+        : 'Ohne Uhrzeit';
   $: warning = session && session.status === 'planned' ? conflictText(sessionConflicts($planningState, session)) : '';
   $: isDone = session?.status === 'done';
   $: isSkipped = session?.status === 'skipped';
@@ -114,7 +118,7 @@
     const snapshot = JSON.parse(JSON.stringify(session));
     deleteSession(session.id);
     close();
-    toast('Lernzeit gelöscht', {
+    toast(`${sessionKind(snapshot)} gelöscht`, {
       action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snapshot) },
     });
   }
@@ -124,7 +128,7 @@
 
 {#if session}
   {#if $mobileMode}
-    <Sheet open label="Lernzeit" on:close={close}>
+    <Sheet open label={sessionKind(session)} on:close={close}>
       <div class="peek-body sheet-body">
         {@render body()}
       </div>
@@ -150,7 +154,7 @@
 {#snippet body()}
   <div class="p-head">
     <span class="p-kind" style={`--c:${color}`}>
-      <Icon name="plan" size={13} /> Lernzeit
+      <Icon name={sessionIcon(session)} size={13} /> {sessionKind(session)}
     </span>
     <button class="icon-btn p-close" type="button" aria-label="Schliessen" on:click={close}>
       <Icon name="x" size={15} />
@@ -158,7 +162,7 @@
   </div>
 
   <h2 class="p-title" id="{uid}-title" class:done={isDone || isSkipped}>
-    {session.title || 'Lernzeit'}
+    {sessionName(session)}
   </h2>
 
   <p class="p-meta">
@@ -169,27 +173,36 @@
       <span>{formatDate(session.date, 'short')} · {relativeDayLabel(session.date)}</span>
     {/if}
     <span class="mono">{timeLabel}</span>
-    <span class="mono">{formatMinutes(session.minutes)}</span>
+    {#if !appointment || session.start}<span class="mono">{formatMinutes(session.minutes)}</span>{/if}
     {#if isDone}<span class="p-status">Erledigt</span>{/if}
     {#if isSkipped}<span class="p-status">Ausgelassen</span>{/if}
   </p>
+
+  {#if appointment && session.external.location}<p class="p-place"><Icon name="pin" size={13} /> {session.external.location}</p>{/if}
+  {#if appointment && session.external.description}<p class="p-text">{session.external.description}</p>{/if}
 
   {#if warning}
     <p class="p-warn" role="status">{warning}</p>
   {/if}
 
   <div class="p-actions">
-    <button class="btn btn-sm btn-primary" type="button" data-autofocus on:click={toggleDone}>
-      <Icon name="check" size={14} /> {isDone ? 'Wieder öffnen' : 'Erledigt'}
-    </button>
-    {#if session.status === 'planned'}
-      <button class="btn btn-sm" type="button" on:click={focus}>
-        <Icon name="play" size={13} /> Fokus
+    {#if appointment}
+      <button class="btn btn-sm btn-primary" type="button" data-autofocus on:click={edit}>
+        <Icon name="edit" size={13} /> Bearbeiten
+      </button>
+    {:else}
+      <button class="btn btn-sm btn-primary" type="button" data-autofocus on:click={toggleDone}>
+        <Icon name="check" size={14} /> {isDone ? 'Wieder öffnen' : 'Erledigt'}
+      </button>
+      {#if session.status === 'planned'}
+        <button class="btn btn-sm" type="button" on:click={focus}>
+          <Icon name="play" size={13} /> Fokus
+        </button>
+      {/if}
+      <button class="btn btn-sm" type="button" on:click={edit}>
+        <Icon name="edit" size={13} /> Bearbeiten
       </button>
     {/if}
-    <button class="btn btn-sm" type="button" on:click={edit}>
-      <Icon name="edit" size={13} /> Bearbeiten
-    </button>
     <button class="btn btn-sm btn-ghost p-del" type="button" aria-label="Löschen" title="Löschen" on:click={remove}>
       <Icon name="trash" size={14} />
     </button>
@@ -197,6 +210,23 @@
 {/snippet}
 
 <style>
+  .p-place,
+  .p-text {
+    margin: 6px 0 0;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+  .p-place {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .p-text {
+    max-height: 120px;
+    overflow-y: auto;
+    white-space: pre-line;
+  }
   .peek {
     position: fixed;
     z-index: 120;

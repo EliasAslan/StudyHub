@@ -519,7 +519,7 @@ export function createSession(data = {}) {
       minutes: Number(data.minutes) || hw?.estimateMinutes || 45,
       status: 'planned',
       focusedMinutes: 0,
-      external: {},
+      external: data.external || {},
     });
     ensureSession(entity);
     return entity;

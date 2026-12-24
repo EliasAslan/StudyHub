@@ -47,6 +47,17 @@ describe('executing AI actions through the app store', () => {
     expect(s.homework.find((h) => h.title === 'Lesen')).toBeUndefined();
   });
 
+  it('adds a plain appointment without Google and keeps it one when it changes', () => {
+    const inApp = (name, args) => planWrite({ ...get(appState), app: {} }, name, args).action;
+    const [made] = executeActions([inApp('create_item', { type: 'session', fields: { title: 'Zahnarzt', date: '2026-12-10', start: '14:00', minutes: 60, appointment: true, location: 'Bern' } })]);
+    const read = () => get(appState).sessions.find((s) => s.id === made.id);
+    expect(read().external).toMatchObject({ type: 'appointment', location: 'Bern' });
+    const [changed] = executeActions([inApp('update_item', { type: 'session', id: made.id, fields: { location: 'Thun' } })]);
+    expect(read()).toMatchObject({ title: 'Zahnarzt', external: { type: 'appointment', location: 'Thun' } });
+    undoResults([changed]);
+    expect(read().external).toMatchObject({ type: 'appointment', location: 'Bern' });
+  });
+
   it('renames a note with its wiki links and restores both on undo', () => {
     const [result] = executeActions([plan('update_item', { type: 'note', id: 'n2', fields: { title: 'Integralrechnung' } })]);
     expect(result.ok).toBe(true);

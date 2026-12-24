@@ -1,4 +1,5 @@
 <script>
+  import { isAppointment, sessionIcon, sessionKind, sessionName } from '../../data/appointments.js';
   import { createEventDispatcher } from 'svelte';
   import Icon from '../Icon.svelte';
   import CalendarSyncChip from '../CalendarSyncChip.svelte';
@@ -182,11 +183,11 @@
               type="button"
               on:click={() => dispatch('openSession', se)}
             >
-              <span class="kind session" title="Lernzeit">
-                <Icon name="plan" size={14} /><span class="sr-only">Lernzeit:</span>
+              <span class="kind session" class:appointment={isAppointment(se)} title={sessionKind(se)}>
+                <Icon name={sessionIcon(se)} size={14} /><span class="sr-only">{sessionKind(se)}:</span>
               </span>
-              <span class="item-title">{se.title || 'Lernzeit'}</span>
-              <span class="item-meta mono">{se.start || formatMinutes(se.minutes)}</span>
+              <span class="item-title">{sessionName(se)}</span>
+              <span class="item-meta mono">{se.start || (isAppointment(se) ? 'ganztägig' : formatMinutes(se.minutes))}</span>
             </button>
           {/each}
           {#each sideHomework as hw (hw.id)}
@@ -500,6 +501,9 @@
   }
   .kind.session {
     color: var(--ev-session);
+  }
+  .kind.session.appointment {
+    color: var(--ev-event);
   }
   .kind.hw {
     color: var(--ev-homework);

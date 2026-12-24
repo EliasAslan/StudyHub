@@ -14,6 +14,7 @@
   import Picker from './Picker.svelte';
   import SmartInput from './SmartInput.svelte';
   import DatePicker from './DatePicker.svelte';
+  import { appointmentExternal } from '../data/appointments.js';
   import { parseCapture } from '../data/naturalDate.js';
   import { moduleColorMap } from '../data/moduleColors.js';
   import { calendarLinks, calendarBusy, writableCalendars, createExternalEvent } from '../services/calendarSync/index.js';
@@ -32,19 +33,21 @@
   export let kind = 'session';
 
   const dispatch = createEventDispatcher();
-  const BASE_KINDS = [
+  const KINDS = [
+    { id: 'event', label: 'Termin', icon: 'calendar' },
     { id: 'session', label: 'Lernzeit', icon: 'plan' },
     { id: 'homework', label: 'Hausaufgabe', icon: 'homework' },
     { id: 'exam', label: 'Prüfung', icon: 'exams' },
   ];
-  // With Google connected: a plain event straight into one of its calendars.
+  // A plain event. With Google connected it goes straight into one of its
+  // calendars, unless Study Hub itself is picked; without, it stays here.
+  const LOCAL = 'studyhub';
   $: googleOn = !!$calendarLinks.google?.connected;
-  $: KINDS = googleOn ? [...BASE_KINDS, { id: 'event', label: 'Termin', icon: 'calendar' }] : BASE_KINDS;
-  $: if (kind === 'event' && !googleOn) kind = 'session';
   $: cals = googleOn ? writableCalendars($calendarBusy, 'google') : [];
-  $: calOptions = cals.map((c) => ({ value: c.id, label: c.name, color: c.color }));
+  $: calOptions = [...cals.map((c) => ({ value: c.id, label: c.name, color: c.color })), { value: LOCAL, label: 'Study Hub', color: 'var(--ev-event)' }];
   let calendarId = '';
-  $: if (cals.length && !cals.some((c) => c.id === calendarId)) calendarId = cals[0].id;
+  $: if (cals.length && calendarId !== LOCAL && !cals.some((c) => c.id === calendarId)) calendarId = cals[0].id;
+  $: local = kind === 'event' && (!googleOn || calendarId === LOCAL);
   $: calDefaults = cals.find((c) => c.id === calendarId)?.defaultReminders || [];
   let reminder = 'default';
   $: reminderOptions = [
@@ -74,7 +77,8 @@
   let eventRepeat = '';
   let homeworkRepeat = 'none';
   let detailError = '';
-  $: details = DETAILS[kind] || [];
+  // Guests and repeats are Google's.
+  $: details = (DETAILS[kind] || []).filter((d) => !local || d.id === 'location' || d.id === 'description');
   $: guestList = [...new Set(guestText.split(/[,;\s]+/).filter(Boolean))];
 
   async function showDetail(id) {
@@ -255,8 +259,15 @@
     const t = cleanTitle;
     // Saved on another day than the one clicked: say where it went.
     const where = date !== clicked ? ` · ${formatDate(date, 'short')}` : '';
-    if (kind === 'event') {
+    if (kind === 'event' && !local) {
       saveEvent();
+      return;
+    }
+    if (local) {
+      createSession({ title: t, date, start: start || '', minutes: Number(minutes) || 60, external: appointmentExternal({ location, description }) });
+      toast(`Termin eingetragen${where}`);
+      dispatch('saved');
+      close();
       return;
     }
     if (kind === 'session') {
@@ -274,12 +285,12 @@
   }
 
   function more() {
-    if (kind === 'event') {
+    if (kind === 'event' && !local) {
       openNewExternalEvent(eventDraft());
       close();
       return;
     }
-    dispatch('more', { kind, title: cleanTitle, date, start, minutes: Number(minutes) || 60, moduleId });
+    dispatch('more', { kind, title: cleanTitle, date, start, minutes: Number(minutes) || 60, moduleId, location, description });
   }
 
   function onKey(event) {
@@ -337,7 +348,7 @@
       bind:overrides
       tokens={words.tokens}
       {modules}
-      placeholder={kind === 'homework' ? 'Titel, z. B. Mathe Blatt 4 FR' : 'Titel, z. B. Mathe FR 14–16 Uhr'}
+      placeholder={kind === 'homework' ? 'Titel, z. B. Mathe Blatt 4 FR' : kind === 'event' ? 'Titel, z. B. Zahnarzt FR 14 Uhr' : 'Titel, z. B. Mathe FR 14–16 Uhr'}
       ariaLabel="Titel"
       on:submit={save}
     />
@@ -367,14 +378,18 @@
   </div>
 
   {#if kind === 'event'}
-    <div class="q-row">
-      <Icon name="calendar" size={16} />
-      <Picker bind:value={calendarId} options={calOptions} ariaLabel="Kalender" dots wide />
-    </div>
-    <div class="q-row">
-      <Icon name="bell" size={16} />
-      <Picker bind:value={reminder} options={reminderOptions} ariaLabel="Erinnerung" wide />
-    </div>
+    {#if googleOn}
+      <div class="q-row">
+        <Icon name="calendar" size={16} />
+        <Picker bind:value={calendarId} options={calOptions} ariaLabel="Kalender" dots wide />
+      </div>
+    {/if}
+    {#if !local}
+      <div class="q-row">
+        <Icon name="bell" size={16} />
+        <Picker bind:value={reminder} options={reminderOptions} ariaLabel="Erinnerung" wide />
+      </div>
+    {/if}
   {:else if modules.length}
     <div class="q-row">
       <Icon name="modules" size={16} />
@@ -471,14 +486,15 @@
   }
   .q-kinds {
     display: flex;
-    gap: 4px;
+    gap: 2px;
     flex-wrap: wrap;
+    margin: 0 -4px;
   }
   .q-kind {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 5px 10px;
+    padding: 5px 8px;
     border: 0;
     border-radius: 8px;
     background: transparent;

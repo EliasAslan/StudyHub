@@ -3,6 +3,7 @@
  * Pure and DOM-free so Node tests can import them.
  */
 
+import { isAppointment, MAX_APPOINTMENT_MINUTES } from './appointments.js';
 import { normalizeRecurrence } from './recurrence.js';
 import { DEFAULT_LOOK, LOOK_IDS } from './looks.js';
 import { normalizeTimetables } from './timetables.js';
@@ -290,10 +291,10 @@ export function ensureSession(s, now = Date.now()) {
   s.moduleId = typeof s.moduleId === 'string' && s.moduleId ? s.moduleId : null;
   s.date = typeof s.date === 'string' && DATE_RE.test(s.date) ? s.date : null;
   s.start = cleanTime(s.start);
-  s.minutes = intOrNull(s.minutes, 5, 600) ?? 45;
   s.status = SESSION_STATUSES.includes(s.status) ? s.status : 'planned';
   s.focusedMinutes = intOrNull(s.focusedMinutes, 0, 6000) ?? 0;
   s.external = s.external && typeof s.external === 'object' && !Array.isArray(s.external) ? s.external : {};
+  s.minutes = intOrNull(s.minutes, 5, isAppointment(s) ? MAX_APPOINTMENT_MINUTES : 600) ?? 45;
   s.createdAt = num(s.createdAt, now);
   s.updatedAt = num(s.updatedAt, s.createdAt);
   return s;

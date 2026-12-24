@@ -4,6 +4,16 @@ Jede Version hat einen Abschnitt `## X.Y.Z` mit dem Datum darunter (`_TT.MM.JJJJ
 (`.github/workflows/companion.yml`) setzt den Abschnitt der getaggten Version als Text des
 GitHub-Releases ein.
 
+## 1.4.3
+
+_24.12.2026_
+
+- **Normale Termine:** Termine, die du im Kalender der Webseite einträgst, heissen in Kurzansicht, Tagesablauf
+  und Erinnerung jetzt «Termin» statt «Lernzeit». Sie haben keinen Knopf «Starten» und stehen nicht in der
+  Auswahl des Timers.
+- **Termine bearbeiten:** Ein Klick auf einen Termin öffnet ein eigenes Fenster mit Uhrzeit, Ort und
+  Beschreibung.
+
 ## 1.4.2
 
 _24.12.2026_

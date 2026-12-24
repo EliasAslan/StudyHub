@@ -3,6 +3,7 @@
    * Today as one line: lessons, timed exams, planned sessions, busy times from
    * other calendars and the free gaps between them. What is over folds away.
    */
+  import { isAppointment, sessionColor, sessionName } from '../data/appointments.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
   import { appState } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
@@ -39,12 +40,13 @@
     // Same language as the calendar: exam red, study time accent, lessons in
     // their module colour.
     if (item.kind === 'exam') return 'var(--ev-exam)';
-    if (item.kind === 'session') return 'var(--ev-session)';
+    if (item.kind === 'session') return sessionColor(item.ref);
     const m = item.moduleId ? ($appState.modules || []).find((x) => x.id === item.moduleId) : null;
     return m?.accent || 'var(--ink-3)';
   }
 
   function kindLabel(item) {
+    if (item.kind === 'session' && isAppointment(item.ref)) return 'Termin';
     if (item.kind === 'session') return item.done ? 'Lernzeit, erledigt' : 'Lernzeit';
     if (item.kind === 'exam') return 'Prüfung';
     if (item.kind === 'external') return 'Anderer Kalender';
@@ -76,7 +78,7 @@
       {#if i === nowIndex && !hasNowItem}
         <li class="now-mark" aria-label={`Jetzt, ${fromMinutes(line.minute)}`}><span>{fromMinutes(line.minute)}</span></li>
       {/if}
-      <li class="item {item.kind}" class:past={item.past} class:current={item.now} style:--bar={accent(item)}>
+      <li class="item {item.kind}" class:appointment={isAppointment(item.ref)} class:past={item.past} class:current={item.now} style:--bar={accent(item)}>
         <span class="time">
           <span>{item.from}</span>
           {#if item.kind !== 'free'}<span class="to">{item.to}</span>{/if}
@@ -98,7 +100,7 @@
               {[kindLabel(item), item.detail].filter(Boolean).join(' · ')}
             </span>
           </button>
-          {#if item.kind === 'session' && !item.done && !item.past}
+          {#if item.kind === 'session' && !isAppointment(item.ref) && !item.done && !item.past}
             <button class="row-btn start" type="button" on:click={() => startSession(item)} aria-label={`${item.title} starten`}>
               <Icon name="play" size={13} /> Starten
             </button>
@@ -117,12 +119,14 @@
       {#each line.unplaced as s (s.id)}
         <li>
           <button class="body" type="button" on:click={() => onPlan(s, '')}>
-            <span class="title">{s.title || 'Lernzeit'}</span>
-            <span class="detail">{formatMinutes(s.minutes)}</span>
+            <span class="title">{sessionName(s)}</span>
+            <span class="detail">{isAppointment(s) ? 'Termin, ganztägig' : formatMinutes(s.minutes)}</span>
           </button>
-          <button class="row-btn start" type="button" on:click={() => startSession({ id: s.id, start: 0, end: Number(s.minutes) || 25 })}>
-            <Icon name="play" size={13} /> Starten
-          </button>
+          {#if !isAppointment(s)}
+            <button class="row-btn start" type="button" on:click={() => startSession({ id: s.id, start: 0, end: Number(s.minutes) || 25 })}>
+              <Icon name="play" size={13} /> Starten
+            </button>
+          {/if}
         </li>
       {/each}
     </ul>

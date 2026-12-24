@@ -6,6 +6,7 @@
 
 import { addDays, dateKey, parseDateKey, todayKey, daysBetween, weekdayShort } from './dates.js';
 import { lessonActiveOn } from './timetables.js';
+import { isAppointment } from './appointments.js';
 
 export function toMinutes(value) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(value || ''));
@@ -124,7 +125,7 @@ export function busyBlocks(state, key, { ignoreSessionId = null } = {}) {
     if (s.date !== key || !s.start || s.id === ignoreSessionId || s.status === 'skipped') continue;
     const start = toMinutes(s.start);
     if (start == null) continue;
-    blocks.push({ kind: 'session', id: s.id, start, end: start + (Number(s.minutes) || 0) });
+    blocks.push({ kind: isAppointment(s) ? 'appointment' : 'session', id: s.id, start, end: start + (Number(s.minutes) || 0) });
   }
   // Busy times from connected calendars (not stored; added by the planner).
   for (const [i, b] of (state?.externalBusy?.[key] || []).entries()) {
@@ -165,7 +166,7 @@ export function dayLoad(state, key, now = new Date()) {
     cursor = Math.max(cursor, e);
   }
   if (to > cursor) gaps.push({ start: cursor, end: to });
-  const sessions = sessionsOnDate(state, key).filter((s) => s.status === 'planned');
+  const sessions = sessionsOnDate(state, key).filter((s) => s.status === 'planned' && !isAppointment(s));
   const unplacedMinutes = sessions.filter((s) => !s.start).reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
   const freeMinutes = Math.max(0, gaps.reduce((sum, g) => sum + (g.end - g.start), 0) - unplacedMinutes);
   return {
@@ -193,7 +194,8 @@ export function firstFreeStart(state, key, minutes, now = new Date()) {
  */
 export function sessionConflicts(state, session) {
   const out = [];
-  if (!session?.date) return out;
+  // Appointments are fixed: study time makes room for them, not the other way round.
+  if (!session?.date || isAppointment(session)) return out;
   if (session.start) {
     const start = toMinutes(session.start);
     const end = start + (Number(session.minutes) || 0);
@@ -218,6 +220,7 @@ export function conflictText(conflicts) {
   if (conflicts.some((c) => c.kind === 'exam')) return 'Überschneidet sich mit einer Prüfung';
   if (conflicts.some((c) => c.kind === 'lesson')) return 'Überschneidet sich mit dem Unterricht';
   if (conflicts.some((c) => c.kind === 'external')) return 'Im anderen Kalender belegt';
+  if (conflicts.some((c) => c.kind === 'appointment')) return 'Überschneidet sich mit einem Termin';
   return 'Überschneidet sich mit einer anderen Session';
 }
 
@@ -366,7 +369,7 @@ export function dayPlan(state, now = new Date()) {
   const lessons = lessonsOnDate(state, key);
   const current = lessons.find((l) => toMinutes(l.start) <= minute && minute < toMinutes(l.end)) || null;
   const nextLessonToday = lessons.find((l) => toMinutes(l.start) > minute) || null;
-  const sessions = sessionsOnDate(state, key).filter((s) => s.status === 'planned');
+  const sessions = sessionsOnDate(state, key).filter((s) => s.status === 'planned' && !isAppointment(s));
   const upcoming = sessions.filter((s) => !s.start || toMinutes(s.start) + (Number(s.minutes) || 0) > minute);
   const runningSession = upcoming.find((s) => s.start && toMinutes(s.start) <= minute) || null;
   const nextSession = runningSession || upcoming.find((s) => s.start) || upcoming[0] || null;

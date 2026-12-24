@@ -6,6 +6,20 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.21.0
+
+_24.12.2026_
+
+- **Normale Termine:** Beim Erstellen im Kalender gibt es jetzt neben Lernzeit, Hausaufgabe und Prüfung den
+  Punkt «Termin», zum Beispiel für Zahnarzt, Training oder Geburtstage. Das geht in beiden Kalendern, auf dem
+  Handy und auch ohne Google-Kalender.
+- **Mit Ort und Beschreibung:** Ein Termin hat eine Uhrzeit oder gilt ganztägig. Er lässt sich verschieben,
+  verlängern und löschen wie die anderen Einträge und wird mit deinem Konto abgeglichen.
+- **Keine Lernzeit:** Termine sind grün, zählen nicht als Lernzeit und werden nicht als Aufgabe vorgeschlagen.
+  Die Zeit gilt aber als belegt. Im neuen Kalender kannst du Termine einzeln ausblenden.
+- **Mit Google verbunden:** Neue Termine gehen wie bisher in deinen Google-Kalender. Unter «Kalender» kannst du
+  jetzt auch «Study Hub» wählen.
+
 ## 2.20.0
 
 _24.12.2026_

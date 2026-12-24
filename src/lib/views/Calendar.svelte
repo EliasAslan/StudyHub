@@ -23,6 +23,8 @@
   import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import QuickAdd from '../components/QuickAdd.svelte';
+  import AppointmentDialog from '../components/AppointmentDialog.svelte';
+  import { isAppointment, sessionColor, sessionIcon, sessionKind, sessionName } from '../data/appointments.js';
   import { createSwipeTracker, wheelPixels } from '../components/calendar/calendarZoom.js';
   import EventPeek from '../components/EventPeek.svelte';
   import ExamDialog from '../components/ExamDialog.svelte';
@@ -52,6 +54,8 @@
   // Session dialog: edit one, or plan a new one at a date/time.
   let planOpen = false;
   let planSession = null;
+  /** A new appointment handed over from the quick add ('Mehr Optionen'). */
+  let appointmentDraft = null;
   let planDate = '';
   let planStart = '';
   let planTitle = '';
@@ -88,6 +92,10 @@
   }
   function quickMore(d) {
     closeQuick();
+    if (d.kind === 'event') {
+      appointmentDraft = d;
+      return;
+    }
     if (d.kind === 'session') {
       planSession = null;
       planDate = d.date;
@@ -155,7 +163,7 @@
   $: nextLabel = view === 'day' ? 'Nächster Tag' : view === 'week' ? 'Nächste Woche' : 'Nächster Monat';
 
   // #/calendar?session=<id> opens that session; ?date=<key> jumps to its week;
-  // ?plan=today opens "Lernzeit planen"; ?view=week|month|agenda switches.
+  // ?plan=today opens "Lernzeit planen", ?plan=event a new Termin; ?view=week|month|agenda switches.
   $: if (!$isCalendarWorkspaceMode && $route.name === 'calendar' && ($route.query?.session || $route.query?.date || $route.query?.plan || $route.query?.view)) {
     const q = $route.query;
     replacePath('/calendar');
@@ -163,7 +171,8 @@
       routeView = q.view;
       setView(q.view);
     }
-    if (q.plan) planNew({ date: todayKey(), start: '' });
+    if (q.plan === 'event') openAdd('event', todayKey());
+    else if (q.plan) planNew({ date: todayKey(), start: '' });
     if (q.date && parseDateKey(q.date)) jumpTo(q.date);
     if (q.session) {
       const s = ($appState.sessions || []).find((x) => x.id === q.session);
@@ -255,7 +264,7 @@
     const out = [];
     if (day.homework?.length) out.push({ kind: 'hw', icon: 'homework', label: `${day.homework.length} Hausaufgaben`, count: day.homework.length });
     if (day.exams?.length) out.push({ kind: 'exam', icon: 'exams', label: `${day.exams.length} Prüfungen`, count: day.exams.length });
-    if (day.sessions?.length) out.push({ kind: 'session', icon: 'plan', label: `${day.sessions.length} Lernzeiten`, count: day.sessions.length });
+    if (day.sessions?.length) out.push({ kind: 'session', icon: 'plan', label: `${day.sessions.length} ${day.sessions.some(isAppointment) ? 'Termine und Lernzeiten' : 'Lernzeiten'}`, count: day.sessions.length });
     return out;
   }
 
@@ -293,7 +302,7 @@
       ...day.exams.map((e) => ({ kind: 'exam', id: `e-${e.id}`, title: e.title, time: e.time || '', color: colorOf(colors, e.moduleId, 'var(--ev-exam)') })),
       ...[...day.sessions]
         .sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')))
-        .map((s) => ({ kind: 'session', id: `s-${s.id}`, title: s.title || 'Lernzeit', time: s.start || '', color: colorOf(colors, s.moduleId, 'var(--ev-session)') })),
+        .map((s) => ({ kind: 'session', id: `s-${s.id}`, title: sessionName(s), time: s.start || '', color: colorOf(colors, s.moduleId, sessionColor(s)) })),
       ...day.homework.map((h) => ({ kind: 'hw', id: `h-${h.id}`, title: h.title, time: '', color: colorOf(colors, h.moduleId, 'var(--ev-homework)') })),
     ];
   }
@@ -394,6 +403,7 @@
       items: () => [
         { label: 'Tag öffnen', icon: 'calendar', run: () => openDay(key) },
         { separator: true },
+        { label: 'Termin hier', icon: 'calendar', run: () => ((selected = key), openAdd('event', key)) },
         { label: 'Lernzeit planen', icon: 'plan', run: () => openAdd('session', key) },
         { label: 'Hausaufgabe hier', icon: 'homework', run: () => ((selected = key), openAdd('homework', key)) },
         { label: 'Prüfung hier', icon: 'exams', run: () => ((selected = key), openAdd('exam', key)) },
@@ -414,7 +424,7 @@
     if ($mobileMode || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     const t = event.target;
     if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
-    if (addOpen || planOpen || quick || menuOpen) return;
+    if (addOpen || planOpen || appointmentDraft || quick || menuOpen) return;
     if (typeof document !== 'undefined' && document.querySelector('[role="dialog"], .focus-mode, [role="listbox"]')) return;
     if (prevKey.toLowerCase() === 'g' && Date.now() - prevAt < 1200) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -453,17 +463,23 @@
       calendarPrefs.update((prefs) => ({ ...prefs, zoom: next }));
     }
   }
-  function keyQuick() {
+  function keyQuick(kind = '', on = '') {
     const r = pageEl?.querySelector('.cal-layout')?.getBoundingClientRect();
     const x = r ? r.left + r.width / 2 - 190 : 200;
     const y = r ? r.top + 80 : 160;
-    const date = view === 'day' ? weekAnchor : view === 'week' ? (weekDays.includes(today) ? today : weekDays[0]) : selected;
+    const date = on || (view === 'day' ? weekAnchor : view === 'week' ? (weekDays.includes(today) ? today : weekDays[0]) : selected);
     quickDraft = null;
-    quick = { x, y, date, start: '', minutes: 60, kind: view === 'month' || view === 'agenda' ? 'homework' : 'session' };
+    quick = { x, y, date, start: '', minutes: 60, kind: kind || (view === 'month' || view === 'agenda' ? 'homework' : 'session') };
   }
 
   function openAdd(kind = 'homework', date = null) {
     menuOpen = false;
+    if (kind === 'event') {
+      peek = null;
+      sessionPeek = null;
+      keyQuick('event', date || '');
+      return;
+    }
     if (kind === 'session') {
       planNew({ date: date || (view === 'day' ? weekAnchor : view === 'week' ? (weekDays.includes(todayKey()) ? todayKey() : weekDays[0]) : selected), start: '' });
       return;
@@ -575,6 +591,7 @@
           </button>
           {#if menuOpen}
             <div class="menu" role="menu">
+              <button role="menuitem" type="button" on:click={() => openAdd('event')}><Icon name="calendar" size={16} /> Termin</button>
               <button role="menuitem" type="button" on:click={() => openAdd('session')}><Icon name="plan" size={16} /> Lernzeit planen</button>
               <button role="menuitem" type="button" on:click={() => openAdd('homework')}><Icon name="homework" size={16} /> Hausaufgabe</button>
               <button role="menuitem" type="button" on:click={() => openAdd('exam')}><Icon name="exams" size={16} /> Prüfung</button>
@@ -771,9 +788,9 @@
             {/each}
             {#each selectedSessions as se (se.id)}
               <button class="item as-btn" class:done={se.status !== 'planned'} type="button" on:click={() => openSession(se)}>
-                <span class="kind session" title="Lernzeit"><Icon name="plan" size={16} /><span class="sr-only">Lernzeit:</span></span>
-                <span class="item-title">{se.title || 'Lernzeit'}</span>
-                <span class="muted small mono">{se.start || ''} {formatMinutes(se.minutes)}</span>
+                <span class="kind session" class:appointment={isAppointment(se)} title={sessionKind(se)}><Icon name={sessionIcon(se)} size={16} /><span class="sr-only">{sessionKind(se)}:</span></span>
+                <span class="item-title">{sessionName(se)}</span>
+                <span class="muted small mono">{isAppointment(se) && !se.start ? 'ganztägig' : `${se.start || ''} ${formatMinutes(se.minutes)}`}</span>
               </button>
             {/each}
             {#each selectedHomework as hw (hw.id)}
@@ -798,6 +815,7 @@
         {/if}
 
         <div class="phone-quick-adds">
+          <button class="btn btn-sm" type="button" on:click={() => openAdd('event', selected)}><Icon name="plus" size={13} /> Termin</button>
           <button class="btn btn-sm" type="button" on:click={() => openAdd('session', selected)}><Icon name="plus" size={13} /> Lernzeit</button>
           <button class="btn btn-sm" type="button" on:click={() => openAdd('homework', selected)}><Icon name="plus" size={13} /> Hausaufgabe</button>
           <button class="btn btn-sm" type="button" on:click={() => openAdd('exam', selected)}><Icon name="plus" size={13} /> Prüfung</button>
@@ -836,9 +854,9 @@
                 {#each day.sessions as se (se.id)}
                   <li>
                     <button class="item as-btn" class:done={se.status !== 'planned'} type="button" on:click={() => openSession(se)}>
-                      <span class="kind session"><Icon name="plan" size={16} /></span>
-                      <span class="item-title">{se.title || 'Lernzeit'}</span>
-                      <span class="when small"><span class="mono">{se.start || 'ohne Zeit'}</span><span>{formatMinutes(se.minutes)}</span></span>
+                      <span class="kind session" class:appointment={isAppointment(se)}><Icon name={sessionIcon(se)} size={16} /></span>
+                      <span class="item-title">{sessionName(se)}</span>
+                      <span class="when small">{#if isAppointment(se) && !se.start}<span>ganztägig</span>{:else}<span class="mono">{se.start || 'ohne Zeit'}</span><span>{formatMinutes(se.minutes)}</span>{/if}</span>
                     </button>
                   </li>
                 {/each}
@@ -976,9 +994,9 @@
                 {#each day.sessions as se (se.id)}
                 <li>
                   <button class="item as-btn" class:done={se.status !== 'planned'} type="button" on:click={(e) => openSessionPeek(se, e)}>
-                    <span class="kind session"><Icon name="plan" size={15} /></span>
-                    <span class="item-title">{se.title || 'Lernzeit'}</span>
-                    <span class="when small"><span class="mono">{se.start || 'ohne Zeit'}</span><span>{formatMinutes(se.minutes)}</span></span>
+                    <span class="kind session" class:appointment={isAppointment(se)}><Icon name={sessionIcon(se)} size={15} /></span>
+                    <span class="item-title">{sessionName(se)}</span>
+                    <span class="when small">{#if isAppointment(se) && !se.start}<span>ganztägig</span>{:else}<span class="mono">{se.start || 'ohne Zeit'}</span><span>{formatMinutes(se.minutes)}</span>{/if}</span>
                   </button>
                 </li>
               {/each}
@@ -1071,6 +1089,18 @@
     on:draft={(e) => (quickDraft = e.detail)}
     on:close={closeQuick}
     on:more={(e) => quickMore(e.detail)}
+  />
+{/if}
+
+{#if appointmentDraft}
+  <AppointmentDialog
+    date={appointmentDraft.date}
+    start={appointmentDraft.start}
+    minutes={appointmentDraft.minutes}
+    initialTitle={appointmentDraft.title}
+    initialLocation={appointmentDraft.location}
+    initialDescription={appointmentDraft.description}
+    on:close={() => (appointmentDraft = null)}
   />
 {/if}
 
@@ -1565,6 +1595,9 @@
   }
   .kind.session {
     color: var(--ev-session);
+  }
+  .kind.session.appointment {
+    color: var(--ev-event);
   }
   .kind.hw {
     color: var(--ev-homework);

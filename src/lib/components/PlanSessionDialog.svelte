@@ -12,6 +12,8 @@
   import { toast } from '../stores/toast.js';
   import { focusPath } from '../stores/viewPrefs.js';
   import Modal from './Modal.svelte';
+  import AppointmentDialog from './AppointmentDialog.svelte';
+  import { isAppointment } from '../data/appointments.js';
   import { isDeleteKey } from '../actions/deleteKey.js';
   import { planningState } from '../stores/planning.js';
   import DatePicker from './DatePicker.svelte';
@@ -42,6 +44,8 @@
   $: exam = (session?.examId || examId) ? ($appState.exams || []).find((e) => e.id === (session?.examId || examId)) : null;
   $: linkedTitle = hw?.title || exam?.title || '';
 
+  // Every place that opens an entry comes here; appointments have their own form.
+  $: appointment = isAppointment(session);
   $: handleOpen(open);
   function handleOpen(isOpen) {
     if (isOpen && !wasOpen) init();
@@ -97,7 +101,7 @@
 
   /** Entf or Rücktaste outside a text field deletes the open Lernzeit. */
   function deleteKey(event) {
-    if (!open || !session || !isDeleteKey(event)) return;
+    if (!open || !session || appointment || !isDeleteKey(event)) return;
     event.preventDefault();
     remove();
   }
@@ -113,6 +117,9 @@
 
 <svelte:window on:keydown={deleteKey} />
 
+{#if appointment}
+{#if open}<AppointmentDialog {session} on:close={close} on:saved />{/if}
+{:else}
 <Modal {open} title={session ? 'Lernzeit bearbeiten' : 'Lernzeit einplanen'} focusDialog={!!session} on:close={close}>
   <div class="stack">
     {#if linkedTitle}
@@ -172,6 +179,7 @@
     <button class="btn btn-primary" type="button" disabled={!canSave} on:click={save}>{session ? 'Speichern' : 'Einplanen'}</button>
   </svelte:fragment>
 </Modal>
+{/if}
 
 <style>
   .stack {

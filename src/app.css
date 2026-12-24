@@ -41,6 +41,7 @@
   --ev-homework-bg: var(--warn-soft);
   --ev-session: var(--accent);
   --ev-session-bg: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --ev-event: var(--sys-green);
 
   /* Window chrome (Zen-inspired matte editorial frame): higher-contrast warm stone
      outer chrome clearly framing the crisp elevated workspace canvas. */

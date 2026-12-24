@@ -156,6 +156,9 @@
       </button>
       {#if menuOpen}
         <div class="menu" role="menu">
+          <button role="menuitem" type="button" on:click={() => dispatch('add', 'event')}>
+            <Icon name="calendar" size={15} /> Termin
+          </button>
           <button role="menuitem" type="button" on:click={() => dispatch('add', 'session')}>
             <Icon name="plan" size={15} /> Lernzeit planen
           </button>

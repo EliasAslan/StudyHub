@@ -6,6 +6,7 @@
  * - Shared-geometry clip/slide transition math (zero text/border scaling)
  */
 
+import { sessionCategory } from '../../data/appointments.js';
 import { monthGrid, todayKey, parseDateKey, addDays, dateKey } from '../../data/dates.js';
 
 export const SPATIAL_SCALES = ['year', 'month', 'week', 'day'];
@@ -233,7 +234,6 @@ export function estimateDayColumnInset(stageWidth, dayIndex, dayCount = 7, gutte
 export function yearModel(year, state, categories = {}, now = new Date()) {
   const showExams = categories.exams !== false;
   const showHomework = categories.homework !== false;
-  const showSessions = categories.sessions !== false;
   const showExternal = categories.external !== false;
 
   const today = todayKey(now);
@@ -260,10 +260,8 @@ export function yearModel(year, state, categories = {}, now = new Date()) {
       if (h.dueDate && !h.done) bump(h.dueDate, 'homework');
     }
   }
-  if (showSessions) {
-    for (const s of state?.sessions || []) {
-      if (s.date && s.status !== 'skipped') bump(s.date, 'sessions');
-    }
+  for (const s of state?.sessions || []) {
+    if (s.date && s.status !== 'skipped' && categories[sessionCategory(s)] !== false) bump(s.date, 'sessions');
   }
   if (showExternal) {
     for (const [k, list] of Object.entries(state?.externalBusy || {})) {

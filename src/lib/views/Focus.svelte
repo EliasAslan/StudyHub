@@ -1,4 +1,5 @@
 <script>
+  import { isAppointment } from '../data/appointments.js';
   import { onMount, tick } from 'svelte';
   import {
     subscribePomodoro,
@@ -81,7 +82,7 @@
     .sort((a, b) => (a.date < b.date ? -1 : 1));
   $: task = resolveTask($focusTask, $appState);
   $: todaySessions = ($appState.sessions || [])
-    .filter((s) => s.date === todayKey() && s.status === 'planned')
+    .filter((s) => s.date === todayKey() && s.status === 'planned' && !isAppointment(s))
     .sort((a, b) => ((a.start || '99') < (b.start || '99') ? -1 : 1));
   $: taskModule = task ? ($appState.modules || []).find((m) => m.id === task.item.moduleId) : null;
 

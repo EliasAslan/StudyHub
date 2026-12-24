@@ -1,5 +1,6 @@
 <script>
   /** The focus timer in full: the same engine as the website, shared live. */
+  import { isAppointment } from '../../../../src/lib/data/appointments.js';
   import { onMount } from 'svelte';
   import { appState } from '../../../../src/lib/stores/app.js';
   import { focusTask } from '../../../../src/lib/stores/viewPrefs.js';
@@ -67,7 +68,7 @@
   $: today = todayKey(new Date(tick));
   $: options = [
     ...($appState.sessions || [])
-      .filter((s) => s.status === 'planned' && s.date === today)
+      .filter((s) => s.status === 'planned' && s.date === today && !isAppointment(s))
       .map((s) => ({ value: `session:${s.id}`, label: `Lernzeit: ${s.title || 'ohne Titel'}` })),
     ...($appState.homework || []).filter((h) => !h.done).map((h) => ({ value: `homework:${h.id}`, label: h.title })),
     ...($appState.exams || []).filter((e) => e.date && e.date >= today).map((e) => ({ value: `exam:${e.id}`, label: `Prüfung: ${e.title}` })),

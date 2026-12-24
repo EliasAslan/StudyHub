@@ -5,6 +5,7 @@
    * sessions at the top, followed by lessons, timed exams, study sessions (with
    * one-tap Focus start), external busy times, and tappable free-time slots.
    */
+  import { isAppointment, sessionColor, sessionIcon, sessionName } from '../data/appointments.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
   import { createEventDispatcher } from 'svelte';
   import { appState } from '../stores/app.js';
@@ -101,11 +102,11 @@
         sessionId: s.id,
         start,
         end: start + dur,
-        title: s.title || 'Lernzeit',
-        detail: [s.status === 'done' ? 'Erledigt' : 'Lernzeit', mod?.code || '', formatMinutes(dur)].filter(Boolean).join(' · '),
+        title: sessionName(s),
+        detail: [isAppointment(s) ? s.external.location || 'Termin' : s.status === 'done' ? 'Erledigt' : 'Lernzeit', mod?.code || '', formatMinutes(dur)].filter(Boolean).join(' · '),
         done: s.status === 'done',
         conflict: conflicts.length > 0,
-        bar: 'var(--ev-session)',
+        bar: sessionColor(s),
         ref: s,
       });
     }
@@ -208,13 +209,13 @@
         {#each unplacedSessions as se (se.id)}
           <li class="allday-session">
             <button class="allday-row session" class:done={se.status === 'done'} type="button" on:click={() => dispatch('open', se)}>
-              <span class="row-icon session"><Icon name="plan" size={16} /></span>
+              <span class="row-icon session"><Icon name={sessionIcon(se)} size={16} /></span>
               <span class="row-copy">
-                <span class="row-title">{se.title || 'Lernzeit'}</span>
-                <span class="row-sub">Ohne Uhrzeit · {formatMinutes(se.minutes)}</span>
+                <span class="row-title">{sessionName(se)}</span>
+                <span class="row-sub">{isAppointment(se) ? 'Termin · ganztägig' : `Ohne Uhrzeit · ${formatMinutes(se.minutes)}`}</span>
               </span>
             </button>
-            {#if se.status === 'planned'}
+            {#if se.status === 'planned' && !isAppointment(se)}
               <button
                 class="play-btn"
                 type="button"
@@ -267,6 +268,7 @@
               <div class="session-wrap">
                 <button
                   class="block session-block"
+                  class:appointment={isAppointment(item.ref)}
                   class:conflict={item.conflict}
                   type="button"
                   style:--bar={item.bar}
@@ -278,7 +280,7 @@
                     {item.conflict ? 'Überschneidung · ' : ''}{item.detail}
                   </span>
                 </button>
-                {#if !item.done && !item.past}
+                {#if !item.done && !item.past && !isAppointment(item.ref)}
                   <button
                     class="play-btn"
                     type="button"
@@ -566,6 +568,9 @@
     flex: 1;
     background: var(--ev-session-bg);
     cursor: pointer;
+  }
+  .session-block.appointment {
+    background: color-mix(in srgb, var(--ev-event) 12%, var(--surface));
   }
   .session-block.conflict {
     box-shadow: inset 0 0 0 1px var(--warn);

@@ -8,6 +8,7 @@
 import { addDays, todayKey, parseDateKey } from '../data/dates.js';
 import { toMinutes, lessonsOnDate } from '../data/planning.js';
 import { lessonLabel } from '../data/schedule.js';
+import { isAppointment, sessionName } from '../data/appointments.js';
 
 const PRODID = '-//Study Hub//Kalender//DE';
 
@@ -83,8 +84,8 @@ export function buildEvents(state, { from = todayKey(), to = addDays(todayKey(),
       const base = {
         uid: `session-${s.id}@studyhub`,
         kind: 'session',
-        summary: `Lernen: ${s.title || 'Lernzeit'}`,
-        description: moduleName(s.moduleId),
+        summary: isAppointment(s) ? sessionName(s) : `Lernen: ${sessionName(s)}`,
+        description: isAppointment(s) ? [s.external.location, s.external.description].filter(Boolean).join('\n') : moduleName(s.moduleId),
         updatedAt: s.updatedAt,
         categories: 'Study Hub',
       };

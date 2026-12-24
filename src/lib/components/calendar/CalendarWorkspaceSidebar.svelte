@@ -50,6 +50,7 @@
     { key: 'lessons', label: 'Lektionen', color: 'var(--ink-3)' },
     { key: 'exams', label: 'Prüfungen', color: 'var(--ev-exam)' },
     { key: 'sessions', label: 'Lernzeiten', color: 'var(--ev-session)' },
+    { key: 'events', label: 'Termine', color: 'var(--ev-event)' },
     { key: 'homework', label: 'Hausaufgaben', color: 'var(--ev-homework)' },
     { key: 'external', label: 'Externe Kalender', color: 'var(--sys-blue)' },
   ];
@@ -210,6 +211,9 @@
         </button>
         {#if quickMenuOpen}
           <div class="create-menu" role="menu">
+            <button role="menuitem" type="button" on:click={() => triggerQuickCreate('event')}>
+              <Icon name="calendar" size={14} /> Termin
+            </button>
             <button role="menuitem" type="button" on:click={() => triggerQuickCreate('session')}>
               <Icon name="plan" size={14} /> Lernzeit planen
             </button>

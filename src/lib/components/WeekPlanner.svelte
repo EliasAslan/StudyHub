@@ -9,6 +9,7 @@
    * their module colour, exams red, homework amber, study time raised in
    * the accent colour.
    */
+  import { isAppointment, sessionColor, sessionIcon, sessionKind, sessionName } from '../data/appointments.js';
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import { appState, updateSession, deleteSession, restoreEntity } from '../stores/app.js';
   import { startFocusOn } from '../services/focusStart.js';
@@ -208,7 +209,7 @@
       if (se.date !== day.key || !se.start) continue;
       const s = toMinutes(se.start);
       const len = Number(se.minutes) || 30;
-      sessions.push({ kind: 'session', id: se.id, start: s, end: s + len, title: se.title || 'Lernzeit', item: se });
+      sessions.push({ kind: 'session', id: se.id, start: s, end: s + len, title: sessionName(se), item: se });
     }
     sessions.sort((a, b) => a.start - b.start);
     // Lanes for exams, sessions and calendar events; lessons stay full width underneath.
@@ -245,7 +246,7 @@
     const h = Math.max(20, (Math.min(b.end, range.end) - Math.max(b.start, range.start)) * px - 2);
     if (b.kind === 'lesson') return `top:${top}px;height:${h}px;--c:${moduleColor(b.item.moduleId, 'var(--ink-3)')};`;
     const w = 100 / b.lanes;
-    const fallback = b.kind === 'exam' ? 'var(--ev-exam)' : b.kind === 'external' ? b.item.color || 'var(--ink-3)' : 'var(--ev-session)';
+    const fallback = b.kind === 'exam' ? 'var(--ev-exam)' : b.kind === 'external' ? b.item.color || 'var(--ink-3)' : sessionColor(b.item);
     return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--c:${moduleColor(b.item.moduleId, fallback)};`;
   }
 
@@ -256,12 +257,12 @@
   function sessionMetaText(se) {
     const problems = conflictText(sessionConflicts($planningState, se));
     const status = se.status === 'done' ? 'erledigt' : se.status === 'skipped' ? 'ausgelassen' : '';
-    return [formatMinutes(se.minutes), status, problems].filter(Boolean).join(', ');
+    return [isAppointment(se) && !se.start ? 'ganztägig' : formatMinutes(se.minutes), isAppointment(se) ? se.external.location : '', status, problems].filter(Boolean).join(', ');
   }
 
   function sessionTitle(se) {
     const extra = sessionMetaText(se);
-    return `${se.title || 'Lernzeit'}${se.start ? `, ${se.start}` : ''}${extra ? ` · ${extra}` : ''}`;
+    return `${sessionName(se)}${se.start ? `, ${se.start}` : ''}${extra ? ` · ${extra}` : ''}`;
   }
 
   /* ---------- GPU-composited direct manipulation (zero per-frame re-renders) ---------- */
@@ -447,8 +448,8 @@
       origStart: startMin ?? range.start,
       origEnd: (startMin ?? range.start) + len,
       id: se.id,
-      title: se.title || 'Lernzeit',
-      color: moduleColor(se.moduleId, 'var(--ev-session)'),
+      title: sessionName(se),
+      color: moduleColor(se.moduleId, sessionColor(se)),
       pointerId: event.pointerId,
       x0: event.clientX,
       y0: event.clientY,
@@ -559,7 +560,7 @@
       event.preventDefault();
       const snapshot = { ...se };
       deleteSession(se.id);
-      toast('Lernzeit gelöscht', { action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snapshot) } });
+      toast(`${sessionKind(se)} gelöscht`, { action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snapshot) } });
       return;
     }
     if (event.key === 'Enter' || event.key === ' ') {
@@ -795,6 +796,7 @@
           {#each day.sessions.filter((s) => !s.start) as se (se.id)}
             <button
               class="tag session"
+              class:appointment={isAppointment(se)}
               class:done={se.status !== 'planned'}
               type="button"
               title={se.status === 'planned' ? `${sessionTitle(se)} · ziehen, um eine Uhrzeit zu wählen` : sessionTitle(se)}
@@ -805,7 +807,7 @@
               on:pointercancel={cancelDrag}
               on:keydown={(e) => keyMove(e, se)}
             >
-              <Icon name="plan" size={12} /><span class="t">{se.title || 'Lernzeit'}</span>
+              <Icon name={sessionIcon(se)} size={12} /><span class="t">{sessionName(se)}</span>
               <span class="sr-only">, {sessionMetaText(se)}</span>
             </button>
           {/each}
@@ -922,7 +924,7 @@
               {#if b.item.status === 'planned'}<span class="resize resize-top" aria-hidden="true" title="Ziehen ändert den Beginn"></span>{/if}
               <span class="b-title"><i class="b-dot" aria-hidden="true"></i><span class="bt">{b.title}</span></span>
               <span class="b-time mono">{timeRange(b)}</span>
-              {#if b.item.status === 'planned' && (b.end - b.start) * PX >= 44}
+              {#if b.item.status === 'planned' && !isAppointment(b.item) && (b.end - b.start) * PX >= 44}
                 <span class="b-quick" role="group" aria-label="Schnellaktionen">
                   <span
                     class="bq-btn"
@@ -983,8 +985,8 @@
               {:else if it.kind === 'due'}
                 <a class="wl-item due" href={`#/homework?id=${it.item.id}`} on:click={(e) => peekable && (e.preventDefault(), dispatch('peek', { kind: 'homework', id: it.item.id, x: e.clientX, y: e.clientY }))}><span class="mono">fällig</span><span class="wl-t">{it.item.title}</span><span class="wl-k">Hausaufgabe</span></a>
               {:else if it.kind === 'session'}
-                <button class="wl-item session" class:done={it.item.status !== 'planned'} type="button" on:click={() => dispatch('open', it.item)}>
-                  <span class="mono">{it.item.start || 'offen'}</span><span class="wl-t">{it.item.title || 'Lernzeit'}</span><span class="wl-k">{formatMinutes(it.item.minutes)}</span>
+                <button class="wl-item session" class:appointment={isAppointment(it.item)} class:done={it.item.status !== 'planned'} type="button" on:click={() => dispatch('open', it.item)}>
+                  <span class="mono">{it.item.start || (isAppointment(it.item) ? 'ganztags' : 'offen')}</span><span class="wl-t">{sessionName(it.item)}</span><span class="wl-k">{isAppointment(it.item) ? 'Termin' : formatMinutes(it.item.minutes)}</span>
                 </button>
               {:else}
                 <span class="wl-item lesson" style={`--c:${modules.get(it.item.moduleId)?.accent || 'var(--rule-strong)'}`}><span class="mono">{it.item.start}</span><span class="wl-t">{lessonLabelFor($appState, it.item)}</span></span>
@@ -1206,6 +1208,9 @@
   .tag.session {
     background: var(--ev-session-bg);
     touch-action: none;
+  }
+  .tag.session.appointment {
+    background: color-mix(in srgb, var(--ev-event) 14%, var(--surface));
   }
   .tag.external {
     background: color-mix(in srgb, var(--c, var(--ink-3)) 18%, var(--surface, #fff));
@@ -1756,6 +1761,10 @@
     --wl-bar: var(--ev-session);
     font-weight: 600;
     cursor: pointer;
+  }
+  .wl-item.session.appointment {
+    background: color-mix(in srgb, var(--ev-event) 14%, var(--surface));
+    --wl-bar: var(--ev-event);
   }
   .wl-item.done {
     background: var(--surface-2);

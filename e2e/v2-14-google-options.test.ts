@@ -166,4 +166,19 @@ test.describe('Google-Termine im Arbeitsbereich', () => {
     expect(new Date(sent[0].body.end.dateTime).toString()).toContain('16:00');
     await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
   });
+
+  test('ein Termin kann trotz Google nur in Study Hub bleiben', async ({ page }) => {
+    await page.keyboard.press('c');
+    const card = page.getByRole('dialog', { name: 'Schnell erfassen' });
+    await card.getByRole('button', { name: 'Termin', exact: true }).click();
+    await card.getByRole('button', { name: 'Kalender: Niklas' }).click();
+    await page.getByRole('option', { name: 'Study Hub' }).click();
+    await expect(card.getByRole('button', { name: /^Erinnerung/ })).toHaveCount(0);
+    await card.getByRole('textbox', { name: 'Titel' }).click();
+    await page.keyboard.type('Training');
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('studyhub_v1') || '{}').sessions))
+      .toMatchObject([{ title: 'Training', external: { type: 'appointment' } }]);
+  });
 });

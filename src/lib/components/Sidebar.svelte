@@ -1,4 +1,5 @@
 <script>
+  import { sessionName } from '../data/appointments.js';
   import { onMount, tick } from 'svelte';
   import { appState, openHomework, updateSettings } from '../stores/app.js';
   import { aiReady } from '../stores/ai.js';
@@ -184,7 +185,7 @@
     const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
     return [
       ...lessonsOnDate(s, key).map((l) => ({ start: l.start, title: lessonLabel(s, l) })),
-      ...(s.sessions || []).filter((x) => x.date === key && x.status === 'planned' && x.start).map((x) => ({ start: x.start, title: x.title || 'Lernzeit' })),
+      ...(s.sessions || []).filter((x) => x.date === key && x.status === 'planned' && x.start).map((x) => ({ start: x.start, title: sessionName(x) })),
       ...(s.exams || []).filter((x) => x.date === key && x.time).map((x) => ({ start: x.time, title: x.title })),
     ]
       .filter((x) => x.start >= time)

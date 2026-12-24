@@ -34,7 +34,7 @@
     outlook: { account: 'Microsoft-Konto' },
   };
   const INCLUDE = [
-    { key: 'sessions', label: 'Lernzeiten' },
+    { key: 'sessions', label: 'Lernzeiten und Termine' },
     { key: 'exams', label: 'Prüfungen' },
     { key: 'homework', label: 'Fristen' },
   ];

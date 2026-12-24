@@ -6,6 +6,7 @@
  * event) live in interaction.js.
  */
 
+import { sessionKind, sessionName } from '../../../src/lib/data/appointments.js';
 import { todayKey } from '../../../src/lib/data/dates.js';
 import { toMinutes, fromMinutes, lessonsOnDate, sessionsOnDate } from '../../../src/lib/data/planning.js';
 import { lessonLabel } from '../../../src/lib/data/schedule.js';
@@ -324,8 +325,8 @@ export function islandContent({ state, timer, now = new Date(), linked = true, p
     if (s.status !== 'planned' || !s.start) continue;
     const start = toMinutes(s.start);
     const end = start + (Number(s.minutes) || 0);
-    if (start <= minute && minute < end) return { kind: 'session', title: s.title || 'Lernzeit', detail: `Lernzeit bis ${fromMinutes(end)}`, value: '', tone: 'accent', id: s.id };
-    if (start > minute && start - minute <= 15) return { kind: 'session', title: s.title || 'Lernzeit', detail: `Lernzeit in ${start - minute} Min`, value: s.start, tone: 'accent', id: s.id };
+    if (start <= minute && minute < end) return { kind: 'session', title: sessionName(s), detail: `${sessionKind(s)} bis ${fromMinutes(end)}`, value: '', tone: 'accent', id: s.id };
+    if (start > minute && start - minute <= 15) return { kind: 'session', title: sessionName(s), detail: `${sessionKind(s)} in ${start - minute} Min`, value: s.start, tone: 'accent', id: s.id };
   }
   const lesson = show.pillLesson === false ? null : lessonsOnDate(state, key).find((l) => toMinutes(l.start) <= minute && minute < toMinutes(l.end));
   if (lesson) return { kind: 'lesson', title: lessonLabel(state, lesson), detail: `bis ${lesson.end}${lesson.room ? ` · ${lesson.room}` : ''}`, value: '', tone: 'quiet' };
@@ -348,7 +349,7 @@ export function dueReminders(state, now = new Date(), sent = []) {
     const start = toMinutes(s.start);
     const id = `session:${s.id}:${s.date}:${s.start}`;
     if (start - minute <= 5 && start - minute >= 0 && !done.has(id)) {
-      out.push({ key: id, title: start === minute ? 'Lernzeit beginnt' : `Lernzeit in ${start - minute} Min`, body: s.title || 'Lernzeit' });
+      out.push({ key: id, title: start === minute ? `${sessionKind(s)} beginnt` : `${sessionKind(s)} in ${start - minute} Min`, body: sessionName(s) });
     }
   }
   if (minute >= 18 * 60) {

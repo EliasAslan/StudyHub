@@ -1,6 +1,6 @@
 [package]
 name = "study-hub-companion"
-version = "1.4.2"
+version = "1.4.3"
 description = "Study Hub desktop companion"
 authors = ["Study Hub"]
 license = "MIT"

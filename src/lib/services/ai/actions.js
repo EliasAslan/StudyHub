@@ -5,6 +5,7 @@
  * undo function.
  */
 
+import { appointmentExternal, isAppointment } from '../../data/appointments.js';
 import { get } from 'svelte/store';
 import {
   appState,
@@ -69,8 +70,14 @@ function current(type, id) {
 }
 
 /** Store-ready fields: the UI's own shapes (recurrence rule, homework estimate). */
-function toStore(type, fields) {
+function toStore(type, fields, before = null) {
   const out = { ...fields };
+  if (type === 'session') {
+    const { appointment, location, ...rest } = out;
+    if (!appointment && !isAppointment(before)) return rest;
+    if (before && location === undefined) return rest;
+    return { ...rest, external: { ...before?.external, ...appointmentExternal({ ...before?.external, location: location ?? '' }) } };
+  }
   if (type === 'homework' && 'recurrence' in out) out.recurrence = recurrenceFromValue(out.recurrence);
   return out;
 }
@@ -170,7 +177,7 @@ export function executeAction(action) {
   }
 
   // update
-  const fields = toStore(type, action.fields);
+  const fields = toStore(type, action.fields, before);
   const previous = Object.fromEntries(Object.keys(fields).map((k) => [k, structuredClone(before[k] ?? null)]));
   if (type === 'note' && 'title' in fields) {
     // A rename also rewrites [[links]] in other notes, as in the editor.

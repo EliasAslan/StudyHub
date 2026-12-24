@@ -12,6 +12,7 @@
    *   interactive ghost drag/resize, and editable Google Calendar drag/resize.
    */
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
+  import { sessionName, sessionColor, sessionCategory, sessionKind, isAppointment } from '../../data/appointments.js';
   import { appState, updateSession, deleteSession, createSession, restoreEntity, toggleHomework } from '../../stores/app.js';
   import { planningState } from '../../stores/planning.js';
   import { now as clockNow } from '../../stores/clock.js';
@@ -162,7 +163,7 @@
     if (categories.homework !== false && d.due?.length) return true;
     if (categories.exams !== false && untimedExams(d).length) return true;
     if (categories.external !== false && ($planningState.externalAllDay?.[d.key] || []).length) return true;
-    if (categories.sessions !== false && ($planningState.sessions || []).some((s) => s.date === d.key && !s.start && s.status !== 'skipped')) return true;
+    if (untimedSessions(d.key, categories, $planningState).length) return true;
     return false;
   });
 
@@ -401,23 +402,21 @@
         });
       }
     }
-    if (cats.sessions !== false) {
-      for (const se of state.sessions || []) {
-        if (se.date !== day.key || !se.start || se.status === 'skipped') continue;
-        const s = toMinutes(se.start);
-        if (s == null) continue;
-        const len = Number(se.minutes) || 30;
-        foreground.push({
-          kind: 'session',
-          id: `s-${se.id}`,
-          rawId: se.id,
-          start: s,
-          end: s + len,
-          title: se.title || 'Lernzeit',
-          sub: formatMinutes(len),
-          item: se,
-        });
-      }
+    for (const se of state.sessions || []) {
+      if (se.date !== day.key || !se.start || se.status === 'skipped' || cats[sessionCategory(se)] === false) continue;
+      const s = toMinutes(se.start);
+      if (s == null) continue;
+      const len = Number(se.minutes) || 30;
+      foreground.push({
+        kind: 'session',
+        id: `s-${se.id}`,
+        rawId: se.id,
+        start: s,
+        end: s + len,
+        title: sessionName(se),
+        sub: formatMinutes(len),
+        item: se,
+      });
     }
 
     foreground.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
@@ -443,7 +442,7 @@
     if (b.kind === 'lesson') return colorOf(colors, b.item.moduleId, 'var(--ink-3)');
     if (b.kind === 'exam') return colorOf(colors, b.item.moduleId, 'var(--ev-exam)');
     if (b.kind === 'external') return 'var(--sys-blue)';
-    return colorOf(colors, b.item.moduleId, 'var(--ev-session)');
+    return colorOf(colors, b.item.moduleId, sessionColor(b.item));
   }
 
   function blockStyle(b, px, range) {
@@ -457,9 +456,8 @@
     return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 3px);width:calc(${w}% - 6px);--c:${c};`;
   }
 
-  function untimedSessions(dayKey) {
-    if (categories.sessions === false) return [];
-    return ($planningState.sessions || []).filter((s) => s.date === dayKey && !s.start && s.status !== 'skipped');
+  function untimedSessions(dayKey, cats, state) {
+    return (state.sessions || []).filter((s) => s.date === dayKey && !s.start && s.status !== 'skipped' && cats[sessionCategory(s)] !== false);
   }
 
   /** Tests without a time still need a place in the week. */
@@ -521,7 +519,7 @@
     event.preventDefault();
     event.stopPropagation();
     if (b.kind === 'session') {
-      quickCompleteSession(event, b.item);
+      if (!isAppointment(b.item)) quickCompleteSession(event, b.item);
     } else if (b.kind === 'exam') {
       navigate(`/exams?id=${b.item.id}`);
     } else if (b.kind === 'external') {
@@ -537,7 +535,7 @@
     if (b.kind === 'session') {
       const se = b.item;
       items.push({ label: 'Bearbeiten', icon: 'edit', run: () => dispatch('editSession', se) });
-      items.push({
+      if (!isAppointment(se)) items.push({
         label: se.status === 'done' ? 'Als offen markieren' : 'Als erledigt markieren',
         icon: 'check',
         run: () => {
@@ -550,7 +548,7 @@
           toast(next === 'done' ? `«${se.title || 'Lernzeit'}» erledigt` : 'Wieder offen');
         },
       });
-      items.push({ label: 'Fokus starten', icon: 'focus', run: () => quickFocusSession(event, se) });
+      if (!isAppointment(se)) items.push({ label: 'Fokus starten', icon: 'focus', run: () => quickFocusSession(event, se) });
       items.push({
         label: 'Auf nächsten Tag kopieren',
         icon: 'plus',
@@ -563,8 +561,9 @@
             moduleId: se.moduleId || null,
             homeworkId: se.homeworkId || null,
             examId: se.examId || null,
+            external: isAppointment(se) ? { ...se.external } : {},
           });
-          toast('Lernzeit kopiert');
+          toast(`${sessionKind(se)} kopiert`);
         },
       });
       items.push({ separator: true });
@@ -575,7 +574,7 @@
         run: () => {
           const snap = { ...se };
           deleteSession(se.id);
-          toast('Lernzeit gelöscht', {
+          toast(`${sessionKind(se)} gelöscht`, {
             action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snap) },
           });
         },
@@ -600,6 +599,7 @@
     openContextMenu(
       event,
       [
+        { label: `Termin ab ${timeStr}`, icon: 'calendar', run: () => dispatch('newAppointment', { date: dayKey, start: timeStr, x: event.clientX, y: event.clientY }) },
         { label: `Lernzeit ab ${timeStr} planen`, icon: 'plan', run: () => dispatch('openFullCreate', { date: dayKey, start: timeStr }) },
         { label: 'Hausaufgabe an diesem Tag', icon: 'homework', run: () => dispatch('quickAddKind', { kind: 'homework', date: dayKey }) },
         { label: 'Prüfung an diesem Tag', icon: 'exams', run: () => dispatch('quickAddKind', { kind: 'exam', date: dayKey }) },
@@ -759,8 +759,8 @@
       rawId: item.id,
       id: `pill-${item.id}`,
       item,
-      title: item.title || 'Lernzeit',
-      color: colorOf(colors, item.moduleId, kind === 'exam' ? 'var(--ev-exam)' : 'var(--ev-session)'),
+      title: kind === 'session' ? sessionName(item) : item.title,
+      color: colorOf(colors, item.moduleId, kind === 'exam' ? 'var(--ev-exam)' : sessionColor(item)),
       fromDate: dayKey,
       origStart: 0,
       origEnd: 0,
@@ -1125,7 +1125,7 @@
       event.preventDefault();
       const snap = { ...b.item };
       deleteSession(b.rawId);
-      toast('Lernzeit gelöscht', { action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snap) } });
+      toast(`${sessionKind(b.item)} gelöscht`, { action: { label: 'Rückgängig', fn: () => restoreEntity('sessions', snap) } });
       return;
     }
     if (!event.altKey || !['session', 'exam'].includes(b.kind)) return;
@@ -1216,7 +1216,7 @@
           <div class="tape-strip" class:week-tape={!single} bind:this={alldayStripEl}>
             {#each days as d (d.key)}
               {@const extAllDay = categories.external !== false ? ($planningState.externalAllDay?.[d.key] || []) : []}
-              {@const untimed = untimedSessions(d.key)}
+              {@const untimed = untimedSessions(d.key, categories, $planningState)}
               {@const dueHw = categories.homework !== false ? (d.due || []) : []}
               <div class="allday-cell" class:drop={dropDay === d.key}>
                 {#if d.freeDay}
@@ -1242,12 +1242,13 @@
                 {#each untimed as se (se.id)}
                   <button
                     class="ad-pill session movable"
+                    class:appointment={isAppointment(se)}
                     class:dimmed={draggingId === `pill-${se.id}`}
                     type="button"
                     on:pointerdown={(e) => startPillDrag(e, 'session', se, d.key)}
                     on:click={(e) => onPillClick(e, 'session', se)}
                   >
-                    {se.title || 'Lernzeit'}
+                    {sessionName(se)}
                   </button>
                 {/each}
                 {#each dueHw as hw (hw.id)}
@@ -1377,12 +1378,15 @@
                           {fromMinutes(b.start)}–{fromMinutes(b.end)}{b.sub && b.kind !== 'session' ? ` · ${b.sub}` : ''}
                         </div>
                       {/if}
+                      {#if isAppointment(b.item) && b.item.external.location && (b.end - b.start) * PX >= 58}
+                        <div class="ev-sub">{b.item.external.location}</div>
+                      {/if}
                       {#if single && (b.item.notes || b.item.topic)}
                         <p class="ev-notes">{b.item.notes || b.item.topic}</p>
                       {/if}
                     </div>
 
-                    {#if b.kind === 'session' && !isDone}
+                    {#if b.kind === 'session' && !isDone && !isAppointment(b.item)}
                       <div class="ev-actions">
                         <button
                           type="button"
@@ -1448,6 +1452,9 @@
           {/if}
         </div>
         <div class="dc-quick-row">
+          <button class="dc-btn" type="button" on:click={() => dispatch('quickAddKind', { kind: 'event', date: anchor })}>
+            <Icon name="plus" size={13} /> Termin
+          </button>
           <button class="dc-btn" type="button" on:click={() => dispatch('quickAddKind', { kind: 'session', date: anchor })}>
             <Icon name="plus" size={13} /> Lernzeit
           </button>
@@ -1685,6 +1692,7 @@
   .ad-pill.exam { background: var(--ev-exam-bg); color: var(--ink); font-weight: 500; }
   .ad-pill.hw { background: var(--ev-homework-bg); color: var(--ink); }
   .ad-pill.session { background: var(--ev-session-bg); color: var(--ink); }
+  .ad-pill.session.appointment { background: color-mix(in srgb, var(--ev-event) 14%, var(--surface)); }
   .ad-pill.ext { background: color-mix(in srgb, var(--sys-blue) 12%, var(--surface)); color: var(--ink); }
   .ad-dot { width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--ev-homework); }
   .ad-dot.exam { background: var(--ev-exam); }

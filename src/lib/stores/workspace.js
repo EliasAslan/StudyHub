@@ -19,6 +19,7 @@ export const DEFAULT_CALENDAR_CATEGORIES = {
   exams: true,
   homework: true,
   sessions: true,
+  events: true,
   external: true,
 };
 
