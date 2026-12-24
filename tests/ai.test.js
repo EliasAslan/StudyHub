@@ -2,40 +2,50 @@ import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import {
   DEFAULT_AI_SETTINGS,
-  aiSettings,
   activeProvider,
+  addConnection,
+  aiSettings,
+  connectionLabel,
+  moveConnectionUp,
   normalizeAiSettings,
+  removeConnection,
+  resetAiSettings,
   saveAiSettings,
+  selectModel,
+  updateConnection,
 } from '../src/lib/stores/ai.js';
-import { AI_PROVIDERS, DEFAULT_PROVIDER } from '../src/lib/data/aiConfig.js';
 
 describe('AI settings normalization', () => {
-  it('falls back to safe defaults: off, FreeLLMAPI, every provider prepared', () => {
+  it('falls back to safe defaults: off and nothing set up', () => {
     expect(normalizeAiSettings(null)).toEqual(DEFAULT_AI_SETTINGS);
     expect(normalizeAiSettings('nope')).toEqual(DEFAULT_AI_SETTINGS);
     expect(normalizeAiSettings({})).toEqual(DEFAULT_AI_SETTINGS);
-    expect(DEFAULT_AI_SETTINGS.enabled).toBe(false);
-    expect(DEFAULT_AI_SETTINGS.provider).toBe(DEFAULT_PROVIDER);
-    expect(Object.keys(DEFAULT_AI_SETTINGS.providers)).toEqual(AI_PROVIDERS.map((p) => p.id));
+    expect(activeProvider(DEFAULT_AI_SETTINGS)).toBe(null);
   });
 
-  it('moves the old single Ollama setting into the Ollama provider', () => {
+  it('moves the old single Ollama setting into a connection', () => {
     const next = normalizeAiSettings({ enabled: true, baseUrl: 'localhost:11434/', model: '  qwen3:8b ', numCtx: '4096' });
-    expect(next).toMatchObject({
-      enabled: true,
-      provider: 'ollama',
-      baseUrl: 'http://localhost:11434',
-      model: 'qwen3:8b',
-      numCtx: 4096,
-    });
-    expect(next.providers.ollama).toEqual({ baseUrl: 'http://localhost:11434', model: 'qwen3:8b' });
+    expect(next).toMatchObject({ enabled: true, active: 'ollama', model: 'qwen3:8b', numCtx: 4096 });
+    expect(next.connections).toEqual([{ id: 'ollama', type: 'ollama', name: '', baseUrl: 'http://localhost:11434', model: 'qwen3:8b' }]);
   });
 
-  it('clamps the context window and rejects a blank model', () => {
+  it('keeps the provider of 2.19 with its key id, and the others until the vault was asked', () => {
+    const next = normalizeAiSettings({
+      enabled: true,
+      provider: 'nvidia',
+      providers: { nvidia: { model: 'meta/llama' }, groq: { model: 'g' }, ollama: { baseUrl: 'http://localhost:11434', model: 'mistral' } },
+    });
+    expect(next.connections.map((c) => [c.id, c.model])).toEqual([['nvidia', 'meta/llama'], ['ollama', 'mistral']]);
+    expect(next.active).toBe('nvidia');
+    expect(next.legacy.find((c) => c.id === 'groq').model).toBe('g');
+    // Saving and loading again changes nothing.
+    expect(normalizeAiSettings(JSON.parse(JSON.stringify(next)))).toEqual(next);
+  });
+
+  it('clamps the context window', () => {
     expect(normalizeAiSettings({ numCtx: 999999 }).numCtx).toBe(32768);
     expect(normalizeAiSettings({ numCtx: 1 }).numCtx).toBe(1024);
     expect(normalizeAiSettings({ numCtx: 'x' }).numCtx).toBe(DEFAULT_AI_SETTINGS.numCtx);
-    expect(normalizeAiSettings({ model: '   ' }).model).toBe(DEFAULT_AI_SETTINGS.model);
   });
 
   it('only enables on a real true', () => {
@@ -43,31 +53,48 @@ describe('AI settings normalization', () => {
     expect(normalizeAiSettings({ enabled: true }).enabled).toBe(true);
   });
 
-  it('keeps fixed provider addresses and ignores unknown providers', () => {
+  it('keeps fixed addresses, drops unknown types and moves the retired ChatGPT model', () => {
     const next = normalizeAiSettings({
-      provider: 'nope',
-      providers: { openai: { baseUrl: 'https://evil.example', model: 'gpt-x' } },
+      connections: [
+        { id: 'a', type: 'openai', baseUrl: 'https://evil.example', model: 'gpt-4o-mini' },
+        { id: 'b', type: 'nope', model: 'x' },
+        { id: 'c', type: 'openai', model: 'gpt-6-sol' },
+      ],
+      active: 'b',
     });
-    expect(next.provider).toBe(DEFAULT_PROVIDER);
-    expect(next.providers.openai.baseUrl).toBe('https://api.openai.com/v1');
-    expect(next.providers.openai.model).toBe('gpt-x');
+    expect(next.connections.map((c) => [c.id, c.baseUrl, c.model])).toEqual([
+      ['a', 'https://api.openai.com/v1', 'gpt-6-luna'],
+      ['c', 'https://api.openai.com/v1', 'gpt-6-sol'],
+    ]);
+    expect(next.active).toBe('a');
   });
+});
 
-  it('moves the retired ChatGPT model to the new default, keeps any other', () => {
-    const model = (m) => normalizeAiSettings({ providers: { openai: { model: m } } }).providers.openai.model;
-    expect(model('gpt-4o-mini')).toBe('gpt-6-luna');
-    expect(model('gpt-6-sol')).toBe('gpt-6-sol');
-  });
+describe('several connections', () => {
+  it('takes the same provider twice, each with its own id, name and model', () => {
+    resetAiSettings();
+    const one = addConnection('nvidia');
+    const two = addConnection('nvidia');
+    expect(one.id).toBe('nvidia');
+    expect(two.id).not.toBe('nvidia');
+    expect(connectionLabel(two)).toBe('NVIDIA 2');
+    updateConnection(two.id, { name: 'Schule' });
+    selectModel(two.id, 'meta/llama');
+    expect(activeProvider()).toMatchObject({ id: 'nvidia', connectionId: two.id, label: 'Schule', model: 'meta/llama', relay: true });
+    expect(get(aiSettings).recent).toEqual([{ id: two.id, model: 'meta/llama' }]);
 
-  it('switching off keeps every provider configuration', () => {
-    saveAiSettings({ enabled: true, provider: 'openrouter', model: 'meta/llama:free' });
-    saveAiSettings({ provider: 'freellmapi', baseUrl: 'http://127.0.0.1:3001/v1', model: 'auto:smart' });
+    saveAiSettings({ auto: true });
+    expect(activeProvider().connectionId).toBe('nvidia');
+    moveConnectionUp(two.id);
+    expect(activeProvider().connectionId).toBe(two.id);
+
+    // Turning the AI off keeps everything, and nothing secret is in there.
     const off = saveAiSettings({ enabled: false });
-    expect(off.enabled).toBe(false);
-    expect(off.providers.openrouter.model).toBe('meta/llama:free');
-    expect(off.providers.freellmapi).toEqual({ baseUrl: 'http://127.0.0.1:3001/v1', model: 'auto:smart' });
-    expect(activeProvider(get(aiSettings))).toMatchObject({ id: 'freellmapi', model: 'auto:smart', protocol: 'openai' });
-    // Nothing secret in the settings object.
+    expect(off.connections).toHaveLength(2);
     expect(JSON.stringify(off)).not.toMatch(/key/i);
+
+    removeConnection(two.id);
+    expect(get(aiSettings)).toMatchObject({ auto: false, active: 'nvidia', recent: [] });
+    resetAiSettings();
   });
 });

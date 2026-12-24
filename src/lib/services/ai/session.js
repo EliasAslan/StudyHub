@@ -5,7 +5,7 @@
  */
 
 import { get, writable } from 'svelte/store';
-import { aiSettings, activeProvider } from '../../stores/ai.js';
+import { aiSettings } from '../../stores/ai.js';
 import { CHATS_KEY, adoptStoredChats, chats, currentChat, updateMessages } from '../../stores/assistantChats.js';
 import { toast } from '../../stores/toast.js';
 import { route, navigate } from '../../router.js';
@@ -13,10 +13,10 @@ import { APP_TOOLS, actionVerb, agentSystemPrompt } from '../../data/aiTools.js'
 import { SYSTEM_PROMPT, buildContextBlock, parseMentions, resolveContext } from '../../data/aiContext.js';
 import { getPomodoro } from '../pomodoroEngine.js';
 import { lastNonAssistantRoute } from '../../stores/ui.js';
-import { runAgent, cleanReply, withRetry } from './agent.js';
+import { runAgent, cleanReply } from './agent.js';
 import { createStateReader } from './assistantState.js';
 import { executeAppActions, runAppTool, undoAppResults } from './appActions.js';
-import { aiChat, describeAiError, getConnection, knownToolSupport, rememberToolSupport } from './client.js';
+import { aiChat, answeringProviders, chatOver, describeAiError, knownToolSupport, rememberToolSupport } from './client.js';
 
 const HISTORY_MESSAGES = 16;
 
@@ -195,11 +195,12 @@ async function execute(request) {
   const mine = new AbortController();
   controller = mine;
   run.set({ ...idle, chatId, streaming: true });
-  const provider = activeProvider();
+  const providers = answeringProviders();
+  const capable = providers.filter((p) => knownToolSupport(p.connectionId, p.model) !== false);
   let error = null;
   try {
-    if (knownToolSupport(provider.id, provider.model) === false) await plainChat(request, mine.signal);
-    else await agentChat(request, provider, mine.signal);
+    if (providers.length && !capable.length) await plainChat(request, mine.signal);
+    else await agentChat(request, capable, mine.signal);
   } catch (e) {
     error = e;
   }
@@ -214,25 +215,46 @@ async function execute(request) {
   }
 }
 
+const SWITCH_REASON = {
+  quota: 'Kontingent aufgebraucht',
+  'rate-limit': 'zu viele Anfragen',
+  server: 'überlastet',
+  auth: 'Schlüssel abgelehnt',
+  'no-key': 'Schlüssel fehlt',
+  model: 'Modell nicht verfügbar',
+  'tools-unsupported': 'kann keine Aktionen ausführen',
+};
+
+const answeredBy = (provider) => (provider ? `${provider.label} · ${provider.model}` : '');
+
+function switchNote(chatId) {
+  return (from, to, error) =>
+    push(chatId, { role: 'note', text: `${from.label}: ${SWITCH_REASON[error.code] || 'nicht erreichbar'}. Weiter mit ${to.label}.` });
+}
+
+function waitNote(chatId) {
+  let told = false;
+  return (provider) => {
+    if (!told) push(chatId, { role: 'note', text: `${provider.label} ist ausgelastet, neuer Versuch…` });
+    told = true;
+  };
+}
+
 /** Tool mode: the assistant reads and changes real Study Hub data. */
-async function agentChat(request, provider, signal) {
+async function agentChat(request, providers, signal) {
   const { chatId } = request;
   const activity = push(chatId, { role: 'activity', reads: [], pending: true });
   const reader = createStateReader();
   const note = (label) => patch(chatId, activity, (m) => (m.reads.includes(label) ? {} : { reads: [...m.reads, label] }));
   let waitingId = null;
+  const over = chatOver(providers, { signal, onSwitch: switchNote(chatId), onWait: waitNote(chatId) });
   try {
-    const { adapter, key, model } = await getConnection();
     // @kalender and @hub show events too, so they need them fresh.
     const state = await reader.forCall(request.refs.length ? 'get_overview' : '');
     const result = await runAgent({
       tools: APP_TOOLS,
       signal,
-      chat: (conversation, tools, options) =>
-        withRetry(() => adapter.chat({ key, model, messages: conversation, tools, signal, ...options }), {
-          signal,
-          onWait: () => note(`${provider.label} ist ausgelastet, neuer Versuch`),
-        }),
+      chat: (conversation, tools, options) => over.chat({ messages: conversation, tools, ...options }),
       messages: [
         { role: 'system', content: agentSystemPrompt(new Date(), state.app) },
         ...request.history,
@@ -269,13 +291,12 @@ async function agentChat(request, provider, signal) {
         }
       },
     });
-    rememberToolSupport(provider.id, provider.model, true);
+    rememberToolSupport(over.provider.connectionId, over.provider.model, true);
     patch(chatId, activity, { pending: false });
     if (result.aborted) push(chatId, { role: 'assistant', text: '', aborted: true });
-    else push(chatId, { role: 'assistant', text: result.text || (result.changed ? 'Erledigt.' : 'Keine Antwort erhalten.') });
+    else push(chatId, { role: 'assistant', text: result.text || (result.changed ? 'Erledigt.' : 'Keine Antwort erhalten.'), by: answeredBy(over.provider) });
   } catch (error) {
     if (error?.code === 'tools-unsupported') {
-      rememberToolSupport(provider.id, provider.model, false);
       drop(chatId, activity);
       push(chatId, { role: 'note', text: describeAiError(error) });
       await plainChat(request, signal);
@@ -301,13 +322,14 @@ async function plainChat(request, signal) {
       { role: 'user', content: userContent(request, contextFor(refs, state)) },
     ],
     signal,
+    onSwitch: switchNote(chatId),
     onToken: (delta) => patch(chatId, id, (m) => ({ text: (m.text || '') + delta })),
   });
   if (result.error) {
     drop(chatId, id);
     throw result.error;
   }
-  patch(chatId, id, { pending: false, aborted: result.aborted, text: cleanReply(result.text) });
+  patch(chatId, id, { pending: false, aborted: result.aborted, text: cleanReply(result.text), by: answeredBy(result.provider) });
 }
 
 if (typeof window !== 'undefined') {

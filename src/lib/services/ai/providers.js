@@ -685,6 +685,8 @@ export function describeAiError(error, providerLabel = 'Der Anbieter') {
   const retry = typeof error === 'object' ? error?.retryAfter : null;
   const origin = typeof location !== 'undefined' ? location.origin : 'http://localhost:5173';
   switch (code) {
+    case 'no-connection':
+      return 'Es ist noch kein KI-Zugang eingerichtet. Füge einen unter Einstellungen → KI hinzu.';
     case 'no-key':
       return `Für ${providerLabel} fehlt ein API-Schlüssel. Trage ihn unter Einstellungen → KI ein.`;
     case 'auth':
@@ -694,7 +696,7 @@ export function describeAiError(error, providerLabel = 'Der Anbieter') {
     case 'quota':
       return `Das Kontingent bei ${providerLabel} ist aufgebraucht.${waitText(retry) || ' Wähle ein anderes Modell oder warte, bis es sich erneuert.'}`;
     case 'model':
-      return 'Dieses Modell ist nicht verfügbar. Wähle in den Einstellungen ein anderes.';
+      return 'Dieses Modell ist nicht verfügbar. Wähle im Assistenten ein anderes.';
     case 'endpoint':
       return `${providerLabel} hat den API-Endpunkt nicht gefunden (HTTP 404). Prüfe die Anbieter-Adresse und den API-Pfad.${typeof error === 'object' && error?.detail ? ` Antwort: ${error.detail.slice(0, 180)}` : ''}`;
     case 'tools-unsupported':

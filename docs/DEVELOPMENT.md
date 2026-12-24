@@ -345,6 +345,15 @@ Models without tool calling (reported by OpenRouter/FreeLLMAPI `supported_parame
 Ollama `/api/show`, or found out by the first request) fall back to answering from the `@`
 context only, with a note in the chat.
 
+### Several connections
+
+The settings hold a list of connections (`stores/ai.js`), each with its own id, address, model and key; one provider
+may appear several times. The first connection of a provider uses the provider's id, so keys saved before 2.20 are
+still found. `chatOver` in `services/ai/client.js` sends a request to the chosen connection and hands it to the next
+one when it is used up, overloaded, unreachable or refuses the key: with a chosen model only to connections of the
+same provider, with **Automatisch** to all of them from top to bottom. The model lists for the picker in the chat are
+kept in memory (`services/ai/models.js`).
+
 ### API keys
 
 Keys never enter app state, `localStorage`, backups or the cloud. They are encrypted with

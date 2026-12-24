@@ -67,12 +67,14 @@ test.describe('AI assistant with tools', () => {
     await expect(page.getByRole('link', { name: 'Assistent', exact: true })).toHaveCount(0);
 
     await toggle.check();
-    await expect(page.getByLabel('Anbieter')).toHaveValue('freellmapi');
     await page.getByLabel('Anbieter').selectOption('openrouter');
+    await page.getByRole('button', { name: 'Zugang hinzufügen' }).click();
+    const connection = page.getByRole('list', { name: 'KI-Zugänge' }).getByRole('button', { name: /OpenRouter/ });
+    await expect(connection).toBeVisible();
     await toggle.uncheck();
-    await expect(page.getByLabel('Anbieter')).toHaveCount(0);
+    await expect(connection).toHaveCount(0);
     await toggle.check();
-    await expect(page.getByLabel('Anbieter')).toHaveValue('openrouter');
+    await expect(connection).toBeVisible();
   });
 
   test('keeps the key out of localStorage and sends it only to the provider', async ({ page }) => {
@@ -113,12 +115,16 @@ test.describe('AI assistant with tools', () => {
     });
     await page.goto(`${BASE_URL}/#/settings/ai`);
     await page.getByLabel('Anbieter').selectOption('anthropic');
+    await page.getByRole('button', { name: 'Zugang hinzufügen' }).click();
     await page.getByLabel('API-Schlüssel').fill('sk-ant-test-1234');
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(page.getByText(/Verbunden · 1 Modelle/)).toBeVisible();
     expect(headers[0]['x-api-key']).toBe('sk-ant-test-1234');
 
     await page.goto(`${BASE_URL}/#/assistant`);
+    await page.getByRole('button', { name: /^Modell:/ }).click();
+    await page.getByRole('button', { name: /^Claude \(Anthropic\)/ }).click();
+    await page.getByRole('button', { name: /^Claude Opus 5.6/ }).click();
     await page.locator('textarea').fill('Trag eine Mathe-Prüfung ein');
     await page.locator('textarea').press('Enter');
     await expect(page.getByText('Ist eingetragen.')).toBeVisible();

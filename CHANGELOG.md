@@ -6,6 +6,17 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.20.0
+
+_24.12.2026_
+
+- **Mehrere KI-Zugänge auf einmal:** Unter Einstellungen, KI-Assistent, kannst du jetzt beliebige Anbieter
+  gleichzeitig einrichten, auch mehrere Schlüssel vom selben Anbieter. Deine bisherigen Zugänge und Schlüssel bleiben.
+- **Modell direkt im Chat wählen:** Unter dem Textfeld steht das Modell. Ein Tipp darauf zeigt alle Modelle deiner
+  Zugänge, mit Suche und den zuletzt verwendeten. Unter jeder Antwort steht, welches Modell sie geschrieben hat.
+- **Automatisch weiter:** Ist ein Schlüssel aufgebraucht oder ein Anbieter überlastet, springt ein zweiter Zugang
+  desselben Anbieters ein. Mit der Auswahl «Automatisch» wechselt Study Hub durch alle deine Zugänge.
+
 ## 2.19.0
 
 _24.12.2026_

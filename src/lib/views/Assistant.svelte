@@ -5,13 +5,15 @@
   import { chats, composer, currentChat, deleteAllChats, deleteChat, openChat, startChat } from '../stores/assistantChats.js';
   import { lastNonAssistantRoute } from '../stores/ui.js';
   import { route, navigate, replacePath } from '../router.js';
-  import { checkAiConnection, describeAiError, getConnection, knownToolSupport, rememberToolSupport } from '../services/ai/client.js';
+  import { adoptSavedKeys, describeAiError, getConnection, knownToolSupport, rememberToolSupport } from '../services/ai/client.js';
   import { answerConfirm, ask, canUndo, contextFor, reset, retry, run, stop, undoMessage } from '../services/ai/session.js';
+  import { loadModels, modelLists } from '../services/ai/models.js';
   import { createStateReader } from '../services/ai/assistantState.js';
   import { calendarBusy } from '../services/calendarSync/index.js';
   import { listContextRefs, parseMentions, resolveDeepLinkRef } from '../data/aiContext.js';
   import { formatDate, dateKey } from '../data/dates.js';
   import AiActionCard from '../components/AiActionCard.svelte';
+  import AiModelPicker from '../components/AiModelPicker.svelte';
   import ContextTray from '../components/ContextTray.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
@@ -26,14 +28,14 @@
   let mentionIndex = 0;
   let historyOpen = false;
   let confirmClear = false;
-  let connection = { status: 'idle', models: [], error: null };
 
   $: messages = $currentChat.messages;
   $: streaming = $run.streaming;
   $: earlier = $chats.list.filter((c) => c.messages.length);
   $: provider = activeProvider($aiSettings);
   // Re-evaluated after each check: false = answer-only model.
-  $: toolsKnown = connection.status === 'ok' ? knownToolSupport(provider.id, provider.model) : null;
+  $: connection = (provider && $modelLists[provider.connectionId]) || { status: 'idle', error: null };
+  $: toolsKnown = connection.status === 'ok' && !$aiSettings.auto ? knownToolSupport(provider.connectionId, provider.model) : null;
 
   $: parsedInput = parseMentions($composer.input);
   $: refs = [...new Set([...$composer.pinnedRefs, ...parsedInput.refs])];
@@ -54,7 +56,7 @@
 
   onMount(() => {
     if ($aiReady) {
-      refreshConnection();
+      adoptSavedKeys();
       focusComposer();
       tick().then(() => {
         autoGrow();
@@ -178,21 +180,26 @@
     });
   }
 
-  async function refreshConnection() {
-    connection = { status: 'checking', models: connection.models, error: null };
-    const result = await checkAiConnection();
-    if (result.ok && provider.protocol === 'ollama' && knownToolSupport(provider.id, provider.model) === null) {
+  // Another connection or model was picked: check it, a fresh answer is reused.
+  let checked = '';
+  $: if ($aiReady && provider && checked !== `${provider.connectionId}|${provider.model}`) {
+    checked = `${provider.connectionId}|${provider.model}`;
+    refreshConnection();
+  }
+
+  async function refreshConnection(force = false) {
+    const { protocol, connectionId, model } = provider;
+    // Known before the state is drawn: whether this model can act.
+    if (protocol === 'ollama' && knownToolSupport(connectionId, model) === null) {
       try {
         const { adapter } = await getConnection();
-        const tools = await adapter.modelTools(provider.model);
-        if (typeof tools === 'boolean') rememberToolSupport(provider.id, provider.model, tools);
+        const tools = await adapter.modelTools(model);
+        if (typeof tools === 'boolean') rememberToolSupport(connectionId, model, tools);
       } catch {
         // Unknown: the first request finds out.
       }
     }
-    connection = result.ok
-      ? { status: 'ok', models: result.models, error: null }
-      : { status: 'error', models: [], error: result.error };
+    await loadModels(connectionId, { force });
   }
 
   function updateMention() {
@@ -311,7 +318,6 @@
     </div>
     {#if $aiReady}
       <div class="head-meta">
-        <span class="model mono">{$aiSettings.model}</span>
         {#if earlier.length}
           <button
             class="btn btn-sm btn-ghost"
@@ -340,17 +346,22 @@
     <div class="status-line">
       <span class="status-dot" class:ok={connection.status === 'ok'} class:error={connection.status === 'error'} aria-hidden="true"></span>
       <span class="status-label">
-        {connection.status === 'checking'
+        {!provider
+          ? 'Noch kein KI-Zugang eingerichtet'
+          : connection.status === 'checking'
           ? 'prüfe Verbindung…'
           : connection.status === 'ok'
-            ? `${provider.label} verbunden`
+            ? `${provider.label} verbunden${$aiSettings.auto ? `, ${$aiSettings.connections.length} Zugänge im Wechsel` : ''}`
             : connection.status === 'error'
               ? `${provider.label} nicht erreichbar`
               : 'Verbindung nicht geprüft'}
       </span>
+      {#if !provider}
+        <button class="quiet" type="button" on:click={() => navigate('/settings/ai')}>Zugang hinzufügen</button>
+      {/if}
       {#if connection.status === 'error'}
         <span class="muted small">{connectionErrorText}</span>
-        <button class="quiet" type="button" on:click={() => refreshConnection()}>Erneut prüfen</button>
+        <button class="quiet" type="button" on:click={() => refreshConnection(true)}>Erneut prüfen</button>
       {/if}
       {#if toolsKnown === false}
         <span class="muted small">Nur Fragen: dieses Modell kann keine Einträge ändern.</span>
@@ -433,6 +444,7 @@
             <div class="bubble assistant">
               {#if message.text}<MarkdownBody body={message.text} />{:else if message.pending}<span class="muted">…</span>{/if}
             </div>
+            {#if message.by && message.text}<span class="by">{message.by}</span>{/if}
             {#if message.aborted}<span class="muted small">Abgebrochen.</span>{/if}
           {/if}
         </div>
@@ -487,6 +499,7 @@
         ></textarea>
 
         <div class="composer-foot">
+          <AiModelPicker />
           <span class="muted small keys">Enter senden · Shift+Enter neue Zeile</span>
           {#if streaming}
             <button class="btn btn-sm" type="button" on:click={stop}>
@@ -522,13 +535,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-  }
-  .model {
-    padding: 2px 8px;
-    border-radius: var(--radius-pill);
-    background: var(--surface-2);
-    color: var(--ink-3);
-    font-size: 10px;
   }
   .status-line {
     display: flex;
@@ -725,6 +731,11 @@
     font-family: var(--font-mono);
     font-size: 10px;
   }
+  .by {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
   .activity {
     margin: 0;
     color: var(--ink-3);
@@ -787,6 +798,9 @@
     justify-content: space-between;
     gap: var(--space-2);
   }
+  .keys {
+    margin-left: auto;
+  }
   .mention-menu {
     position: absolute;
     inset: auto 0 100% 0;
@@ -842,7 +856,7 @@
   }
   @media (pointer: coarse) {
     .keys {
-      visibility: hidden;
+      display: none;
     }
     .history-open,
     .history-delete {
