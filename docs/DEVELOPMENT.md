@@ -320,17 +320,26 @@ example `DASHBOARD_ORIGINS=https://your-study-hub.example`, and restart FreeLLMA
 
 ### Tools and confirmation
 
-The model works through eight generic tools over every kind of record (modules, topics, notes,
+The model works through generic tools over every kind of record (modules, topics, notes,
 homework, exams, links, lessons, study sessions, checklist items, free days): `get_overview`,
 `list_items`, `get_item`, `search`, `get_agenda`, `create_item`, `update_item` and
 `delete_item`. `ENTITY_TYPES` in `aiTools.js` describes each kind's fields; writes are
 validated there (dates, times, module by id or code, required fields) and invalid calls go back
-to the model as an error it can correct. Valid writes run through the same store mutators the UI
+to the model as an error it can correct. Types and fields marked `appOnly` exist only inside the running app: calendar events (`event`),
+timetable periods, settings, favourites and ticking the daily list. They are offered through
+`APP_TOOLS`, together with `control_focus`, `read_file` (PDF text through pdf.js, loaded on first use),
+`manage_app` and `open_page`. `AI_TOOLS` holds only what also works on the bare records.
+`services/ai/assistantState.js` adds the calendar, timer and device settings to the state and refreshes
+events before a tool reads them; `services/ai/appActions.js` carries these actions out. When the app
+gains a feature, add it here too.
+
+Valid writes run through the same store mutators the UI
 uses (`stores/app.js`), so recurrence, note renames with `[[link]]` rewrites, module cascades,
 tombstones and cloud sync behave exactly as in the app.
 
-The user confirms deletes, note text or title rewrites and batches of more than three changes
-(or every change, with **Vor jeder Änderung fragen**). Every applied batch has **Rückgängig**.
+The user confirms deletes, every change to an existing calendar event, invitations, note text or title rewrites and batches of more than three changes
+(or every change, with **Vor jeder Änderung fragen**). An applied batch has **Rückgängig** until the page reloads,
+unless it sent an e-mail to guests or answered an invitation.
 
 Models without tool calling (reported by OpenRouter/FreeLLMAPI `supported_parameters` or
 Ollama `/api/show`, or found out by the first request) fall back to answering from the `@`
@@ -384,7 +393,8 @@ NVIDIA, whose requests pass through the site's relay (see Providers).
   `heute` / `modul/<id>` / `code:m294`) and optional `&prompt=…`.
 - Draft buttons on notes and modules open a preview. A draft is only written after you press
   **Übernehmen**; closing or failing leaves the original text untouched.
-- Chat history is kept in memory for the current visit only. **Neu** clears it.
+- Conversations are kept on this device (`studyhub_ai_chats_v1`, at most 30). **Neu** starts another one,
+  **Verlauf** lists and deletes them. A running answer goes on when the page is left (`services/ai/session.js`).
 
 ### Performance
 
@@ -401,8 +411,10 @@ NVIDIA, whose requests pass through the site's relay (see Providers).
   that the data needed for a question goes to that provider.
 - AI configuration is stored in `studyhub_ai_v1` on this device (no keys) and is never uploaded,
   synced or included in JSON backups.
-- Chat messages and contexts are not persisted. The app does not log them.
-- The model sees only the context blocks you include; attachments and file contents are not sent.
+- Conversations are stored in `localStorage` on this device only: never in backups or the cloud. Resetting the
+  app removes them.
+- With tools the model reads the records, calendar events and PDFs it needs for a question; models without
+  tools get the chosen context blocks, or the overview when none is chosen.
 - The service is loaded lazily: AI-off users do not download the Ollama client.
 
 ### Troubleshooting

@@ -1,17 +1,28 @@
 <script>
   /**
    * One batch of assistant changes in the chat: waiting for the user's OK,
-   * applied (with undo), declined or undone.
+   * applied (with undo), declined, undone, or cut off by a reload.
    */
   import { createEventDispatcher } from 'svelte';
   import { actionVerb } from '../data/aiTools.js';
   import Icon from './Icon.svelte';
 
-  /** 'pending' | 'running' | 'applied' | 'declined' | 'undone' */
+  /** 'pending' | 'running' | 'applied' | 'declined' | 'undoing' | 'undone' | 'undo-failed' | 'expired' | 'unknown' */
   export let status = 'pending';
   export let actions = [];
   /** Executed results, aligned with actions: [{ok, error?}] */
   export let results = [];
+  export let canUndo = false;
+
+  const HEADINGS = {
+    running: 'Wird ausgeführt…',
+    declined: 'Abgelehnt, nichts geändert.',
+    undoing: 'Wird rückgängig gemacht…',
+    undone: 'Rückgängig gemacht.',
+    'undo-failed': 'Nicht alles liess sich rückgängig machen.',
+    expired: 'Nicht bestätigt, nichts geändert.',
+    unknown: 'Unterbrochen. Prüfe, ob die Änderung angekommen ist.',
+  };
 
   const dispatch = createEventDispatcher();
 
@@ -22,20 +33,11 @@
       ? actions.length === 1
         ? 'Diese Änderung ausführen?'
         : `Diese ${actions.length} Änderungen ausführen?`
-      : status === 'running'
-        ? 'Wird ausgeführt…'
-        : status === 'declined'
-          ? 'Abgelehnt, nichts geändert.'
-          : status === 'undone'
-            ? 'Rückgängig gemacht.'
-            : failed
-              ? `${done} von ${actions.length} ausgeführt`
-              : done === 1
-                ? 'Erledigt'
-                : `${done} Änderungen erledigt`;
+      : HEADINGS[status] ||
+        (failed ? `${done} von ${actions.length} ausgeführt` : done === 1 ? 'Erledigt' : `${done} Änderungen erledigt`);
 </script>
 
-<div class="card-actions" class:pending={status === 'pending'} class:muted-card={status === 'declined' || status === 'undone'} role="group" aria-label="Änderungen des Assistenten">
+<div class="card-actions" class:pending={status === 'pending'} class:muted-card={['declined', 'undone', 'expired'].includes(status)} role="group" aria-label="Änderungen des Assistenten">
   <p class="head">
     {#if status === 'applied' && !failed}<Icon name="check" size={14} />{/if}
     {heading}
@@ -58,7 +60,7 @@
       <button class="btn btn-sm btn-primary" type="button" on:click={() => dispatch('confirm')}>Ausführen</button>
       <button class="btn btn-sm btn-ghost" type="button" on:click={() => dispatch('decline')}>Abbrechen</button>
     </div>
-  {:else if status === 'applied' && done}
+  {:else if canUndo}
     <div class="buttons">
       <button class="btn btn-sm btn-ghost" type="button" on:click={() => dispatch('undo')}>Rückgängig</button>
     </div>

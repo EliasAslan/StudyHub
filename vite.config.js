@@ -21,6 +21,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
         navigateFallback: '/index.html',
+        // Only read when the assistant opens a PDF, so not loaded ahead for everyone.
+        globIgnores: ['**/pdf*'],
         // The widget preview and install file are real files, not app routes.
         navigateFallbackDenylist: [new RegExp('^/seelen/'), new RegExp('^/oauth-callback'), new RegExp('^/widget-bridge'), new RegExp('^/datenschutz'), new RegExp('^/nutzungsbedingungen'), new RegExp('^/google')],
         cleanupOutdatedCaches: true,

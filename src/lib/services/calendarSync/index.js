@@ -324,6 +324,41 @@ function startOf(key) {
   return new Date(y, m - 1, d);
 }
 
+/** Renew sign-ins that can be renewed without a click. True when every connected calendar can be read. */
+export async function renewQuietly() {
+  let all = true;
+  for (const pid of connectedProviders()) {
+    if (PROVIDERS[pid].hasToken()) continue;
+    try {
+      await PROVIDERS[pid].authorize({ interactive: false });
+    } catch {
+      all = false;
+    }
+  }
+  return all;
+}
+
+/**
+ * Events between two dates (inclusive) read straight from the connected
+ * calendars, for ranges the planner does not keep. Same shape as
+ * `calendarBusy`; nothing is stored. Throws when a calendar cannot be read.
+ */
+export async function readEvents(fromKey, toKey) {
+  const from = startOf(fromKey);
+  const to = startOf(addDays(toKey, 1));
+  const links = get(calendarLinks);
+  const timed = [];
+  const allDay = [];
+  const calendars = {};
+  for (const pid of connectedProviders(links)) {
+    const { events, busy, calendars: cals } = await PROVIDERS[pid].externalEvents(from, to, links[pid].calendarId);
+    for (const ev of events) (ev.allDay ? allDay : timed).push(ev);
+    if (busy) timed.push(...busy);
+    if (cals) calendars[pid] = cals;
+  }
+  return { byDate: busyByDate(timed, (d) => dateKey(d)), allDay: allDayByDate(allDay, addDays), calendars };
+}
+
 /** Events of the next weeks from every connected provider with a token. */
 export async function refreshBusy() {
   const links = get(calendarLinks);
@@ -363,7 +398,7 @@ async function ensureToken(provider) {
  */
 function optimisticMutateBusy(ev, nextPayload = null) {
   const snapshot = get(calendarBusy);
-  const match = (item) => item && item.id === ev.id && item.provider === ev.provider;
+  const match = (item) => item && item.eventId === ev.eventId && item.provider === ev.provider && item.calendarId === ev.calendarId;
   const nextByDate = {};
   for (const [k, list] of Object.entries(snapshot.byDate || {})) {
     const filtered = (list || []).filter((item) => !match(item));

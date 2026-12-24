@@ -2,7 +2,7 @@
   "name": "study-hub",
   "private": true,
   "type": "module",
-  "version": "2.18.1",
+  "version": "2.19.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -22,7 +22,8 @@
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@lezer/markdown": "^1.8.3",
-    "@neon/neon-js": "^0.10.2"
+    "@neon/neon-js": "^0.10.2",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

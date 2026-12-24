@@ -35,6 +35,11 @@ import {
   deleteSession,
   addChecklistItem,
   deleteChecklistItem,
+  toggleChecklistItem,
+  addTimetables,
+  copyLessons,
+  removeTimetable,
+  saveTimetables,
   updateSettings,
   restoreEntity,
   snapshotModule,
@@ -42,6 +47,8 @@ import {
 } from '../../stores/app.js';
 import { normalizeFreeDays } from '../../data/entities.js';
 import { recurrenceFromValue } from '../../data/recurrence.js';
+import { checkedForDay } from '../../data/checklist.js';
+import { changeTimetable } from '../../data/timetables.js';
 import { ENTITY_TYPES, itemsOf, rowFor } from '../../data/aiTools.js';
 
 const MUTATORS = {
@@ -92,15 +99,46 @@ function runFreeDay(action) {
   return { id: action.id, undo: () => setFreeDays(freeDays().map((d) => (d.id === action.id ? before : d))) };
 }
 
+function runTimetable(action) {
+  if (action.op === 'create') {
+    const { copyLessonsFrom, ...fields } = action.fields;
+    const [created] = addTimetables([fields]);
+    if (copyLessonsFrom) copyLessons(copyLessonsFrom, created.id);
+    return { id: created.id, undo: () => removeTimetable(created.id) };
+  }
+  if (action.op === 'delete') return { id: action.id, undo: removeTimetable(action.id) };
+  const settings = get(appState).settings;
+  const before = settings.timetables;
+  const next = changeTimetable(settings, action.id, action.fields);
+  if (next.problem) throw new Error(next.problem);
+  saveTimetables(next.timetables);
+  // Newer than the change, or the next sync would bring the change back.
+  return { id: action.id, undo: () => saveTimetables(before.map((t) => ({ ...t, updatedAt: Date.now() }))) };
+}
+
+/** Tick or untick today's checklist item. */
+function runChecklistTick(action) {
+  const tick = (checked) => {
+    const item = current('checklist', action.id);
+    if (item && !!checkedForDay(get(appState))[item.id] !== checked) toggleChecklistItem({ ...item, checked: !checked });
+  };
+  if (!current('checklist', action.id)) throw new Error('Der Eintrag existiert nicht mehr.');
+  tick(action.fields.checked);
+  return { id: action.id, undo: () => tick(!action.fields.checked) };
+}
+
+const SPECIAL = { free_day: runFreeDay, timetable: runTimetable };
+
 /**
  * Execute one planned action. Returns {id, item, undo}. Throws when the
  * record vanished in the meantime.
  */
 export function executeAction(action) {
   const { op, type } = action;
-  if (type === 'free_day') {
-    const result = runFreeDay(action);
-    const item = freeDays().find((d) => d.id === result.id);
+  const special = SPECIAL[type] || (type === 'checklist' && op === 'update' ? runChecklistTick : null);
+  if (special) {
+    const result = special(action);
+    const item = current(type, result.id);
     return { ...result, item: item ? rowFor(get(appState), type, item) : null };
   }
   const fns = MUTATORS[type];

@@ -176,7 +176,7 @@ Hell, dunkel oder wie das System, mit mehreren Akzentfarben und zwei Layouts (*Z
 - **Backups.** Als `.json` oder als `.zip` mit allen Dateien; dazu automatische Wiederherstellungspunkte.
 - **Sicher gespeichert.** Ungültige Daten oder Uhrzeiten werden beim Speichern abgefangen, egal ob sie aus einem Dialog, vom Ziehen, vom Assistenten oder von der Desktop-App kommen.
 - **Kalender anderer Dienste.** Google Kalender gleicht in beide Richtungen ab; Outlook folgt. Was übertragen wird, stellst du selbst ein.
-- **KI-Assistent (optional).** Liest und ändert deine Einträge auf Zuruf („Trag meine Mathe-Prüfung nächsten Freitag ein“), mit Bestätigung vor grösseren Änderungen und Rückgängig. Läuft mit FreeLLMAPI (freie Modelle), Ollama, OpenRouter, Gemini, ChatGPT (OpenAI), Claude, Groq, NVIDIA oder jeder OpenAI-kompatiblen Schnittstelle. Der API-Schlüssel liegt verschlüsselt auf dem Gerät. Standardmässig aus.
+- **KI-Assistent (optional).** Liest und ändert deine Einträge, Google-Termine und Einstellungen auf Zuruf („Trag meine Mathe-Prüfung nächsten Freitag ein“), mit Bestätigung vor grösseren Änderungen und Rückgängig. Läuft mit FreeLLMAPI (freie Modelle), Ollama, OpenRouter, Gemini, ChatGPT (OpenAI), Claude, Groq, NVIDIA oder jeder OpenAI-kompatiblen Schnittstelle. Der API-Schlüssel liegt verschlüsselt auf dem Gerät. Standardmässig aus.
 
 <br>
 

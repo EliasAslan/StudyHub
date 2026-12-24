@@ -6,6 +6,25 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.19.0
+
+_24.12.2026_
+
+- **Der KI-Chat bleibt erhalten:** Du kannst die Seite wechseln oder die App schliessen, der Chat ist danach
+  noch da. Unter «Verlauf» findest du frühere Chats. Sie liegen nur auf diesem Gerät.
+- **Die KI arbeitet im Hintergrund weiter:** Gehst du während einer Antwort auf eine andere Seite, läuft sie
+  weiter und meldet sich, wenn sie fertig ist oder dein OK braucht.
+- **Termine aus Google und Outlook:** Die KI sieht jetzt die Termine deiner verbundenen Kalender. In Google
+  kann sie Termine eintragen, ändern, löschen und Einladungen beantworten, in Outlook Titel und Zeit
+  ändern und löschen. Vor jeder Änderung und jedem Löschen fragt sie dich.
+- **Die KI bedient fast die ganze App:** Neu sind Tagesliste, Stundenplan-Zeiträume, Prüfungsthemen, Favoriten,
+  Einstellungen wie Design und Planungszeit, der Fokus-Timer, Abgleich, Backup und das Öffnen von Seiten.
+- **PDF lesen:** Die KI liest PDF-Dateien, die an einer Notiz oder einem Modul hängen.
+- **Zuverlässiger mit NVIDIA, Groq und anderen:** Ist ein Anbieter kurz überlastet, versucht es die KI von selbst
+  noch einmal. Kleine Formfehler der Modelle werden verstanden, und Antworten erscheinen mit Listen und Fettschrift.
+- **Google-Termine verschieben:** Beim Ändern eines Google-Termins konnten andere Google-Termine kurz aus dem
+  Kalender verschwinden. Das ist behoben.
+
 ## 2.18.1
 
 _24.12.2026_

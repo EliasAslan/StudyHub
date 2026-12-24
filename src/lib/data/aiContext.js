@@ -3,7 +3,7 @@
  * block. Pure and DOM-free so Node tests can import it.
  */
 
-import { todayKey, relativeDayLabel, formatDate } from './dates.js';
+import { addDays, todayKey, relativeDayLabel, formatDate } from './dates.js';
 import { pickStartHere, openHomework, doneHomework } from './startHere.js';
 import { checklistForDay } from './checklist.js';
 import { upcomingDeadlines } from './deadlines.js';
@@ -141,6 +141,15 @@ function line(...parts) {
   return parts.filter((p) => p !== null && p !== undefined && p !== '').join(' · ');
 }
 
+/** Events of the connected calendars in a range (only inside the app, see aiTools.js). */
+function eventLines(state, from, to) {
+  return (state?.app?.calendar?.events || [])
+    .filter((e) => e.date <= to && (e.endDate || e.date) >= from)
+    .sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`))
+    .slice(0, 80)
+    .map((e) => `- ${line(formatDate(e.date, 'short'), e.allDay ? 'ganztägig' : `${e.start}–${e.end}`, e.title, e.location, e.calendar)}`);
+}
+
 function dueLabel(date, now) {
   if (!date) return 'ohne Datum';
   return `${formatDate(date, 'short')} (${relativeDayLabel(date, now)})`;
@@ -164,6 +173,8 @@ function heuteText(state, now) {
     lines.push('', '## Nächste Fristen');
     for (const entry of deadlines) lines.push(`- ${dueLabel(entry.date, now)}: ${entry.item.title}`);
   }
+  const events = eventLines(state, todayKey(now), todayKey(now));
+  if (events.length) lines.push('', '## Termine heute', ...events);
   const lesson = nextLesson(state, now);
   if (lesson) {
     lines.push('', `## Nächste Lektion`, `- ${lessonLabel(state, lesson.lesson)} · ${lesson.date} · ${lesson.lesson.start}–${lesson.lesson.end}`);
@@ -309,6 +320,11 @@ function calendarText(state, now) {
   if (!deadlines.length) lines.push('Keine Fristen.');
   for (const entry of deadlines) lines.push(`- ${dueLabel(entry.date, now)}: ${entry.item.title} (${entry.kind})`);
 
+  if (state?.app?.calendar?.connected?.length) {
+    const events = eventLines(state, todayKey(now), addDays(todayKey(now), 30));
+    lines.push('', `## Termine aus ${state.app.calendar.connected.join(' und ')} (30 Tage)`, ...(events.length ? events : ['Keine Termine.']));
+  }
+
   lines.push('', '## Stundenplan');
   const lessons = sortedLessons(state, lessonsInForce(state, todayKey(now)));
   if (!lessons.length) lines.push('Keine Lektionen.');
@@ -370,6 +386,9 @@ function hubText(state, now) {
   lines.push('', '## Fristen in 14 Tagen');
   if (!deadlines.length) lines.push('Keine.');
   for (const entry of deadlines) lines.push(`- ${dueLabel(entry.date, now)}: ${entry.item.title}`);
+
+  const events = eventLines(state, today, addDays(today, 7));
+  if (events.length) lines.push('', '## Termine in 7 Tagen', ...events);
 
   const noteTitles = [...(state.notes || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 20).map((n) => n.title);
   lines.push('', '## Letzte Notizen');

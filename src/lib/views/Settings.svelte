@@ -21,6 +21,7 @@
   import { mobileMode } from '../stores/mobile.js';
   import { cloud, signIn, signUp, signOut, resetPassword, runSync, loadCloud } from '../stores/cloud.js';
   import { aiSettings, aiHealth } from '../stores/ai.js';
+  import { deleteAllChats } from '../stores/assistantChats.js';
   import AiSettings from '../components/AiSettings.svelte';
   import FocusSettings from '../components/FocusSettings.svelte';
   import { route, replacePath } from '../router.js';
@@ -415,6 +416,7 @@
 
   async function doReset() {
     await resetAll();
+    deleteAllChats();
     resetOpen = false;
     toast('Alles zurückgesetzt');
   }

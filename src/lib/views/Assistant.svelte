@@ -1,86 +1,43 @@
 <script>
-  import { onMount, onDestroy, tick } from 'svelte';
-  import { get } from 'svelte/store';
+  import { onMount, tick } from 'svelte';
   import { appState } from '../stores/app.js';
   import { aiSettings, aiReady, activeProvider } from '../stores/ai.js';
+  import { chats, composer, currentChat, deleteAllChats, deleteChat, openChat, startChat } from '../stores/assistantChats.js';
   import { lastNonAssistantRoute } from '../stores/ui.js';
-  import { route, navigate } from '../router.js';
-  import { getPomodoro } from '../services/pomodoroEngine.js';
-  import {
-    aiChat,
-    checkAiConnection,
-    describeAiError,
-    getConnection,
-    knownToolSupport,
-    rememberToolSupport,
-  } from '../services/ai/client.js';
-  import { runAgent } from '../services/ai/agent.js';
-  import { executeActions, undoResults } from '../services/ai/actions.js';
-  import { agentSystemPrompt } from '../data/aiTools.js';
-  import { toast } from '../stores/toast.js';
+  import { route, navigate, replacePath } from '../router.js';
+  import { checkAiConnection, describeAiError, getConnection, knownToolSupport, rememberToolSupport } from '../services/ai/client.js';
+  import { answerConfirm, ask, canUndo, contextFor, reset, retry, run, stop, undoMessage } from '../services/ai/session.js';
+  import { createStateReader } from '../services/ai/assistantState.js';
+  import { calendarBusy } from '../services/calendarSync/index.js';
+  import { listContextRefs, parseMentions, resolveDeepLinkRef } from '../data/aiContext.js';
+  import { formatDate, dateKey } from '../data/dates.js';
   import AiActionCard from '../components/AiActionCard.svelte';
-  import {
-    SYSTEM_PROMPT,
-    listContextRefs,
-    parseMentions,
-    resolveContext,
-    resolveDeepLinkRef,
-    buildContextBlock,
-  } from '../data/aiContext.js';
   import ContextTray from '../components/ContextTray.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
+  import MarkdownBody from '../components/MarkdownBody.svelte';
 
-  let input = '';
-  let messages = [];
-  let pinnedRefs = [];
-  let streaming = false;
-  let errorText = '';
-  let lastRequest = null;
-  let controller = null;
-  let scroller = null;
-  let scrollQueued = false;
+  const reader = createStateReader();
+  let end = null;
   let textarea = null;
   let showContext = false;
   let mentionOpen = false;
   let mentionQuery = '';
   let mentionIndex = 0;
-  let appliedRef = null;
+  let historyOpen = false;
+  let confirmClear = false;
   let connection = { status: 'idle', models: [], error: null };
-  let pendingConfirm = null; // {index, resolve}
 
+  $: messages = $currentChat.messages;
+  $: streaming = $run.streaming;
+  $: earlier = $chats.list.filter((c) => c.messages.length);
   $: provider = activeProvider($aiSettings);
   // Re-evaluated after each check: false = answer-only model.
   $: toolsKnown = connection.status === 'ok' ? knownToolSupport(provider.id, provider.model) : null;
 
-  const READ_LABELS = {
-    get_overview: 'Überblick',
-    list_items: 'Liste',
-    get_item: 'Eintrag',
-    search: 'Suche',
-    get_agenda: 'Kalender',
-  };
-  const TYPE_LABELS = {
-    homework: 'Hausaufgaben',
-    exam: 'Prüfungen',
-    note: 'Notizen',
-    module: 'Module',
-    lesson: 'Stundenplan',
-    session: 'Lernblöcke',
-    link: 'Links',
-    topic: 'Themen',
-    checklist: 'Checkliste',
-    free_day: 'Freie Tage',
-    program: 'Programme',
-  };
-
-  $: parsedInput = parseMentions(input);
-  $: refs = [...new Set([...pinnedRefs, ...parsedInput.refs])];
-  $: context = resolveContext($appState, $route, refs, {
-    now: new Date(),
-    lastRoute: $lastNonAssistantRoute,
-    pomodoro: getPomodoro(),
-  });
+  $: parsedInput = parseMentions($composer.input);
+  $: refs = [...new Set([...$composer.pinnedRefs, ...parsedInput.refs])];
+  $: context = contextFor(refs, readState($appState, $calendarBusy));
 
   $: connectionErrorText = connection.status === 'error' ? describeAiError(connection.error, $aiSettings) : '';
   $: suggestions = buildSuggestions($lastNonAssistantRoute);
@@ -99,13 +56,37 @@
     if ($aiReady) {
       refreshConnection();
       focusComposer();
-      tick().then(autoGrow);
+      tick().then(() => {
+        autoGrow();
+        if (messages.length) scrollToEnd();
+      });
     }
   });
 
-  onDestroy(() => {
-    stop();
-  });
+  // Follow the conversation: a new message, a longer answer, a question to confirm.
+  let seen = '';
+  $: last = messages[messages.length - 1];
+  $: follow(`${$currentChat.id}|${messages.length}|${last?.text?.length || 0}|${last?.status || ''}|${$run.errorText}`);
+
+  function follow(key) {
+    const changed = seen && key !== seen;
+    seen = key;
+    if (changed) tick().then(scrollToEnd);
+  }
+
+  let scrollQueued = false;
+  function scrollToEnd() {
+    if (!end || scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => {
+      scrollQueued = false;
+      end?.scrollIntoView({ block: 'end' });
+    });
+  }
+
+  function readState() {
+    return reader.now();
+  }
 
   function focusComposer() {
     if (typeof window === 'undefined') return;
@@ -164,9 +145,7 @@
   }
 
   function applyDeepLink(raw, customPrompt) {
-    const key = `${raw || ''}|${customPrompt || ''}`;
-    if (!raw || key === appliedRef) return;
-    appliedRef = key;
+    if (!raw) return;
     const mapped = resolveDeepLinkRef(raw);
     if (!mapped) return;
     const prompts = {
@@ -189,9 +168,13 @@
     // Assignments inside the route reactive statement are not flushed until the
     // next interaction, so apply them after the current flush completes.
     queueMicrotask(() => {
-      pinnedRefs = [mapped];
-      if (nextInput) input = nextInput;
+      // A question about something else starts its own conversation. The link is
+      // used up, so coming back later finds that conversation again.
+      if (messages.length) newChat();
+      composer.set({ input: nextInput, pinnedRefs: [mapped] });
       showContext = false;
+      replacePath('/assistant');
+      tick().then(autoGrow);
     });
   }
 
@@ -213,8 +196,8 @@
   }
 
   function updateMention() {
-    const position = textarea?.selectionStart ?? input.length;
-    const before = input.slice(0, position);
+    const position = textarea?.selectionStart ?? $composer.input.length;
+    const before = $composer.input.slice(0, position);
     const match = /(?:^|\s)@([^\s@]*)$/.exec(before);
     if (!match) {
       mentionOpen = false;
@@ -228,20 +211,20 @@
 
   function insertMention(item) {
     if (!item) return;
-    const position = textarea?.selectionStart ?? input.length;
-    const before = input.slice(0, position);
-    const after = input.slice(position);
+    const position = textarea?.selectionStart ?? $composer.input.length;
+    const before = $composer.input.slice(0, position);
+    const after = $composer.input.slice(position);
     const replaced = before.replace(/@[^\s@]*$/, `${item.token} `);
     let next = replaced + after;
     // When the user only picked a mention, give them a ready-to-send question.
     if (!parseMentions(next).cleanText) {
       next = `${item.token} Erzähl mir mehr dazu.`;
     }
-    input = next;
+    $composer.input = next;
     mentionOpen = false;
     tick().then(() => {
       textarea?.focus();
-      const caret = input.length;
+      const caret = $composer.input.length;
       textarea?.setSelectionRange(caret, caret);
     });
   }
@@ -276,222 +259,48 @@
   }
 
   function send() {
-    if (streaming) return;
-    const text = input.trim();
-    if (!text) return;
-    const parsed = parseMentions(text);
-    const sendRefs = [...new Set([...pinnedRefs, ...parsed.refs])];
-    const request = {
-      question: parsed.cleanText || text,
-      context: resolveContext($appState, $route, sendRefs, {
-        now: new Date(),
-        lastRoute: $lastNonAssistantRoute,
-        pomodoro: getPomodoro(),
-      }),
-      history: messages
-        .filter((message) => (message.role === 'user' || message.role === 'assistant') && message.text)
-        .slice(-8)
-        .map((message) => ({
-        role: message.role,
-        content: message.role === 'user' ? parseMentions(message.text).cleanText : message.text,
-      })),
-    };
-
-    messages = [...messages, { role: 'user', text, refs: sendRefs }];
-    input = '';
+    if (!ask($composer.input, $composer.pinnedRefs)) return;
+    $composer.input = '';
     mentionOpen = false;
-    errorText = '';
-    lastRequest = request;
+    historyOpen = false;
     tick().then(autoGrow);
-    runRequest(request);
-  }
-
-  function patchMessage(index, patch) {
-    messages = messages.map((message, i) => (i === index ? { ...message, ...patch } : message));
-  }
-
-  function pushMessage(message) {
-    messages = [...messages, message];
-    scrollToBottom();
-    return messages.length - 1;
-  }
-
-  function readLabel(tool, args) {
-    if ((tool === 'list_items' || tool === 'get_item') && TYPE_LABELS[args?.type]) return TYPE_LABELS[args.type];
-    if (tool === 'search' && args?.query) return `Suche „${args.query}“`;
-    return READ_LABELS[tool] || tool;
-  }
-
-  function userContentFor(request) {
-    return request.context.sections.length
-      ? `${buildContextBlock(request.context)}\n\n${request.question}`
-      : request.question;
-  }
-
-  async function runRequest(request) {
-    if (streaming) return;
-    streaming = true;
-    errorText = '';
-    controller = new AbortController();
-    const signal = controller.signal;
-    try {
-      if (knownToolSupport(provider.id, provider.model) === false) {
-        await runPlainChat(request, signal);
-      } else {
-        await runAgentRequest(request, signal);
-      }
-    } finally {
-      streaming = false;
-      controller = null;
-      if (pendingConfirm) answerConfirm(false);
-    }
-  }
-
-  function lastRunning() {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role === 'actions' && messages[i].status === 'running') return i;
-    }
-    return -1;
-  }
-
-  /** Tool mode: the assistant reads and changes real Study Hub data. */
-  async function runAgentRequest(request, signal) {
-    const activity = pushMessage({ role: 'activity', reads: [], pending: true });
-    let connectionInfo;
-    try {
-      connectionInfo = await getConnection();
-    } catch (error) {
-      messages = messages.filter((_, i) => i !== activity);
-      errorText = describeAiError(error);
-      return;
-    }
-    const { adapter, key, model } = connectionInfo;
-    const chat = (conversation, tools, options) =>
-      adapter.chat({ key, model, messages: conversation, tools, signal, ...options });
-    try {
-      const result = await runAgent({
-        chat,
-        signal,
-        messages: [
-          { role: 'system', content: agentSystemPrompt(new Date()) },
-          ...request.history,
-          { role: 'user', content: userContentFor(request) },
-        ],
-        getState: () => get(appState),
-        execute: executeActions,
-        confirmAll: $aiSettings.confirmAll,
-        confirm: (actions) =>
-          new Promise((resolve) => {
-            const index = pushMessage({ role: 'actions', status: 'pending', actions, results: [] });
-            pendingConfirm = { index, resolve };
-          }),
-        onEvent: (event) => {
-          if (event.type === 'read') {
-            const label = readLabel(event.tool, event.args);
-            const current = messages[activity]?.reads || [];
-            if (!current.includes(label)) patchMessage(activity, { reads: [...current, label] });
-          } else if (event.type === 'applied') {
-            const results = event.results.map((r) => ({ ok: r.ok, error: r.error, undo: r.undo }));
-            const actions = event.results.map((r) => r.action);
-            const waiting = lastRunning();
-            if (waiting >= 0) patchMessage(waiting, { status: 'applied', results });
-            else pushMessage({ role: 'actions', status: 'applied', actions, results });
-          }
-        },
-      });
-      rememberToolSupport(provider.id, provider.model, true);
-      patchMessage(activity, { pending: false });
-      if (result.aborted) {
-        pushMessage({ role: 'assistant', text: '', aborted: true });
-        return;
-      }
-      const text = (result.text || '').trim();
-      pushMessage({ role: 'assistant', text: text || (result.changed ? 'Erledigt.' : 'Keine Antwort erhalten.') });
-    } catch (error) {
-      patchMessage(activity, { pending: false });
-      if (error?.code === 'aborted' || signal.aborted) {
-        pushMessage({ role: 'assistant', text: '', aborted: true });
-        return;
-      }
-      if (error?.code === 'tools-unsupported') {
-        rememberToolSupport(provider.id, provider.model, false);
-        messages = messages.filter((_, i) => i !== activity);
-        pushMessage({ role: 'note', text: describeAiError(error) });
-        await runPlainChat(request, signal);
-        return;
-      }
-      errorText = describeAiError(error);
-    }
-  }
-
-  /** Answer-only mode for models without tool calling: context in, text out. */
-  async function runPlainChat(request, signal) {
-    const index = pushMessage({ role: 'assistant', text: '', pending: true });
-    const result = await aiChat({
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        ...request.history,
-        { role: 'user', content: userContentFor(request) },
-      ],
-      signal,
-      onToken: (delta) => {
-        patchMessage(index, { text: (messages[index]?.text || '') + delta });
-        scrollToBottom();
-      },
-    });
-    if (result.error) {
-      messages = messages.slice(0, index);
-      errorText = describeAiError(result.error);
-      return;
-    }
-    patchMessage(index, { pending: false, aborted: result.aborted });
-  }
-
-  function answerConfirm(approved) {
-    if (!pendingConfirm) return;
-    const { index, resolve } = pendingConfirm;
-    pendingConfirm = null;
-    patchMessage(index, { status: approved ? 'running' : 'declined' });
-    resolve(approved);
-  }
-
-  function undoBatch(index) {
-    const message = messages[index];
-    if (!message || message.status !== 'applied') return;
-    undoResults(message.results);
-    patchMessage(index, { status: 'undone' });
-    toast('Rückgängig gemacht');
-  }
-
-  function scrollToBottom() {
-    if (!scroller || scrollQueued) return;
-    scrollQueued = true;
-    requestAnimationFrame(() => {
-      scrollQueued = false;
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
-    });
-  }
-
-  function retry() {
-    if (!lastRequest || streaming) return;
-    runRequest(lastRequest);
-  }
-
-  function stop() {
-    controller?.abort();
-    if (pendingConfirm) answerConfirm(false);
   }
 
   function newChat() {
-    if (streaming) stop();
-    messages = [];
-    pinnedRefs = [];
-    input = '';
-    errorText = '';
-    lastRequest = null;
-    appliedRef = null;
+    reset();
+    startChat();
     showContext = false;
+    historyOpen = false;
     tick().then(autoGrow);
+  }
+
+  function showChat(id) {
+    if (id !== $currentChat.id) {
+      reset();
+      openChat(id);
+    }
+    historyOpen = false;
+    tick().then(scrollToEnd);
+  }
+
+  function removeChat(id) {
+    if (id === $currentChat.id) reset();
+    deleteChat(id);
+  }
+
+  function clearChats() {
+    if (!confirmClear) {
+      confirmClear = true;
+      return;
+    }
+    reset();
+    deleteAllChats();
+    confirmClear = false;
+    historyOpen = false;
+  }
+
+  function dayOf(ms) {
+    return formatDate(dateKey(new Date(ms)), 'short');
   }
 </script>
 
@@ -503,6 +312,18 @@
     {#if $aiReady}
       <div class="head-meta">
         <span class="model mono">{$aiSettings.model}</span>
+        {#if earlier.length}
+          <button
+            class="btn btn-sm btn-ghost"
+            type="button"
+            aria-expanded={historyOpen}
+            aria-controls="chat-history"
+            on:click={() => {
+              historyOpen = !historyOpen;
+              confirmClear = false;
+            }}>Verlauf</button
+          >
+        {/if}
         <button class="btn btn-sm btn-ghost" type="button" on:click={newChat}>Neu</button>
       </div>
     {/if}
@@ -536,7 +357,29 @@
       {/if}
     </div>
 
-    <section class="chat" bind:this={scroller} aria-label="Unterhaltung" aria-live="polite">
+    {#if historyOpen}
+      <section class="history" id="chat-history" aria-label="Frühere Chats">
+        <ul>
+          {#each earlier as chat (chat.id)}
+            <li class:current={chat.id === $currentChat.id}>
+              <button class="history-open" type="button" aria-current={chat.id === $currentChat.id ? 'true' : undefined} on:click={() => showChat(chat.id)}>
+                <span class="history-title">{chat.title || 'Ohne Titel'}</span>
+                <span class="history-date">{dayOf(chat.updatedAt)}</span>
+              </button>
+              <button class="history-delete" type="button" aria-label={`Chat «${chat.title || 'Ohne Titel'}» löschen`} on:click={() => removeChat(chat.id)}>
+                <Icon name="trash" size={14} />
+              </button>
+            </li>
+          {/each}
+        </ul>
+        <div class="history-foot">
+          <span class="muted small">Nur auf diesem Gerät gespeichert.</span>
+          <button class="quiet" type="button" on:click={clearChats}>{confirmClear ? 'Wirklich alle löschen?' : 'Alle löschen'}</button>
+        </div>
+      </section>
+    {/if}
+
+    <section class="chat" aria-label="Unterhaltung" aria-live="polite">
       {#if !messages.length}
         <div class="empty">
           <p>
@@ -549,7 +392,7 @@
                 class="chip"
                 type="button"
                 on:click={() => {
-                  input = suggestion.value;
+                  $composer.input = suggestion.value;
                   textarea?.focus();
                   tick().then(autoGrow);
                 }}
@@ -561,7 +404,7 @@
         </div>
       {/if}
 
-      {#each messages as message, index (index)}
+      {#each messages as message, index (message.id || index)}
         <div class="msg {message.role}">
           {#if message.role === 'user'}
             <p class="bubble">{message.text}</p>
@@ -579,25 +422,26 @@
               status={message.status}
               actions={message.actions}
               results={message.results}
+              canUndo={canUndo(message)}
               on:confirm={() => answerConfirm(true)}
               on:decline={() => answerConfirm(false)}
-              on:undo={() => undoBatch(index)}
+              on:undo={() => undoMessage($currentChat.id, message.id)}
             />
           {:else if message.role === 'note'}
             <p class="activity">{message.text}</p>
           {:else}
             <div class="bubble assistant">
-              {#if message.text}{message.text}{:else if message.pending}<span class="muted">…</span>{/if}
+              {#if message.text}<MarkdownBody body={message.text} />{:else if message.pending}<span class="muted">…</span>{/if}
             </div>
             {#if message.aborted}<span class="muted small">Abgebrochen.</span>{/if}
           {/if}
         </div>
       {/each}
 
-      {#if errorText}
+      {#if $run.errorText && $run.chatId === $currentChat.id}
         <div class="error-line" role="alert">
-          <p>{errorText}</p>
-          {#if lastRequest}<button class="btn btn-sm" type="button" on:click={retry}>Erneut versuchen</button>{/if}
+          <p>{$run.errorText}</p>
+          {#if $run.canRetry}<button class="btn btn-sm" type="button" on:click={retry}>Erneut versuchen</button>{/if}
         </div>
       {/if}
     </section>
@@ -630,7 +474,7 @@
 
         <textarea
           bind:this={textarea}
-          bind:value={input}
+          bind:value={$composer.input}
           class="input composer-input"
           rows="2"
           placeholder="Fragen oder eintragen lassen… @ für Kontext"
@@ -643,19 +487,20 @@
         ></textarea>
 
         <div class="composer-foot">
-          <span class="muted small">Enter senden · Shift+Enter neue Zeile</span>
+          <span class="muted small keys">Enter senden · Shift+Enter neue Zeile</span>
           {#if streaming}
             <button class="btn btn-sm" type="button" on:click={stop}>
               <Icon name="stop" size={14} /> Stopp
             </button>
           {:else}
-            <button class="btn btn-primary btn-sm" type="button" on:click={send} disabled={!input.trim()}>
+            <button class="btn btn-primary btn-sm" type="button" on:click={send} disabled={!$composer.input.trim()}>
               <Icon name="send" size={14} /> Senden
             </button>
           {/if}
         </div>
       </div>
     </div>
+    <div class="end" bind:this={end} aria-hidden="true"></div>
   {/if}
 </div>
 
@@ -672,8 +517,6 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-4);
-  }
-  h1 {
   }
   .head-meta {
     display: flex;
@@ -717,6 +560,77 @@
     font-size: var(--text-xs);
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+  .history {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-2);
+    background: var(--surface);
+  }
+  .history ul {
+    max-height: 300px;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+  }
+  .history li {
+    display: flex;
+    align-items: center;
+    border-radius: var(--radius-1);
+  }
+  .history li:hover,
+  .history li.current {
+    background: var(--surface-2);
+  }
+  .history-open {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: var(--space-3);
+    min-width: 0;
+    min-height: 36px;
+    padding: var(--space-2);
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: var(--text-sm);
+    text-align: left;
+  }
+  .history-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .history-date {
+    flex: none;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .history-delete {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    min-height: 36px;
+    border: 0;
+    background: transparent;
+    color: var(--ink-3);
+  }
+  .history-delete:hover {
+    color: var(--warn);
+  }
+  .history-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
   }
   .chat {
     display: flex;
@@ -792,6 +706,11 @@
   }
   .bubble.assistant {
     align-self: flex-start;
+    white-space: normal;
+  }
+  .bubble.assistant :global(.md) {
+    gap: var(--space-2);
+    line-height: 1.6;
   }
   .msg-refs {
     display: flex;
@@ -922,6 +841,16 @@
     }
   }
   @media (pointer: coarse) {
+    .keys {
+      visibility: hidden;
+    }
+    .history-open,
+    .history-delete {
+      min-height: 48px;
+    }
+    .history-delete {
+      width: 48px;
+    }
     .quiet,
     .mention-item {
       min-height: 48px;
