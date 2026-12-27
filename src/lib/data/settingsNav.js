@@ -11,7 +11,7 @@ export const SETTINGS_CATEGORIES = [
   { id: 'calendar', group: 'Kalender & Planung', label: 'Kalender', icon: 'calendar', hint: 'Ansicht, Verhalten, Google & Outlook', sections: ['settings-calendar-experience', 'settings-calendars'] },
   { id: 'schedule', group: 'Kalender & Planung', label: 'Stundenplan', icon: 'clock', hint: 'Quartale, Wochenplan, Lernzeiten & Ferien', sections: ['settings-schedule', 'settings-planning', 'settings-freedays'] },
   { id: 'study', group: 'Lernen & Werkzeuge', label: 'Lernen', icon: 'focus', hint: 'Programme & Fokus-Timer', sections: ['settings-programs', 'settings-focus'] },
-  { id: 'ai', group: 'Lernen & Werkzeuge', label: 'KI-Assistent', icon: 'sparkle', hint: 'Anbieter, Modell & Schlüssel', sections: ['settings-ai'] },
+  { id: 'ai', group: 'Lernen & Werkzeuge', label: 'KI-Assistent', icon: 'sparkle', hint: 'Anbieter, Schlüssel, Claude & ChatGPT', sections: ['settings-ai', 'settings-connector'] },
   { id: 'notifications', group: 'Lernen & Werkzeuge', label: 'Benachrichtigungen', icon: 'bell', hint: 'Erinnerungen per E-Mail', sections: ['settings-email'] },
   { id: 'data', group: 'System', label: 'Daten & Konto', icon: 'database', hint: 'Cloud, Backup & Datensicherheit', sections: ['settings-cloud', 'settings-data', 'settings-safety', 'settings-reset'] },
   { id: 'widget', group: 'System', label: 'Desktop-App', icon: 'monitor', hint: 'Download für Windows', sections: ['settings-desktop-widgets'], href: '#/desktop' },

@@ -1,5 +1,18 @@
 {
   "functions": {
-    "api/ai-relay.js": { "maxDuration": 60 }
-  }
+    "api/ai-relay.js": { "maxDuration": 60 },
+    "api/mcp.js": { "maxDuration": 30 }
+  },
+  "rewrites": [
+    { "source": "/mcp", "destination": "/api/mcp" },
+    { "source": "/connect", "destination": "/index.html" },
+    { "source": "/oauth/register", "destination": "/api/oauth?do=register" },
+    { "source": "/oauth/token", "destination": "/api/oauth?do=token" },
+    { "source": "/.well-known/oauth-protected-resource", "destination": "/api/oauth?do=resource" },
+    { "source": "/.well-known/oauth-protected-resource/mcp", "destination": "/api/oauth?do=resource" },
+    { "source": "/.well-known/oauth-authorization-server", "destination": "/api/oauth?do=server" }
+  ],
+  "headers": [
+    { "source": "/connect", "headers": [{ "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" }] }
+  ]
 }

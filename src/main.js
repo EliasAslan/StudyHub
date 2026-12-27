@@ -11,6 +11,12 @@ import { watchForUpdates } from './lib/services/appUpdate.js';
 
 watchForUpdates();
 
-const app = mount(App, { target: document.getElementById('app') });
+const target = document.getElementById('app');
 
-export default app;
+// The page where Claude, ChatGPT and others ask for access (see api/oauth.js).
+// OAuth sends its request in the query, so it cannot be a hash route.
+if (location.pathname === '/connect') {
+  import('./lib/views/Connect.svelte').then((view) => mount(view.default, { target }));
+} else {
+  mount(App, { target });
+}

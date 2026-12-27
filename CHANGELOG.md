@@ -6,6 +6,20 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.22.0
+
+_27.12.2026_
+
+- **Study Hub in Claude nutzen:** Verbinde dein Konto unter Einstellungen, KI-Assistent, mit Claude. Dann
+  fragst du dort nach Hausaufgaben, Prüfungen, Stundenplan oder Notizen. Das läuft über dein normales
+  Claude-Abo, ohne API-Schlüssel, und nach dem Verbinden auch am Handy.
+- **Du wählst den Zugriff:** «Nur lesen» oder «Lesen und schreiben». In den Einstellungen siehst du jede
+  verbundene App, stellst den Zugriff um oder trennst sie.
+- **Vorsicht beim Ändern:** Bevor etwas gelöscht oder eine Notiz überschrieben wird, soll die App dich
+  fragen. Beim ersten Versuch ändert Study Hub deshalb noch nichts.
+- **ChatGPT und Gemini:** Dieselbe Adresse ist auch dafür vorbereitet. ChatGPT erlaubt es nur mit
+  bestimmten Abos und mit Pro nur zum Lesen, Gemini bisher nur in den USA.
+
 ## 2.21.0
 
 _24.12.2026_

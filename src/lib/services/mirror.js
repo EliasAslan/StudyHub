@@ -39,6 +39,8 @@ function done(req) {
 }
 
 export async function writeMirror(state) {
+  // The connector runs the store on a server, where there is nothing to keep.
+  if (typeof window === 'undefined') return false;
   try {
     const json = JSON.stringify(state);
     const db = await openDb();

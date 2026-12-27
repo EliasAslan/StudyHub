@@ -541,6 +541,31 @@ level the cloud has.
   week planner and counted against free time. Without the client ids the buttons explain that
   the connection is not set up; the file export always works.
 
+## Connector: Study Hub in Claude and ChatGPT (MCP)
+
+Users add `https://<site>/mcp` as a custom connector in an app that speaks MCP. They sign in with
+their Study Hub account on `/connect` and allow read-only or read and write. No API key is involved.
+
+| Part | File |
+| --- | --- |
+| MCP server (stateless Streamable HTTP) | `api/mcp.js`, tools in `src/server/connectorTools.js` |
+| OAuth: metadata, registration, tokens | `api/oauth.js` |
+| Consent page, connection list | `views/Connect.svelte`, `components/ConnectorSettings.svelte` |
+| Database functions and tables | `neon/migrations/20261224_connector.sql` |
+| Public addresses | `rewrites` in `vercel.json` |
+
+- **No secrets on the server.** The functions call the Data API with Neon's anonymous token. What a
+  call may do depends only on the connector token, which the database functions check. The database
+  refuses writes for a read-only connection. Tokens are stored as hashes.
+- **Same rules as the app.** Tools come from `data/aiTools.js`, and writes run through the app store
+  (`services/ai/actions.js`). `writeTool` must stay synchronous: all requests of a server share the store.
+- **Only known apps.** `data/connector.js` lists the return addresses of Claude, ChatGPT and Gemini,
+  plus programs on the user's own computer. A new app needs an entry there.
+- **Deleting** and overwriting a note need `confirm: true`; the first call only describes the change.
+  The app at the other end decides whether it really asks the user.
+- **Setup.** Run the migration once in the Neon SQL editor, before or after the deploy. No Vercel
+  variables are needed. `npm run dev` does not run the `api/` functions.
+
 ## Email reminders (optional)
 
 Requires a Resend account and Supabase Edge Function. The app works fully without it.

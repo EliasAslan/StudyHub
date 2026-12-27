@@ -118,6 +118,7 @@ export const SETTINGS_INDEX = [
   { id: 'layout', label: 'Layout und Seitenleiste', section: 'settings-layout', keywords: ['layout', 'zen', 'klassisch', 'seitenleiste', 'sidebar', 'farbe der seitenleiste', 'kompakt'] },
   { id: 'calendar-view', label: 'Kalender-Ansicht', section: 'settings-calendar-experience', keywords: ['kalender', 'workspace', 'klassischer kalender', 'alter kalender', 'neuer kalender', 'kalender wechseln', 'monate blättern'] },
   { id: 'ai', label: 'KI-Assistent', section: 'settings-ai', keywords: ['ki', 'ai', 'assistent', 'ollama', 'freellmapi', 'openai', 'chatgpt', 'gemini', 'openrouter', 'groq', 'nvidia', 'claude', 'anthropic', 'api-schlüssel', 'api key', 'modell', 'model', 'llm', 'künstliche intelligenz'] },
+  { id: 'connector', label: 'In Claude und ChatGPT nutzen', section: 'settings-connector', keywords: ['mcp', 'connector', 'konnektor', 'claude', 'chatgpt', 'gemini', 'verbinden', 'verbindung', 'ohne api', 'abo'] },
   { id: 'schedule', label: 'Stundenplan', section: 'settings-schedule', keywords: ['quartal', 'quartale', 'semester', 'lehrperson', 'raum', 'lektion', 'lektionen', 'schedule', 'timetable', 'unterricht', 'stunden', 'lessons'] },
   { id: 'freedays', label: 'Ferien und freie Tage', section: 'settings-freedays', keywords: ['ferien', 'feiertag', 'feiertage', 'holiday', 'holidays', 'frei', 'urlaub', 'schulfrei'] },
   { id: 'planning', label: 'Planungszeit', section: 'settings-planning', keywords: ['lernzeit', 'freie zeit', 'abend', 'tagesende', 'planung', 'planner'] },

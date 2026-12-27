@@ -23,6 +23,7 @@
   import { aiSettings, aiHealth } from '../stores/ai.js';
   import { deleteAllChats } from '../stores/assistantChats.js';
   import AiSettings from '../components/AiSettings.svelte';
+  import ConnectorSettings from '../components/ConnectorSettings.svelte';
   import FocusSettings from '../components/FocusSettings.svelte';
   import { route, replacePath } from '../router.js';
   import Modal from '../components/Modal.svelte';
@@ -886,6 +887,14 @@
       <span class="hint">optional</span>
     </div>
     <AiSettings />
+  </section>
+
+  <section class="card section" id="settings-connector" aria-labelledby="connector-title">
+    <div class="section-title">
+      <h2 id="connector-title">In Claude und ChatGPT nutzen</h2>
+      <span class="hint">optional</span>
+    </div>
+    <ConnectorSettings />
   </section>
 
   {:else if category === 'data'}
