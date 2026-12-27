@@ -20,7 +20,7 @@ _27.12.2026_
 - **Schriftgrösse:** Klein, Normal oder Gross, gilt für dieses Gerät.
 - **Kalender, Lektionen anklicken:** Ein Klick auf eine Lektion zeigt Zimmer, offene Hausaufgaben und die
   nächste Prüfung des Fachs. Von dort erfasst du eine Hausaufgabe, die schon auf die nächste Lektion
-  gesetzt ist.
+  gesetzt ist. Das geht in beiden Kalendern und am Handy.
 - **Kalender, übersichtlicher:** Viele Einträge ohne Uhrzeit werden zu «+4 weitere» zusammengefasst und
   klappen auf Wunsch auf. Überschneidungen machen nur noch die betroffenen Einträge schmaler, nicht den
   ganzen Tag. Die aktuelle Uhrzeit steht am Rand.

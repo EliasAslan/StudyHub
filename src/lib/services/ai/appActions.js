@@ -8,7 +8,7 @@ import { get } from 'svelte/store';
 import { appState, getState, updateSettings } from '../../stores/app.js';
 import { noteFavorites, toggleNoteFavorite } from '../../stores/notes.js';
 import { runSync, cloud } from '../../stores/cloud.js';
-import { calendarExperiencePref, layoutPref, mobilePref } from '../../stores/viewPrefs.js';
+import { calendarExperiencePref, layoutPref, mobilePref, textSizePref } from '../../stores/viewPrefs.js';
 import { navigate, notePath, modulePath } from '../../router.js';
 import { ENTITY_TYPES, PAGES, itemsOf } from '../../data/aiTools.js';
 import { addDays, daysBetween } from '../../data/dates.js';
@@ -139,6 +139,7 @@ const TIMER_KEYS = ['workMinutes', 'shortBreakMinutes', 'longBreakMinutes', 'lon
 const DEVICE = {
   layout: (value) => layoutPref.update((p) => ({ ...p, mode: value })),
   sidebarColor: (value) => layoutPref.update((p) => ({ ...p, tone: value })),
+  textSize: (value) => textSizePref.set(value),
   phoneMode: (value) => mobilePref.set({ mode: value }),
   calendarView: (value) => calendarExperiencePref.set({ mode: value, migrated: true }),
 };

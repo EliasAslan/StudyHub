@@ -113,6 +113,29 @@ test.describe('Desktop', () => {
     await expect(card).toHaveCount(0);
   });
 
+  test('Klassischer Kalender: Klick öffnet die Lektion, Ziehen legt weiter etwas darüber', async ({ page }) => {
+    await seed(page, { studyhub_calendar_experience: { mode: 'classic', migrated: true } });
+    await page.goto('#/calendar?view=week');
+    const lesson = page.locator('.block.lesson').first();
+    await lesson.click();
+    const card = page.getByRole('dialog', { name: 'Lektion Mathematik' });
+    await expect(card).toContainText('Vektoren');
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    await lesson.focus();
+    await page.keyboard.press('Enter');
+    await expect(card).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    const box = (await lesson.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 6);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 30, box.y + 40, { steps: 5 });
+    await page.mouse.up();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toContainText('Lernzeit');
+  });
+
   test('Alle Hauptseiten beginnen an derselben Kante', async ({ page }) => {
     await seed(page);
     let edge: number | null = null;

@@ -229,12 +229,13 @@ export const ENTITY_TYPES = {
     fields: {
       theme: { kind: 'enum', values: THEMES },
       look: { kind: 'enum', values: LOOK_IDS },
-      accent: { kind: 'enum', values: ACCENT_IDS },
+      accent: { kind: 'enum', values: ACCENT_IDS, orColor: true, hint: 'oder eine eigene Farbe wie #0f766e' },
+      textSize: { kind: 'enum', values: ['small', 'normal', 'large'], hint: 'Schriftgrösse' },
       dayStartsAt: { kind: 'time', filled: true, hint: 'Beginn der Planungszeit' },
       dayEndsAt: { kind: 'time', filled: true, hint: 'Ende der Planungszeit' },
       currentProgramId: { kind: 'ref', to: 'program', filled: true },
       layout: { kind: 'enum', values: ['zen', 'classic'] },
-      sidebarColor: { kind: 'enum', values: ['neutral', 'plain', 'accent', 'program', 'sand', 'sage', 'sky'] },
+      sidebarColor: { kind: 'enum', values: ['neutral', 'darker', 'lighter', 'plain', 'accent', 'program', 'sand', 'sage', 'sky'] },
       phoneMode: { kind: 'enum', values: ['auto', 'on', 'off'] },
       calendarView: { kind: 'enum', values: ['workspace', 'classic'] },
       workMinutes: { kind: 'int', min: 1, max: 480, hint: 'Länge einer Fokusrunde' },
@@ -943,6 +944,7 @@ function cleanField(state, name, field, value) {
       if (value === 'true' || value === 'false') return { value: value === 'true' };
       return { error: `${name} muss true oder false sein.` };
     case 'enum':
+      if (field.orColor && COLOR_RE.test(String(value))) return { value: String(value).toLowerCase() };
       return field.values.includes(value) ? { value } : { error: `${name} muss einer von ${field.values.join(', ')} sein.` };
     case 'color':
       return COLOR_RE.test(String(value)) ? { value: String(value) } : { error: `${name} muss eine Farbe wie #4f46e5 sein.` };
@@ -1020,7 +1022,7 @@ const FIELD_LABELS = {
   teacher: 'Lehrperson', timetableId: 'Zeitraum', topicIds: 'Themen', checked: 'Abgehakt', endDate: 'Letzter Tag',
   location: 'Ort', description: 'Beschreibung', calendarId: 'Kalender', repeat: 'Wiederholung', repeatUntil: 'Wiederholen bis',
   reminderMinutes: 'Erinnerung (Min. vorher)', free: 'Zeit bleibt frei', guests: 'Gäste', response: 'Antwort', favorite: 'Favorit',
-  overviewNoteId: 'Überblicksnotiz', copyLessonsFrom: 'Lektionen übernommen aus', layout: 'Layout', sidebarColor: 'Farbe der Seitenleiste',
+  overviewNoteId: 'Überblicksnotiz', copyLessonsFrom: 'Lektionen übernommen aus', layout: 'Layout', sidebarColor: 'Farbe der Seitenleiste', textSize: 'Schriftgrösse',
   phoneMode: 'Handy-Modus', calendarView: 'Kalender-Ansicht', workMinutes: 'Fokusrunde (Min.)', shortBreakMinutes: 'Kurze Pause (Min.)',
   longBreakMinutes: 'Lange Pause (Min.)', longBreakEvery: 'Lange Pause nach Runden', autoStartBreak: 'Pause startet von selbst',
   autoStartWork: 'Runde startet von selbst', sound: 'Ton', focusScene: 'Szene',

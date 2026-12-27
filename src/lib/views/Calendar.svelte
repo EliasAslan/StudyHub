@@ -331,6 +331,12 @@
 
   // A tapped lesson: details, homework and tests of the subject.
   let lessonPeek = null; // {lesson, date, x, y}
+  function openLessonPeek(detail) {
+    closeQuick();
+    peek = null;
+    sessionPeek = null;
+    lessonPeek = detail;
+  }
   function addLessonHomework({ date, moduleId }) {
     openAdd('homework', date);
     addModule = moduleId;
@@ -733,7 +739,7 @@
           />
         {:else}
           <div class="phone-cal-card">
-            <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} mode="day" anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} />
+            <WeekPlanner peekable on:lesson={(e) => openLessonPeek(e.detail)} on:peek={(e) => openPeek(e.detail)} mode="day" anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} />
           </div>
         {/if}
       </div>
@@ -762,13 +768,13 @@
               days={showWeekend ? weekDays : weekDays.slice(0, 5)}
               draft={ghost}
               on:day={(e) => openDay(e.detail)}
-              on:lesson={(e) => (lessonPeek = e.detail)}
+              on:lesson={(e) => openLessonPeek(e.detail)}
               on:session={(e) => openSessionPeek(e.detail)}
               on:peek={(e) => openPeek(e.detail)}
               on:new={(e) => gridNew(e.detail)}
             />
           {:else}
-            <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+            <WeekPlanner peekable on:lesson={(e) => openLessonPeek(e.detail)} on:peek={(e) => openPeek(e.detail)} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
           {/if}
         </div>
       </div>
@@ -1014,10 +1020,10 @@
         {/each}
       </div>
       <div class="day-body" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
-        <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} mode="day" fill {ghost} anchor={weekAnchor} on:zoomLive={(e) => (liveZoom = e.detail)} on:open={(e) => openSessionPeek(e.detail)} on:new={(e) => gridNew(e.detail)} />
+        <WeekPlanner peekable on:lesson={(e) => openLessonPeek(e.detail)} on:peek={(e) => openPeek(e.detail)} mode="day" fill {ghost} anchor={weekAnchor} on:zoomLive={(e) => (liveZoom = e.detail)} on:open={(e) => openSessionPeek(e.detail)} on:new={(e) => gridNew(e.detail)} />
       </div>
     {:else if view === 'week'}
-      <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} fill {ghost} anchor={weekAnchor} on:zoomLive={(e) => (liveZoom = e.detail)} on:open={(e) => openSessionPeek(e.detail)} on:new={(e) => gridNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+      <WeekPlanner peekable on:lesson={(e) => openLessonPeek(e.detail)} on:peek={(e) => openPeek(e.detail)} fill {ghost} anchor={weekAnchor} on:zoomLive={(e) => (liveZoom = e.detail)} on:open={(e) => openSessionPeek(e.detail)} on:new={(e) => gridNew(e.detail)} on:day={(e) => openDay(e.detail)} />
     {:else if view === 'month'}
       <MonthGrid
         {weeks}

@@ -147,6 +147,18 @@ describe('what only the running app offers', () => {
     expect(runReadTool(now, 'list_items', { type: 'checklist' }, NOW).items[0].checked).toBeUndefined();
   });
 
+  it('takes an own accent colour and the text size, and undoes both', async () => {
+    const now = () => createStateReader().now();
+    const read = () => runReadTool(now(), 'get_item', { type: 'settings', id: 'settings' }, NOW);
+    const update = (fields) => plan(now(), 'update_item', { type: 'settings', id: 'settings', fields });
+    expect(() => update({ accent: 'petrol' })).toThrow();
+    const { accent } = read();
+    const results = await executeAppActions([update({ accent: '#0F766E', textSize: 'large' })], now());
+    expect(read()).toMatchObject({ accent: '#0f766e', textSize: 'large' });
+    await undoAppResults(results);
+    expect(read()).toMatchObject({ accent, textSize: 'normal' });
+  });
+
   it('puts a new lesson into the current period', () => {
     const state = createStateReader().now();
     state.settings = { ...state.settings, timetables: [{ id: 't1', name: 'Jahr', from: '2000-01-01', to: '2100-01-01' }] };

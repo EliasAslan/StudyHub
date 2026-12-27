@@ -621,13 +621,25 @@
     const r = colEl.getBoundingClientRect();
     return range.start + (clientY - r.top - PAD) / PX;
   }
+  function lessonAt(target, day) {
+    const id = target?.closest?.('.block.lesson')?.dataset.lesson;
+    return id ? day.lessons.find((l) => l.id === id) || null : null;
+  }
+  function openLesson(event, lesson, date) {
+    const r = event.currentTarget.getBoundingClientRect();
+    const keyboard = event.detail === 0;
+    dispatch('lesson', { lesson, date, x: keyboard ? r.left + r.width / 2 : event.clientX, y: keyboard ? r.top + 20 : event.clientY });
+  }
   function createDown(event, day) {
-    if (drag || event.target !== event.currentTarget || event.button > 0) return;
+    // A press on a lesson counts too: dragging draws an entry over it, a click opens it.
+    const lesson = lessonAt(event.target, day);
+    if (drag || (event.target !== event.currentTarget && !lesson) || event.button > 0) return;
     const r = event.currentTarget.getBoundingClientRect();
     const m = Math.max(range.start, Math.min(range.end - SNAP, Math.floor(minuteAt(event.currentTarget, event.clientY) / SNAP) * SNAP));
     const touch = event.pointerType !== 'mouse';
     create = {
       date: day.key,
+      lesson,
       pointerId: event.pointerId,
       y0: event.clientY,
       colTop: r.top,
@@ -656,6 +668,10 @@
     const c = create;
     create = null;
     if (c.touch && Math.abs(event.clientY - c.y0) > 10) return; // that was a scroll
+    if (c.lesson && !c.moved) {
+      dispatch('lesson', { lesson: c.lesson, date: c.date, x: event.clientX, y: event.clientY });
+      return;
+    }
     const minutes = c.moved ? c.end - c.start : 60;
     dispatch('new', { date: c.date, start: fromMinutes(c.start), minutes, x: event.clientX, y: event.clientY });
   }
@@ -875,11 +891,11 @@
         {/each}
         {#each blocksByDay.get(day.key) || [] as b (b.kind + b.id)}
           {#if b.kind === 'lesson'}
-            <div class="block lesson" style={blockStyle(b, PX)} title={`Lektion: ${b.title} ${timeRange(b)}${b.sub ? ` · ${b.sub}` : ''}`}>
+            <button class="block lesson" type="button" data-lesson={b.item.id} style={blockStyle(b, PX)} on:click={(e) => e.detail === 0 && openLesson(e, b.item, day.key)} title={`Lektion: ${b.title} ${timeRange(b)}${b.sub ? ` · ${b.sub}` : ''}`}>
               <span class="b-title"><i class="b-dot" aria-hidden="true"></i><span class="bt">{b.title}</span></span>
               <span class="b-time mono">{timeRange(b)}{#if single && b.sub}{` · ${b.sub}`}{/if}</span>
               {#if !single && b.sub && (b.end - b.start) * PX >= 50}<span class="b-time b-room">{b.sub}</span>{/if}
-            </div>
+            </button>
           {:else if b.kind === 'external'}
             <button
               class="block external"
@@ -1001,7 +1017,7 @@
                   <span class="mono">{it.item.start || (isAppointment(it.item) ? 'ganztags' : 'offen')}</span><span class="wl-t">{sessionName(it.item)}</span><span class="wl-k">{isAppointment(it.item) ? 'Termin' : formatMinutes(it.item.minutes)}</span>
                 </button>
               {:else}
-                <span class="wl-item lesson" style={`--c:${colorOf(colors, it.item.moduleId, 'var(--rule-strong)')}`}><span class="mono">{it.item.start}</span><span class="wl-t">{lessonLabelFor($appState, it.item)}</span></span>
+                <button class="wl-item lesson" type="button" on:click={(e) => openLesson(e, it.item, day.key)} style={`--c:${colorOf(colors, it.item.moduleId, 'var(--rule-strong)')}`}><span class="mono">{it.item.start}</span><span class="wl-t">{lessonLabelFor($appState, it.item)}</span></button>
               {/if}
             </li>
           {/each}
@@ -1387,12 +1403,17 @@
   }
   .block.lesson {
     left: 2px;
-    right: 2px;
+    width: calc(100% - 4px);
     border: 1px solid color-mix(in srgb, var(--c) 16%, transparent);
     background: color-mix(in srgb, var(--c) 7%, var(--frame));
     color: var(--ink-2);
     border-radius: 6px;
-    pointer-events: none;
+    cursor: pointer;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .block.lesson:hover {
+      background: color-mix(in srgb, var(--c) 13%, var(--frame));
+    }
   }
   .block.lesson .b-title {
     font-weight: 500;
@@ -1747,7 +1768,7 @@
     font-size: var(--text-xs);
   }
   .wl-item.lesson {
-    min-height: 36px;
+    cursor: pointer;
     padding: 5px 12px 5px 14px;
     background: var(--ev-lesson-bg);
     --wl-bar: var(--c);

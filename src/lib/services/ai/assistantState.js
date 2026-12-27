@@ -13,7 +13,7 @@ import { addDays, dateKey, isValidDateKey, todayKey } from '../../data/dates.js'
 import { fromMinutes } from '../../data/planning.js';
 import { noteFavorites } from '../../stores/notes.js';
 import { cloud } from '../../stores/cloud.js';
-import { calendarExperiencePref, layoutPref, mobilePref, resolveCalendarExperience } from '../../stores/viewPrefs.js';
+import { calendarExperiencePref, layoutPref, mobilePref, textSizePref, resolveCalendarExperience } from '../../stores/viewPrefs.js';
 import { getLastWeekSessions, getTodaySessions, loadPomodoroHistoryState, summarizeSessions } from '../store.js';
 import { getPomodoro, getPomodoroPrefs, PHASE, remainingMs } from '../pomodoroEngine.js';
 import {
@@ -130,6 +130,7 @@ function deviceSettings() {
   return {
     layout: layout.mode,
     sidebarColor: layout.tone || 'neutral',
+    textSize: get(textSizePref),
     phoneMode: get(mobilePref).mode,
     calendarView: resolveCalendarExperience(get(calendarExperiencePref)),
     workMinutes, shortBreakMinutes, longBreakMinutes, longBreakEvery, autoStartBreak, autoStartWork, sound, focusScene,

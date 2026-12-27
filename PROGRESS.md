@@ -14,4 +14,4 @@ Stand 27.12.2026, Website 2.23.0 (Auftrag «Autonomous Improvement», Phase 1 De
 - **Sync-Regel:** Zeilen mit verschiedenen Spalten nie in einer Anfrage senden (`groupByColumns` in `neonData.js`), sonst scheitert das Speichern mit Fehler 23502.
 - **Termine:** Eigene Termine liegen in `sessions` mit `external.type = 'appointment'` (`data/appointments.js`), ohne eigene Tabelle. Wer Lernzeiten zählt oder vorschlägt, muss `isAppointment` ausschliessen.
 - **Desktop-App 1.4.3:** teilt `src/lib` und beachtet Quartale; Änderungen dort erreichen sie erst mit einer eigenen neuen Version.
-- **Offen:** Mit echtem Touchpad sowie echten Google- und Outlook-Konten prüfen, Zwei-Finger-Zoom und Wischen auf einem echten Handy. Klassischer Kalender ohne Lektionsdetails. Notiz-Favoriten bleiben auf dem Gerät.
+- **Offen:** Mit echtem Touchpad sowie echten Google- und Outlook-Konten prüfen, Zwei-Finger-Zoom und Wischen auf einem echten Handy. Notiz-Favoriten bleiben auf dem Gerät.
