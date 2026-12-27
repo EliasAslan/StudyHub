@@ -184,7 +184,7 @@ test('cursors say what the pointer can do', async ({ page }) => {
   expect(await cursor(day(page, '2026-12-25'))).toBe('cell');
   expect(await cursor(block(page, 'Analysis'))).toBe('grab');
   expect(await cursor(block(page, 'Analysis').locator('.resize-handle.bottom'))).toBe('ns-resize');
-  expect(await cursor(page.locator('.ev-block.lesson').first())).toBe('default');
+  expect(await cursor(page.locator('.ev-block.lesson').first())).toBe('pointer');
 });
 
 test('the keyboard moves, resizes and deletes a focused block', async ({ page }) => {

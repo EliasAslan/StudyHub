@@ -1,12 +1,14 @@
 <script>
   /**
    * Phone mode "Mehr": every place that is not in the dock, the programme
-   * switch and the sync state. Plain rows, large touch targets.
+   * switch and the sync state. Two columns, so everything is in reach of a thumb.
    */
   import { appState, updateSettings } from '../stores/app.js';
   import { aiReady } from '../stores/ai.js';
   import { route, navigate } from '../router.js';
   import { syncProblem } from '../stores/ui.js';
+  import { now as clockNow } from '../stores/clock.js';
+  import { todayKey } from '../data/dates.js';
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
 
@@ -14,9 +16,9 @@
   export let onClose = () => {};
 
   const BASE_PLACES = [
-    { href: '#/focus', label: 'Fokus', icon: 'focus', routes: ['focus'] },
     { href: '#/exams', label: 'Prüfungen', icon: 'exams', routes: ['exams'] },
     { href: '#/notes', label: 'Notizen', icon: 'notes', routes: ['notes', 'note'] },
+    { href: '#/focus', label: 'Fokus', icon: 'focus', routes: ['focus'] },
     { href: '#/modules', label: 'Module', icon: 'modules', routes: ['modules', 'module'] },
     { href: '#/links', label: 'Links', icon: 'links', routes: ['links'] },
     { href: '#/settings', label: 'Einstellungen', icon: 'settings', routes: ['settings', 'widget', 'desktop'] },
@@ -29,6 +31,11 @@
         BASE_PLACES[5],
       ]
     : BASE_PLACES;
+
+  $: today = todayKey(new Date($clockNow));
+  $: upcomingExams = ($appState.exams || []).filter((e) => e.date >= today).length;
+  /** What waits behind a place; nothing is shown for zero. */
+  $: hints = { '#/exams': upcomingExams ? `${upcomingExams} ${upcomingExams === 1 ? 'steht' : 'stehen'} an` : '' };
 
   $: programs = $appState.programs || [];
   $: currentProgramId = $appState.settings.currentProgramId || programs[0]?.id;
@@ -55,8 +62,7 @@
             on:click={onClose}
           >
             <span class="icon"><Icon name={place.icon} size={19} /></span>
-            <span class="label">{place.label}</span>
-            <Icon name="chevronRight" size={16} />
+            <span class="label">{place.label}{#if hints[place.href]}<small>{hints[place.href]}</small>{/if}</span>
           </a>
         </li>
       {/each}
@@ -88,8 +94,9 @@
 
 <style>
   .places {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -97,23 +104,25 @@
   .place {
     display: flex;
     align-items: center;
-    gap: 14px;
-    min-height: 52px;
-    padding: 0 6px;
-    border-radius: 12px;
+    gap: 10px;
+    min-height: 60px;
+    padding: 0 10px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
     color: var(--ink);
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
   }
+  li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .place:active {
     background: var(--surface-2);
-  }
-  .place > :global(svg) {
-    color: var(--ink-3);
   }
   .icon {
     display: grid;
     place-items: center;
+    flex: none;
     width: 34px;
     height: 34px;
     border-radius: 10px;
@@ -122,8 +131,16 @@
   }
   .label {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: var(--text-base);
     font-weight: 550;
+  }
+  .label small {
+    display: block;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 400;
   }
   .place[aria-current='page'] .label {
     color: var(--accent-strong);
@@ -131,10 +148,6 @@
   .place[aria-current='page'] .icon {
     background: var(--accent-soft);
     color: var(--accent-strong);
-  }
-  li + li .place {
-    box-shadow: 0 -1px 0 var(--rule);
-    border-radius: 0;
   }
   .programs {
     display: grid;

@@ -30,10 +30,9 @@
     dayLoad,
     hourRange,
     freeDayFor,
-    lessonsOnDate,
     sessionConflictMap,
   } from '../../data/planning.js';
-  import { lessonLabel as lessonLabelFor } from '../../data/schedule.js';
+  import { dayBlocks, dayModel } from '../../data/dayBlocks.js';
   import { weekdayShort, parseDateKey, formatDate, todayKey, addDays, startOfWeek, dateKey } from '../../data/dates.js';
   import { moduleColorMap, moduleColor as colorOf } from '../../data/moduleColors.js';
   import { openExternalEvent } from '../../stores/externalEvent.js';
@@ -45,7 +44,7 @@
     snapshotColumns,
     findColumnInSnapshot,
   } from './calendarDrag.js';
-  import { DEFAULT_HOUR_HEIGHT, MAX_HOUR_HEIGHT, nextHourHeight } from './spatialCalendar.js';
+  import { DEFAULT_HOUR_HEIGHT, MAX_HOUR_HEIGHT, MIN_HOUR_HEIGHT, nextHourHeight } from './spatialCalendar.js';
   import { computeZoomAnchor, computeAnchoredScrollTop } from './calendarZoom.js';
   import { createTapeScroller, isDiscreteMouseWheel, normalizeWheelDelta } from './wheelPhysics.js';
   import { isDeleteKey } from '../../actions/deleteKey.js';
@@ -60,6 +59,9 @@
   export let categories = { lessons: true, exams: true, homework: true, sessions: true, external: true };
   export let ghost = null;
   export let hourHeight = DEFAULT_HOUR_HEIGHT;
+  /** Read by the parent (bind:) for its zoom buttons: pixels per hour now and at least. */
+  export let shownHourHeight = DEFAULT_HOUR_HEIGHT;
+  export let minHourHeight = MIN_HOUR_HEIGHT;
   /** Time of day at the upper edge (minutes); null opens at the start of the study day. */
   export let initialTopMinute = null;
 
@@ -106,18 +108,20 @@
   // calendar). The study day always fills the height, so nothing is left empty below it.
   $: fullDay = $calendarPrefs.fullDay === true;
   $: studyRange = hourRange($planningState.settings, [
-    ...(single ? days : days.slice(1, -1)).flatMap((d) => blocksFor(d, $planningState, categories)),
+    ...(single ? days : days.slice(1, -1)).flatMap((d) => dayBlocks(d, $planningState, categories)),
     ...ghostBlock(ghost, visibleKeys),
   ]);
   $: range = fullDay ? { start: 0, end: DAY } : studyRange;
   $: fitHeight = fullDay || !viewHeight ? 0 : Math.min(MAX_HOUR_HEIGHT, (viewHeight - PAD * 2) / ((range.end - range.start) / 60));
   $: shownHourHeight = Math.max(hourHeight, fitHeight);
+  $: minHourHeight = Math.max(MIN_HOUR_HEIGHT, fitHeight);
   $: PX = shownHourHeight / 60;
   $: keepTimeInView(range, PX, fullDay);
   $: nowDate = new Date($clockNow);
   $: today = todayKey(nowDate);
   $: nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
   $: single = mode === 'day';
+  $: nowShown = visibleKeys.includes(today) && nowMinutes >= range.start && nowMinutes <= range.end;
 
   // Effective start date of the 7-day visible window in Week mode
   $: propWeekStart = weekStart || dateKey(startOfWeek(parseDateKey(anchor) || nowDate));
@@ -127,14 +131,6 @@
   $: effectiveWeekStart = localTapeStart || propWeekStart;
 
   // Build day models: in Week mode render a 9-day infinite tape (1 before + 7 visible + 1 after)
-  function buildDayModel(key, state) {
-    const exams = (state.exams || []).filter((e) => e.date === key);
-    const due = (state.homework || []).filter((h) => !h.done && h.dueDate === key);
-    const lessons = lessonsOnDate(state, key);
-    const freeDay = freeDayFor(state.settings, key);
-    return { key, exams, due, lessons, freeDay };
-  }
-
   $: visibleKeys = single
     ? [anchor]
     : Array.from({ length: 7 }, (_, i) => addDays(effectiveWeekStart, i));
@@ -143,7 +139,7 @@
     ? [anchor]
     : Array.from({ length: 9 }, (_, i) => addDays(effectiveWeekStart, i - 1));
 
-  $: days = renderKeys.map((k) => buildDayModel(k, $planningState));
+  $: days = renderKeys.map((k) => dayModel(k, $planningState));
   $: modules = new Map(($appState.modules || []).map((m) => [m.id, m]));
   $: colors = moduleColorMap($appState.modules || []);
   $: conflictsBySession = sessionConflictMap($planningState, $planningState.sessions || []);
@@ -157,6 +153,20 @@
   $: activeDayFree = single ? freeDayFor($planningState.settings, anchor) : null;
   $: activeDayHomework = single ? ($appState.homework || []).filter((h) => h.dueDate === anchor) : [];
   $: activeDayExams = single ? ($appState.exams || []).filter((e) => e.date === anchor) : [];
+
+  // The row above the hours stays low: three entries per day, the rest on demand.
+  const ALLDAY_SHOWN = 3;
+  let allDayOpen = false;
+  function allDayItems(d, cats, state) {
+    return [
+      ...(cats.external !== false ? state.externalAllDay?.[d.key] || [] : []).map((item, i) => ({ kind: 'external', id: `x-${i}`, title: item.title || 'Termin', item })),
+      ...untimedExams(d).map((item) => ({ kind: 'exam', id: `e-${item.id}`, title: item.title, item })),
+      ...untimedSessions(d.key, cats, state).map((item) => ({ kind: 'session', id: `s-${item.id}`, title: sessionName(item), item })),
+      ...(cats.homework !== false ? d.due : []).map((item) => ({ kind: 'homework', id: `h-${item.id}`, title: item.title, item })),
+    ];
+  }
+  $: allDayMost = Math.max(0, ...days.map((d) => allDayItems(d, categories, $planningState).length));
+  $: if (allDayMost <= ALLDAY_SHOWN) allDayOpen = false;
 
   $: hasAllDayRow = days.some((d) => {
     if (d.freeDay) return true;
@@ -353,91 +363,6 @@
     if (drag?.moved && typeof document !== 'undefined') document.body.style.cursor = '';
   });
 
-  function blocksFor(day, state, cats) {
-    const out = [];
-    if (cats.lessons !== false) {
-      for (const l of day.lessons || []) {
-        const s = toMinutes(l.start);
-        const e = toMinutes(l.end);
-        if (s == null || e == null || e <= s) continue;
-        out.push({
-          kind: 'lesson',
-          id: `l-${l.id}`,
-          start: s,
-          end: e,
-          title: lessonLabelFor(state, l),
-          sub: [l.room, l.teacher].filter(Boolean).join(' · '),
-          item: l,
-        });
-      }
-    }
-    const foreground = [];
-    if (cats.exams !== false) {
-      for (const ex of day.exams || []) {
-        const s = toMinutes(ex.time);
-        if (s == null) continue;
-        foreground.push({
-          kind: 'exam',
-          id: `e-${ex.id}`,
-          rawId: ex.id,
-          start: s,
-          end: s + (Number(ex.durationMinutes) || 60),
-          title: ex.title,
-          sub: ex.room || '',
-          item: ex,
-        });
-      }
-    }
-    if (cats.external !== false) {
-      for (const [i, ext] of (state.externalBusy?.[day.key] || []).entries()) {
-        foreground.push({
-          kind: 'external',
-          id: `ext-${day.key}-${ext.id || i}`,
-          rawId: ext.id || `ext-${i}`,
-          start: ext.start,
-          end: ext.end,
-          title: ext.title || 'Belegt',
-          sub: ext.source || 'Google',
-          item: ext,
-        });
-      }
-    }
-    for (const se of state.sessions || []) {
-      if (se.date !== day.key || !se.start || se.status === 'skipped' || cats[sessionCategory(se)] === false) continue;
-      const s = toMinutes(se.start);
-      if (s == null) continue;
-      const len = Number(se.minutes) || 30;
-      foreground.push({
-        kind: 'session',
-        id: `s-${se.id}`,
-        rawId: se.id,
-        start: s,
-        end: s + len,
-        title: sessionName(se),
-        sub: formatMinutes(len),
-        item: se,
-      });
-    }
-
-    foreground.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
-    const lanes = [];
-    for (const b of foreground) {
-      let lane = lanes.findIndex((endMin) => endMin <= b.start);
-      if (lane < 0) {
-        lane = lanes.length;
-        lanes.push(b.end);
-      } else {
-        lanes[lane] = b.end;
-      }
-      b.lane = lane;
-    }
-    const laneCount = Math.max(1, lanes.length);
-    return [
-      ...out.map((b) => ({ ...b, lane: 0, lanes: 1 })),
-      ...foreground.map((b) => ({ ...b, lanes: laneCount })),
-    ];
-  }
-
   function blockColor(b) {
     if (b.kind === 'lesson') return colorOf(colors, b.item.moduleId, 'var(--ink-3)');
     if (b.kind === 'exam') return colorOf(colors, b.item.moduleId, 'var(--ev-exam)');
@@ -452,8 +377,10 @@
     if (b.kind === 'lesson') {
       return `top:${top}px;height:${h}px;--c:${c};`;
     }
-    const w = 100 / b.lanes;
-    return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 3px);width:calc(${w}% - 6px);--c:${c};`;
+    // On top of a lesson its edge stays visible, so both can be seen and clicked.
+    const from = b.onLesson ? 14 : 0;
+    const w = (100 - from) / b.lanes;
+    return `top:${top}px;height:${h}px;left:calc(${from + b.lane * w}% + 3px);width:calc(${w}% - 6px);--c:${c};`;
   }
 
   function untimedSessions(dayKey, cats, state) {
@@ -495,7 +422,7 @@
     });
   }
 
-  function onBlockClick(event, b) {
+  function onBlockClick(event, b, dayKey) {
     event.stopPropagation();
     if (Date.now() - lastDragEndedAt < 180) return;
     if (b.kind === 'session') {
@@ -504,6 +431,8 @@
       dispatch('peek', { kind: 'exam', id: b.item.id, x: event.clientX, y: event.clientY });
     } else if (b.kind === 'external') {
       openExternalEvent(b.item);
+    } else if (b.kind === 'lesson') {
+      dispatch('lesson', { lesson: b.item, date: dayKey, x: event.clientX, y: event.clientY });
     }
   }
 
@@ -528,7 +457,6 @@
   }
 
   function onBlockContextMenu(event, b, dayKey) {
-    if (b.kind === 'lesson') return;
     event.preventDefault();
     event.stopPropagation();
     const items = [];
@@ -585,6 +513,14 @@
     } else if (b.kind === 'external') {
       // Deleting there cannot be undone here, so it stays in the dialog, which asks first.
       items.push({ label: b.item.editable ? 'Bearbeiten oder löschen' : 'Details anzeigen', icon: 'edit', run: () => openExternalEvent(b.item) });
+    }
+    else if (b.kind === 'lesson') {
+      const at = { x: event.clientX, y: event.clientY };
+      items.push({ label: 'Details und Aufgaben', icon: 'overview', run: () => dispatch('lesson', { lesson: b.item, date: dayKey, ...at }) });
+      items.push({ label: 'Hausaufgabe für dieses Fach', icon: 'homework', run: () => dispatch('lessonHomework', { lesson: b.item, date: dayKey }) });
+      if (b.item.moduleId) items.push({ label: 'Modul öffnen', icon: 'modules', run: () => navigate(modulePath(b.item.moduleId)) });
+      items.push({ separator: true });
+      items.push({ label: 'Stundenplan bearbeiten', icon: 'clock', run: () => navigate('/settings/schedule') });
     }
     if (items.length) openContextMenu(event, items, { label: b.title });
   }
@@ -1118,7 +1054,7 @@
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       const r = event.currentTarget.getBoundingClientRect();
-      onBlockClick({ clientX: r.left + r.width / 2, clientY: r.top + 12, stopPropagation() {} }, b);
+      onBlockClick({ clientX: r.left + r.width / 2, clientY: r.top + 12, stopPropagation() {} }, b, dayKey);
       return;
     }
     if (b.kind === 'session' && isDeleteKey(event)) {
@@ -1210,59 +1146,44 @@
 
     <!-- Sticky All-Day / Due Homework Strip -->
     {#if hasAllDayRow}
-      <div class="allday-row">
-        <div class="allday-gutter">Ganztägig</div>
+      <div class="allday-row" class:open={allDayOpen}>
+        <div class="allday-gutter">
+          {#if allDayMost > ALLDAY_SHOWN}
+            <button class="allday-toggle" type="button" aria-expanded={allDayOpen} aria-label={allDayOpen ? 'Weniger Einträge zeigen' : 'Alle Einträge zeigen'} title={allDayOpen ? 'Weniger zeigen' : 'Alle zeigen'} on:click={() => (allDayOpen = !allDayOpen)}>
+              <Icon name="chevronDown" size={14} />
+            </button>
+          {:else}Tag{/if}
+        </div>
         <div class="tape-clip">
           <div class="tape-strip" class:week-tape={!single} bind:this={alldayStripEl}>
             {#each days as d (d.key)}
-              {@const extAllDay = categories.external !== false ? ($planningState.externalAllDay?.[d.key] || []) : []}
-              {@const untimed = untimedSessions(d.key, categories, $planningState)}
-              {@const dueHw = categories.homework !== false ? (d.due || []) : []}
+              {@const items = allDayItems(d, categories, $planningState)}
+              {@const shownItems = allDayOpen || items.length <= ALLDAY_SHOWN ? items : items.slice(0, ALLDAY_SHOWN - 1)}
               <div class="allday-cell" class:drop={dropDay === d.key}>
                 {#if d.freeDay}
                   <span class="ad-pill free">{d.freeDay.label || 'Frei'}</span>
                 {/if}
-                {#each extAllDay as ext, i (i)}
-                  <button class="ad-pill ext" type="button" on:click={() => openExternalEvent(ext)}>
-                    {ext.title || 'Termin'}
-                  </button>
+                {#each shownItems as it (it.id)}
+                  {#if it.kind === 'external'}
+                    <button class="ad-pill ext" type="button" title={it.title} on:click={() => openExternalEvent(it.item)}>{it.title}</button>
+                  {:else}
+                    <button
+                      class="ad-pill {it.kind === 'homework' ? 'hw' : it.kind} movable"
+                      class:appointment={it.kind === 'session' && isAppointment(it.item)}
+                      class:dimmed={draggingId === `pill-${it.item.id}`}
+                      type="button"
+                      title={it.title}
+                      on:pointerdown={(e) => startPillDrag(e, it.kind, it.item, d.key)}
+                      on:click={(e) => onPillClick(e, it.kind, it.item)}
+                    >
+                      {#if it.kind !== 'session'}<i class="ad-dot" style={`background:${colorOf(colors, it.item.moduleId, it.kind === 'exam' ? 'var(--ev-exam)' : 'var(--ev-homework)')}`} aria-hidden="true"></i>{/if}
+                      <span>{it.title}</span>
+                    </button>
+                  {/if}
                 {/each}
-                {#each untimedExams(d) as ex (ex.id)}
-                  <button
-                    class="ad-pill exam movable"
-                    class:dimmed={draggingId === `pill-${ex.id}`}
-                    type="button"
-                    on:pointerdown={(e) => startPillDrag(e, 'exam', ex, d.key)}
-                    on:click={(e) => onPillClick(e, 'exam', ex)}
-                  >
-                    <i class="ad-dot exam" aria-hidden="true"></i>
-                    <span>{ex.title}</span>
-                  </button>
-                {/each}
-                {#each untimed as se (se.id)}
-                  <button
-                    class="ad-pill session movable"
-                    class:appointment={isAppointment(se)}
-                    class:dimmed={draggingId === `pill-${se.id}`}
-                    type="button"
-                    on:pointerdown={(e) => startPillDrag(e, 'session', se, d.key)}
-                    on:click={(e) => onPillClick(e, 'session', se)}
-                  >
-                    {sessionName(se)}
-                  </button>
-                {/each}
-                {#each dueHw as hw (hw.id)}
-                  <button
-                    class="ad-pill hw movable"
-                    class:dimmed={draggingId === `pill-${hw.id}`}
-                    type="button"
-                    on:pointerdown={(e) => startPillDrag(e, 'homework', hw, d.key)}
-                    on:click={(e) => onPillClick(e, 'homework', hw)}
-                  >
-                    <i class="ad-dot" aria-hidden="true"></i>
-                    <span>{hw.title}</span>
-                  </button>
-                {/each}
+                {#if shownItems.length < items.length}
+                  <button class="ad-more" type="button" on:click={() => (allDayOpen = true)}>+{items.length - shownItems.length} weitere</button>
+                {/if}
               </div>
             {/each}
           </div>
@@ -1277,10 +1198,11 @@
         <!-- Pinned Time Gutter -->
         <div class="time-gutter" aria-hidden="true">
           {#each hours as m (m)}
-            <span class="hour-label mono" style={`top:${(m - range.start) * PX + PAD}px`}>
+            <span class="hour-label mono" class:covered={nowShown && Math.abs(m - nowMinutes) * PX < 13} style={`top:${(m - range.start) * PX + PAD}px`}>
               {m === 24 * 60 ? '24:00' : fromMinutes(m)}
             </span>
           {/each}
+          {#if nowShown}<span class="now-label mono" style={`top:${(nowMinutes - range.start) * PX + PAD}px`}>{fromMinutes(nowMinutes)}</span>{/if}
         </div>
 
         <!-- Infinite-Tape Day Columns -->
@@ -1292,7 +1214,7 @@
               {@const dow = dateObj ? dateObj.getDay() : 1}
               {@const isWeekend = dow === 0 || dow === 6}
               {@const isFirstOfMonth = Number(d.key.slice(8)) === 1}
-              {@const dayBlocks = blocksFor(d, $planningState, categories)}
+              {@const blocks = dayBlocks(d, $planningState, categories)}
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <div
                 class="day-col"
@@ -1339,7 +1261,7 @@
                   </div>
                 {/if}
 
-                {#each dayBlocks as b (b.id)}
+                {#each blocks as b (b.id)}
                   {@const isDone = b.kind === 'session' && b.item.status === 'done'}
                   {@const hasConflict = b.kind === 'session' && (conflictsBySession.get(b.rawId) || []).length > 0}
                   {@const canResize = canMove(b)}
@@ -1351,10 +1273,10 @@
                     class:detailed={single}
                     class:editable={canResize}
                     style={blockStyle(b, PX, range)}
-                    title={b.kind === 'lesson' ? `${b.title}${b.sub ? ` · ${b.sub}` : ''} — Doppelklick öffnet Stundenplan` : undefined}
-                    role={b.kind === 'lesson' ? 'button' : 'button'}
+                    title={b.kind === 'lesson' ? `${b.title}${b.sub ? ` · ${b.sub}` : ''}` : undefined}
+                    role="button"
                     tabindex="0"
-                    on:click={(e) => onBlockClick(e, b)}
+                    on:click={(e) => onBlockClick(e, b, d.key)}
                     on:dblclick={(e) => {
                       if (b.kind === 'lesson') {
                         e.stopPropagation();
@@ -1660,9 +1582,9 @@
     width: 56px;
     flex: none;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: flex-end;
-    padding: 6px 8px 6px 4px;
+    padding: 7px 8px 6px 4px;
     font-size: 0.62rem;
     color: var(--ink-3);
     border-right: 1px solid var(--rule-soft);
@@ -1704,8 +1626,35 @@
   .ad-pill.session { background: var(--ev-session-bg); color: var(--ink); }
   .ad-pill.session.appointment { background: color-mix(in srgb, var(--ev-event) 14%, var(--surface)); }
   .ad-pill.ext { background: color-mix(in srgb, var(--sys-blue) 12%, var(--surface)); color: var(--ink); }
-  .ad-dot { width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--ev-homework); }
-  .ad-dot.exam { background: var(--ev-exam); }
+  .ad-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; }
+  .allday-row.open { max-height: 45%; overflow-y: auto; }
+  .allday-toggle {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .allday-toggle:hover { background: var(--surface-2); color: var(--ink); }
+  .allday-row.open .allday-toggle :global(svg) { transform: rotate(180deg); }
+  .ad-more {
+    align-self: flex-start;
+    padding: 1px 6px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ad-more:hover { background: var(--surface-2); color: var(--ink); }
 
   /* Scrollable hourly timeline */
   .tl-scroll {
@@ -1730,7 +1679,8 @@
     border-right: 1px solid var(--rule-soft);
     user-select: none;
   }
-  .hour-label {
+  .hour-label,
+  .now-label {
     position: absolute;
     right: 8px;
     transform: translateY(-50%);
@@ -1738,6 +1688,9 @@
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
   }
+
+  .hour-label.covered { visibility: hidden; }
+  .now-label { color: var(--danger); font-weight: 600; }
 
   .day-col {
     position: relative;
@@ -1822,9 +1775,8 @@
     right: 2px;
     z-index: 2;
     border: 1px solid var(--rule-soft);
-    background: color-mix(in srgb, var(--c) 7%, var(--surface-sunken));
+    background: color-mix(in srgb, var(--c) var(--lesson-tint), var(--surface-sunken));
     color: var(--ink-2);
-    cursor: default;
   }
   .ev-block.exam {
     z-index: 4;
@@ -1844,6 +1796,10 @@
       background: color-mix(in srgb, var(--c) 19%, var(--surface));
     }
   }
+  @media (hover: hover) and (pointer: fine) {
+    .ev-block.lesson:hover { background: color-mix(in srgb, var(--c) calc(var(--lesson-tint) + 6%), var(--surface-sunken)); }
+  }
+  .ev-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .ev-block.done { opacity: 0.58; }
   .ev-block.done .ev-title { text-decoration: line-through; }
   .ev-block.conflict { border-color: var(--warn); }

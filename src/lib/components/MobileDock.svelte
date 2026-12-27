@@ -113,9 +113,7 @@
     height: 64px;
     padding: 0 8px;
     border-radius: 18px;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    backdrop-filter: blur(20px) saturate(1.2);
-    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    background: var(--surface);
     box-shadow:
       0 0 0 1px var(--rule),
       var(--shadow-2);

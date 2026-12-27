@@ -18,6 +18,8 @@
   import CalendarSidebar from '../components/calendar/CalendarSidebar.svelte';
   import CalendarWorkspace from '../components/calendar/CalendarWorkspace.svelte';
   import MonthGrid from '../components/calendar/MonthGrid.svelte';
+  import LessonPeek from '../components/calendar/LessonPeek.svelte';
+  import PhoneWeekGrid from '../components/calendar/PhoneWeekGrid.svelte';
   import SessionPeek from '../components/calendar/SessionPeek.svelte';
   import { isCalendarWorkspaceMode } from '../stores/workspace.js';
   import PhoneDaySchedule from '../components/PhoneDaySchedule.svelte';
@@ -322,6 +324,18 @@
     return ($appState.modules || []).find((m) => m.id === id)?.code || '';
   }
 
+  $: phoneWeekLayout = $calendarPrefs.phoneWeek === 'list' ? 'list' : 'grid';
+  function setPhoneWeek(value) {
+    calendarPrefs.update((prefs) => ({ ...prefs, phoneWeek: value }));
+  }
+
+  // A tapped lesson: details, homework and tests of the subject.
+  let lessonPeek = null; // {lesson, date, x, y}
+  function addLessonHomework({ date, moduleId }) {
+    openAdd('homework', date);
+    addModule = moduleId;
+  }
+
   function setView(value, { animate = false } = {}) {
     if (animate && value !== view) triggerViewMotion('fade');
     routeView = value;
@@ -369,6 +383,11 @@
   let swipeStart = null;
   function swipeDown(event) {
     if (event.pointerType !== 'touch') return;
+    // A second finger means pinching, not turning the page.
+    if (!event.isPrimary) {
+      swipeStart = null;
+      return;
+    }
     swipeStart = { x: event.clientX, y: event.clientY };
   }
   function swipeUp(event) {
@@ -376,7 +395,7 @@
     const dx = event.clientX - swipeStart.x;
     const dy = event.clientY - swipeStart.y;
     swipeStart = null;
-    if (Math.abs(dx) > 70 && Math.abs(dy) < 50) shift(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 60 && Math.abs(dy) < Math.abs(dx) * 0.7) shift(dx < 0 ? 1 : -1);
   }
 
   // Trackpad or Shift + wheel: one swipe turns exactly one day, week or month,
@@ -724,12 +743,34 @@
           <button class="phone-nav-btn" type="button" aria-label="Vorherige Woche" on:click={() => shift(-1)}>
             <Icon name="chevronLeft" size={18} />
           </button>
-          <span class="phone-sub-title" aria-live="polite">{weekTitle}</span>
+          <span class="phone-sub-title" aria-live="polite">{weekTitle.replace(/ \d{4}$/, '')}</span>
+          <div class="day-layout-switch" role="group" aria-label="Wochendarstellung">
+            <button type="button" class:active={phoneWeekLayout === 'grid'} aria-pressed={phoneWeekLayout === 'grid'} aria-label="Als Zeitraster anzeigen" title="Zeitraster" on:click={() => setPhoneWeek('grid')}>
+              <Icon name="calendar" size={14} />
+            </button>
+            <button type="button" class:active={phoneWeekLayout === 'list'} aria-pressed={phoneWeekLayout === 'list'} aria-label="Als Liste anzeigen" title="Liste" on:click={() => setPhoneWeek('list')}>
+              <Icon name="menu" size={14} />
+            </button>
+          </div>
           <button class="phone-nav-btn" type="button" aria-label="Nächste Woche" on:click={() => shift(1)}>
             <Icon name="chevronRight" size={18} />
           </button>
         </div>
-        <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+        <div class="phone-week" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
+          {#if phoneWeekLayout === 'grid'}
+            <PhoneWeekGrid
+              days={showWeekend ? weekDays : weekDays.slice(0, 5)}
+              draft={ghost}
+              on:day={(e) => openDay(e.detail)}
+              on:lesson={(e) => (lessonPeek = e.detail)}
+              on:session={(e) => openSessionPeek(e.detail)}
+              on:peek={(e) => openPeek(e.detail)}
+              on:new={(e) => gridNew(e.detail)}
+            />
+          {:else}
+            <WeekPlanner peekable on:peek={(e) => openPeek(e.detail)} anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} on:day={(e) => openDay(e.detail)} />
+          {/if}
+        </div>
       </div>
     {:else if view === 'month'}
       <div class="phone-cal-card">
@@ -744,6 +785,7 @@
             <Icon name="chevronRight" size={18} />
           </button>
         </div>
+        <div class="phone-month" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
         <div class="weekdays phone-weekdays" aria-hidden="true">
           {#each weekdayLabels as label}<span>{label}</span>{/each}
         </div>
@@ -772,6 +814,7 @@
               </button>
             {/each}
           {/each}
+        </div>
         </div>
       </div>
 
@@ -1079,6 +1122,11 @@
 {#if peek}
   {#key peek.kind + peek.id}
     <EventPeek kind={peek.kind} id={peek.id} x={peek.x} y={peek.y} on:close={() => (peek = null)} on:edit={(e) => peekEdit(e.detail)} on:plan={(e) => peekPlan(e.detail)} />
+  {/key}
+{/if}
+{#if lessonPeek}
+  {#key lessonPeek}
+    <LessonPeek {...lessonPeek} on:close={() => (lessonPeek = null)} on:homework={(e) => addLessonHomework(e.detail)} on:peek={(e) => openPeek(e.detail)} />
   {/key}
 {/if}
 {#if sessionPeek}
@@ -1735,7 +1783,9 @@
   .s-marks .session {
     background: var(--ev-session);
   }
-  .day-body {
+  .day-body,
+  .phone-week,
+  .phone-month {
     touch-action: pan-y;
   }
   .day-panel,

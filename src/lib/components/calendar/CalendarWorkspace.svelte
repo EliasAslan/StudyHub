@@ -29,7 +29,7 @@
   } from '../../stores/workspace.js';
   import { calendarPrefs } from '../../stores/viewPrefs.js';
   import { monthModel } from '../../data/calendar.js';
-  import { fromMinutes } from '../../data/planning.js';
+  import { fromMinutes, nextLessonDateForModule } from '../../data/planning.js';
   import {
     todayKey,
     parseDateKey,
@@ -45,6 +45,7 @@
   import {
     SPATIAL_SCALES,
     DEFAULT_HOUR_HEIGHT,
+    MAX_HOUR_HEIGHT,
     stepScale,
     shiftAnchorByScale,
     computeInteractiveZoomScale,
@@ -63,6 +64,7 @@
   import AppointmentDialog from '../AppointmentDialog.svelte';
   import { sessionName, sessionColor, sessionCategory } from '../../data/appointments.js';
   import EventPeek from '../EventPeek.svelte';
+  import LessonPeek from './LessonPeek.svelte';
   import SessionPeek from './SessionPeek.svelte';
   import PlanSessionDialog from '../PlanSessionDialog.svelte';
   import HomeworkDialog from '../HomeworkDialog.svelte';
@@ -568,6 +570,13 @@
     return true;
   }
 
+  let shownHourHeight = DEFAULT_HOUR_HEIGHT;
+  let minHourHeight = DEFAULT_HOUR_HEIGHT;
+  $: zoomPercent = Math.round((shownHourHeight / DEFAULT_HOUR_HEIGHT) * 100);
+  function resetHourZoom() {
+    timelineRef?.zoomBy(DEFAULT_HOUR_HEIGHT / shownHourHeight);
+  }
+
   /** Leaving a zoomed grid: the next view starts at the normal size, around the same time. */
   function topMinuteAtDefaultZoom(topMinute) {
     if (topMinute == null) return null;
@@ -918,7 +927,7 @@
     if (event.defaultPrevented || event.altKey) return;
     const t = event.target;
     if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
-    if (addOpen || planOpen || appointmentDraft || quick || peek || sessionPeek || editHomework || editExam) return;
+    if (addOpen || planOpen || appointmentDraft || quick || peek || sessionPeek || lessonPeek || editHomework || editExam) return;
     if (typeof document !== 'undefined' && document.querySelector('[role="dialog"], .focus-mode, [role="listbox"]')) return;
     if (prevKey.toLowerCase() === 'g' && Date.now() - prevAt < 1200) return;
 
@@ -1095,6 +1104,22 @@
     };
   }
 
+  let lessonPeek = null; // {lesson, date, x, y}
+  function openLessonPeek(detail) {
+    quick = null;
+    peek = null;
+    sessionPeek = null;
+    lessonPeek = detail;
+  }
+  function addSubjectHomework({ date, moduleId }) {
+    openAdd('homework', date);
+    addModule = moduleId;
+  }
+  function addForLesson({ lesson, date }) {
+    const moduleId = lesson.moduleId || '';
+    addSubjectHomework({ date: (moduleId && nextLessonDateForModule($appState, moduleId, date)) || date, moduleId });
+  }
+
   function onMonthEntryClick(event, entry) {
     if (entry.kind === 'external') {
       if (entry.raw) openExternalEvent(entry.raw);
@@ -1186,6 +1211,13 @@
         >
           24 h
         </button>
+      {/if}
+      {#if scale === 'week' || scale === 'day'}
+        <div class="zoom-ctl" role="group" aria-label="Stundenhöhe">
+          <button class="nav-btn" type="button" aria-label="Verkleinern" title="Verkleinern (-)" disabled={shownHourHeight <= minHourHeight + 0.5} on:click={() => timelineRef?.zoomBy(1 / 1.25)}><Icon name="minus" size={14} /></button>
+          <button class="zoom-pct mono" type="button" aria-label={`Zoom ${zoomPercent} %, zurücksetzen`} title="Zurücksetzen. Auch mit Ctrl + Mausrad oder zwei Fingern" on:click={resetHourZoom}>{zoomPercent} %</button>
+          <button class="nav-btn" type="button" aria-label="Vergrössern" title="Vergrössern (+)" disabled={shownHourHeight >= MAX_HOUR_HEIGHT - 0.5} on:click={() => timelineRef?.zoomBy(1.25)}><Icon name="plus" size={14} /></button>
+        </div>
       {/if}
       <div
         class="scale-seg"
@@ -1323,6 +1355,10 @@
         {:else if scale === 'week'}
           <SpatialTimeline
             bind:this={timelineRef}
+            bind:shownHourHeight
+            bind:minHourHeight
+            on:lesson={(e) => openLessonPeek(e.detail)}
+            on:lessonHomework={(e) => addForLesson(e.detail)}
             mode="week"
             anchor={anchorDate}
             weekStart={effectiveWeekStart}
@@ -1346,6 +1382,10 @@
         {:else}
           <SpatialTimeline
             bind:this={timelineRef}
+            bind:shownHourHeight
+            bind:minHourHeight
+            on:lesson={(e) => openLessonPeek(e.detail)}
+            on:lessonHomework={(e) => addForLesson(e.detail)}
             mode="day"
             anchor={anchorDate}
             {categories}
@@ -1408,6 +1448,17 @@
       y={sessionPeek.y}
       on:close={() => (sessionPeek = null)}
       on:edit={(e) => openSessionDialog(e.detail)}
+    />
+  {/key}
+{/if}
+
+{#if lessonPeek}
+  {#key lessonPeek}
+    <LessonPeek
+      {...lessonPeek}
+      on:close={() => (lessonPeek = null)}
+      on:homework={(e) => addSubjectHomework(e.detail)}
+      on:peek={(e) => openPeek(e.detail)}
     />
   {/key}
 {/if}
@@ -1498,6 +1549,9 @@
   .ws-left {
     flex: 1 1 auto;
   }
+  .ws-right {
+    flex: none;
+  }
   .nav-pair {
     display: inline-flex;
     gap: 2px;
@@ -1535,6 +1589,44 @@
     font-weight: 500;
     cursor: pointer;
     transition: background-color var(--motion-quick), color var(--motion-quick), border-color var(--motion-quick), transform 90ms var(--ease-out);
+  }
+  .nav-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .zoom-ctl {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+  }
+  .zoom-pct {
+    min-width: 46px;
+    height: 28px;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 0.7rem;
+    cursor: pointer;
+  }
+  .zoom-pct:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .zoom-pct:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  @media (max-width: 1099.98px) {
+    .zoom-pct {
+      display: none;
+    }
+  }
+  @media (max-width: 959.98px) {
+    .zoom-ctl {
+      display: none;
+    }
   }
   .full-day {
     flex: none;
@@ -1583,6 +1675,7 @@
   }
   .scale-seg {
     position: relative;
+    flex: none;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 2px;
@@ -1625,6 +1718,12 @@
   .seg-btn.active {
     color: var(--ink);
     font-weight: 600;
+  }
+
+  @media (min-width: 900px) and (max-width: 1099.98px) {
+    .seg-btn {
+      padding: 0 8px;
+    }
   }
 
   /* Dual-Layer Apple Calendar-Style Spatial Stage (composite-only: transform + opacity) */
