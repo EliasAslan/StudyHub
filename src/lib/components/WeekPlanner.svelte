@@ -1001,7 +1001,7 @@
                   <span class="mono">{it.item.start || (isAppointment(it.item) ? 'ganztags' : 'offen')}</span><span class="wl-t">{sessionName(it.item)}</span><span class="wl-k">{isAppointment(it.item) ? 'Termin' : formatMinutes(it.item.minutes)}</span>
                 </button>
               {:else}
-                <span class="wl-item lesson" style={`--c:${modules.get(it.item.moduleId)?.accent || 'var(--rule-strong)'}`}><span class="mono">{it.item.start}</span><span class="wl-t">{lessonLabelFor($appState, it.item)}</span></span>
+                <span class="wl-item lesson" style={`--c:${colorOf(colors, it.item.moduleId, 'var(--rule-strong)')}`}><span class="mono">{it.item.start}</span><span class="wl-t">{lessonLabelFor($appState, it.item)}</span></span>
               {/if}
             </li>
           {/each}

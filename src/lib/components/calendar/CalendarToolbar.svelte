@@ -312,7 +312,7 @@
     left: 2px;
     width: calc((100% - 4px) / var(--count, 4));
     border-radius: 6px;
-    background: var(--surface);
+    background: var(--seg-thumb);
     box-shadow: var(--card-shadow);
     transform: translateX(calc(var(--idx, 0) * 100%));
     transition: transform 180ms var(--ease-out);

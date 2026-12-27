@@ -1,0 +1,166 @@
+<script>
+  /**
+   * All subject colours in one place (Einstellungen > Darstellung). Each row
+   * shows the subject the way the calendar draws it; one row opens at a time.
+   */
+  import { appState, moduleColors, modulesByProgram, updateModule } from '../stores/app.js';
+  import { toast } from '../stores/toast.js';
+  import { DEFAULT_MODULE_ACCENT } from '../data/moduleColors.js';
+  import ModuleColorPicker from './ModuleColorPicker.svelte';
+  import Icon from './Icon.svelte';
+
+  let openId = null;
+
+  $: modules = $appState.modules || [];
+  $: groups = ($appState.programs || [])
+    .map((p) => ({ id: p.id, name: p.name, modules: $modulesByProgram.get(p.id) || [] }))
+    .filter((g) => g.modules.length);
+  $: chosen = modules.filter((m) => m.accent && m.accent.toLowerCase() !== DEFAULT_MODULE_ACCENT);
+  // Two subjects in one colour are hard to tell apart in the week.
+  $: twins = modules.filter((m) => modules.some((o) => o.id !== m.id && $moduleColors.get(o.id) === $moduleColors.get(m.id)));
+
+  function allAutomatic() {
+    const before = chosen.map((m) => ({ id: m.id, accent: m.accent }));
+    for (const m of before) updateModule(m.id, { accent: DEFAULT_MODULE_ACCENT });
+    toast('Alle Fachfarben automatisch', {
+      action: { label: 'Rückgängig', fn: () => before.forEach((m) => updateModule(m.id, { accent: m.accent })) },
+    });
+  }
+</script>
+
+{#if modules.length}
+  <section class="card section" id="settings-subject-colors" aria-labelledby="subject-colors-title">
+    <div class="head">
+      <div>
+        <h2 id="subject-colors-title">Fachfarben</h2>
+        <p class="sub">Gelten im Kalender, auf Heute, bei Hausaufgaben und Notizen, auf allen Geräten.</p>
+      </div>
+      {#if chosen.length}
+        <button class="btn btn-xs btn-ghost" type="button" on:click={allAutomatic}>Alle automatisch</button>
+      {/if}
+    </div>
+    {#if twins.length}
+      <p class="twins">Gleiche Farbe: {twins.map((m) => m.title || m.code).join(', ')}</p>
+    {/if}
+    {#each groups as group (group.id)}
+      {#if groups.length > 1}<p class="group">{group.name}</p>{/if}
+      <ul>
+        {#each group.modules as mod (mod.id)}
+          <li class:open={openId === mod.id}>
+            <button class="subject" type="button" aria-expanded={openId === mod.id} on:click={() => (openId = openId === mod.id ? null : mod.id)}>
+              <span class="sample" style:--c={$moduleColors.get(mod.id)}>
+                <span class="name">{mod.title || mod.code}</span>
+                {#if mod.code && mod.title}<span class="code mono">{mod.code}</span>{/if}
+              </span>
+              <Icon name="chevronDown" size={15} />
+            </button>
+            {#if openId === mod.id}
+              <div class="picker">
+                <ModuleColorPicker value={mod.accent} label={`Farbe von ${mod.title || mod.code}`} onPick={(accent) => updateModule(mod.id, { accent })} />
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/each}
+  </section>
+{/if}
+
+<style>
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 20px;
+  }
+  .head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  h2 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .sub,
+  .twins {
+    margin-top: 2px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .twins {
+    color: var(--warn);
+    font-weight: 500;
+  }
+  .group {
+    margin-top: 4px;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 6px;
+  }
+  li.open {
+    grid-column: 1 / -1;
+  }
+  .subject {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 4px 8px 4px 4px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink-3);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .subject:hover {
+    border-color: var(--rule-strong);
+  }
+  .subject:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .open .subject :global(svg) {
+    transform: rotate(180deg);
+  }
+  .sample {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    padding: 7px 10px;
+    border-left: 3px solid var(--c);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--c) 12%, var(--surface));
+    color: var(--ink);
+  }
+  .name {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .code {
+    margin-left: auto;
+    color: var(--ink-2);
+    font-size: 0.7rem;
+  }
+  .picker {
+    padding: 12px 6px 8px;
+  }
+  @media (pointer: coarse) {
+    .subject {
+      min-height: 48px;
+    }
+  }
+</style>

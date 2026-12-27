@@ -1,6 +1,6 @@
 <script>
   import {
-    appState,
+    appState, moduleColors,
     createTopic,
     deleteTopic,
     createNote,
@@ -300,7 +300,7 @@
       <span>{program?.name || ''}</span>
     </nav>
 
-    <header class="module-head" style:--mod={mod.accent}>
+    <header class="module-head" style:--mod={$moduleColors.get(mod.id)}>
       <div class="head-text">
         <p class="code"><i aria-hidden="true"></i>{mod.code || '—'}</p>
         <h1>{mod.title || 'Ohne Titel'}</h1>

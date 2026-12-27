@@ -3,6 +3,8 @@
  * writes localStorage directly. Persistence is debounced, then sync is told.
  */
 
+import { accentCss, CUSTOM_ACCENT_ID, isCustomAccent } from '../data/accentColor.js';
+import { moduleColorMap } from '../data/moduleColors.js';
 import { writable, derived, get } from 'svelte/store';
 import * as store from '../services/store.js';
 import { deleteAttachmentsForOwner, clearAllAttachments } from '../services/attachments.js';
@@ -685,9 +687,21 @@ export function updateSettings(patch) {
 
 export const ACCENTS = ['ink', 'blue', 'indigo', 'purple', 'pink', 'red', 'orange', 'green', 'ochre'];
 
+/** One of ACCENTS or an own colour as #rrggbb (data/accentColor.js keeps it readable). */
 export function applyAccent(accent) {
   if (typeof document === 'undefined') return;
-  document.documentElement.dataset.accent = ACCENTS.includes(accent) ? accent : 'blue';
+  if (isCustomAccent(accent)) {
+    let sheet = document.getElementById('custom-accent');
+    if (!sheet) {
+      sheet = document.createElement('style');
+      sheet.id = 'custom-accent';
+      document.head.append(sheet);
+    }
+    sheet.textContent = accentCss(accent);
+    document.documentElement.dataset.accent = CUSTOM_ACCENT_ID;
+  } else {
+    document.documentElement.dataset.accent = ACCENTS.includes(accent) ? accent : 'blue';
+  }
   rememberStart();
 }
 
@@ -807,6 +821,9 @@ export async function resetAll() {
 /* ------------------------------------------------------------------ */
 /* Derived selectors                                                     */
 /* ------------------------------------------------------------------ */
+
+/** The colour of every subject, by module id (data/moduleColors.js). */
+export const moduleColors = derived(appState, ($s) => moduleColorMap($s.modules || []));
 
 export const startHere = derived([appState, clockNow], ([$s, $ms]) => pickStartHere($s, new Date($ms)));
 export const todayChecklist = derived([appState, clockNow], ([$s, $ms]) => checklistForDay($s, new Date($ms)));

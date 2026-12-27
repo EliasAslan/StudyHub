@@ -29,13 +29,27 @@ export function persistedStore(key, initial) {
 export const LAYOUTS = ['zen', 'classic'];
 export const layoutPref = persistedStore('studyhub_layout', { mode: 'zen', tone: 'neutral' });
 
-/** Colour of the sidebar: neutral, darker, lighter, plain, or pure accent tint (app.css, --chrome-*). */
+/** Colour of the sidebar: the look's own (neutral), darker, lighter, plain, or accent tint (app.css, --chrome-*). */
 export const CHROME_TONES = ['neutral', 'darker', 'lighter', 'plain', 'accent', 'program', 'sand', 'sage', 'sky'];
 
 export function applyLayout(mode, tone = 'neutral') {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.layout = LAYOUTS.includes(mode) ? mode : 'zen';
   document.documentElement.dataset.chrome = CHROME_TONES.includes(tone) ? tone : 'neutral';
+}
+
+/** Text size per device. Sizes in the app are rem, so everything grows together. */
+export const TEXT_SIZES = [
+  { id: 'small', label: 'Klein', percent: 93.75 },
+  { id: 'normal', label: 'Normal', percent: 100 },
+  { id: 'large', label: 'Gross', percent: 112.5 },
+];
+export const textSizePref = persistedStore('studyhub_text_size', 'normal');
+
+export function applyTextSize(id) {
+  if (typeof document === 'undefined') return;
+  const size = TEXT_SIZES.find((s) => s.id === id);
+  document.documentElement.style.fontSize = size && size.percent !== 100 ? `${size.percent}%` : '';
 }
 
 /** Shared layout preference of the classic calendar. */

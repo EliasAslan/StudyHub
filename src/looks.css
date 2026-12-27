@@ -267,6 +267,10 @@
   --frame-edge: rgb(255 255 255 / 0.2);
 }
 
+/* A preview of another look never takes over the headings of the active one. */
+[data-look] {
+  --font-display: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
 /* Paper reads like a notebook: headings in the reading face. */
 [data-look="papier"] {
   --font-display: "Iowan Old Style", "Palatino Linotype", Charter, Georgia, serif;

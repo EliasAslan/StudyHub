@@ -5,7 +5,7 @@
    * in the phone's command centre (compact).
    */
   import { onMount } from 'svelte';
-  import { appState, toggleHomework, updateSession } from '../stores/app.js';
+  import { appState, moduleColors, toggleHomework, updateSession } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { now as clockNow } from '../stores/clock.js';
   import { todayChoice, choiceFor } from '../stores/viewPrefs.js';
@@ -241,7 +241,7 @@
     <p class="eyebrow" id="now-title">{primary.pinned ? 'Deine Wahl' : 'Als Nächstes'}</p>
     <h2 class="title"><button class="title-link" type="button" on:click={openPrimary}>{primary.title}</button></h2>
     <p class="meta">
-      {#if module}<span class="mod"><i style:background={module.accent || 'var(--accent)'} aria-hidden="true"></i>{module.code || module.title}</span>{/if}
+      {#if module}<span class="mod"><i style:background={$moduleColors.get(module.id)} aria-hidden="true"></i>{module.code || module.title}</span>{/if}
       {#each metaParts(primary) as part}<span>{part}</span>{/each}
     </p>
     <p class="why"><span class="why-label">Warum jetzt</span> {primary.reasons.join(' · ')}</p>
@@ -271,7 +271,7 @@
             <button type="button" class="alt" on:click={() => pick(alt)}>
               <span class="alt-title">
                 <Icon name={alt.kind === 'exam' ? 'exams' : alt.kind === 'session' ? 'plan' : 'homework'} size={13} />
-                {#if am}<i class="alt-dot" style:background={am.accent || 'var(--accent)'} aria-hidden="true"></i>{/if}
+                {#if am}<i class="alt-dot" style:background={$moduleColors.get(am.id)} aria-hidden="true"></i>{/if}
                 <span>{alt.title}</span>
               </span>
               <span class="alt-why">{alt.reasons[0] || ''}</span>

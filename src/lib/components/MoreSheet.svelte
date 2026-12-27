@@ -161,7 +161,7 @@
     font-weight: 600;
   }
   .programs button.active {
-    background: var(--surface);
+    background: var(--seg-thumb);
     color: var(--ink);
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
   }

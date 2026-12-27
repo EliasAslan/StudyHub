@@ -8,7 +8,7 @@
   import { isAppointment, sessionColor, sessionIcon, sessionName } from '../data/appointments.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
   import { createEventDispatcher } from 'svelte';
-  import { appState } from '../stores/app.js';
+  import { appState, moduleColors } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { now as clockNow } from '../stores/clock.js';
   import { todayKey, parseDateKey } from '../data/dates.js';
@@ -67,7 +67,7 @@
         end,
         title: lessonLabel(state, l),
         detail: [l.room, mod?.code && mod.code !== lessonLabel(state, l) ? mod.code : ''].filter(Boolean).join(' · '),
-        bar: mod?.accent || 'var(--ink-3)',
+        bar: $moduleColors.get(l.moduleId) || 'var(--ink-3)',
         ref: l,
       });
     }

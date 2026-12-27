@@ -7,7 +7,9 @@
   import { appState, createModule, updateModule } from '../stores/app.js';
   import { navigate, modulePath } from '../router.js';
   import { toast } from '../stores/toast.js';
+  import { DEFAULT_MODULE_ACCENT, freeModuleColor } from '../data/moduleColors.js';
   import Modal from './Modal.svelte';
+  import ModuleColorPicker from './ModuleColorPicker.svelte';
 
   export let open = false;
   export let mod = null;
@@ -16,13 +18,11 @@
   const dispatch = createEventDispatcher();
   const uid = `mod-dlg-${Math.random().toString(36).slice(2, 7)}`;
 
-  const ACCENTS = ['#4f46e5', '#0f766e', '#b45309', '#be123c', '#7c3aed', '#0369a1', '#4d7c0f', '#9a3412'];
-
   let wasOpen = false;
   let programId = 'program-emvs';
   let code = '';
   let title = '';
-  let accent = '#4f46e5';
+  let accent = DEFAULT_MODULE_ACCENT;
 
   $: programs = $appState.programs || [];
 
@@ -31,12 +31,12 @@
       programId = mod.programId || programs[0]?.id || 'program-emvs';
       code = mod.code || '';
       title = mod.title || '';
-      accent = mod.accent || '#4f46e5';
+      accent = mod.accent || DEFAULT_MODULE_ACCENT;
     } else {
       programId = $appState.settings.currentProgramId || programs[0]?.id || 'program-emvs';
       code = '';
       title = '';
-      accent = ACCENTS[(($appState.modules || []).length || 0) % ACCENTS.length];
+      accent = freeModuleColor($appState.modules || []);
     }
   }
 
@@ -85,27 +85,15 @@
         <span>Kürzel</span>
         <input class="input" bind:value={code} placeholder="z. B. M294" data-autofocus />
       </label>
-      <div class="field">
-        <span>Farbe</span>
-        <div class="swatches">
-          {#each ACCENTS as color}
-            <button
-              class="swatch"
-              class:active={accent === color}
-              type="button"
-              style:--swatch={color}
-              aria-label={`Farbe ${color}`}
-              aria-pressed={accent === color}
-              on:click={() => (accent = color)}
-            ></button>
-          {/each}
-        </div>
-      </div>
+      <label class="field">
+        <span>Titel</span>
+        <input class="input" bind:value={title} placeholder="z. B. Datenbanken" />
+      </label>
     </div>
-    <label class="field">
-      <span>Titel</span>
-      <input class="input" bind:value={title} placeholder="z. B. Datenbanken" />
-    </label>
+    <div class="field">
+      <span>Farbe</span>
+      <ModuleColorPicker bind:value={accent} label="Farbe des Moduls" />
+    </div>
   </form>
   <svelte:fragment slot="footer">
     <button class="btn btn-ghost" type="button" on:click={close}>Abbrechen</button>
@@ -123,30 +111,8 @@
   }
   .two {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: var(--space-3);
-  }
-  .swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 4px;
-  }
-  .swatch {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 2px solid transparent;
-    background: var(--swatch);
-    cursor: pointer;
-    transition: transform var(--motion-quick);
-  }
-  .swatch:hover {
-    transform: scale(1.1);
-  }
-  .swatch.active {
-    border-color: var(--ink);
-    box-shadow: 0 0 0 2px var(--surface) inset;
   }
   @media (max-width: 520px) {
     .two {

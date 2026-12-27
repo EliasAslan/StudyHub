@@ -1597,7 +1597,7 @@
     left: 2px;
     width: calc((100% - 4px) / 4);
     border-radius: 7px;
-    background: var(--surface);
+    background: var(--seg-thumb);
     box-shadow: var(--card-shadow);
     transform: translate3d(calc(var(--idx, 0) * 100%), 0, 0);
     transition: transform 220ms var(--ease-out);

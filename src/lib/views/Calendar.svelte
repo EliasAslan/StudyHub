@@ -1218,7 +1218,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   .phone-view-seg.active {
-    background: var(--surface);
+    background: var(--seg-thumb);
     color: var(--ink);
     box-shadow: var(--card-shadow);
   }
@@ -1362,7 +1362,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   .day-layout-switch button.active {
-    background: var(--surface);
+    background: var(--seg-thumb);
     color: var(--accent-strong);
     box-shadow: var(--card-shadow);
   }

@@ -978,7 +978,7 @@ Write-Host "Study Hub Widget installiert: $dst\\${FILE}"`;
     font-weight: 600;
   }
   .seg button.active {
-    background: var(--surface);
+    background: var(--seg-thumb);
     color: var(--ink);
     box-shadow: 0 0 0 1px var(--rule);
   }

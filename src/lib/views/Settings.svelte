@@ -4,6 +4,7 @@
     appState,
     updateSettings,
     updateProgram,
+    applyAccent,
     resetAll,
   } from '../stores/app.js';
   import { downloadBackup, downloadFullBackup, importBackupFile } from '../services/backup.js';
@@ -11,13 +12,15 @@
   import DataSafety from '../components/DataSafety.svelte';
   import { formatDate, dateKey, todayKey, WEEKDAYS } from '../data/dates.js';
   import { LOOKS, lookOf } from '../data/looks.js';
+  import { CUSTOM_ACCENT_ID, isCustomAccent } from '../data/accentColor.js';
+  import SubjectColors from '../components/SubjectColors.svelte';
   import { COLOR_PRESETS, defaultSettings } from '../data/entities.js';
 
   const DESIGN_DEFAULTS = defaultSettings();
   import { lessonsInForce } from '../data/timetables.js';
   import { now as clockNow } from '../stores/clock.js';
   import { toast } from '../stores/toast.js';
-  import { calendarPrefs, calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref } from '../stores/viewPrefs.js';
+  import { calendarPrefs, calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref, textSizePref, TEXT_SIZES } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
   import { cloud, signIn, signUp, signOut, resetPassword, runSync, loadCloud } from '../stores/cloud.js';
   import { aiSettings, aiHealth } from '../stores/ai.js';
@@ -56,22 +59,26 @@
     (settings.accent || 'blue') === DESIGN_DEFAULTS.accent &&
     !settings.focusOnly &&
     !settings.navCollapsed &&
+    $textSizePref === 'normal' &&
     $layoutPref.mode === 'zen' &&
-    (chromeTone === 'neutral' || chromeTone === 'darker');
+    chromeTone === 'neutral';
 
   function resetDesign() {
     const before = {
       settings: { theme: settings.theme, accent: settings.accent, look: settings.look, focusOnly: settings.focusOnly, navCollapsed: settings.navCollapsed },
       layout: $layoutPref,
+      textSize: $textSizePref,
     };
     updateSettings({ theme: DESIGN_DEFAULTS.theme, accent: DESIGN_DEFAULTS.accent, look: DESIGN_DEFAULTS.look, focusOnly: false, navCollapsed: false });
     layoutPref.set({ mode: 'zen', tone: 'neutral' });
+    textSizePref.set('normal');
     toast('Design zurückgesetzt', {
       action: {
         label: 'Rückgängig',
         fn: () => {
           updateSettings(before.settings);
           layoutPref.set(before.layout);
+          textSizePref.set(before.textSize);
         },
       },
     });
@@ -98,7 +105,26 @@
     { value: 'green', label: 'Grün', swatch: '#15803d' },
     { value: 'ochre', label: 'Ocker', swatch: '#856318' },
   ];
-  $: currentAccent = accentOptions.find((o) => o.value === (settings.accent || 'blue')) || accentOptions[1];
+  $: ownAccent = isCustomAccent(settings.accent);
+  $: currentAccent = ownAccent ? { value: settings.accent, label: 'Eigene' } : accentOptions.find((o) => o.value === (settings.accent || 'blue')) || accentOptions[1];
+  // The last own colour stays on offer after trying another one.
+  $: ownColor = ownAccent ? settings.accent : isCustomAccent(settings.ownAccent) ? settings.ownAccent : '';
+  // While the system picker is open the page follows live; it is stored when it closes.
+  function previewOwnAccent(event) {
+    applyAccent(event.currentTarget.value);
+  }
+  function saveOwnAccent(event) {
+    updateSettings({ accent: event.currentTarget.value, ownAccent: event.currentTarget.value });
+  }
+  const TONES = [
+    { value: 'neutral', label: 'Wie Look' },
+    { value: 'darker', label: 'Dunkler' },
+    { value: 'lighter', label: 'Heller' },
+    { value: 'plain', label: 'Wie Seite' },
+    { value: 'accent', label: 'Akzent' },
+  ];
+  // Colours of earlier versions (program, sand, sage, sky) still work but are not offered.
+  $: toneIndex = TONES.findIndex((t) => t.value === chromeTone);
   let remindersOpen = true;
 
   // One page per category (see data/settingsNav.js).
@@ -514,7 +540,7 @@
     <div class="looks" role="group" aria-label="Look wählen">
       {#each LOOKS as look (look.id)}
         <button class="look" class:active={settings.look === look.id} type="button" aria-pressed={settings.look === look.id} on:click={() => pickLook(look)}>
-          <span class="look-window" data-look={look.id} data-theme={previewTheme} data-accent={settings.look === look.id ? (settings.accent || look.accent) : look.accent} aria-hidden="true">
+          <span class="look-window" data-look={look.id} data-theme={previewTheme} data-accent={settings.look === look.id ? (ownAccent ? CUSTOM_ACCENT_ID : settings.accent || look.accent) : look.accent} aria-hidden="true">
             <span class="lw-side"><i></i><i class="on"></i><i></i><i></i></span>
             <span class="lw-page">
               <b>Heute</b>
@@ -561,12 +587,49 @@
             <span class="swatch" aria-hidden="true"></span>
           </button>
         {/each}
+        {#if ownColor}
+          <button
+            class="accent-opt own"
+            class:active={ownAccent}
+            type="button"
+            aria-pressed={ownAccent}
+            aria-label="Eigene Farbe"
+            title="Eigene Farbe"
+            style:--own={ownColor}
+            on:click={() => updateSettings({ accent: ownColor })}
+          >
+            <span class="swatch" aria-hidden="true"></span>
+          </button>
+        {/if}
+        <label class="accent-own" title="Eigene Farbe wählen">
+          <input type="color" value={ownColor || '#0f766e'} aria-label="Eigene Farbe wählen" on:input={previewOwnAccent} on:change={saveOwnAccent} on:blur={() => applyAccent(settings.accent)} />
+          <Icon name={ownColor ? 'edit' : 'plus'} size={13} />
+          <span>{ownColor ? 'Ändern' : 'Eigene'}</span>
+        </label>
       </div>
+      <p class="setting-sub">Jede Farbe geht: Study Hub passt die Helligkeit an, damit Text lesbar bleibt.</p>
     </div>
+    </div>
+
+    <div class="layout-block">
+      <div class="setting-row-inline">
+        <div>
+          <span class="accent-label" id="text-size-label">Textgrösse</span>
+          <span class="setting-sub">gilt für dieses Gerät</span>
+        </div>
+        <div class="segmented inline" role="group" aria-labelledby="text-size-label" style:--seg-cols={3} style:--seg-index={Math.max(0, TEXT_SIZES.findIndex((t) => t.id === $textSizePref))}>
+          {#each TEXT_SIZES as size (size.id)}
+            <button class="seg" class:active={$textSizePref === size.id} type="button" aria-pressed={$textSizePref === size.id} on:click={() => textSizePref.set(size.id)}>{size.label}</button>
+          {/each}
+        </div>
+      </div>
     </div>
 
   </section>
 
+  <SubjectColors />
+
+  {#if !$mobileMode}
   <section class="card section compact-section" id="settings-layout" aria-labelledby="layout-title">
     <div class="section-title">
       <h2 id="layout-title">Layout und Seitenleiste</h2>
@@ -603,27 +666,22 @@
       <div class="setting-row-inline">
         <div>
           <span class="accent-label" id="tone-label">Seitenleiste</span>
-          <span class="setting-sub">Reines Grau (dunkler oder heller als die Seite), passend zur Seite oder Akzentfarbe</span>
+          <span class="setting-sub">Farbe der Leiste links, abgestimmt auf deinen Look</span>
         </div>
         <div
-          class="segmented inline cols-4"
+          class="segmented inline cols-5"
+          class:none={toneIndex < 0}
           role="group"
           aria-labelledby="tone-label"
-          style:--seg-cols={4}
-          style:--seg-index={Math.max(0, ['darker', 'lighter', 'plain', 'accent'].indexOf(chromeTone === 'neutral' ? 'darker' : chromeTone))}
+          style:--seg-cols={TONES.length}
+          style:--seg-index={Math.max(0, toneIndex)}
         >
-          {#each [
-            { value: 'darker', label: 'Dunkler' },
-            { value: 'lighter', label: 'Heller' },
-            { value: 'plain', label: 'Wie Seite' },
-            { value: 'accent', label: 'Akzent' },
-          ] as tone (tone.value)}
-            {@const activeTone = ['darker', 'lighter', 'plain', 'accent'].includes(chromeTone) ? chromeTone : 'darker'}
+          {#each TONES as tone (tone.value)}
             <button
               class="seg"
-              class:active={activeTone === tone.value}
+              class:active={chromeTone === tone.value}
               type="button"
-              aria-pressed={activeTone === tone.value}
+              aria-pressed={chromeTone === tone.value}
               on:click={() => layoutPref.update((p) => ({ ...p, tone: tone.value }))}
             >
               {tone.label}
@@ -634,6 +692,7 @@
     </div>
 
   </section>
+  {/if}
 
   <section class="card section compact-section" id="settings-phone" aria-labelledby="phone-label">
     <div class="section-title">
@@ -1339,8 +1398,11 @@
   .segmented.cols-2 {
     min-width: min(212px, 100%);
   }
-  .segmented.cols-4 {
-    min-width: min(324px, 100%);
+  .segmented.cols-5 {
+    min-width: min(440px, 100%);
+  }
+  .segmented.none::before {
+    opacity: 0;
   }
   .segmented::before {
     content: '';
@@ -1351,7 +1413,7 @@
     left: 3px;
     width: calc((100% - 6px) / var(--seg-cols, 3));
     border-radius: 7px;
-    background: var(--surface);
+    background: var(--seg-thumb);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 0.5px var(--rule);
     transform: translateX(calc(var(--seg-index, 0) * 100%));
     transition: transform 200ms var(--ease-out);
@@ -1645,7 +1707,47 @@
     border-radius: 50%;
     background: var(--accent-ink);
   }
+  .accent-opt.own,
+  .accent-opt.own::after {
+    --accent: var(--own);
+    --accent-ink: #ffffff;
+  }
+  .accent-own {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 99px;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .accent-own:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .accent-own:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .accent-own input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
   @media (pointer: coarse) {
+    .accent-own {
+      min-height: 44px;
+    }
     .accent-opt {
       width: 44px;
       height: 44px;

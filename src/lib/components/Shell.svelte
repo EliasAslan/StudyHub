@@ -47,7 +47,7 @@
   import { toast } from '../stores/toast.js';
   import { paletteOpen, openPalette, togglePalette, closePalette, rememberRoute, captureMenuRequest, captureRequest, syncProblem } from '../stores/ui.js';
   import { downloadBackup } from '../services/backup.js';
-  import { layoutPref, applyLayout } from '../stores/viewPrefs.js';
+  import { layoutPref, applyLayout, textSizePref, applyTextSize } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
   import MobileDock from './MobileDock.svelte';
   import CommandCenter from './CommandCenter.svelte';
@@ -79,6 +79,7 @@
   let moreOpen = false;
   let planOpen = false;
 
+  $: applyTextSize($textSizePref);
   $: applyLayout($layoutPref.mode, $layoutPref.tone);
   $: if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-phone', $mobileMode);
   $: if (!$mobileMode) {
@@ -980,7 +981,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   .task-switch a.active {
-    background: var(--surface);
+    background: var(--seg-thumb);
     color: var(--ink);
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
   }

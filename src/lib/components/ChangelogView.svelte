@@ -119,7 +119,7 @@
     transform: scale(0.97);
   }
   .tabs button.on {
-    background: var(--surface);
+    background: var(--seg-thumb);
     color: var(--ink);
     font-weight: 600;
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);

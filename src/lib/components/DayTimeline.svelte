@@ -5,7 +5,7 @@
    */
   import { isAppointment, sessionColor, sessionName } from '../data/appointments.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
-  import { appState } from '../stores/app.js';
+  import { appState, moduleColors } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { now as clockNow } from '../stores/clock.js';
   import { todayTimeline } from '../data/today.js';
@@ -46,8 +46,7 @@
     // their module colour.
     if (item.kind === 'exam') return 'var(--ev-exam)';
     if (item.kind === 'session') return sessionColor(item.ref);
-    const m = item.moduleId ? ($appState.modules || []).find((x) => x.id === item.moduleId) : null;
-    return m?.accent || 'var(--ink-3)';
+    return $moduleColors.get(item.moduleId) || 'var(--ink-3)';
   }
 
   function kindLabel(item) {
@@ -199,7 +198,7 @@
     transition: background-color var(--motion-quick), color var(--motion-quick);
   }
   .day-btn.active {
-    background: var(--surface);
+    background: var(--seg-thumb);
     color: var(--ink);
     box-shadow: var(--card-shadow);
   }

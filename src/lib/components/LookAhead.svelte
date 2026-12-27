@@ -4,7 +4,7 @@
    * free, then only what needs a decision — exams without study time, larger
    * homework without a session, sessions that clash, days that are too full.
    */
-  import { appState } from '../stores/app.js';
+  import { appState, moduleColors } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { now as clockNow } from '../stores/clock.js';
   import { lookAhead } from '../data/today.js';
@@ -102,7 +102,7 @@
           <span class="when">{row.kind === 'tight' ? '' : shortDay(row.date)}</span>
           <button class="main row-open" type="button" on:click={() => openRow(row)}>
             <span class="title">
-              {#if mod}<i class="dot" style:background={mod.accent || 'var(--accent)'} aria-hidden="true"></i>{/if}
+              {#if mod}<i class="dot" style:background={$moduleColors.get(mod.id)} aria-hidden="true"></i>{/if}
               <span class="title-text">{row.kind === 'tight' ? `${row.title} wird knapp` : row.title}</span>
             </span>
             <span class="text" class:warn={row.needsAction}>{row.kind === 'exam' ? `Prüfung · ${row.text}` : row.text}</span>

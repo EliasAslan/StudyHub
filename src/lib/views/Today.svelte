@@ -554,7 +554,7 @@
     transition: background-color var(--motion-quick), color var(--motion-quick);
   }
   .phone-tab.active {
-    background: var(--surface);
+    background: var(--seg-thumb);
     color: var(--ink);
     box-shadow: var(--card-shadow);
   }
