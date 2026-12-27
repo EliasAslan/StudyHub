@@ -39,7 +39,7 @@
 <div
   class="toasts"
   class:expanded
-  class:empty={!visible.length}
+  class:idle={!visible.length}
   role="region"
   aria-label="Meldungen"
   aria-live="polite"
@@ -106,7 +106,7 @@
     transform: translateX(-50%);
     pointer-events: auto;
   }
-  .toasts.empty {
+  .toasts.idle {
     pointer-events: none;
     height: 0;
   }

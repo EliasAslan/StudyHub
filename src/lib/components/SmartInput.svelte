@@ -362,7 +362,12 @@
     color: var(--ink-3);
     pointer-events: none;
     float: left;
-    height: 0;
+    width: 100%;
+    height: 24px;
+    margin-right: -100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .smart-field :global(.token) {
     display: inline-flex;

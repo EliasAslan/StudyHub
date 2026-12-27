@@ -927,10 +927,22 @@
     color: var(--ink-2);
     font: inherit;
     font-size: 0.78rem;
+    text-decoration: none;
     cursor: pointer;
     transition: background-color var(--motion-quick), color var(--motion-quick);
   }
-  .export-row:hover {
+  /* The connect button of the sync chip is a row like its neighbours here. */
+  .sb-tools :global(.connect) {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 30px;
+    padding: 0 8px;
+    color: var(--ink-2);
+    font-size: 0.78rem;
+    font-weight: 400;
+  }
+  .export-row:hover,
+  .sb-tools :global(.connect:hover) {
     background: var(--chrome-hover);
     color: var(--ink);
   }

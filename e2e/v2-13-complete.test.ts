@@ -66,7 +66,7 @@ test.describe('Desktop', () => {
 
   test('a calendar entry opens a quick view with actions', async ({ page }) => {
     await seed(page);
-    await page.goto(`${BASE_URL}/#/calendar?view=week`);
+    await page.goto(`${BASE_URL}/#/calendar?view=week&date=${dayKey(1)}`);
     await page.locator('.planner .tag.due', { hasText: 'Vokabeln' }).click();
     const peek = page.getByRole('dialog', { name: /Vokabeln/ });
     await expect(peek).toBeVisible();
@@ -79,7 +79,7 @@ test.describe('Desktop', () => {
 
   test('homework can be dragged to another day in the week', async ({ page }) => {
     await seed(page);
-    await page.goto(`${BASE_URL}/#/calendar?view=week`);
+    await page.goto(`${BASE_URL}/#/calendar?view=week&date=${dayKey(1)}`);
     const tag = page.locator('.planner .tag.due', { hasText: 'Vokabeln' });
     const from = await tag.boundingBox();
     const keys = await page.locator('.planner .col[data-day]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.day));

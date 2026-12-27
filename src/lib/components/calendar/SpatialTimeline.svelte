@@ -1851,14 +1851,15 @@
   .ev-block.detailed { padding: 7px 11px; }
 
   .ev-content { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .ev-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .ev-top { display: flex; align-items: baseline; gap: 5px; }
   .ev-mod-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
     flex: none;
+    align-self: center;
   }
-  .ev-title { font-size: 0.74rem; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev-title { flex: 1 1 auto; min-width: 0; font-size: 0.74rem; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ev-block.detailed .ev-title { font-size: 0.82rem; }
   .ev-mod { flex: none; font-size: 0.66rem; color: var(--ink-2); }
   .ev-sub { font-size: 0.66rem; color: var(--ink-2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
