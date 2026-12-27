@@ -56,11 +56,11 @@
 
 <style>
   .live {
-    min-height: 50vh;
+    min-height: 260px;
   }
   .live-fallback {
     width: 100%;
-    min-height: 50vh;
+    min-height: 260px;
   }
   .live :global(.cm-editor) {
     font-family: var(--font-read);
@@ -77,7 +77,7 @@
     line-height: inherit;
   }
   .live :global(.cm-content) {
-    padding: 4px 0 30vh;
+    padding: 4px 0 48px;
     caret-color: var(--ink);
   }
   .live :global(.cm-line) {
@@ -86,9 +86,11 @@
   .live :global(.cm-placeholder) {
     color: var(--ink-3);
   }
-  .live :global(.cm-selectionBackground),
-  .live :global(.cm-focused .cm-selectionBackground) {
+  .live :global(.cm-selectionBackground) {
     background: var(--accent-soft) !important;
+  }
+  .live :global(.cm-focused .cm-selectionBackground) {
+    background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
   }
   .live :global(.cm-md-h1) {
     font-size: 1.75em;

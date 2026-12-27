@@ -19,7 +19,7 @@ test('settings overview links to Datenschutz and Nutzungsbedingungen', async ({ 
 });
 
 test('calendar connections point to the privacy policy', async ({ page }) => {
-  await page.goto(`${BASE_URL}/#/settings/schedule`);
+  await page.goto(`${BASE_URL}/#/settings/calendar`);
   const foot = page.locator('p.foot', { hasText: 'Kalender «Study Hub»' });
   await expect(foot).toContainText('übernimmt Study Hub das beim nächsten Abgleich');
   await expect(foot.getByRole('link', { name: 'Datenschutz' })).toHaveAttribute('href', '/datenschutz.html');

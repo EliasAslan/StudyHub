@@ -91,7 +91,7 @@
         title={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen (00–24 Uhr)'}
         on:click={() => dispatch('fullDay')}
       >24 h</button>
-      <div class="zoom" class:zoomed={zoom !== zoomMin} role="group" aria-label="Zeitachse zoomen">
+      <div class="zoom" class:zoomed={Math.abs(zoom - 1) > 0.01} role="group" aria-label="Zeitachse zoomen">
         <button
           class="z-btn"
           type="button"

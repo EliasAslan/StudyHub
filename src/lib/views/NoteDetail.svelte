@@ -40,6 +40,8 @@
   export let noteId = null;
   export let standalone = false;
 
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
+
   let loadedId = null;
   let createdId = null;
   let title = '';
@@ -169,6 +171,8 @@
     .slice(0, 7);
   $: words = (body.match(/[\p{L}\p{N}]+/gu) || []).length;
   let recentEl;
+  let metaEl;
+  let moreActionsEl;
 
   /** Reading turns into writing with a click into the text, at that place. */
   function writeHere(event) {
@@ -197,10 +201,13 @@
     } else if ($immersive) tick().then(() => focusBody());
   }
 
-  $: if (isNewRoute && loadedId !== 'new') resetDraft();
+  let loadedFor = '';
+  $: routeFor = $route.query?.for || '';
+  $: if (isNewRoute && (loadedId !== 'new' || routeFor !== loadedFor)) resetDraft();
   $: if (!isNewRoute && note && note.id !== loadedId) {
-    // Leaving a draft by opening another note: keep the draft, don't hijack the URL.
+    // Leaving a draft or an edited note: flush pending changes before loading the next one.
     if (loadedId === 'new' && (title.trim() || body.trim())) ensureCreated({ navigate: false });
+    else if (loadedId && loadedId !== 'new' && (dirty || titleDirty)) saveNow();
     loadNote(note);
   }
 
@@ -231,6 +238,7 @@
 
   function resetDraft() {
     loadedId = 'new';
+    loadedFor = $route.query?.for || '';
     createdId = null;
     title = '';
     body = '';
@@ -353,8 +361,9 @@
       titleDirty = false;
       return;
     }
+    const targetId = note.id;
     const oldTitle = note.title;
-    const result = renameNote(note.id, trimmed);
+    const result = renameNote(targetId, trimmed);
     title = trimmed;
     titleDirty = false;
     savedAt = Date.now();
@@ -365,10 +374,12 @@
         action: {
           label: 'Rückgängig',
           fn: () => {
-            renameNote(note.id, oldTitle);
+            renameNote(targetId, oldTitle);
             applyNoteBodies(before);
-            title = oldTitle;
-            titleDirty = false;
+            if (loadedId === targetId) {
+              title = oldTitle;
+              titleDirty = false;
+            }
           },
         },
       });
@@ -737,7 +748,11 @@
      would need an ARIA role (a11y_no_static_element_interactions). -->
 <svelte:window
   on:keydown={onKeydown}
-  on:pointerdown={(e) => recentEl?.open && !recentEl.contains(e.target) && (recentEl.open = false)}
+  on:pointerdown={(e) => {
+    if (recentEl?.open && !recentEl.contains(e.target)) recentEl.open = false;
+    if (metaEl?.open && !metaEl.contains(e.target)) metaEl.open = false;
+    if (moreActionsEl?.open && !moreActionsEl.contains(e.target)) moreActionsEl.open = false;
+  }}
 />
 
 {#if !note && !isNewRoute}
@@ -747,7 +762,7 @@
 {:else}
   <div class="page" class:immersive={$immersive}>
     <div class="note-bar">
-      <nav class="crumbs" aria-label="Brotkrümelnavigation">
+      <nav class="crumbs" aria-label="Pfad">
         <a href="#/notes">Notizen</a>
         {#if note?.moduleId}
           {@const mod = modules.find((m) => m.id === note.moduleId)}
@@ -786,7 +801,7 @@
       <div class="head-actions">
         {#if note && $aiReady}
           <AiButton label="KI fragen" kind="note" id={note.id} />
-          <details class="more-actions">
+          <details class="more-actions" bind:this={moreActionsEl}>
             <summary class="icon-btn" aria-label="Weitere KI-Aktionen" title="Weitere KI-Aktionen">
               <Icon name="more" size={16} />
             </summary>
@@ -795,11 +810,78 @@
             </div>
           </details>
         {/if}
-        <div class="segmented" role="group" aria-label="Ansicht" style:--seg-index={mode === 'edit' ? 0 : mode === 'read' ? 1 : 2}>
-          <button class="seg" class:active={mode === 'edit'} type="button" aria-pressed={mode === 'edit'} title="Markdown wird beim Schreiben formatiert" on:click={() => (mode = 'edit')}>Schreiben</button>
-          <button class="seg" class:active={mode === 'read'} type="button" aria-pressed={mode === 'read'} on:click={enterReadMode}>Lesen</button>
-          <button class="seg" class:active={mode === 'source'} type="button" aria-pressed={mode === 'source'} title="Reines Markdown bearbeiten" on:click={() => ((suggestOpen = false), (mode = 'source'))}>Quelltext</button>
-        </div>
+        <button
+          class="btn btn-ghost btn-sm mode-btn"
+          type="button"
+          title={mode === 'read' ? `Bearbeiten (${isMac ? '⌘E' : 'Ctrl E'})` : `Leseansicht (${isMac ? '⌘E' : 'Ctrl E'})`}
+          on:click={() => (mode === 'read' ? (mode = 'edit') : enterReadMode())}
+        >
+          {mode === 'read' ? 'Schreiben' : 'Lesen'}
+        </button>
+        <details class="meta-pop" bind:this={metaEl}>
+          <summary class="icon-btn" class:has-meta={!!(moduleId || item || type !== 'note')} aria-label="Notiz-Details & Optionen" title="Details, Modul & Optionen">
+            <Icon name="settings" size={16} />
+          </summary>
+          <div class="meta-sheet">
+            <div class="meta-grid">
+              <label class="meta-field">
+                <span>Typ</span>
+                <select class="select" bind:value={type} on:change={() => scheduleSave()}>
+                  <option value="note">Notiz</option>
+                  <option value="mistake">Fehler</option>
+                  <option value="question">Frage</option>
+                  <option value="summary">Zusammenfassung</option>
+                </select>
+              </label>
+              <label class="meta-field">
+                <span>Modul</span>
+                <select class="select" bind:value={moduleId} on:change={onModuleChange}>
+                  <option value="">Kein Modul</option>
+                  {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
+                </select>
+              </label>
+            </div>
+            {#if topics.length}
+              <label class="meta-field">
+                <span>Thema</span>
+                <select class="select" bind:value={topicId} on:change={() => scheduleSave()}>
+                  <option value="">Kein Thema</option>
+                  {#each topics as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+                </select>
+              </label>
+            {/if}
+            <label class="meta-field">
+              <span>Gehört zu</span>
+              <select class="select" value={item ? `${item.kind}:${item.id}` : ''} on:change={(e) => setItem(e.currentTarget.value)}>
+                <option value="">Keine Verknüpfung</option>
+                {#if item && !itemEntry}<option value={`${item.kind}:${item.id}`}>Eintrag gelöscht</option>{/if}
+                {#if examChoices.length}
+                  <optgroup label="Prüfungen">
+                    {#each examChoices as e (e.id)}<option value={`exam:${e.id}`}>{e.title}</option>{/each}
+                  </optgroup>
+                {/if}
+                {#if homeworkChoices.length}
+                  <optgroup label="Hausaufgaben">
+                    {#each homeworkChoices as h (h.id)}<option value={`homework:${h.id}`}>{h.title}</option>{/each}
+                  </optgroup>
+                {/if}
+              </select>
+            </label>
+            <div class="meta-foot">
+              <button
+                class="btn btn-ghost btn-xs"
+                type="button"
+                on:click={() => {
+                  suggestOpen = false;
+                  mode = mode === 'source' ? 'edit' : 'source';
+                  metaEl.open = false;
+                }}
+              >
+                {mode === 'source' ? 'Live-Markdown' : 'Quelltext'}
+              </button>
+            </div>
+          </div>
+        </details>
         {#if note}
           <button
             class="icon-btn fav-btn"
@@ -826,65 +908,26 @@
     </div>
 
     {#if mode !== 'read'}
+      {#if standalone}
+        <h1 class="sr-only">{title || firstLine || 'Notiz'}</h1>
+      {/if}
       <input
         class="title-input"
         class:quiet={autoTitle && !title}
         bind:this={titleEl}
         bind:value={title}
-        placeholder={autoTitle ? (firstLine ? `Titel: ${firstLine}` : 'Titel, wenn du einen willst') : 'Titel'}
         aria-label="Titel"
+        placeholder={autoTitle ? 'Titel (optional — sonst erste Zeile)' : (firstLine || 'Ohne Titel')}
         on:input={() => (titleDirty = true)}
         on:blur={() => commitTitle()}
         on:keydown={(e) => {
-          if (e.key !== 'Enter' && e.key !== 'ArrowDown') return;
-          e.preventDefault();
-          e.currentTarget.blur();
-          focusBody(e.key === 'Enter' ? 0 : null);
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commitTitle();
+            focusBody(0);
+          }
         }}
       />
-      <div class="props">
-        <label>
-          <span class="sr-only">Typ</span>
-          <select class="prop" bind:value={type} on:change={() => scheduleSave()}>
-            <option value="note">Notiz</option>
-            <option value="mistake">Fehler</option>
-            <option value="question">Frage</option>
-            <option value="summary">Zusammenfassung</option>
-          </select>
-        </label>
-        <label>
-          <span class="sr-only">Modul</span>
-          <select class="prop" class:unset={!moduleId} bind:value={moduleId} on:change={onModuleChange}>
-            <option value="">Kein Modul</option>
-            {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
-          </select>
-        </label>
-        {#if topics.length}
-          <label>
-            <span class="sr-only">Thema</span>
-            <select class="prop" class:unset={!topicId} bind:value={topicId} on:change={() => scheduleSave()}>
-              <option value="">Kein Thema</option>
-              {#each topics as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-            </select>
-          </label>
-        {/if}
-        <label>
-          <span class="sr-only">Gehört zu</span>
-          <select class="prop" class:unset={!item} value={item ? `${item.kind}:${item.id}` : ''} on:change={(e) => setItem(e.currentTarget.value)}>
-            <option value="">Gehört zu …</option>
-            {#if item && !itemEntry}<option value={`${item.kind}:${item.id}`}>Eintrag gelöscht</option>{/if}
-            {#if examChoices.length}
-              <optgroup label="Prüfungen">
-                {#each examChoices as e (e.id)}<option value={`exam:${e.id}`}>{e.title}</option>{/each}
-              </optgroup>
-            {/if}
-            {#if homeworkChoices.length}
-              <optgroup label="Hausaufgaben">
-                {#each homeworkChoices as h (h.id)}<option value={`homework:${h.id}`}>{h.title}</option>{/each}
-              </optgroup>
-            {/if}
-          </select>
-        </label>
       {#if !body.trim()}
         <details class="templates">
           <summary>Vorlage <span class="optional">optional</span></summary>
@@ -897,7 +940,6 @@
           </div>
         </details>
       {/if}
-      </div>
       <div class="editor-wrap" bind:this={editorWrapEl}>
         {#if mode === 'edit'}
           <LiveEditor
@@ -948,7 +990,11 @@
         {/if}
       </div>
     {:else}
-      <h1 class="read-title" class:sr-only={firstLine && firstLine === (title || note?.title)}>{title || note?.title || 'Ohne Titel'}</h1>
+      {#if standalone}
+        <h1 class="read-title" class:sr-only={firstLine && firstLine === (title || note?.title)}>{title || note?.title || 'Ohne Titel'}</h1>
+      {:else}
+        <h2 class="read-title" class:sr-only={firstLine && firstLine === (title || note?.title)}>{title || note?.title || 'Ohne Titel'}</h2>
+      {/if}
       <!-- Shortcut only; «Schreiben» in the bar and Ctrl+E do the same by keyboard. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="reading note-body" on:click={writeHere}>
@@ -967,8 +1013,8 @@
       </div>
     {/if}
 
-    {#if mode !== 'read'}
-      <p class="foot-note">{words} {words === 1 ? 'Wort' : 'Wörter'}<span class="syntax">&nbsp;· # Überschrift · **fett** · - Liste · [[Andere Notiz]]</span></p>
+    {#if mode !== 'read' && words > 0}
+      <p class="foot-note">{words} {words === 1 ? 'Wort' : 'Wörter'}</p>
     {/if}
 
     {#if note && hasConnections && !$immersive}
@@ -1113,7 +1159,7 @@
     top: calc(100% + 4px);
     left: 0;
     z-index: 45;
-    width: 280px;
+    width: min(280px, calc(100vw - 32px));
     padding: 4px;
     border: 1px solid var(--rule);
     border-radius: 10px;
@@ -1201,16 +1247,15 @@
     z-index: 2;
     margin: 0;
     padding: 14px 20px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     opacity: 0;
     transition: opacity var(--motion-smooth);
   }
   .immersive .note-bar:hover,
   .immersive .note-bar:focus-within {
     opacity: 1;
-  }
-  .immersive .props,
-  .immersive .syntax {
-    display: none;
   }
   .immersive .foot-note {
     position: fixed;
@@ -1225,15 +1270,12 @@
     justify-content: flex-end;
     gap: var(--space-2);
   }
-  /* Narrow screens: status on its own line, the view switch gets the full width below. */
+  /* Narrow screens: status on its own line, actions get the full width below. */
   @media (max-width: 600px) {
     .note-bar {
       flex-wrap: wrap;
       gap: var(--space-2);
       margin-bottom: 0;
-    }
-    .syntax {
-      display: none;
     }
     .head-meta {
       white-space: nowrap;
@@ -1242,60 +1284,80 @@
       flex-wrap: nowrap;
       width: 100%;
     }
-    .head-actions .segmented {
-      flex: 1;
-    }
-    .head-actions .seg {
-      padding: 0 4px;
-      font-size: var(--text-xs);
-    }
   }
-  /* macOS segmented control: equal segments, a thumb that slides. */
-  .segmented {
+  .mode-btn {
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+  .meta-pop {
     position: relative;
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    height: 34px;
-    padding: 2px;
-    border: 0;
-    border-radius: 9px;
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 0.5px var(--frame-edge);
   }
-  .segmented::before {
+  .meta-pop summary {
+    list-style: none;
+    position: relative;
+  }
+  .meta-pop summary::-webkit-details-marker {
+    display: none;
+  }
+  .meta-pop summary.has-meta::after {
     content: '';
     position: absolute;
-    z-index: 0;
-    top: 2px;
-    bottom: 2px;
-    left: 2px;
-    width: calc((100% - 4px) / 3);
-    border-radius: 7px;
+    top: 6px;
+    right: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .meta-sheet {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 40;
+    width: min(320px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
     background: var(--surface);
-    box-shadow: 0 0 0 0.5px var(--frame-edge), 0 1px 3px rgb(0 0 0 / 0.1);
-    transform: translateX(calc(var(--seg-index, 0) * 100%));
-    transition: transform var(--motion-smooth);
-    pointer-events: none;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-large);
+    box-shadow: var(--shadow-2);
+    animation: meta-in 160ms var(--ease-out);
   }
-  .seg {
-    position: relative;
-    z-index: 1;
-    min-width: 0;
-    height: 100%;
-    padding: 0 12px;
-    border: 0;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--ink-2);
+  @keyframes meta-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -4px, 0);
+    }
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+  .meta-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .meta-field > span {
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+    font-weight: 500;
+  }
+  .meta-field .select {
+    min-height: 34px;
+    padding: 0 10px;
     font-size: var(--text-sm);
-    font-weight: 600;
-    transition: color var(--motion-quick);
   }
-  .seg:hover,
-  .seg.active {
-    color: var(--ink);
+  .meta-foot {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--rule);
   }
-  /* Toolbar buttons: borderless until hovered, same height as the segments. */
+  /* Toolbar buttons: borderless until hovered, same height as the mode button. */
   .icon-btn {
     display: grid;
     place-items: center;
@@ -1333,7 +1395,7 @@
   }
   /* Without a title of its own the page belongs to the text. */
   .title-input.quiet {
-    font-family: var(--font-body);
+    font-family: var(--font-ui);
     font-size: var(--text-sm);
     font-weight: 450;
     letter-spacing: 0;
@@ -1341,37 +1403,10 @@
   .title-input.quiet::placeholder {
     opacity: 1;
   }
-  .title-input:focus {
-    outline: none;
-  }
-  .props {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 4px;
-    margin: 0 -8px;
-  }
-  .prop {
-    height: 28px;
-    max-width: 220px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--ink-2);
-    font: inherit;
-    font-size: var(--text-sm);
-    text-overflow: ellipsis;
-    field-sizing: content;
-    cursor: pointer;
-  }
-  .prop.unset {
-    color: var(--ink-3);
-  }
-  .prop:hover,
-  .prop:focus-visible {
-    background: var(--surface-2);
-    color: var(--ink);
+  .title-input:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    outline-offset: 4px;
+    border-radius: var(--radius-1);
   }
   .templates {
     color: var(--ink-3);

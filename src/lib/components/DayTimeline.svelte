@@ -9,7 +9,9 @@
   import { planningState } from '../stores/planning.js';
   import { now as clockNow } from '../stores/clock.js';
   import { todayTimeline } from '../data/today.js';
-  import { formatMinutes, fromMinutes } from '../data/planning.js';
+  import { formatMinutes, fromMinutes, lessonsOnDate } from '../data/planning.js';
+  import { addDays, todayKey } from '../data/dates.js';
+  import { lessonLabel } from '../data/schedule.js';
   import { navigate } from '../router.js';
   import { startFocusOn } from '../services/focusStart.js';
   import Icon from './Icon.svelte';
@@ -23,9 +25,12 @@
   export let onOpenItem = null;
 
   let showPast = false;
+  let dayOffset = 0; // 0 = heute, -1 = gestern
 
   $: nowDate = new Date($clockNow);
   $: line = todayTimeline($planningState, nowDate);
+  $: yesterdayKey = addDays(todayKey(nowDate), -1);
+  $: yesterdayLessons = dayOffset === -1 ? lessonsOnDate($planningState, yesterdayKey) : [];
   // Free gaps that are over say nothing; other past items fold away.
   $: visible = line.items.filter((i) => !(i.kind === 'free' && i.past));
   $: past = visible.filter((i) => i.past);
@@ -68,6 +73,43 @@
 </script>
 
 <div class="timeline" class:compact>
+  {#if !compact}
+    <div class="day-nav" role="group" aria-label="Tag wählen">
+      <button class="day-btn" class:active={dayOffset === -1} type="button" aria-pressed={dayOffset === -1} on:click={() => (dayOffset = -1)}>Gestern</button>
+      <button class="day-btn" class:active={dayOffset === 0} type="button" aria-pressed={dayOffset === 0} on:click={() => (dayOffset = 0)}>Heute</button>
+    </div>
+  {/if}
+
+  {#if dayOffset === -1}
+    {#if yesterdayLessons.length}
+      <ol class="yesterday-list">
+        {#each yesterdayLessons as l (l.id)}
+          <li class="item lesson" style:--bar={accent({ kind: 'lesson', moduleId: l.moduleId })}>
+            <span class="time"><span>{l.start}</span><span class="to">{l.end}</span></span>
+            <div class="body static">
+              <span class="title">{lessonLabel($appState, l)}</span>
+              {#if l.room || l.teacher}
+                <span class="detail">{[l.room, l.teacher].filter(Boolean).join(' · ')}</span>
+              {/if}
+            </div>
+          </li>
+        {/each}
+      </ol>
+    {:else}
+      <p class="empty-y">Gestern standen keine Lektionen im Stundenplan</p>
+    {/if}
+  {:else}
+  {#if line.allDayExams?.length}
+    <div class="allday-exams">
+      {#each line.allDayExams as ex (ex.id)}
+        <button class="allday-exam" type="button" on:click={() => navigate(`/exams?id=${ex.id}`)}>
+          <Icon name="exams" size={14} />
+          <span class="ae-title">{ex.title}</span>
+          <span class="ae-tag">Heute{#if ex.detail} · {ex.detail}{/if}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
   {#if foldPast}
     <button class="fold" type="button" on:click={() => (showPast = true)}>
       <Icon name="chevronDown" size={14} /> Früher heute · {past.length}
@@ -123,7 +165,7 @@
             <span class="detail">{isAppointment(s) ? 'Termin, ganztägig' : formatMinutes(s.minutes)}</span>
           </button>
           {#if !isAppointment(s)}
-            <button class="row-btn start" type="button" on:click={() => startSession({ id: s.id, start: 0, end: Number(s.minutes) || 25 })}>
+            <button class="row-btn start" type="button" aria-label={`Fokus starten: ${sessionName(s)}`} on:click={() => startSession({ id: s.id, start: 0, end: Number(s.minutes) || 25 })}>
               <Icon name="play" size={13} /> Starten
             </button>
           {/if}
@@ -131,9 +173,86 @@
       {/each}
     </ul>
   {/if}
+  {/if}
 </div>
 
 <style>
+  .day-nav {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 2px;
+    margin-bottom: 8px;
+    padding: 2px;
+    border-radius: var(--radius-2);
+    background: var(--surface-2);
+  }
+  .day-btn {
+    border: 0;
+    border-radius: var(--radius-1);
+    background: transparent;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: background-color var(--motion-quick), color var(--motion-quick);
+  }
+  .day-btn.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--card-shadow);
+  }
+  .body.static {
+    cursor: default;
+  }
+  .empty-y {
+    margin: 4px 0;
+    font-size: var(--text-sm);
+    color: var(--ink-3);
+  }
+  .allday-exams {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .allday-exam {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid color-mix(in srgb, var(--ev-exam) 30%, var(--rule));
+    border-radius: var(--radius-2);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--motion-quick);
+  }
+  .allday-exam:hover {
+    border-color: var(--ev-exam);
+  }
+  .allday-exam :global(svg) {
+    color: var(--ev-exam);
+    flex: none;
+  }
+  .ae-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ae-tag {
+    flex: none;
+    font-size: var(--text-xs);
+    color: var(--ev-exam);
+  }
   .timeline {
     display: flex;
     flex-direction: column;

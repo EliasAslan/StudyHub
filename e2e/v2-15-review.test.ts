@@ -31,8 +31,7 @@ test.describe('Desktop', () => {
   test('recognised words turn into chips and can be read differently', async ({ page }) => {
     await seed(page);
     await page.goto(`${BASE_URL}/#/homework`);
-    await page.getByRole('button', { name: 'Hausaufgabe hinzufügen' }).click();
-    const field = page.getByLabel('Titel der Hausaufgabe');
+    const field = page.getByLabel('Neue Hausaufgabe');
     await field.click();
     await page.keyboard.type('Blatt 4 FR 45min ');
     const chips = field.locator('.token');
@@ -40,6 +39,7 @@ test.describe('Desktop', () => {
     await chips.first().click();
     await page.getByRole('menuitemradio', { name: /Französisch/ }).click();
     await expect(chips.first()).toContainText('Französisch');
+    await page.getByRole('button', { name: 'Optionen' }).click();
     await expect(page.getByLabel('Modul', { exact: true })).toHaveValue('fr');
     await field.press('Enter');
     await expect.poll(async () => (await stored(page)).homework.find((h) => h.title === 'Blatt 4')?.moduleId).toBe('fr');
@@ -48,8 +48,7 @@ test.describe('Desktop', () => {
   test('Backspace after a chip gives the typed word back', async ({ page }) => {
     await seed(page);
     await page.goto(`${BASE_URL}/#/homework`);
-    await page.getByRole('button', { name: 'Hausaufgabe hinzufügen' }).click();
-    const field = page.getByLabel('Titel der Hausaufgabe');
+    const field = page.getByLabel('Neue Hausaufgabe');
     await field.click();
     await page.keyboard.type('Lesen morgen ');
     await expect(field.locator('.token')).toHaveCount(1);

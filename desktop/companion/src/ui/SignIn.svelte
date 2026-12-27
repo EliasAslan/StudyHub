@@ -71,16 +71,6 @@
     gap: 10px;
     padding: 8px 4px;
   }
-  .mark {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 800;
-  }
   h2 {
     font-size: var(--text-lg);
   }

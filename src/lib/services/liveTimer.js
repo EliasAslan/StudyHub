@@ -24,7 +24,6 @@ import {
 import { listUserRows, upsertUserRows } from './neonData.js';
 
 export const TIMER_TABLE = 'focus_timer';
-export const TIMER_COMMANDS = ['start', 'pause', 'resume', 'break', 'next', 'skip', 'stop', 'toggle'];
 
 /** A stable id for this browser, so a device ignores its own writes. */
 export function deviceId() {

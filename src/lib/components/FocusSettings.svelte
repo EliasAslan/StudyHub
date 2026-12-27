@@ -63,7 +63,7 @@
         <span class="setting-text"><strong id="{uid}-round">Länge einer Runde</strong><span>Gilt auch für die Desktop-App</span></span>
         <div class="chip-row" role="group" aria-labelledby="{uid}-round">
           {#each choices(ROUNDS, cycle.workMinutes) as m (m)}
-            <button class="chip" type="button" aria-pressed={cycle.workMinutes === m} on:click={() => set({ workMinutes: m })}>{m}</button>
+            <button class="chip" type="button" aria-label={`${m} Minuten`} aria-pressed={cycle.workMinutes === m} on:click={() => set({ workMinutes: m })}>{m}</button>
           {/each}
         </div>
       </div>
@@ -196,7 +196,8 @@
     gap: 4px;
   }
   .chip-row .chip {
-    min-width: 40px;
+    min-height: 32px;
+    min-width: 42px;
     justify-content: center;
     font-variant-numeric: tabular-nums;
   }
@@ -223,6 +224,9 @@
     border-radius: 50%;
     background: var(--ink-3);
     transition: transform var(--motion), background var(--motion);
+  }
+  input.switch:not(:checked):hover {
+    border-color: var(--ink-3);
   }
   input.switch:checked {
     border-color: var(--accent);

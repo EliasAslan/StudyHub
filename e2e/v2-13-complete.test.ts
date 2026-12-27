@@ -150,6 +150,7 @@ test.describe('Desktop', () => {
     await expect(page.locator('.cm-md-h1')).toHaveCount(1);
     await page.locator('.cm-content input[type="checkbox"]').first().click();
     await expect.poll(async () => (await stored(page)).notes.find((n) => n.id === 'n-1').body).toContain('- [x] offen');
+    await page.getByLabel('Notiz-Details & Optionen').click();
     await page.getByRole('button', { name: 'Quelltext' }).click();
     await expect(page.getByLabel('Notiztext')).toHaveValue(/# Titel/);
     await page.getByRole('button', { name: 'Lesen' }).click();
@@ -177,7 +178,7 @@ test.describe('Desktop', () => {
     await expect(summary).toContainText('FR');
     await expect(summary).toContainText('5.25');
     await expect(summary).toContainText('MA');
-    await expect(summary).toContainText('1 Prüfung noch ohne Note');
+    await expect(page.locator('.past-sub', { hasText: 'Note fehlt' })).toContainText('1');
   });
 });
 

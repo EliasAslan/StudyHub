@@ -9,7 +9,7 @@
   import { weekKeys } from '../data/planning.js';
   import { onDestroy } from 'svelte';
   import { aiReady } from '../stores/ai.js';
-  import { searchAll, searchSettings, totalResults, matchesQuery } from '../data/search.js';
+  import { searchAll, searchSettings, matchesQuery } from '../data/search.js';
   import { norm } from '../data/wikiLinks.js';
   import { navigate, notePath, modulePath } from '../router.js';
   import { persistedStore } from '../stores/viewPrefs.js';
@@ -54,22 +54,22 @@
   $: usageCounts = $usage.counts || {};
 
   const navigation = [
-    { id: 'nav-today', label: 'Heute', group: 'Gehen', icon: 'today', href: '#/' },
-    { id: 'nav-homework', label: 'Hausaufgaben', group: 'Gehen', icon: 'homework', href: '#/homework' },
-    { id: 'nav-modules', label: 'Module', group: 'Gehen', icon: 'modules', href: '#/modules' },
-    { id: 'nav-notes', label: 'Notizen', group: 'Gehen', icon: 'notes', href: '#/notes' },
-    { id: 'nav-exams', label: 'Prüfungen', group: 'Gehen', icon: 'exams', href: '#/exams' },
-    { id: 'nav-calendar', label: 'Kalender', group: 'Gehen', icon: 'calendar', href: '#/calendar' },
-    { id: 'nav-week', label: 'Woche planen', group: 'Gehen', icon: 'week', href: '#/calendar?view=week' },
-    { id: 'nav-links', label: 'Links', group: 'Gehen', icon: 'links', href: '#/links' },
-    { id: 'nav-focus', label: 'Fokus', group: 'Gehen', icon: 'focus', href: '#/focus' },
-    { id: 'nav-settings', label: 'Einstellungen', group: 'Gehen', icon: 'settings', href: '#/settings' },
+    { id: 'nav-today', label: 'Heute', group: 'Seiten', icon: 'today', href: '#/' },
+    { id: 'nav-homework', label: 'Hausaufgaben', group: 'Seiten', icon: 'homework', href: '#/homework' },
+    { id: 'nav-modules', label: 'Module', group: 'Seiten', icon: 'modules', href: '#/modules' },
+    { id: 'nav-notes', label: 'Notizen', group: 'Seiten', icon: 'notes', href: '#/notes' },
+    { id: 'nav-exams', label: 'Prüfungen', group: 'Seiten', icon: 'exams', href: '#/exams' },
+    { id: 'nav-calendar', label: 'Kalender', group: 'Seiten', icon: 'calendar', href: '#/calendar' },
+    { id: 'nav-week', label: 'Woche planen', group: 'Seiten', icon: 'week', href: '#/calendar?view=week' },
+    { id: 'nav-links', label: 'Links', group: 'Seiten', icon: 'links', href: '#/links' },
+    { id: 'nav-focus', label: 'Fokus', group: 'Seiten', icon: 'focus', href: '#/focus' },
+    { id: 'nav-settings', label: 'Einstellungen', group: 'Seiten', icon: 'settings', href: '#/settings' },
   ];
 
   const assistantNav = {
     id: 'nav-assistant',
     label: 'Assistent',
-    group: 'Gehen',
+    group: 'Seiten',
     icon: 'sparkle',
     href: '#/assistant',
   };
@@ -77,11 +77,11 @@
   const creates = [
     { id: 'new-note', label: 'Neue Notiz', group: 'Erstellen', icon: 'notes', create: 'note', keys: 'n' },
     { id: 'new-homework', label: 'Neue Hausaufgabe', group: 'Erstellen', icon: 'homework', create: 'homework', keys: 'h' },
-    { id: 'new-exam', label: 'Neue Prüfung', group: 'Erstellen', icon: 'exams', create: 'exam' },
+    { id: 'new-exam', label: 'Neue Prüfung', group: 'Erstellen', icon: 'exams', create: 'exam', keys: 'p' },
     { id: 'new-module', label: 'Neues Modul', group: 'Erstellen', icon: 'modules', create: 'module' },
     { id: 'new-link', label: 'Neuer Link', group: 'Erstellen', icon: 'links', create: 'link' },
     { id: 'new-event', label: 'Neuer Termin', group: 'Erstellen', icon: 'calendar', href: '#/calendar?plan=event' },
-    { id: 'new-session', label: 'Lernzeit planen', group: 'Erstellen', icon: 'plan', href: '#/calendar?plan=today' },
+    { id: 'new-session', label: 'Lernzeit planen', group: 'Erstellen', icon: 'plan', action: 'plan', keys: 'l' },
   ];
 
   let timerState = null;
@@ -123,7 +123,7 @@
         const keys = weekKeys(today);
         downloadIcs(s, { from: keys[0], to: keys[6] });
       } });
-      out.push({ id: 'here-plan', label: 'Lernzeit planen', group: 'Hier', icon: 'plan', href: '#/calendar?plan=today' });
+      out.push({ id: 'here-plan', label: 'Lernzeit planen', group: 'Hier', icon: 'plan', action: 'plan' });
     }
     return out;
   }
@@ -214,14 +214,36 @@
     : searchSettings(query, 4)
         .map((s) => ({ id: `setting-${s.id}`, label: s.label, group: 'Einstellungen', icon: 'settings', href: s.href }))
         .filter((s) => !commandItems.some((c) => c.href === s.href));
+  $: modMap = new Map(($appState.modules || []).map((m) => [m.id, m]));
   $: resultItems = notesOnly
     ? results.notes.map((n) => ({ id: `note-${n.id}`, label: n.title || 'Ohne Titel', group: 'Notizen', icon: 'notes', href: `#${notePath(n.id)}` }))
     : [
-        ...results.notes.map((n) => ({ id: `note-${n.id}`, label: n.title || 'Ohne Titel', group: 'Notizen', icon: 'notes', href: `#${notePath(n.id)}` })),
-        ...results.homework.map((h) => ({ id: `hw-${h.id}`, label: h.title, group: 'Hausaufgaben', icon: 'homework', href: `#/homework?id=${h.id}` })),
+        ...results.homework.map((h) => ({
+          id: `hw-${h.id}`,
+          label: h.title,
+          meta: [modMap.get(h.moduleId)?.code, h.done ? 'erledigt' : h.dueDate ? h.dueDate.slice(5).split('-').reverse().join('.') : ''].filter(Boolean).join(' · '),
+          group: 'Hausaufgaben',
+          icon: 'homework',
+          href: `#/homework?id=${h.id}`,
+        })),
+        ...results.exams.map((e) => ({
+          id: `exam-${e.id}`,
+          label: e.title,
+          meta: [modMap.get(e.moduleId)?.code, e.date ? e.date.slice(5).split('-').reverse().join('.') : ''].filter(Boolean).join(' · '),
+          group: 'Prüfungen',
+          icon: 'exams',
+          href: `#/exams?id=${e.id}`,
+        })),
+        ...results.notes.map((n) => ({
+          id: `note-${n.id}`,
+          label: n.title || 'Ohne Titel',
+          meta: modMap.get(n.moduleId)?.code || '',
+          group: 'Notizen',
+          icon: 'notes',
+          href: `#${notePath(n.id)}`,
+        })),
         ...results.modules.map((m) => ({ id: `mod-${m.id}`, label: `${m.code ? m.code + ' · ' : ''}${m.title}`, group: 'Module', icon: 'modules', href: `#${modulePath(m.id)}` })),
-        ...results.exams.map((e) => ({ id: `exam-${e.id}`, label: e.title, group: 'Prüfungen', icon: 'exams', href: `#/exams?id=${e.id}` })),
-        ...results.links.map((l) => ({ id: `link-${l.id}`, label: l.label, group: 'Links', icon: 'links', href: '#/links' })),
+        ...results.links.map((l) => ({ id: `link-${l.id}`, label: l.label, group: 'Links', icon: 'links', url: l.url })),
       ];
 
   $: trimmedQuery = query.trim();
@@ -230,13 +252,20 @@
     notesOnly && trimmedQuery && !exactNote
       ? { id: 'create-note', label: `Notiz «${trimmedQuery}» erstellen`, group: 'Erstellen', icon: 'plus', createNote: trimmedQuery }
       : null;
+  $: quickCreateAll =
+    !notesOnly && trimmedQuery
+      ? [
+          { id: 'quick-hw', label: `Hausaufgabe «${trimmedQuery}» erfassen`, group: 'Erstellen', icon: 'plus', create: { kind: 'homework', title: trimmedQuery } },
+          { id: 'quick-exam', label: `Prüfung «${trimmedQuery}» erfassen`, group: 'Erstellen', icon: 'plus', create: { kind: 'exam', title: trimmedQuery } },
+        ]
+      : [];
 
   $: items = notesOnly
     ? q
       ? [...resultItems, ...(createItem ? [createItem] : [])]
       : recentItems
     : q
-      ? [...commandItems, ...settingItems, ...resultItems]
+      ? [...resultItems, ...commandItems, ...settingItems, ...quickCreateAll]
       : [
           ...hereItems,
           ...suggestedItems,
@@ -270,7 +299,8 @@
     if (item.createNote) {
       const created = createNote({ title: item.createNote });
       navigate(notePath(created.id));
-    } else if (item.fn) item.fn();
+    } else if (item.url) window.open(item.url, '_blank', 'noopener,noreferrer');
+    else if (item.fn) item.fn();
     else if (item.href) navigate(item.href.replace(/^#/, ''));
     else if (item.create) dispatch('create', item.create);
     else if (item.action) dispatch('action', item.action);
@@ -332,6 +362,9 @@
           bind:value={query}
           class="search-input"
           type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
           placeholder={notesOnly ? 'Notiz öffnen…' : 'Suchen oder Befehl…'}
           aria-label={notesOnly ? 'Notiz öffnen' : 'Suchen oder Befehl'}
           aria-controls="palette-list"
@@ -345,10 +378,10 @@
         {:else if !$mobileMode}
           <kbd>Esc</kbd>
         {/if}
+        {#if $mobileMode}
+          <button class="cancel" type="button" on:click={close}>Abbrechen</button>
+        {/if}
       </div>
-      {#if $mobileMode}
-        <button class="cancel" type="button" on:click={close}>Abbrechen</button>
-      {/if}
 
       <div class="results" id="palette-list" role="listbox" aria-label="Ergebnisse">
         {#if items.length === 0}
@@ -356,7 +389,7 @@
         {:else}
           {#each items as item, i (item.id)}
             {#if i === 0 || items[i - 1].group !== item.group}
-              <p class="group" role="group">{item.group}</p>
+              <p class="group" role="presentation">{item.group}</p>
             {/if}
             <button
               id={`palette-item-${i}`}
@@ -369,7 +402,8 @@
               on:click={() => run(item)}
             >
               <Icon name={item.icon} size={16} />
-              <span>{item.label}</span>
+              <span class="item-label">{item.label}</span>
+              {#if item.meta}<span class="item-meta mono">{item.meta}</span>{/if}
               {#if item.keys}<kbd>{item.keys}</kbd>{/if}
             </button>
           {/each}
@@ -379,15 +413,26 @@
       <footer class="palette-foot" hidden={$mobileMode}>
         <span><kbd>↑</kbd><kbd>↓</kbd> wählen</span>
         <span><kbd>↵</kbd> öffnen</span>
-        <span><kbd>Ctrl/⌘</kbd><kbd>1–9</kbd> direkt</span>
         <span><kbd>Esc</kbd> schliessen</span>
-        <span class="muted count">{q ? `${notesOnly ? results.notes.length : totalResults(results) + settingItems.length} Treffer` : notesOnly ? 'Zuletzt bearbeitet' : 'Für dich'}</span>
+        <span class="muted count">{q ? `${items.length} Treffer` : notesOnly ? 'Zuletzt bearbeitet' : 'Für dich'}</span>
       </footer>
     </div>
   </div>
 {/if}
 
 <style>
+  .item-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .item-meta {
+    flex: none;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
   .overlay {
     position: fixed;
     inset: 0;
@@ -416,15 +461,10 @@
     max-height: 100%;
     border-radius: 18px;
   }
-  .overlay.phone .search-row {
-    margin-right: 96px;
-  }
   .cancel {
-    position: absolute;
-    top: var(--space-2);
-    right: var(--space-2);
-    height: 42px;
-    padding: 0 12px;
+    flex: none;
+    min-height: 44px;
+    padding: 0 8px;
     border: 0;
     background: none;
     color: var(--accent-strong);
@@ -507,6 +547,7 @@
     padding: var(--space-2);
     padding-top: var(--space-3);
     overflow: auto;
+    overscroll-behavior: contain;
   }
   .group {
     padding: var(--space-2) var(--space-3) var(--space-1);
@@ -532,9 +573,6 @@
   }
   .item :global(svg) {
     color: var(--ink-3);
-  }
-  .item span {
-    flex: 1;
   }
   .item:hover,
   .item.active {

@@ -126,10 +126,6 @@ export function monthRange(year, monthIndex) {
   return { from: dateKey(first), to: dateKey(last) };
 }
 
-export function isToday(key, now = new Date()) {
-  return key === todayKey(now);
-}
-
 export function relativeDayLabel(key, now = new Date()) {
   const diff = daysUntil(key, now);
   if (diff === null) return '';
@@ -138,10 +134,6 @@ export function relativeDayLabel(key, now = new Date()) {
   if (diff === -1) return 'gestern';
   if (diff < 0) return `${Math.abs(diff)} Tage überfällig`;
   return `in ${diff} Tagen`;
-}
-
-export function formatTimeRange(start, end) {
-  return `${start || ''}–${end || ''}`;
 }
 
 export const WEEKDAYS = [

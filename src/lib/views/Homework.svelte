@@ -46,7 +46,6 @@
   let addEstimate = '';
   let addImportant = false;
   let smartOverrides = {};
-  let recurrenceOpen = false;
   let addOpen = false;
   let titleInputEl = null;
   let editing = null;
@@ -76,7 +75,8 @@
   // The fields below always show what will be saved: a picked value, else the
   // one read from the title, else the default.
   $: shownDue = (!dueTouched && parsed.dueDate) || dueDate;
-  $: shownModule = moduleId || (!moduleTouched && parsed.moduleId) || '';
+  $: shownModule = parsed.moduleId && !moduleTouched ? parsed.moduleId : (moduleId || parsed.moduleId || '');
+  $: stickyMod = !addOpen && moduleId ? modules.find((m) => m.id === moduleId) : null;
   $: groups = groupOpen(open, dayNow);
   $: activeFilterCount =
     ($filters.programId !== 'all' ? 1 : 0) + ($filters.moduleId !== 'all' ? 1 : 0);
@@ -260,12 +260,18 @@
     addImportant = false;
     smartOverrides = {};
     recurrence = 'none';
-    recurrenceOpen = false;
     toast('Hausaufgabe erfasst');
+    tick().then(() => titleInputEl?.focus?.());
   }
 
   function toggle(hw) {
+    const wasDone = hw.done;
     toggleHomework(hw.id);
+    if (!wasDone) {
+      toast('Hausaufgabe erledigt', {
+        action: { label: 'Rückgängig', fn: () => toggleHomework(hw.id) },
+      });
+    }
   }
 
   function startEdit(hw) {
@@ -289,114 +295,119 @@
 
 <div class="page">
   <header class="page-head">
-    <div>
+    <div class="head-title">
       <h1>Hausaufgaben</h1>
-      <p class="sub">Nach Fälligkeit gruppiert, Überfälliges zuerst</p>
+      <span class="count mono" aria-live="polite">
+        {#if activeFilterCount}
+          {open.length} von {$openHomework.length} offen
+        {:else}
+          {open.length} offen
+        {/if}
+      </span>
     </div>
     <div class="head-actions">
-      <span class="count mono" aria-live="polite">{open.length} offen</span>
       <AiButton ref="hausaufgaben" prompt="Was ist zuerst dran? Gib mir eine ruhige Reihenfolge." />
     </div>
   </header>
 
-  <div class="add-wrap" class:open={addOpen}>
-    <button
-      class="add-toggle"
-      type="button"
-      aria-expanded={addOpen}
-      aria-controls="homework-add-form"
-      on:click={() => (addOpen = !addOpen)}
-    >
-      <span class="toggle-icon"><Icon name="plus" size={16} /></span>
-      <span>{addOpen ? 'Eingabe schliessen' : 'Hausaufgabe hinzufügen'}</span>
-    </button>
-    <form class="add add-form" id="homework-add-form" inert={!addOpen} on:submit|preventDefault={add}>
-      <div class="add-inner">
-        <div class="add-grid">
-      <div class="field title-field">
-        <span class="field-label">Titel</span>
+  <form class="quick-bar card" on:submit|preventDefault={add}>
+    <div class="quick-row">
+      <span class="quick-plus" aria-hidden="true"><Icon name="plus" size={16} /></span>
+      <div class="quick-input">
         <SmartInput
           bind:this={titleInputEl}
           bind:value={title}
           bind:overrides={smartOverrides}
           tokens={parsed.tokens}
           {modules}
-          placeholder="z. B. M294 Auftrag 4 morgen 45min"
-          ariaLabel="Titel der Hausaufgabe"
+          placeholder="Neue Hausaufgabe… (z. B. Mathe morgen 30min !)"
+          ariaLabel="Neue Hausaufgabe"
         />
       </div>
-      <label class="field">
-        <span class="field-label">Fällig</span>
-        <DatePicker value={shownDue} ariaLabel="Fällig am" on:change={(e) => pickDue(e.detail)} />
-      </label>
-      <label class="field">
-        <span class="field-label">Modul</span>
-        <select class="select module-input" value={shownModule} aria-label="Modul" on:change={pickModule}>
-          <option value="">Kein Modul</option>
-          {#each modules as m (m.id)}
-            <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
-    <DueSuggestions
-      moduleId={shownModule}
-      current={shownDue}
-      on:pick={(e) => pickDue(e.detail)}
-    />
-    {#if !title}
-      <p class="parse-hint">«morgen», «FR», «Mathe», «45min» oder «!» werden beim Schreiben erkannt.</p>
-    {/if}
-    <div class="add-foot">
-      <label class="check-row">
-        <input type="checkbox" checked={!dueDate} on:change={toggleNoDueDate} />
-        Ohne Datum
-      </label>
-      <label class="check-row">
-        <input type="checkbox" checked={addImportant || parsed.important} disabled={parsed.important} on:change={(e) => (addImportant = e.currentTarget.checked)} />
-        Wichtig
-      </label>
-      <input
-        class="input mono est-input"
-        type="number"
-        min="5"
-        max="1200"
-        step="5"
-        bind:value={addEstimate}
-        placeholder={parsed.estimateMinutes ? String(parsed.estimateMinutes) : 'Min'}
-        aria-label="Geschätzter Aufwand in Minuten"
-      />
+      {#if stickyMod}
+        <button
+          class="sticky-mod"
+          type="button"
+          title="Vorgewähltes Modul entfernen"
+          on:click={() => {
+            moduleId = '';
+            moduleTouched = false;
+          }}
+        >
+          <span>{stickyMod.code || stickyMod.title}</span>
+          <Icon name="x" size={12} />
+        </button>
+      {/if}
       <button
-        class="disclosure"
+        class="btn btn-ghost btn-xs"
         type="button"
-        aria-expanded={recurrenceOpen}
-        aria-controls="homework-recurrence"
-        on:click={() => (recurrenceOpen = !recurrenceOpen)}
+        aria-expanded={addOpen}
+        aria-controls="homework-add-options"
+        on:click={() => (addOpen = !addOpen)}
       >
-        <Icon name="repeat" size={15} />
-        Wiederholen
-        <Icon name={recurrenceOpen ? 'chevronDown' : 'chevronRight'} size={13} />
+        Optionen
+        <Icon name={addOpen ? 'chevronDown' : 'chevronRight'} size={13} />
       </button>
-      <button class="btn btn-primary" type="submit" disabled={!title.trim()}>
-        <Icon name="plus" size={16} /> Erfassen
+      <button class="btn btn-primary btn-sm" type="submit" disabled={!title.trim()}>
+        Erfassen
       </button>
     </div>
-    {#if recurrenceOpen}
-      <div class="recurrence-row" id="homework-recurrence">
-        <label class="field">
-          <span class="field-label">Wiederholen</span>
-          <select class="select recur-input" bind:value={recurrence} aria-label="Wiederholen">
-            {#each RECURRENCE_OPTIONS as option (option.value)}
-              <option value={option.value}>{option.label}</option>
-            {/each}
-          </select>
-        </label>
-        <p class="hint">Beim Erledigen wird automatisch die nächste Runde angelegt.</p>
+    {#if addOpen}
+      <div class="quick-options" id="homework-add-options">
+        <div class="add-grid">
+          <div class="field">
+            <span class="field-label">Fällig</span>
+            <DatePicker value={shownDue} ariaLabel="Fällig am" on:change={(e) => pickDue(e.detail)} />
+          </div>
+          <label class="field">
+            <span class="field-label">Modul</span>
+            <select class="select module-input" value={shownModule} aria-label="Modul" on:change={pickModule}>
+              <option value="">Kein Modul</option>
+              {#each modules as m (m.id)}
+                <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Aufwand (Min)</span>
+            <input
+              class="input mono est-input"
+              type="number"
+              min="5"
+              max="1200"
+              step="5"
+              bind:value={addEstimate}
+              placeholder={parsed.estimateMinutes ? String(parsed.estimateMinutes) : 'z. B. 30'}
+              aria-label="Geschätzter Aufwand in Minuten"
+            />
+          </label>
+          <label class="field">
+            <span class="field-label">Wiederholen</span>
+            <select class="select recur-input" bind:value={recurrence} aria-label="Wiederholen">
+              {#each RECURRENCE_OPTIONS as option (option.value)}
+                <option value={option.value}>{option.label}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
+        <DueSuggestions
+          moduleId={shownModule}
+          current={shownDue}
+          on:pick={(e) => pickDue(e.detail)}
+        />
+        <div class="add-foot">
+          <label class="check-row">
+            <input type="checkbox" checked={!dueDate} on:change={toggleNoDueDate} />
+            Ohne Datum
+          </label>
+          <label class="check-row">
+            <input type="checkbox" checked={addImportant || parsed.important} disabled={parsed.important} on:change={(e) => (addImportant = e.currentTarget.checked)} />
+            Wichtig
+          </label>
+        </div>
       </div>
     {/if}
-      </div>
-    </form>
-  </div>
+  </form>
 
   <div class="filters">
     <select
@@ -525,8 +536,73 @@
 <HomeworkDialog open={!!editing} homework={editing} on:close={() => (editing = null)} />
 
 <style>
-  .est-input {
-    width: 80px;
+  .head-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+  .quick-bar {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px 8px 12px;
+    border-radius: var(--radius-large);
+  }
+  .quick-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  @media (max-width: 560px) {
+    .quick-row {
+      flex-wrap: wrap;
+    }
+    .quick-input {
+      flex: 1 1 calc(100% - 28px);
+    }
+  }
+  .quick-plus {
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    flex: none;
+  }
+  .quick-input {
+    flex: 1;
+    min-width: 0;
+  }
+  .quick-input :global(.input) {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    padding-left: 2px;
+  }
+  .quick-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule);
+  }
+  .sticky-mod {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-1);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color var(--motion-quick), color var(--motion-quick);
+  }
+  .sticky-mod:hover {
+    border-color: var(--rule-strong);
+    color: var(--ink);
   }
   .page {
     display: flex;
@@ -540,13 +616,6 @@
     justify-content: space-between;
     gap: var(--space-4);
   }
-  h1 {
-  }
-  .sub {
-    margin-top: 2px;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-  }
   .count {
     font-size: var(--text-sm);
     color: var(--ink-3);
@@ -556,95 +625,6 @@
     align-items: center;
     gap: var(--space-3);
     flex: none;
-  }
-  /* The toggle morphs into the editor surface. */
-  .add-wrap {
-    align-self: stretch;
-    width: 100%;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
-    transition:
-      background var(--motion),
-      border-color var(--motion),
-      box-shadow var(--motion);
-  }
-  .add-wrap:hover {
-    border-color: var(--rule-strong);
-  }
-  .add-wrap.open {
-    width: 100%;
-    border-color: var(--rule-strong);
-    background: var(--surface);
-    box-shadow: var(--card-elevated);
-  }
-  .add-toggle {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    width: 100%;
-    min-height: 46px;
-    padding: 0 var(--space-4);
-    border: 0;
-    border-radius: calc(var(--radius-large) - 1px);
-    background: transparent;
-    color: var(--ink);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      background var(--motion-quick),
-      color var(--motion-quick);
-  }
-  .add-toggle:hover {
-    background: var(--surface-soft);
-  }
-  .add-wrap.open .add-toggle {
-    background: transparent;
-    border-radius: calc(var(--radius-large) - 1px) calc(var(--radius-large) - 1px) 0 0;
-    color: var(--accent-strong);
-  }
-  .toggle-icon {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    flex: none;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--accent-ink);
-    transition: transform var(--motion);
-  }
-  .add-wrap.open .toggle-icon {
-    transform: rotate(45deg);
-  }
-  .add-form {
-    display: grid;
-    grid-template-rows: 0fr;
-    visibility: hidden;
-    transition:
-      grid-template-rows var(--motion),
-      visibility 0s var(--motion);
-  }
-  .add-wrap.open .add-form {
-    grid-template-rows: 1fr;
-    visibility: visible;
-    transition:
-      grid-template-rows var(--motion),
-      visibility 0s;
-  }
-  .add-inner {
-    min-height: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding: 0 var(--space-4);
-  }
-  .add-wrap.open .add-inner {
-    padding-bottom: var(--space-4);
   }
   .add-grid {
     display: grid;
@@ -658,61 +638,11 @@
     font-weight: 600;
     color: var(--ink-2);
   }
-  .parse-hint {
-    margin: -8px 0 0;
-    font-size: var(--text-xs);
-    color: var(--ink-3);
-  }
   .add-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-  }
-  .add-foot .btn-primary {
-    margin-left: auto;
-  }
-  .disclosure {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 40px;
-    padding: 0 var(--space-2);
-    border: 0;
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-  }
-  .disclosure:hover {
-    background: var(--surface-2);
-    color: var(--ink);
-  }
-  .disclosure[aria-expanded='true'] {
-    color: var(--accent-strong);
-  }
-  .recurrence-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--rule);
-    animation: reveal var(--motion) both;
-  }
-  @keyframes reveal {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .recurrence-row .field {
-    width: min(220px, 100%);
-  }
-  .hint {
-    flex: 1;
-    min-width: 180px;
-    padding-bottom: 8px;
-    color: var(--ink-3);
-    font-size: var(--text-xs);
   }
   .chip-count {
     margin-left: 6px;
@@ -970,7 +900,7 @@
   }
   @media (min-width: 720px) {
     .add-grid {
-      grid-template-columns: minmax(180px, 1fr) 160px 200px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       align-items: end;
     }
   }

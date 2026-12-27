@@ -108,8 +108,6 @@
     justify-content: space-between;
     gap: var(--space-4);
   }
-  h1 {
-  }
   .filters {
     display: flex;
     align-items: center;

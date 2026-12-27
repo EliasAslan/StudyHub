@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f5" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0f10" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f4f0" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141412" />
     <meta name="description" content="Study Hub — dein ruhiger Schulalltag." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
@@ -19,8 +19,11 @@
       // Theme and look of the last visit, before the first paint (stores/app.js).
       try {
         const start = JSON.parse(localStorage.getItem('studyhub_start')) || {};
-        for (const key of ['theme', 'look']) if (start[key]) document.documentElement.dataset[key] = start[key];
-        if (/^#[0-9a-f]{3,8}$/i.test(start.colour)) document.documentElement.style.backgroundColor = start.colour;
+        for (const key of ['theme', 'look', 'accent']) if (start[key]) document.documentElement.dataset[key] = start[key];
+        if (/^#[0-9a-f]{3,8}$/i.test(start.colour)) {
+          document.documentElement.style.backgroundColor = start.colour;
+          document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', start.colour));
+        }
       } catch {}
     </script>
   </head>

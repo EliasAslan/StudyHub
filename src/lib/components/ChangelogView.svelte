@@ -47,7 +47,7 @@
         Desktop-App <span class="v">{appVersion || APP_VERSION}</span>
       </button>
     </div>
-    <button class="gh" type="button" on:click={() => openLink(RELEASES)}>Auf GitHub</button>
+    <button class="btn btn-xs btn-ghost" type="button" on:click={() => openLink(RELEASES)}>Auf GitHub</button>
   </div>
 
   <ol class="versions">
@@ -69,7 +69,7 @@
   </ol>
 
   {#if list.length > SHOWN}
-    <button class="more" type="button" on:click={() => (showAll = !showAll)}>
+    <button class="btn btn-xs btn-ghost more" type="button" on:click={() => (showAll = !showAll)}>
       {showAll ? 'Weniger anzeigen' : `Ältere Versionen (${list.length - SHOWN})`}
     </button>
   {/if}
@@ -92,6 +92,7 @@
     display: inline-flex;
     gap: 2px;
     padding: 3px;
+    border: 1px solid var(--rule);
     border-radius: 10px;
     background: var(--surface-2);
   }
@@ -99,19 +100,28 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 12px;
+    min-height: 30px;
+    padding: 0 12px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 7px;
     background: transparent;
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-sm, 13px);
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
+    transition: color var(--motion-quick), background-color var(--motion-quick), transform 80ms var(--ease-out);
+  }
+  .tabs button:hover:not(.on) {
+    color: var(--ink);
+  }
+  .tabs button:active {
+    transform: scale(0.97);
   }
   .tabs button.on {
     background: var(--surface);
     color: var(--ink);
+    font-weight: 600;
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
   }
   .v {
@@ -120,23 +130,8 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
-  .gh,
-  .more {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: var(--text-xs, 12px);
-    font-weight: 600;
-    cursor: pointer;
-  }
   .more {
     align-self: flex-start;
-  }
-  .gh:hover,
-  .more:hover {
-    text-decoration: underline;
   }
   .versions {
     display: flex;
@@ -207,9 +202,7 @@
     background: var(--surface-2);
     font-size: 0.92em;
   }
-  .tabs button:focus-visible,
-  .gh:focus-visible,
-  .more:focus-visible {
+  .tabs button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }

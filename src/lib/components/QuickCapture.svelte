@@ -224,7 +224,7 @@
       .join('\n');
     return [
       'Forme den folgenden Text in ein JSON-Objekt um.',
-      'Antworte ausschließlich mit JSON, ohne Codeblock und ohne Erklärung.',
+      'Antworte ausschliesslich mit JSON, ohne Codeblock und ohne Erklärung.',
       'Schema: {"kind":"note"|"homework","title":string,"body":string,"dueDate":"YYYY-MM-DD"|null,"moduleId":string|null,"type":"note"|"mistake"|"question"|"summary"}',
       `Heutiges Datum: ${todayKey()}`,
       moduleList ? `Bekannte Module:\n${moduleList}` : 'Keine Module vorhanden.',
@@ -446,7 +446,7 @@
           {/if}
           {#if file}
             <span class="muted file-meta">{file.name} · {formatBytes(file.size)}</span>
-            <button class="btn btn-ghost btn-sm" type="button" on:click={clearFile} aria-label="Datei entfernen">✕</button>
+            <button class="btn btn-ghost btn-sm" type="button" on:click={clearFile} aria-label="Datei entfernen"><Icon name="x" size={14} /></button>
           {/if}
         </div>
         {#if previewUrl}
@@ -542,6 +542,10 @@
   }
   .file-btn {
     cursor: pointer;
+  }
+  .file-btn:focus-within {
+    outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+    outline-offset: 2px;
   }
   .file-meta {
     font-size: var(--text-xs);

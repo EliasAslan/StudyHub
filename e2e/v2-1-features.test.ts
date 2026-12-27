@@ -180,12 +180,13 @@ test.describe('Study Hub v2.1 — recurring homework', () => {
   test('completing a recurring item materializes the next instance once', async ({ page }) => {
     await page.goto(`${BASE_URL}/#/homework`);
 
-    await page.locator('.add-toggle').click();
-    await page.getByLabel('Titel der Hausaufgabe').fill('Wöchentlich Test');
-    await page.getByLabel('Fällig am').fill('2026-11-10');
-    await page.getByRole('button', { name: 'Wiederholen' }).click();
+    await page.getByLabel('Neue Hausaufgabe').click();
+    await page.keyboard.type('Wöchentlich Test');
+    await page.getByRole('button', { name: 'Optionen' }).click();
+    await page.getByLabel('Fällig am').fill('10.11.2026');
+    await page.getByLabel('Fällig am').press('Tab');
     await page.getByLabel('Wiederholen').selectOption('weekly');
-    await page.locator('form.add').getByRole('button', { name: 'Erfassen' }).click();
+    await page.locator('form.quick-bar').getByRole('button', { name: 'Erfassen' }).click();
 
     await expect(page.locator('text=↻ wöchentlich')).toBeVisible();
     await page.getByRole('button', { name: 'Offen: Wöchentlich Test' }).click();

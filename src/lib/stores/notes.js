@@ -5,15 +5,9 @@
 import { derived } from 'svelte/store';
 import { persistedStore } from './viewPrefs.js';
 import { appState } from './app.js';
-import { linkIndex, outgoingLinks, backlinks, unlinkedMentions } from '../data/wikiLinks.js';
+import { linkIndex } from '../data/wikiLinks.js';
 
 export const noteLinkIndex = derived(appState, ($s) => linkIndex($s));
-
-export const noteConnections = derived([appState, noteLinkIndex], ([$s, index]) => ({
-  outgoing: (noteId) => outgoingLinks($s, noteId, index),
-  backlinks: (noteId) => backlinks($s, noteId),
-  mentions: (noteId) => unlinkedMentions($s, noteId),
-}));
 
 /**
  * Favourite notes: a list of ids kept on this device. Notes in the cloud

@@ -1,5 +1,5 @@
 <script>
-  import { appState, deleteExam, restoreEntity } from '../stores/app.js';
+  import { appState, deleteExam, restoreEntity, toggleHomework } from '../stores/app.js';
   import { todayKey, daysUntil, formatDate, formatDayMonth, relativeDayLabel } from '../data/dates.js';
   import { toast } from '../stores/toast.js';
   import { now as clockNow } from '../stores/clock.js';
@@ -46,13 +46,32 @@
       .map((m) => ({ ...m, avg: m.sum / m.count }))
       .sort((a, b) => a.label.localeCompare(b.label, 'de'));
   }
-  $: ungraded = past.filter((e) => e.date && typeof e.grade !== 'number').length;
+  $: pastUngraded = past.filter((e) => typeof e.grade !== 'number');
+  $: pastGraded = past.filter((e) => typeof e.grade === 'number');
+  let filterMod = null; // null = all, '' = ohne Modul, string = moduleId
+  $: filteredUngraded = filterMod !== null ? pastUngraded.filter((e) => (e.moduleId || '') === filterMod) : pastUngraded;
+  $: filteredGraded = filterMod !== null ? pastGraded.filter((e) => (e.moduleId || '') === filterMod) : pastGraded;
 
-  // Open homework per module, shown with each upcoming exam.
-  $: openByModule = ($appState.homework || []).reduce((acc, h) => {
-    if (!h.done && h.moduleId) acc[h.moduleId] = (acc[h.moduleId] || 0) + 1;
-    return acc;
-  }, {});
+  function openHomeworkForExam(exam) {
+    if (!exam?.moduleId) return [];
+    return ($appState.homework || [])
+      .filter((h) => !h.done && h.moduleId === exam.moduleId)
+      .sort((a, b) => {
+        const aBefore = a.dueDate && exam.date && a.dueDate <= exam.date ? 0 : 1;
+        const bBefore = b.dueDate && exam.date && b.dueDate <= exam.date ? 0 : 1;
+        if (aBefore !== bBefore) return aBefore - bBefore;
+        return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
+      });
+  }
+
+  function tickPrereq(hw) {
+    toggleHomework(hw.id);
+    if (!hw.done) {
+      toast('Hausaufgabe erledigt', { action: { label: 'Rückgängig', fn: () => toggleHomework(hw.id) } });
+    }
+  }
+
+  $: nextPrereq = next ? openHomeworkForExam(next) : [];
 
   // #/exams?id=<id> (from Kalender or Heute) lands on that exam.
   // The name check matters: this view stays up while the next one is loading.
@@ -126,7 +145,7 @@
           ? [
               { separator: true },
               { label: 'Lernen mit Fokus', icon: 'focus', run: () => navigate(focusPath('exam', exam.id)) },
-              { label: 'Lernzeit einplanen', icon: 'plan', run: () => (planExam = exam.id) },
+              { label: 'Lernzeit planen', icon: 'plan', run: () => (planExam = exam.id) },
               { label: 'Notiz dazu schreiben', icon: 'notes', run: () => navigate(`/notes/new?for=exam:${exam.id}`) },
             ]
           : [{ label: typeof exam.grade === 'number' ? 'Note ändern' : 'Note eintragen', icon: 'exams', run: () => openEdit(exam, 'grade') }]),
@@ -171,10 +190,7 @@
 
 <div class="page">
   <header class="page-head">
-    <div>
-      <h1>Prüfungen</h1>
-      <p class="sub">Termine im Blick, Vorbereitung notiert, Noten danach</p>
-    </div>
+    <h1>Prüfungen</h1>
     <button class="btn btn-primary" type="button" on:click={openCreate}>
       <Icon name="plus" size={16} /> Prüfung erfassen
     </button>
@@ -191,10 +207,9 @@
 
     {#if next}
       {@const cd = countdown(next)}
-      {@const hw = next.moduleId ? openByModule[next.moduleId] : 0}
       <article class="next" class:soon={daysUntil(next.date, dayNow) <= 1} data-item-id={next.id} use:rowMenu={examMenu(next)}>
         <button class="next-open" type="button" on:click={() => openEdit(next)}>
-          <span class="countdown" aria-hidden="true">
+          <span class="countdown">
             {#if cd.num}<span class="cd-num mono">{cd.num}</span>{/if}
             <span class="cd-unit" class:solo={!cd.num}>{cd.unit}</span>
           </span>
@@ -220,6 +235,28 @@
             </span>
           {/if}
         </button>
+        {#if nextPrereq.length}
+          <div class="prereq-list" aria-label="Vor der Prüfung erledigen">
+            <div class="prereq-head">
+              <span>Vor der Prüfung erledigen</span>
+              <a href={`#/homework?module=${next.moduleId}`}>Alle {nextPrereq.length}</a>
+            </div>
+            <ul>
+              {#each nextPrereq.slice(0, 4) as item (item.id)}
+                <li>
+                  <button class="prereq-tick" type="button" aria-label={`Erledigt: ${item.title}`} on:click={() => tickPrereq(item)}>
+                    <span class="prereq-box" aria-hidden="true"></span>
+                  </button>
+                  <span class="prereq-title">{item.title}</span>
+                  {#if item.dueDate}
+                    <span class="prereq-due mono">{relativeDayLabel(item.dueDate, dayNow) || formatDate(item.dueDate, 'short')}</span>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
+
         <div class="next-actions">
           <a class="btn btn-sm" href={`#${focusPath('exam', next.id)}`}>
             <Icon name="focus" size={15} /> Lernen
@@ -227,9 +264,6 @@
           <button class="btn btn-sm btn-ghost" type="button" on:click={() => (planExam = next.id)}>
             <Icon name="plan" size={14} /> Lernzeit planen
           </button>
-          {#if hw}
-            <a class="btn btn-sm btn-ghost" href={`#/homework?module=${next.moduleId}`}>{homeworkLabel(hw)}</a>
-          {/if}
           {#each prep[next.id].notes.slice(0, 3) as note (note.id)}
             <a class="btn btn-sm btn-ghost" href={`#${notePath(note.id)}`}><Icon name="notes" size={14} /> {note.title}</a>
           {/each}
@@ -246,7 +280,7 @@
         <div class="card list later">
           {#each later as exam (exam.id)}
             {@const dm = formatDayMonth(exam.date)}
-            {@const hw = exam.moduleId ? openByModule[exam.moduleId] : 0}
+            {@const hw = openHomeworkForExam(exam).length}
             <div class="exam-row" data-item-id={exam.id} use:rowMenu={examMenu(exam)}>
               <button class="exam-open" type="button" on:click={() => openEdit(exam)} use:hint={{ text: 'Bearbeiten' }}>
                 <span class="date-block" aria-hidden="true">
@@ -264,7 +298,6 @@
                     {#if prep[exam.id].done}<span>{formatMinutes(prep[exam.id].done)} gelernt</span>{/if}
                     {#if prep[exam.id].planned}<span>{formatMinutes(prep[exam.id].planned)} geplant</span>{/if}
                     {#if prep[exam.id].notes.length}<span>{prep[exam.id].notes.length === 1 ? '1 Notiz' : `${prep[exam.id].notes.length} Notizen`}</span>{/if}
-                    {#if hw}<span>{homeworkLabel(hw)}</span>{/if}
                   </span>
                 </span>
                 {#if typeof exam.grade === 'number'}
@@ -275,11 +308,18 @@
                   <span class="rel-pill">{relativeDayLabel(exam.date, dayNow)}</span>
                 {/if}
               </button>
+              {#if hw}
+                <a
+                  class="hw-badge mono"
+                  href={`#/homework?module=${exam.moduleId}`}
+                  title={homeworkLabel(hw)}
+                >{hw} offen</a>
+              {/if}
               <button
                 class="icon-btn icon-btn-sm"
                 type="button"
-                aria-label={`Lernzeit einplanen: ${exam.title}`}
-                use:hint={{ text: 'Lernzeit einplanen' }}
+                aria-label={`Lernzeit planen: ${exam.title}`}
+                use:hint={{ text: 'Lernzeit planen' }}
                 on:click={() => (planExam = exam.id)}
               >
                 <Icon name="plan" size={15} />
@@ -310,60 +350,228 @@
           <span class="avg">Schnitt <strong class="mono">{average.toFixed(2).replace(/0$/, '')}</strong></span>
         {/if}
       </div>
-      {#if byModule.length > 1 || ungraded}
-        <div class="grade-summary" aria-label="Noten nach Modul">
-          {#if byModule.length > 1}
-            {#each byModule as m (m.key)}
-              <span class="mod-avg">
-                <span class="mod-name">{m.label}</span>
-                <strong class="mono {gradeBand(m.avg)}">{fmtAvg(m.avg)}</strong>
-                <span class="mod-count">{m.count === 1 ? '1 Note' : `${m.count} Noten`}</span>
-              </span>
-            {/each}
-          {/if}
-          {#if ungraded}
-            <span class="mod-avg missing">{ungraded === 1 ? '1 Prüfung' : `${ungraded} Prüfungen`} noch ohne Note</span>
-          {/if}
+      {#if byModule.length > 1}
+        <div class="grade-ledger" role="group" aria-label="Noten nach Modul filtern">
+          <button class="ledger-item" class:active={filterMod === null} type="button" aria-pressed={filterMod === null} on:click={() => (filterMod = null)}>
+            <span class="mod-name">Alle</span>
+            {#if average !== null}<strong class="mono">{fmtAvg(average)}</strong>{/if}
+          </button>
+          {#each byModule as m (m.key)}
+            <button class="ledger-item" class:active={filterMod === m.key} type="button" aria-pressed={filterMod === m.key} on:click={() => (filterMod = filterMod === m.key ? null : m.key)}>
+              <span class="mod-name">{m.label}</span>
+              <strong class="mono {gradeBand(m.avg)}">{fmtAvg(m.avg)}</strong>
+              <span class="mod-count mono">{m.count}</span>
+            </button>
+          {/each}
         </div>
       {/if}
-      <div class="card list">
-        {#each past as exam (exam.id)}
-          {@const dm = formatDayMonth(exam.date)}
-          <div class="exam-row past" data-item-id={exam.id} use:rowMenu={examMenu(exam)}>
-            <button class="exam-open" type="button" on:click={() => openEdit(exam)} use:hint={{ text: 'Bearbeiten' }}>
-              <span class="date-block" aria-hidden="true">
-                <span class="day mono">{dm.day}</span>
-                <span class="month">{dm.month}</span>
-              </span>
-              <span class="exam-main">
-                <span class="title">{exam.title}</span>
-                <span class="meta">
-                  {#if moduleLabel(exam)}<span class="mod">{moduleLabel(exam)}</span>{/if}
-                  <span>{whenLabel(exam)}</span>
-                  {#if exam.gradeNote}<span class="note">{exam.gradeNote}</span>{/if}
-                </span>
-              </span>
-              {#if typeof exam.grade === 'number'}
-                <span class="grade mono {gradeBand(exam.grade)}">
-                  {gradeLabel(exam.grade)}<span class="sr-only"> von 6</span>
-                </span>
-              {/if}
-            </button>
-            {#if typeof exam.grade !== 'number'}
-              <button class="add-grade" type="button" on:click={() => openEdit(exam, 'grade')}>Note eintragen</button>
-            {/if}
+
+      {#if filteredUngraded.length}
+        <div class="past-group">
+          <h3 class="past-sub">Note fehlt <span class="count mono">{filteredUngraded.length}</span></h3>
+          <div class="card list">
+            {#each filteredUngraded as exam (exam.id)}
+              {@const dm = formatDayMonth(exam.date)}
+              <div class="exam-row past" data-item-id={exam.id} use:rowMenu={examMenu(exam)}>
+                <button class="exam-open" type="button" on:click={() => openEdit(exam)} use:hint={{ text: 'Bearbeiten' }}>
+                  <span class="date-block" aria-hidden="true">
+                    <span class="day mono">{dm.day}</span>
+                    <span class="month">{dm.month}</span>
+                  </span>
+                  <span class="exam-main">
+                    <span class="title">{exam.title}</span>
+                    <span class="meta">
+                      {#if moduleLabel(exam)}<span class="mod">{moduleLabel(exam)}</span>{/if}
+                      <span>{whenLabel(exam)}</span>
+                    </span>
+                  </span>
+                </button>
+                <button class="add-grade" type="button" on:click={() => openEdit(exam, 'grade')}>Note eintragen</button>
+              </div>
+            {/each}
           </div>
-        {/each}
-      </div>
+        </div>
+      {/if}
+
+      {#if filteredGraded.length}
+        <div class="past-group">
+          {#if filteredUngraded.length}<h3 class="past-sub">Benotet <span class="count mono">{filteredGraded.length}</span></h3>{/if}
+          <div class="card list">
+            {#each filteredGraded as exam (exam.id)}
+              {@const dm = formatDayMonth(exam.date)}
+              <div class="exam-row past" data-item-id={exam.id} use:rowMenu={examMenu(exam)}>
+                <button class="exam-open" type="button" on:click={() => openEdit(exam)} use:hint={{ text: 'Bearbeiten' }}>
+                  <span class="date-block" aria-hidden="true">
+                    <span class="day mono">{dm.day}</span>
+                    <span class="month">{dm.month}</span>
+                  </span>
+                  <span class="exam-main">
+                    <span class="title">{exam.title}</span>
+                    <span class="meta">
+                      {#if moduleLabel(exam)}<span class="mod">{moduleLabel(exam)}</span>{/if}
+                      <span>{whenLabel(exam)}</span>
+                      {#if exam.gradeNote}<span class="note">{exam.gradeNote}</span>{/if}
+                    </span>
+                  </span>
+                  <span class="grade mono {gradeBand(exam.grade)}">
+                    {gradeLabel(exam.grade)}<span class="sr-only"> von 6</span>
+                  </span>
+                </button>
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
     </section>
   {/if}
 </div>
 
-{#if planExam}<PlanSessionDialog open examId={planExam} on:close={() => (planExam = null)} on:saved={() => (planExam = null)} />{/if}
+{#if planExam}<PlanSessionDialog open examId={planExam} on:close={() => (planExam = null)} on:saved={(e) => { if (!e.detail?.keepOpen) planExam = null; }} />{/if}
 
 <ExamDialog {open} exam={editing} focusOn={editFocus} on:close={() => (open = false)} />
 
 <style>
+  .prereq-list {
+    margin: 0 var(--space-4) var(--space-3);
+    padding: 10px 12px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-2);
+    background: var(--surface-2);
+  }
+  .prereq-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .prereq-head a {
+    color: var(--ink-3);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .prereq-head a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .prereq-list ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .prereq-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--text-sm);
+    color: var(--ink);
+  }
+  .prereq-tick {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    flex: none;
+  }
+  .prereq-box {
+    width: 15px;
+    height: 15px;
+    border: 1.5px solid var(--rule-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    transition: border-color var(--motion-quick), background-color var(--motion-quick);
+  }
+  .prereq-tick:hover .prereq-box {
+    border-color: var(--accent);
+  }
+  .prereq-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .prereq-due {
+    flex: none;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  .hw-badge {
+    flex: none;
+    padding: 2px 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-1);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-size: 11px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: border-color var(--motion-quick), color var(--motion-quick);
+  }
+  .hw-badge:hover {
+    border-color: var(--rule-strong);
+    color: var(--ink);
+  }
+  .grade-ledger {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: var(--space-3);
+  }
+  .ledger-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-2);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    cursor: pointer;
+    transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  }
+  .ledger-item:hover {
+    border-color: var(--rule-strong);
+    color: var(--ink);
+  }
+  .ledger-item.active {
+    border-color: var(--accent);
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .ledger-item strong.good { color: var(--ok); }
+  .ledger-item strong.bad { color: var(--danger); }
+  .ledger-item .mod-count {
+    color: var(--ink-3);
+    font-size: 11px;
+  }
+  .past-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .past-group + .past-group {
+    margin-top: var(--space-4);
+  }
+  .past-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-3);
+  }
   .page {
     display: flex;
     flex-direction: column;
@@ -375,11 +583,6 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-4);
-  }
-  .sub {
-    margin-top: 2px;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
   }
   .section-title {
     justify-content: flex-start;
@@ -671,36 +874,6 @@
     background: var(--danger-soft);
     color: var(--danger);
   }
-  .grade-summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-bottom: var(--space-3);
-  }
-  .mod-avg {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 4px 10px;
-    border: 1px solid var(--rule);
-    border-radius: 999px;
-    background: var(--surface);
-    font-size: var(--text-sm);
-  }
-  .mod-avg .mod-name {
-    color: var(--ink-2);
-    font-weight: 600;
-  }
-  .mod-avg strong.good {
-    color: var(--ok);
-  }
-  .mod-avg strong.bad {
-    color: var(--danger);
-  }
-  .mod-avg .mod-count,
-  .mod-avg.missing {
-    color: var(--ink-3);
-  }
   .add-grade {
     flex: none;
     margin-right: var(--space-2);
@@ -719,59 +892,6 @@
     border-style: solid;
     background: var(--surface);
     color: var(--ink);
-  }
-  .icon {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    flex: none;
-    margin-right: var(--space-1);
-    border-radius: var(--radius-1);
-    color: var(--ink-3);
-  }
-  .icon:hover {
-    background: var(--surface);
-    color: var(--ink);
-  }
-
-  /* The form: what matters before an exam first, the result only after. */
-  .exam-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-  .when {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 140px;
-    gap: var(--space-3);
-  }
-  .result {
-    margin: 0;
-    padding: var(--space-4) 0 0;
-    border: 0;
-    border-top: 1px solid var(--rule);
-  }
-  .result-grid {
-    clear: both;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
-  }
-  .field-error {
-    margin-top: 2px;
-    color: var(--danger);
-    font-size: var(--text-xs);
-  }
-  .spacer {
-    flex: 1;
-  }
-  .danger {
-    gap: 6px;
-    color: var(--danger);
-  }
-  .danger:hover {
-    background: var(--danger-soft);
   }
 
   @media (pointer: coarse) {

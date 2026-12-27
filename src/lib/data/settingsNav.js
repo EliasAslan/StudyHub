@@ -6,15 +6,16 @@
  * `#/settings?section=settings-schedule` still land in the right place.
  */
 export const SETTINGS_CATEGORIES = [
-  { id: 'overview', label: 'Übersicht', icon: 'overview', hint: 'Status auf einen Blick', sections: ['settings-overview'] },
-  { id: 'appearance', label: 'Darstellung', icon: 'palette', hint: 'Look, Thema, Farbe, Layout', sections: ['settings-theme', 'settings-layout', 'settings-phone', 'settings-design-reset'] },
-  { id: 'study', label: 'Lernen', icon: 'focus', hint: 'Programme, Fokus, Pomodoro', sections: ['settings-programs', 'settings-focus'] },
-  { id: 'schedule', label: 'Stundenplan & Kalender', icon: 'calendar', hint: 'Ansicht, Lektionen, Ferien, andere Kalender', sections: ['settings-calendar-experience', 'settings-schedule', 'settings-planning', 'settings-freedays', 'settings-calendars'] },
-  { id: 'notifications', label: 'Benachrichtigungen', icon: 'bell', hint: 'Erinnerungen per E-Mail', sections: ['settings-email'] },
-  { id: 'widget', label: 'Desktop-App', icon: 'monitor', hint: 'Download für Windows', sections: ['settings-desktop-widgets'], href: '#/desktop' },
-  { id: 'ai', label: 'KI-Assistent', icon: 'sparkle', hint: 'Anbieter, Modell, Schlüssel', sections: ['settings-ai'] },
-  { id: 'data', label: 'Daten & Konto', icon: 'database', hint: 'Cloud, Backup, Zurücksetzen', sections: ['settings-cloud', 'settings-data', 'settings-safety', 'settings-reset'] },
-  { id: 'changelog', label: 'Was ist neu', icon: 'star', hint: 'Versionen von Webseite und Desktop-App', sections: ['settings-changelog'] },
+  { id: 'overview', group: 'Allgemein', label: 'Übersicht', icon: 'overview', hint: 'Status auf einen Blick', sections: ['settings-overview'] },
+  { id: 'appearance', group: 'Allgemein', label: 'Darstellung', icon: 'palette', hint: 'Look, Thema, Akzent & Layout', sections: ['settings-theme', 'settings-layout', 'settings-phone', 'settings-design-reset'] },
+  { id: 'calendar', group: 'Kalender & Planung', label: 'Kalender', icon: 'calendar', hint: 'Ansicht, Verhalten, Google & Outlook', sections: ['settings-calendar-experience', 'settings-calendars'] },
+  { id: 'schedule', group: 'Kalender & Planung', label: 'Stundenplan', icon: 'clock', hint: 'Quartale, Wochenplan, Lernzeiten & Ferien', sections: ['settings-schedule', 'settings-planning', 'settings-freedays'] },
+  { id: 'study', group: 'Lernen & Werkzeuge', label: 'Lernen', icon: 'focus', hint: 'Programme & Fokus-Timer', sections: ['settings-programs', 'settings-focus'] },
+  { id: 'ai', group: 'Lernen & Werkzeuge', label: 'KI-Assistent', icon: 'sparkle', hint: 'Anbieter, Modell & Schlüssel', sections: ['settings-ai'] },
+  { id: 'notifications', group: 'Lernen & Werkzeuge', label: 'Benachrichtigungen', icon: 'bell', hint: 'Erinnerungen per E-Mail', sections: ['settings-email'] },
+  { id: 'data', group: 'System', label: 'Daten & Konto', icon: 'database', hint: 'Cloud, Backup & Datensicherheit', sections: ['settings-cloud', 'settings-data', 'settings-safety', 'settings-reset'] },
+  { id: 'widget', group: 'System', label: 'Desktop-App', icon: 'monitor', hint: 'Download für Windows', sections: ['settings-desktop-widgets'], href: '#/desktop' },
+  { id: 'changelog', group: 'System', label: 'Was ist neu', icon: 'star', hint: 'Versionen von Webseite & Desktop-App', sections: ['settings-changelog'] },
 ];
 
 export const SETTINGS_CATEGORY_IDS = SETTINGS_CATEGORIES.map((c) => c.id);

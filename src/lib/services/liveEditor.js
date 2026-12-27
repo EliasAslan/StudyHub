@@ -75,8 +75,8 @@ class CheckWidget extends WidgetType {
     });
     return box;
   }
-  ignoreEvent() {
-    return false;
+  ignoreEvent(event) {
+    return event.type === 'mousedown' || event.type === 'click';
   }
 }
 
@@ -125,7 +125,7 @@ function build(view) {
         } else if (name === 'ListMark') {
           const text = state.doc.sliceString(node.from, node.to);
           const after = state.doc.sliceString(node.to, node.to + 5);
-          const task = /^ \[[ xX]\] /.exec(after);
+          const task = /^ \[[ xX]\](?: |$)/.exec(after);
           if (task) {
             const checked = /x/i.test(after[2]);
             decos.push({ from: node.from, to: node.to + 1, deco: hide });
@@ -137,7 +137,16 @@ function build(view) {
       },
     });
 
-    // [[Wiki links]] and #tags are not Markdown syntax: find them per line.
+    // [[Wiki links]] and #tags are not Markdown syntax: find them per line, skipping code.
+    const tree = syntaxTree(state);
+    const inCode = (at) => {
+      let cur = tree.resolveInner(at, 1);
+      while (cur) {
+        if (cur.name === 'FencedCode' || cur.name === 'InlineCode' || cur.name === 'CodeText') return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
     let pos = from;
     while (pos <= to) {
       const line = state.doc.lineAt(pos);
@@ -145,6 +154,7 @@ function build(view) {
       const text = line.text;
       for (const m of text.matchAll(/\[\[([^\[\]\n|]+)(\|[^\[\]\n]*)?\]\]/g)) {
         const start = line.from + m.index;
+        if (inCode(start)) continue;
         const end = start + m[0].length;
         if (onActive) {
           decos.push({ from: start, to: end, deco: wikiMark });
@@ -159,6 +169,7 @@ function build(view) {
       for (const m of text.matchAll(/(^|\s)(#[\p{L}\d_-]+)/gu)) {
         if (/^#{1,6}$/.test(m[2])) continue;
         const start = line.from + m.index + m[1].length;
+        if (inCode(start)) continue;
         decos.push({ from: start, to: start + m[2].length, deco: tagMark });
       }
       pos = line.to + 1;

@@ -22,7 +22,7 @@ test('focus: start, pause, reload, resume, finish, break, end', async ({ page })
   await page.clock.install({ time: new Date('2026-12-22T10:00:00') });
   await seed(page);
   await page.goto(`${BASE_URL}/#/settings/study`);
-  await page.locator('#settings-focus').getByRole('button', { name: '50', exact: true }).click();
+  await page.locator('#settings-focus').getByRole('button', { name: '50 Minuten', exact: true }).click();
   await page.goto(`${BASE_URL}/#/focus`);
   const clock = page.getByRole('timer');
   await expect(clock).toHaveText('50:00');
@@ -62,7 +62,7 @@ test('a link from one list to another is not caught by the page being left', asy
 
 test('the sidebar takes the chosen colour and keeps it; the design reset leaves the calendar alone', async ({ page }) => {
   await seed(page);
-  await page.goto(`${BASE_URL}/#/settings/schedule`);
+  await page.goto(`${BASE_URL}/#/settings/calendar`);
   await page.locator('#settings-calendar-experience').getByRole('button', { name: /Klassisch/ }).click();
   await page.goto(`${BASE_URL}/#/settings/appearance`);
   const colour = () => page.evaluate(() => {
@@ -73,16 +73,15 @@ test('the sidebar takes the chosen colour and keeps it; the design reset leaves 
     el.remove();
     return c;
   });
-  const grey = await colour();
-  const sage = page.getByRole('button', { name: 'Salbei' });
-  await sage.click();
+  const defaultColour = await colour();
+  const lighter = page.locator('#settings-sidebar').getByRole('button', { name: 'Heller' });
+  await lighter.click();
   const chosen = await colour();
-  expect(chosen).not.toBe(grey);
-  expect(await sage.locator('.tone-preview').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(chosen);
+  expect(chosen).not.toBe(defaultColour);
   await page.reload();
   expect(await colour()).toBe(chosen);
   await page.locator('#settings-design-reset').getByRole('button', { name: 'Zurücksetzen' }).click();
-  expect(await colour()).toBe(grey);
+  expect(await colour()).toBe(defaultColour);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('studyhub_calendar_experience')!).mode)).toBe('classic');
 });
 

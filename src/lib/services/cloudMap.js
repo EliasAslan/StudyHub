@@ -39,10 +39,6 @@ export const TABLE_FOR_COLLECTION = Object.freeze({
   settings: 'user_settings',
 });
 
-export const COLLECTION_FOR_TABLE = Object.freeze(
-  Object.fromEntries(Object.entries(TABLE_FOR_COLLECTION).map(([c, t]) => [t, c])),
-);
-
 const ENTITY_COLLECTIONS = COLLECTIONS.filter((c) => c !== 'settings');
 
 /**

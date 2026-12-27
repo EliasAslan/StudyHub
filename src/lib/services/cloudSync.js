@@ -15,7 +15,6 @@ import {
   fromCloudDataset,
   fromRow,
   isEmptyDataset,
-  countDataset,
   CLOUD_LEVEL,
   LEVEL_2_TABLES,
   LEVEL_3_COLUMNS,
@@ -24,8 +23,6 @@ import {
 
 export const CLOUD_UID_KEY = 'studyhub_cloud_uid_v1';
 export const EXPECTED_TABLES = Object.freeze(Object.values(TABLE_FOR_COLLECTION));
-/** Tables every cloud has; the level-2 ones may be missing on an older schema. */
-export const REQUIRED_TABLES = Object.freeze(EXPECTED_TABLES.filter((t) => !LEVEL_2_TABLES.includes(t)));
 
 /** True when the Data API says the table does not exist (older schema). */
 export function isMissingTableError(error) {
@@ -126,16 +123,6 @@ export function checkAccountBinding(currentUid, localState) {
     status: isEmptyDataset(localState) ? 'switch-empty' : 'mismatch',
     lastUid,
     currentUid,
-  };
-}
-
-export function describeConflict(localState, cloudState) {
-  return {
-    localEmpty: isEmptyDataset(localState),
-    cloudEmpty: isEmptyDataset(cloudState),
-    bothNonEmpty: !isEmptyDataset(localState) && !isEmptyDataset(cloudState),
-    localCounts: countDataset(localState),
-    cloudCounts: countDataset(cloudState),
   };
 }
 
@@ -515,17 +502,4 @@ export async function uploadMergedData(client, mergedState, { cloudTables = null
 
   setLastSyncedUid(userId);
   return { uid: userId, ledger, level };
-}
-
-/** Fetch + merge without uploading; used by "Cloud laden". */
-export async function downloadCloudData(client, localState) {
-  const result = await syncState(client, localState);
-  return result;
-}
-
-/** Push local state (merged first, so nothing is lost) and return the merged state. */
-export async function uploadLocalData(client, localState) {
-  const result = await syncState(client, localState);
-  await uploadMergedData(client, result.mergedState, { cloudTables: result.cloudTables, uid: result.uid });
-  return result;
 }

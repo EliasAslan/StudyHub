@@ -85,9 +85,13 @@
     background: var(--surface-2);
     box-shadow: 0 0 0 1px var(--rule);
     overflow: hidden;
+    transition: box-shadow var(--motion-quick), transform 100ms var(--ease-out);
   }
   .option:hover .thumb {
     box-shadow: 0 0 0 1px var(--ink-3);
+  }
+  .option:active .thumb {
+    transform: scale(0.96);
   }
   .option[aria-pressed='true'] {
     color: var(--ink);

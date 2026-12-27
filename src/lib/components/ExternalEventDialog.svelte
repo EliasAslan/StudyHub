@@ -628,15 +628,16 @@
     white-space: nowrap;
   }
   .g-status.yes {
-    background: color-mix(in srgb, #0b8043 16%, transparent);
-    color: #0b8043;
+    background: var(--ok-soft);
+    color: var(--ok);
   }
   .g-status.no {
-    background: color-mix(in srgb, #d50000 14%, transparent);
-    color: #b00020;
+    background: var(--danger-soft);
+    color: var(--danger);
   }
   .g-status.maybe {
-    background: color-mix(in srgb, #f6bf26 22%, transparent);
+    background: var(--warn-soft);
+    color: var(--warn);
   }
   .g-add {
     display: flex;

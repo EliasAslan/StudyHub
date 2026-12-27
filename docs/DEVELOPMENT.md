@@ -216,7 +216,6 @@ available on the tag if one of them is needed later.
 | AI tools (read, plan writes) | `src/lib/data/aiTools.js` |
 | AI writes through store mutators | `src/lib/services/ai/actions.js` |
 | Tool loop | `src/lib/services/ai/agent.js` |
-| Local Ollama client (legacy helpers) | `src/lib/services/localAI.js` |
 | Device-local AI settings | `src/lib/stores/ai.js` |
 | Persistence + entity store | `src/lib/services/store.js`, `storageAdapter.js` |
 | Reactive app store + mutators | `src/lib/stores/app.js` |

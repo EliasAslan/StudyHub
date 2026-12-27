@@ -3,6 +3,8 @@
    Rules: no hard-coded hex outside this block, no colour-only status. */
 
 :root {
+  color-scheme: light;
+
   --accent: #171717;
   --accent-strong: #0a0a0a;
   --accent-soft: #ededef;
@@ -18,10 +20,10 @@
   --rule: rgb(20 19 17 / 0.10);
   --rule-strong: rgb(20 19 17 / 0.18);
 
-  --tint-today: #f7f7f8;
-  --tint-homework: #edf3fc;
-  --tint-exams: #fcf2e8;
-  --tint-notes: #ecf6ef;
+  --tint-today: var(--surface-2);
+  --tint-homework: var(--surface-2);
+  --tint-exams: var(--surface-2);
+  --tint-notes: var(--surface-2);
 
   --ok: #15803d;
   --ok-soft: #edf7f0;
@@ -42,14 +44,15 @@
   --ev-session: var(--accent);
   --ev-session-bg: color-mix(in srgb, var(--accent) 10%, var(--surface));
   --ev-event: var(--sys-green);
+  --ev-external: #52525b;
 
   /* Window chrome (Zen-inspired matte editorial frame): higher-contrast warm stone
      outer chrome clearly framing the crisp elevated workspace canvas. */
   --space: #6b7280;
-  --chrome-neutral: #e7e5df;
+  --chrome-neutral: #f4f4f2;
   --chrome: var(--chrome-neutral);
   --chrome-tint: var(--chrome);
-  --chrome-cal: #e2e6e4;
+  --chrome-cal: #f2f4f3;
   /* The chosen thing in the sidebar (tile, switch, day). */
   --chrome-raised: var(--frame);
   --sidebar-lift: none;
@@ -60,7 +63,7 @@
   --frame-edge: rgb(20 19 17 / 0.115);
   --frame-shadow: 0 0 0 1px rgb(20 19 17 / 0.105), 0 2px 10px rgb(20 19 17 / 0.045);
   --frame-gap: 8px;
-  --frame-radius: 10px;
+  --frame-radius: 14px;
   --glass: var(--surface);
   --glass-edge: rgb(20 19 17 / 0.115);
 
@@ -85,9 +88,9 @@
   --radius-xl: 16px;
   --surface-soft: #f7f6f3;
   --surface-tint: #eceae4;
-  --shadow-hover: 0 4px 16px rgb(23 23 23 / 0.06);
-  --space-emvs: #ebedf0;
-  --space-bm: #eeecf0;
+  --shadow-hover: 0 4px 16px rgb(20 19 17 / 0.06);
+  --space-emvs: var(--chrome-neutral);
+  --space-bm: var(--chrome-neutral);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -112,12 +115,12 @@
   --text-3xl: 2.125rem;
   --text-title: clamp(1.75rem, 1.35rem + 0.8vw, 2.125rem);
 
-  --rule-soft: rgb(23 23 23 / 0.06);
-  --card-shadow: 0 1px 2px rgb(23 23 23 / 0.04);
-  --card-elevated: 0 1px 2px rgb(23 23 23 / 0.05), 0 8px 24px rgb(23 23 23 / 0.05);
-  --shadow-1: 0 1px 2px rgb(23 23 23 / 0.05), 0 4px 12px rgb(23 23 23 / 0.04);
-  --shadow-2: 0 8px 24px rgb(23 23 23 / 0.08);
-  --shadow-3: 0 16px 48px rgb(0 0 0 / 0.12);
+  --rule-soft: rgb(20 19 17 / 0.06);
+  --card-shadow: 0 1px 2px rgb(20 19 17 / 0.04);
+  --card-elevated: 0 1px 2px rgb(20 19 17 / 0.05), 0 8px 24px rgb(20 19 17 / 0.05);
+  --shadow-1: 0 1px 2px rgb(20 19 17 / 0.05), 0 4px 12px rgb(20 19 17 / 0.04);
+  --shadow-2: 0 8px 24px rgb(20 19 17 / 0.08);
+  --shadow-3: 0 16px 40px rgb(20 19 17 / 0.12);
 
   /* One easing curve everywhere: crisp feedback, unhurried settle. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -151,10 +154,10 @@
   --rule-soft: rgb(244 243 239 / 0.07);
   --rule-strong: rgb(244 243 239 / 0.20);
 
-  --tint-today: #161618;
-  --tint-homework: #171e26;
-  --tint-exams: #241f18;
-  --tint-notes: #15211a;
+  --tint-today: var(--surface-2);
+  --tint-homework: var(--surface-2);
+  --tint-exams: var(--surface-2);
+  --tint-notes: var(--surface-2);
 
   --surface-soft: #1e1e1b;
   --surface-tint: #33312d;
@@ -168,21 +171,21 @@
   --warn-soft: #2b2112;
   --danger: #e85d55;
   --danger-soft: #311716;
+  --ev-external: #a1a1aa;
 
   --overlay: rgb(0 0 0 / 0.56);
 
   /* In the dark, light means near: the sidebar is the raised panel, the page
      lies behind it (Shell.svelte, --sidebar-lift). */
-  --chrome-neutral: #252420;
+  --chrome-neutral: #1b1b1a;
   --chrome: var(--chrome-neutral);
   --chrome-tint: var(--chrome);
-  --chrome-cal: #212624;
+  --chrome-cal: #1a1d1c;
   --chrome-raised: color-mix(in srgb, #ffffff 11%, var(--chrome-tint, var(--chrome)));
   --sidebar-lift:
-    inset 0 1px 0 rgb(255 255 255 / 0.09),
-    0 0 0 1px rgb(255 255 255 / 0.065),
-    1px 0 2px rgb(0 0 0 / 0.5),
-    10px 0 34px -6px rgb(0 0 0 / 0.62);
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 0 0 1px rgb(255 255 255 / 0.06),
+    4px 0 16px -4px rgb(0 0 0 / 0.36);
   --chrome-hover: rgb(244 243 239 / 0.075);
   --chrome-active: rgb(244 243 239 / 0.13);
   --chrome-ink: #e2dfd8;
@@ -200,24 +203,38 @@
 
   /* On dark themes, depth comes from surface steps + hairlines, not heavy shadows. */
   --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
-  --card-elevated: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px rgb(0 0 0 / 0.32);
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.24);
-  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.36);
-  --shadow-3: 0 16px 48px rgb(0 0 0 / 0.48);
+  --card-elevated: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 4px 16px rgb(0 0 0 / 0.24);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.20);
+  --shadow-2: 0 6px 18px rgb(0 0 0 / 0.28);
+  --shadow-3: 0 12px 32px rgb(0 0 0 / 0.36);
 }
 
-[data-theme="dark"][data-chrome="plain"] {
-  --chrome-plain: var(--surface);
-}
-
-/* Sidebar colour (Einstellungen > Darstellung). Light tints only, so text keeps its contrast. */
+/* Sidebar colour (Einstellungen > Darstellung). Pure neutrals and pure accent mixes — never muddy/brown. */
 [data-chrome] {
+  --chrome-darker: #ebebed;
+  --chrome-lighter: #fafafa;
   --chrome-plain: var(--frame);
-  --chrome-accent: color-mix(in srgb, var(--accent) 9%, var(--chrome-neutral));
-  --chrome-program: color-mix(in srgb, var(--space) 9%, var(--chrome-neutral));
-  --chrome-sand: color-mix(in srgb, #c98a2b 13%, var(--chrome-neutral));
-  --chrome-sage: color-mix(in srgb, #3f8f63 13%, var(--chrome-neutral));
-  --chrome-sky: color-mix(in srgb, #3b7fc4 13%, var(--chrome-neutral));
+  --chrome-accent: color-mix(in srgb, var(--accent) 12%, #ffffff);
+  --chrome-program: color-mix(in srgb, var(--space) 10%, #ffffff);
+  --chrome-sand: color-mix(in srgb, #b88435 10%, #ffffff);
+  --chrome-sage: color-mix(in srgb, #3d7d59 10%, #ffffff);
+  --chrome-sky: color-mix(in srgb, #3b72ad 10%, #ffffff);
+}
+[data-theme="dark"][data-chrome] {
+  --chrome-darker: #0c0c0e;
+  --chrome-lighter: #252528;
+  --chrome-plain: var(--surface);
+  --chrome-accent: color-mix(in srgb, var(--accent) 18%, #121214);
+  --chrome-program: color-mix(in srgb, var(--space) 16%, #18181b);
+  --chrome-sand: color-mix(in srgb, #b88435 16%, #18181b);
+  --chrome-sage: color-mix(in srgb, #3d7d59 16%, #18181b);
+  --chrome-sky: color-mix(in srgb, #3b72ad 16%, #18181b);
+}
+[data-chrome="darker"] {
+  --chrome: var(--chrome-darker);
+}
+[data-chrome="lighter"] {
+  --chrome: var(--chrome-lighter);
 }
 [data-chrome="plain"] {
   --chrome: var(--chrome-plain);
@@ -453,6 +470,15 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+summary {
+  touch-action: manipulation;
 }
 
 button {
@@ -717,7 +743,8 @@ ol {
   min-width: 0;
 }
 
-.field > span {
+.field > span,
+.field > label {
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--ink-2);
@@ -753,6 +780,13 @@ ol {
   background-repeat: no-repeat;
   background-position: right var(--space-3) center;
   cursor: pointer;
+}
+[data-theme="dark"] .select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23bcb9b1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+[data-theme="dark"] .select option {
+  background-color: var(--surface);
+  color: var(--ink);
 }
 
 /* Dropdowns as macOS menus.
@@ -892,7 +926,7 @@ ol {
 .textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .textarea {

@@ -16,6 +16,17 @@
 
   $: current = SETTINGS_CATEGORIES.find((c) => c.id === active) || SETTINGS_CATEGORIES[0];
 
+  const GROUPS = [];
+  for (const cat of SETTINGS_CATEGORIES) {
+    const label = cat.group || 'Allgemein';
+    let g = GROUPS.find((x) => x.label === label);
+    if (!g) {
+      g = { label, items: [] };
+      GROUPS.push(g);
+    }
+    g.items.push(cat);
+  }
+
 
   // Back to the page (and the calendar week) the settings were opened from.
   $: back = $settingsReturn && {
@@ -55,23 +66,33 @@
   <nav class="settings-nav" aria-label="Einstellungsbereiche">
     {#if back}<a class="nav-back" href={back.href}><Icon name="chevronLeft" size={15} /><span class="nav-label">{back.label}</span></a>{/if}
     <p class="nav-title">Einstellungen</p>
-    <ul>
-      {#each SETTINGS_CATEGORIES as category (category.id)}
-        <li>
-          <a href={categoryHref(category.id)} class:active={category.id === active} aria-current={category.id === active ? 'page' : undefined}>
-            <Icon name={category.icon} size={16} />
-            <span class="nav-label">{category.label}</span>
-            {#if status[category.id]}
-              <span class="nav-dot {status[category.id]}" aria-label={status[category.id] === 'ok' ? 'in Ordnung' : 'braucht Aufmerksamkeit'}></span>
-            {/if}
-          </a>
-        </li>
+    <div class="nav-groups">
+      {#each GROUPS as group (group.label)}
+        <div class="nav-group">
+          <span class="nav-group-label">{group.label}</span>
+          <ul>
+            {#each group.items as category (category.id)}
+              <li>
+                <a href={categoryHref(category.id)} class:active={category.id === active} aria-current={category.id === active ? 'page' : undefined}>
+                  <Icon name={category.icon} size={16} />
+                  <span class="nav-label">{category.label}</span>
+                  {#if status[category.id]}
+                    <span class="nav-dot {status[category.id]}" aria-label={status[category.id] === 'ok' ? 'in Ordnung' : 'braucht Aufmerksamkeit'}></span>
+                  {/if}
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </div>
       {/each}
-    </ul>
-    <button class="nav-help" type="button" on:click={openShortcuts} title="Tastaturkürzel anzeigen" aria-label="Tastaturkürzel anzeigen">
-      <Icon name="keyboard" size={15} />
-      <span class="nav-label">Tastaturkürzel</span>
-    </button>
+    </div>
+    <div class="nav-foot">
+      <button class="nav-help" type="button" on:click={openShortcuts} title="Tastaturkürzel anzeigen" aria-label="Tastaturkürzel anzeigen">
+        <Icon name="keyboard" size={15} />
+        <span class="nav-label">Tastaturkürzel</span>
+        <kbd class="nav-kbd" aria-hidden="true">?</kbd>
+      </button>
+    </div>
   </nav>
 
   <div class="settings-main" class:wide>
@@ -106,16 +127,32 @@
     gap: 2px;
   }
   .nav-title {
-    margin: 4px 10px 10px;
+    margin: 4px 10px 8px;
     color: var(--ink);
     font-size: 1.125rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.01em;
+  }
+  .nav-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nav-group-label {
+    padding: 0 10px 2px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-3);
   }
   ul {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -138,7 +175,11 @@
     text-align: left;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+  }
+  a:active,
+  .nav-help:active {
+    transform: scale(0.98);
   }
   a :global(svg),
   .nav-help :global(svg) {
@@ -174,18 +215,33 @@
     background: var(--ink-3);
   }
   .nav-dot.ok {
-    background: var(--success, #22a06b);
+    background: var(--ok);
   }
   .nav-dot.warn {
     background: var(--warn);
   }
   .nav-dot.error {
-    background: var(--danger, #d64545);
+    background: var(--danger);
+  }
+  .nav-foot {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
   }
   .nav-help {
-    margin-top: 12px;
-    color: var(--ink-3);
+    margin-top: 0;
+    color: var(--ink-2);
     font-size: var(--text-xs);
+  }
+  .nav-kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    background: var(--surface-2);
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.4;
   }
   .settings-main {
     display: flex;
@@ -263,6 +319,22 @@
     .nav-title {
       display: none;
     }
+    .nav-groups {
+      flex-direction: row;
+      gap: 4px;
+    }
+    .nav-group {
+      flex-direction: row;
+    }
+    .nav-group-label,
+    .nav-kbd {
+      display: none;
+    }
+      .nav-foot {
+      margin: 0 0 0 4px;
+      padding: 0;
+      border-top: 0;
+    }
     .settings-nav ul {
       flex-direction: row;
       gap: 4px;
@@ -281,8 +353,13 @@
       overflow: visible;
     }
     .nav-help {
-      width: auto;
-      margin: 0 0 0 4px;
+      flex: none;
+      width: 34px;
+      justify-content: center;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--rule);
+      border-radius: 99px;
     }
     .nav-help .nav-label {
       display: none;

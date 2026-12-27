@@ -179,13 +179,21 @@
   $: modules = new Map(($appState.modules || []).map((m) => [m.id, m]));
   $: colors = moduleColorMap($appState.modules || []);
 
-  // The whole day opens at the usual first hour, not at midnight; back to
-  // "my hours" starts at the top again.
+  // Preserve the currently viewed hour when switching between "my hours" and 24 h.
   let scrolledFullDay = false;
   $: if (bodyEl && PX > 0 && fullDay !== scrolledFullDay) {
+    const prevStart = scrolledFullDay ? 0 : baseRange.start;
+    const viewedMin = prevStart + Math.max(0, bodyEl.scrollTop - PAD) / PX;
+    const nextStart = fullDay ? 0 : baseRange.start;
     scrolledFullDay = fullDay;
-    tick().then(() => bodyEl && (bodyEl.scrollTop = fullDay ? Math.max(0, baseRange.start * PX) : 0));
+    tick().then(() => {
+      if (!bodyEl) return;
+      const target = Math.max(0, (viewedMin - nextStart) * PX);
+      bodyEl.scrollTop = fullDay && bodyEl.scrollTop === 0 ? Math.max(0, baseRange.start * PX) : target;
+    });
   }
+
+  $: blocksByDay = new Map(days.map((d) => [d.key, blocksFor(d, $planningState)]));
 
   /** Timed blocks of one day with lanes so overlapping blocks sit side by side. */
   function blocksFor(day, state) {
@@ -194,7 +202,7 @@
       const s = toMinutes(l.start);
       const e = toMinutes(l.end);
       if (s == null || e == null || e <= s) continue;
-      out.push({ kind: 'lesson', id: l.id, start: s, end: e, title: lessonLabelFor(state, l), sub: l.room || '', item: l });
+      out.push({ kind: 'lesson', id: l.id, start: s, end: e, title: lessonLabelFor(state, l), sub: [l.room, l.teacher].filter(Boolean).join(' · '), item: l });
     }
     for (const ex of day.exams) {
       const s = toMinutes(ex.time);
@@ -281,6 +289,7 @@
   let hoverGuideEl;
   let hoverTimeEl;
   let hoverColEl = null;
+  let hoverColTop = 0;
 
   function onColHoverMove(event) {
     if (drag || create || tagDrag || event.pointerType !== 'mouse' || event.target !== event.currentTarget) {
@@ -288,11 +297,13 @@
       return;
     }
     if (!bodyEl || !hoverGuideEl || !hoverTimeEl) return;
-    const colRect = event.currentTarget.getBoundingClientRect();
-    const rawMin = range.start + (event.clientY - colRect.top - PAD) / PX;
+    if (hoverColEl !== event.currentTarget) {
+      hoverColEl = event.currentTarget;
+      hoverColTop = event.currentTarget.getBoundingClientRect().top + bodyEl.scrollTop;
+    }
+    const rawMin = range.start + (event.clientY + bodyEl.scrollTop - hoverColTop - PAD) / PX;
     const snapped = Math.max(range.start, Math.min(range.end - SNAP, Math.floor(rawMin / SNAP) * SNAP));
     const y = (snapped - range.start) * PX + PAD;
-    hoverColEl = event.currentTarget;
     hoverGuideEl.style.opacity = '1';
     hoverGuideEl.style.transform = `translate3d(0, ${y}px, 0)`;
     hoverTimeEl.textContent = fromMinutes(snapped);
@@ -302,6 +313,7 @@
 
   function hideHoverGuide() {
     hoverColEl = null;
+    hoverColTop = 0;
     if (hoverGuideEl) hoverGuideEl.style.opacity = '0';
     if (hoverTimeEl) hoverTimeEl.style.opacity = '0';
   }
@@ -861,7 +873,7 @@
           <span class="line" style={`top:${(h - range.start) * PX + PAD}px`} aria-hidden="true"></span>
           {#if hi < hours.length - 1}<span class="line half" style={`top:${(h + 30 - range.start) * PX + PAD}px`} aria-hidden="true"></span>{/if}
         {/each}
-        {#each blocksFor(day, $planningState) as b (b.kind + b.id)}
+        {#each blocksByDay.get(day.key) || [] as b (b.kind + b.id)}
           {#if b.kind === 'lesson'}
             <div class="block lesson" style={blockStyle(b, PX)} title={`Lektion: ${b.title} ${timeRange(b)}${b.sub ? ` · ${b.sub}` : ''}`}>
               <span class="b-title"><i class="b-dot" aria-hidden="true"></i><span class="bt">{b.title}</span></span>
@@ -1557,7 +1569,8 @@
     bottom: 2px;
   }
   @media (hover: hover) and (pointer: fine) {
-    .block.session:hover .resize::after {
+    .block.session:hover .resize::after,
+    .block.exam:hover .resize::after {
       opacity: 1;
     }
   }

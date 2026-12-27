@@ -365,6 +365,7 @@
 
       // Obsidian-style quick note switcher.
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'o') {
+        if ($paletteOpen || document.querySelector('[role="dialog"]')) return;
         event.preventDefault();
         switcherOpen = !switcherOpen;
         return;
@@ -419,7 +420,8 @@
       // Focus mode is a full-screen layer; global shortcuts must not open
       // overlays or move routes behind it.
       if (typeof document !== 'undefined' && document.querySelector('.focus-mode')) return;
-      if ($paletteOpen || switcherOpen || captureOpen || drawerOpen || captureMenuOpen || commandOpen || moreOpen) return;
+      if ($paletteOpen || switcherOpen || captureOpen || drawerOpen || captureMenuOpen || commandOpen || moreOpen || examDialogOpen || hwDialogOpen || linkDialogOpen || moduleDialogOpen || planOpen || helpOpen) return;
+      if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
 
       if (event.key === '?') {
         event.preventDefault();
@@ -443,6 +445,11 @@
         openCapture('homework');
         return;
       }
+      if (event.key === 'p') {
+        event.preventDefault();
+        openCapture('exam');
+        return;
+      }
       if (event.key === 's' && window.matchMedia('(min-width: 900px)').matches) {
         event.preventDefault();
         updateSettings({ navCollapsed: !$appState.settings.navCollapsed });
@@ -450,7 +457,7 @@
       }
       if (event.key === 'l') {
         event.preventDefault();
-        navigate('/calendar?plan=today');
+        planOpen = true;
         return;
       }
       if (event.key === 'g') {
@@ -501,10 +508,18 @@
   });
 
   function onPaletteCreate(event) {
-    openCapture(event.detail);
+    if (event.detail && typeof event.detail === 'object') {
+      openCapture(event.detail.kind, { initialTitle: event.detail.title || '' });
+    } else {
+      openCapture(event.detail);
+    }
   }
 
   async function onPaletteAction(event) {
+    if (event.detail === 'plan') {
+      planOpen = true;
+      return;
+    }
     if (event.detail === 'export') {
       try {
         await downloadBackup();
@@ -703,7 +718,7 @@
   <MoreSheet open={moreOpen} onClose={() => (moreOpen = false)} />
 {/if}
 {#if planOpen}
-  <PlanSessionDialog open on:close={() => (planOpen = false)} on:saved={() => (planOpen = false)} />
+  <PlanSessionDialog open on:close={() => (planOpen = false)} on:saved={(e) => { if (!e.detail?.keepOpen) planOpen = false; }} />
 {/if}
 
 <Palette open={$paletteOpen} on:close={closePalette} on:create={onPaletteCreate} on:action={onPaletteAction} />
@@ -713,12 +728,14 @@
   open={examDialogOpen}
   initialDate={examDialogOpts.initialDate || ''}
   initialModuleId={examDialogOpts.initialModuleId || ''}
+  initialTitle={examDialogOpts.initialTitle || ''}
   on:close={() => (examDialogOpen = false)}
 />
 <HomeworkDialog
   open={hwDialogOpen}
   initialDate={hwDialogOpts.initialDate || ''}
   initialModuleId={hwDialogOpts.initialModuleId || ''}
+  initialTitle={hwDialogOpts.initialTitle || ''}
   on:close={() => (hwDialogOpen = false)}
 />
 <LinkDialog
@@ -731,38 +748,51 @@
   on:close={() => (moduleDialogOpen = false)}
 />
 
-<Modal open={helpOpen} title="Tastaturkürzel" on:close={() => (helpOpen = false)}>
-  <div class="shortcut-list">
-    <div class="shortcut-row"><span><kbd>/</kbd> oder <kbd>{isMac ? '⌥K' : 'Alt K'}</kbd></span><span>Suche öffnen</span></div>
-    <div class="shortcut-row"><span><kbd>{isMac ? '⌘O' : 'Ctrl O'}</kbd></span><span>Notiz öffnen</span></div>
-    <div class="shortcut-row"><span><kbd>{isMac ? '⌘⇧H' : 'Ctrl Shift H'}</kbd></span><span>Nur das Wichtigste</span></div>
-    <div class="shortcut-row"><span><kbd>{isMac ? '⌥S' : 'Alt S'}</kbd></span><span>Jetzt speichern</span></div>
-    <div class="shortcut-row"><span><kbd>N</kbd></span><span>Neue Notiz</span></div>
-    <div class="shortcut-row"><span><kbd>{isMac ? '⌘⇧F' : 'Ctrl Shift F'}</kbd></span><span>Notiz ablenkungsfrei schreiben</span></div>
-    <div class="shortcut-row"><span><kbd>H</kbd></span><span>Neue Hausaufgabe</span></div>
-    <div class="shortcut-row"><span><kbd>L</kbd></span><span>Lernzeit planen</span></div>
-    <div class="shortcut-row"><span><kbd>S</kbd></span><span>Seitenleiste ein- oder ausklappen</span></div>
-    <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>H</kbd></span><span>Zu Heute</span></div>
-    <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>A</kbd></span><span>Zu Hausaufgaben</span></div>
-    <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>N</kbd></span><span>Zu Notizen</span></div>
-    <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>P</kbd></span><span>Zu Prüfungen</span></div>
-    <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>K</kbd></span><span>Zu Kalender</span></div>
-    <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>M</kbd></span><span>Zu Modulen</span></div>
-    <div class="shortcut-row"><span><kbd>G</kbd> dann <kbd>F</kbd></span><span>Zu Fokus</span></div>
-    <div class="shortcut-row"><span><kbd>Alt</kbd> + Pfeile</span><span>Lernzeit im Wochenplaner verschieben</span></div>
-    <div class="shortcut-row"><span><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd></span><span>Lernzeit kürzer oder länger</span></div>
-    <div class="shortcut-row shortcut-head"><span>Im Kalender</span><span></span></div>
-    <div class="shortcut-row"><span><kbd>T</kbd></span><span>Heute</span></div>
-    <div class="shortcut-row"><span><kbd>{isMac ? '⌥1' : 'Alt 1'}</kbd> / <kbd>{isMac ? '⌥2' : 'Alt 2'}</kbd></span><span>Study / Kalender-Workspace</span></div>
-    <div class="shortcut-row"><span><kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>Y</kbd></span><span>Tag, Woche, Monat, Jahr</span></div>
-    {#if $isCalendarWorkspaceMode}
-      <div class="shortcut-row"><span><kbd>+</kbd>/<kbd>−</kbd> oder <kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> + Mausrad</span><span>Stunden grösser oder kleiner</span></div>
-    {/if}
-    <div class="shortcut-row"><span><kbd>J</kbd>/<kbd>K</kbd> oder <kbd>←</kbd>/<kbd>→</kbd></span><span>Zurück, weiter</span></div>
-    <div class="shortcut-row"><span><kbd>C</kbd></span><span>Schnell erfassen</span></div>
-    <div class="shortcut-row"><span><kbd>{isMac ? '⌫' : 'Entf'}</kbd></span><span>Angeklickten Termin löschen</span></div>
-    <div class="shortcut-row"><span><kbd>?</kbd></span><span>Diese Hilfe</span></div>
-    <div class="shortcut-row"><span><kbd>Esc</kbd></span><span>Schliessen</span></div>
+<Modal open={helpOpen} wide title="Tastaturkürzel" on:close={() => (helpOpen = false)}>
+  <div class="shortcut-grid">
+    <section class="shortcut-group">
+      <h3>Allgemein</h3>
+      <div class="shortcut-row"><span>Suche öffnen</span><span><kbd>/</kbd> oder <kbd>{isMac ? '⌥K' : 'Alt K'}</kbd></span></div>
+      <div class="shortcut-row"><span>Notiz öffnen</span><span><kbd>{isMac ? '⌘O' : 'Ctrl O'}</kbd></span></div>
+      <div class="shortcut-row"><span>Neue Notiz</span><span><kbd>N</kbd></span></div>
+      <div class="shortcut-row"><span>Neue Hausaufgabe</span><span><kbd>H</kbd></span></div>
+      <div class="shortcut-row"><span>Neue Prüfung</span><span><kbd>P</kbd></span></div>
+      <div class="shortcut-row"><span>Lernzeit planen</span><span><kbd>L</kbd></span></div>
+      <div class="shortcut-row"><span>Seitenleiste</span><span><kbd>S</kbd></span></div>
+      <div class="shortcut-row"><span>Ablenkungsfrei (Notiz)</span><span><kbd>{isMac ? '⌘⇧F' : 'Ctrl Shift F'}</kbd></span></div>
+      <div class="shortcut-row"><span>Nur das Wichtigste</span><span><kbd>{isMac ? '⌘⇧H' : 'Ctrl Shift H'}</kbd></span></div>
+      <div class="shortcut-row"><span>Jetzt speichern</span><span><kbd>{isMac ? '⌥S' : 'Alt S'}</kbd></span></div>
+    </section>
+
+    <section class="shortcut-group">
+      <h3>Navigation</h3>
+      <div class="shortcut-row"><span>Study / Kalender</span><span><kbd>{isMac ? '⌥1' : 'Alt 1'}</kbd> / <kbd>{isMac ? '⌥2' : 'Alt 2'}</kbd></span></div>
+      <div class="shortcut-row"><span>Heute</span><span><kbd>G</kbd> <kbd>H</kbd></span></div>
+      <div class="shortcut-row"><span>Hausaufgaben</span><span><kbd>G</kbd> <kbd>A</kbd></span></div>
+      <div class="shortcut-row"><span>Notizen</span><span><kbd>G</kbd> <kbd>N</kbd></span></div>
+      <div class="shortcut-row"><span>Prüfungen</span><span><kbd>G</kbd> <kbd>P</kbd></span></div>
+      <div class="shortcut-row"><span>Kalender</span><span><kbd>G</kbd> <kbd>K</kbd></span></div>
+      <div class="shortcut-row"><span>Module</span><span><kbd>G</kbd> <kbd>M</kbd></span></div>
+      <div class="shortcut-row"><span>Fokus</span><span><kbd>G</kbd> <kbd>F</kbd></span></div>
+    </section>
+
+    <section class="shortcut-group">
+      <h3>Kalender</h3>
+      <div class="shortcut-row"><span>Heute</span><span><kbd>T</kbd></span></div>
+      <div class="shortcut-row"><span>Tag, Woche, Monat, Jahr</span><span><kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>Y</kbd></span></div>
+      <div class="shortcut-row"><span>Zurück / Weiter</span><span><kbd>←</kbd> / <kbd>→</kbd></span></div>
+      <div class="shortcut-row"><span>Zoomen</span><span><kbd>+</kbd> / <kbd>−</kbd> oder Pinch</span></div>
+      <div class="shortcut-row"><span>Schnell erfassen</span><span><kbd>C</kbd></span></div>
+      <div class="shortcut-row"><span>Termin löschen</span><span><kbd>{isMac ? '⌫' : 'Entf'}</kbd></span></div>
+    </section>
+
+    <section class="shortcut-group">
+      <h3>Fokus & Hilfe</h3>
+      <div class="shortcut-row"><span>Start / Pause</span><span><kbd>Space</kbd></span></div>
+      <div class="shortcut-row"><span>Vollbild</span><span><kbd>F</kbd></span></div>
+      <div class="shortcut-row"><span>Diese Hilfe</span><span><kbd>?</kbd></span></div>
+      <div class="shortcut-row"><span>Schliessen</span><span><kbd>Esc</kbd></span></div>
+    </section>
   </div>
   <svelte:fragment slot="footer">
     <button class="btn btn-primary" type="button" on:click={() => (helpOpen = false)}>Schliessen</button>
@@ -777,11 +807,8 @@
   .app {
     min-height: 100vh;
   }
-  .app[data-workspace='calendar'] {
-    --chrome-tint: var(--chrome-cal, var(--chrome));
-  }
   :global(body) {
-    transition: background-color 600ms var(--ease-out);
+    transition: background-color 180ms var(--ease-out);
   }
   /* Writing only (notes): nothing but the page. */
   :global(body.writing-only) .app :global(.sidebar),
@@ -810,23 +837,23 @@
     min-height: 0;
     height: 100%;
   }
-  /* Cohesive, unhurried Zen Browser-style horizontal workspace glide */
+  /* Crisp, critically damped Zen-style workspace glide (composite-only). */
   .ws-canvas.ws-enter-right {
-    animation: ws-in-right 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: ws-in-right 240ms var(--ease-out);
   }
   .ws-canvas.ws-enter-left {
-    animation: ws-in-left 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: ws-in-left 240ms var(--ease-out);
   }
   @keyframes ws-in-right {
     from {
-      opacity: 0.35;
-      transform: translate3d(64px, 0, 0) scale(0.992);
+      opacity: 0.4;
+      transform: translate3d(16px, 0, 0);
     }
   }
   @keyframes ws-in-left {
     from {
-      opacity: 0.35;
-      transform: translate3d(-64px, 0, 0) scale(0.992);
+      opacity: 0.4;
+      transform: translate3d(-16px, 0, 0);
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -1137,10 +1164,21 @@
   .fab-item:focus-visible :global(svg) {
     color: inherit;
   }
-  .shortcut-list {
+  .shortcut-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--space-5);
+  }
+  .shortcut-group {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+  .shortcut-group h3 {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-3);
+    margin-bottom: 2px;
   }
   .shortcut-row {
     display: flex;
@@ -1150,19 +1188,14 @@
     font-size: var(--text-sm);
     color: var(--ink-2);
   }
-  .shortcut-head {
-    margin-top: 8px;
-    font-weight: 650;
-    color: var(--ink-2, inherit);
-  }
   .shortcut-row kbd {
-    padding: 1px 5px;
+    padding: 2px 6px;
     border: 1px solid var(--rule-strong);
-    border-radius: 4px;
+    border-radius: 5px;
     background: var(--surface-2);
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
   }
   @media (min-width: 900px) {
     /* Zen: the chrome takes a light tint of the current programme colour. */
@@ -1257,10 +1290,6 @@
       max-width: none;
       min-height: 0;
       padding: 0;
-    }
-    .fab {
-      bottom: calc(var(--space-5) + var(--frame-gap));
-      right: calc(var(--space-5) + var(--frame-gap));
     }
     .fab-menu {
       bottom: calc(var(--space-5) + var(--frame-gap) + 66px);

@@ -5,7 +5,6 @@ import { mobileMode } from './mobile.js';
 import { todayKey } from '../data/dates.js';
 import { DEFAULT_HOUR_HEIGHT, clampHourHeight } from '../components/calendar/spatialCalendar.js';
 
-export const WORKSPACES = ['study', 'calendar'];
 export const CALENDAR_SCALES = ['year', 'month', 'week', 'day'];
 
 /**
@@ -113,12 +112,6 @@ export function switchWorkspace(target) {
     const targetPath = get(lastStudyPath) || '/';
     navigate(targetPath === '/calendar' ? '/' : targetPath);
   }
-}
-
-/** Toggle between Study and Calendar workspaces. */
-export function toggleWorkspace() {
-  const current = get(activeWorkspace);
-  switchWorkspace(current === 'calendar' ? 'study' : 'calendar');
 }
 
 export function setCalendarScale(scale) {

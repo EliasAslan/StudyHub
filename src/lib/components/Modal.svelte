@@ -19,6 +19,10 @@
   onDestroy(() => {
     releaseBack?.();
     releaseBack = null;
+    if (previousFocus) {
+      restoreFocus(previousFocus);
+      previousFocus = null;
+    }
     if (previousOverflow !== null && typeof document !== 'undefined') document.body.style.overflow = previousOverflow;
   });
 
@@ -136,6 +140,7 @@
     padding: var(--space-4);
     background: var(--overlay);
     overscroll-behavior: contain;
+    animation: overlay-in 160ms var(--ease-out);
   }
   .modal {
     width: min(560px, 100%);
@@ -147,6 +152,25 @@
     border-radius: var(--radius-3);
     box-shadow: var(--shadow-3);
     overflow: hidden;
+    animation: modal-in 200ms var(--ease-out);
+  }
+  .modal:focus {
+    outline: none;
+  }
+  @keyframes overlay-in {
+    from { opacity: 0; }
+  }
+  @keyframes modal-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0) scale(0.985);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .overlay,
+    .modal {
+      animation: none;
+    }
   }
   .modal.wide {
     width: min(820px, 100%);
@@ -165,6 +189,7 @@
   .modal-body {
     padding: var(--space-5);
     overflow: auto;
+    overscroll-behavior: contain;
   }
   .modal-foot {
     display: flex;
@@ -187,7 +212,7 @@
   :global(:root[data-phone]) .modal {
     width: 100%;
     max-height: 92dvh;
-    border-radius: 22px 22px 0 0;
+    border-radius: 20px 20px 0 0;
     border-bottom: 0;
   }
   :global(:root[data-phone]) .modal-foot {

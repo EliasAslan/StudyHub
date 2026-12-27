@@ -356,7 +356,7 @@
 
     <div class="grid-wrap">
       {#key monthKey}
-        <div class="grid" in:fly={{ x: dir * 18, duration: 220, easing: cubicOut }}>
+        <div class="grid" in:fly={{ x: dir * 18, duration: typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 220, easing: cubicOut }}>
           {#each days as cell (cell.key)}
             <button
               class="day"

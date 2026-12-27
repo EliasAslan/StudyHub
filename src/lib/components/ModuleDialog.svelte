@@ -139,7 +139,7 @@
     border: 2px solid transparent;
     background: var(--swatch);
     cursor: pointer;
-    transition: transform var(--t-fast);
+    transition: transform var(--motion-quick);
   }
   .swatch:hover {
     transform: scale(1.1);

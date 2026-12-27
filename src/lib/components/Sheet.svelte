@@ -67,16 +67,20 @@
       return;
     }
     if (event.key !== 'Tab' || !panel) return;
-    const items = [...panel.querySelectorAll('button:not([disabled]), a[href], input, textarea, select, [tabindex]:not([tabindex="-1"])')].filter(
+    const items = [...panel.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(
       (el) => el.getClientRects().length > 0,
     );
     if (!items.length) return;
     const first = items[0];
     const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    const active = document.activeElement;
+    if (!panel.contains(active)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && active === first) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (!event.shiftKey && active === last) {
       event.preventDefault();
       first.focus();
     }
@@ -120,9 +124,7 @@
     >
       <div
         class="grab"
-        role="button"
-        tabindex="-1"
-        aria-label="Nach unten ziehen zum Schliessen"
+        aria-hidden="true"
         on:pointerdown={dragDown}
         on:pointermove={dragMove}
         on:pointerup={dragEnd}

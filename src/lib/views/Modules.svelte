@@ -45,7 +45,7 @@
         { label: 'Hausaufgaben', icon: 'homework', run: () => open('homework') },
         { separator: true },
         { label: 'Bearbeiten', icon: 'edit', run: () => openEdit(mod) },
-        { label: 'Löschen …', icon: 'trash', danger: true, run: () => remove(mod) },
+        { label: 'Löschen', icon: 'trash', danger: true, run: () => remove(mod) },
       ],
     };
   }
@@ -163,8 +163,6 @@
     justify-content: space-between;
     gap: var(--space-4);
   }
-  h1 {
-  }
   .program-head {
     display: flex;
     align-items: baseline;
@@ -201,6 +199,7 @@
     flex-direction: column;
     gap: var(--space-1);
     flex: 1;
+    min-width: 0;
     padding: var(--space-4);
     color: var(--ink);
     text-decoration: none;

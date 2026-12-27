@@ -117,17 +117,21 @@ describe('entities and cascades', () => {
     expect(state.tombstones.find((t) => t.collection === 'topics')).toMatchObject({ moduleId: 'm1' });
   });
 
-  it('clears topic references when a topic is deleted', () => {
+  it('clears topic references when a topic is deleted and bumps updatedAt', () => {
     const state = defaultState();
     store.addEntity(state, 'modules', { id: 'm1', programId: 'program-emvs', code: 'M1', title: 'Modul' });
     store.addEntity(state, 'topics', { id: 't1', moduleId: 'm1', name: 'Thema' });
     store.addEntity(state, 'notes', { id: 'n1', moduleId: 'm1', topicId: 't1', title: 'Notiz', body: '' });
     store.addEntity(state, 'homework', { id: 'h1', moduleId: 'm1', topicId: 't1', title: 'HW', dueDate: null });
     store.addEntity(state, 'exams', { id: 'e1', moduleId: 'm1', title: 'Ex', date: '', topicIds: ['t1'] });
-    store.deleteWithTombstone(state, 'topics', 't1');
+    const later = Math.max(state.notes[0].updatedAt, state.homework[0].updatedAt, state.exams[0].updatedAt) + 5000;
+    store.deleteWithTombstone(state, 'topics', 't1', later);
     expect(state.notes[0].topicId).toBeNull();
+    expect(state.notes[0].updatedAt).toBe(later);
     expect(state.homework[0].topicId).toBeNull();
+    expect(state.homework[0].updatedAt).toBe(later);
     expect(state.exams[0].topicIds).toEqual([]);
+    expect(state.exams[0].updatedAt).toBe(later);
   });
 
   it('keeps module overview references valid', () => {
@@ -217,14 +221,18 @@ describe('backup reminder', () => {
 });
 
 describe('import and export', () => {
-  it('round-trips a valid backup', () => {
+  it('round-trips a valid backup including module overviewNoteId and link color', () => {
     const state = defaultState();
     store.addEntity(state, 'modules', { id: 'm1', programId: 'program-emvs', code: 'M294', title: 'DB' });
     store.addEntity(state, 'notes', { id: 'n1', moduleId: 'm1', title: 'Notiz', body: 'Text' });
+    state.modules[0].overviewNoteId = 'n1';
+    store.addEntity(state, 'links', { id: 'l1', moduleId: 'm1', label: 'Doku', url: 'https://example.com', color: '#3b82f6' });
     const result = store.importData(store.serializeData(state));
     expect(result.success).toBe(true);
     expect(result.data.modules[0].title).toBe('DB');
+    expect(result.data.modules[0].overviewNoteId).toBe('n1');
     expect(result.data.notes[0].body).toBe('Text');
+    expect(result.data.links[0].color).toBe('#3b82f6');
   });
 
   it('rejects invalid JSON and non-objects', () => {

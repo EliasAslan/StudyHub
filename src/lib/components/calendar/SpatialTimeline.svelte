@@ -18,7 +18,7 @@
   import { now as clockNow } from '../../stores/clock.js';
   import { calendarPrefs } from '../../stores/viewPrefs.js';
   import { toast } from '../../stores/toast.js';
-  import { navigate } from '../../router.js';
+  import { navigate, modulePath } from '../../router.js';
   import { openContextMenu } from '../../stores/contextMenu.js';
   import { startFocusOn } from '../../services/focusStart.js';
   import { moveToSlot } from '../../services/calendarMoves.js';
@@ -366,7 +366,7 @@
           start: s,
           end: e,
           title: lessonLabelFor(state, l),
-          sub: l.room || '',
+          sub: [l.room, l.teacher].filter(Boolean).join(' · '),
           item: l,
         });
       }
@@ -1351,11 +1351,18 @@
                     class:detailed={single}
                     class:editable={canResize}
                     style={blockStyle(b, PX, range)}
-                    title={b.kind === 'lesson' ? 'Lektion aus dem Stundenplan' : undefined}
-                    role={b.kind === 'lesson' ? 'group' : 'button'}
-                    tabindex={b.kind === 'lesson' ? -1 : 0}
+                    title={b.kind === 'lesson' ? `${b.title}${b.sub ? ` · ${b.sub}` : ''} — Doppelklick öffnet Stundenplan` : undefined}
+                    role={b.kind === 'lesson' ? 'button' : 'button'}
+                    tabindex="0"
                     on:click={(e) => onBlockClick(e, b)}
-                    on:dblclick={(e) => onBlockDblClick(e, b)}
+                    on:dblclick={(e) => {
+                      if (b.kind === 'lesson') {
+                        e.stopPropagation();
+                        navigate(b.item.moduleId ? modulePath(b.item.moduleId) : '/settings/schedule');
+                        return;
+                      }
+                      onBlockDblClick(e, b);
+                    }}
                     on:auxclick={(e) => onBlockAuxClick(e, b)}
                     on:contextmenu={(e) => onBlockContextMenu(e, b, d.key)}
                     on:keydown={(e) => onBlockKey(e, b, d.key)}
@@ -1368,6 +1375,9 @@
 
                     <div class="ev-content">
                       <div class="ev-top">
+                        {#if b.kind === 'lesson' && b.item.moduleId}
+                          <i class="ev-mod-dot" style={`background:${colorOf(colors, b.item.moduleId, 'var(--ink-3)')}`} aria-hidden="true"></i>
+                        {/if}
                         <span class="ev-title">{b.title}</span>
                         {#if single && moduleCode(b.item.moduleId)}
                           <span class="ev-mod mono">{moduleCode(b.item.moduleId)}</span>
@@ -1842,6 +1852,12 @@
 
   .ev-content { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .ev-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .ev-mod-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: none;
+  }
   .ev-title { font-size: 0.74rem; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ev-block.detailed .ev-title { font-size: 0.82rem; }
   .ev-mod { flex: none; font-size: 0.66rem; color: var(--ink-2); }

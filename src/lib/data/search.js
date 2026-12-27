@@ -66,7 +66,11 @@ export function searchAll(state, query, limit = 8) {
     .map((r) => r.item);
 
   const homework = (state.homework || [])
-    .map((h) => ({ item: h, s: score(h.title, q) }))
+    .map((h) => {
+      const mod = modulesById.get(h.moduleId);
+      const modBonus = mod && (matches(mod.title, q) || matches(mod.code, q)) ? 10 : 0;
+      return { item: h, s: score(h.title, q) + modBonus };
+    })
     .filter((r) => r.s > 0)
     .sort((a, b) => b.s - a.s)
     .slice(0, limit)
@@ -80,10 +84,11 @@ export function searchAll(state, query, limit = 8) {
     .map((r) => r.item);
 
   const exams = (state.exams || [])
-    .map((e) => ({
-      item: e,
-      s: score(e.title, q) + (matches(modulesById.get(e.moduleId)?.title, q) ? 10 : 0),
-    }))
+    .map((e) => {
+      const mod = modulesById.get(e.moduleId);
+      const modBonus = mod && (matches(mod.title, q) || matches(mod.code, q)) ? 10 : 0;
+      return { item: e, s: score(e.title, q) + modBonus };
+    })
     .filter((r) => r.s > 0)
     .sort((a, b) => b.s - a.s || (a.item.date < b.item.date ? -1 : 1))
     .slice(0, limit)

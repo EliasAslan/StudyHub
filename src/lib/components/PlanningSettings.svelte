@@ -13,6 +13,9 @@
   import Icon from './Icon.svelte';
   import CalendarConnections from './CalendarConnections.svelte';
 
+  /** 'all' | 'planning' | 'calendars' */
+  export let mode = 'all';
+
   $: settings = $appState.settings || {};
   $: freeDays = settings.freeDays || [];
 
@@ -80,6 +83,7 @@
   }
 </script>
 
+{#if mode !== 'calendars'}
 <section class="card section" id="settings-planning" aria-labelledby="planning-title">
   <div class="section-title">
     <h2 id="planning-title">Planung</h2>
@@ -114,7 +118,7 @@
         <li>
           <span class="free-when mono">{formatDate(d.from, 'short')}{d.to !== d.from ? ` – ${formatDate(d.to, 'short')}` : ''}</span>
           <span class="free-label">{d.label || 'Frei'}</span>
-          <button class="icon-btn" type="button" aria-label={`${d.label || 'Freie Tage'} entfernen`} on:click={() => removeFree(d.id)}><Icon name="trash" size={14} /></button>
+          <button class="icon-btn icon-btn-danger" type="button" aria-label={`${d.label || 'Freie Tage'} entfernen`} on:click={() => removeFree(d.id)}><Icon name="trash" size={14} /></button>
         </li>
       {/each}
     </ul>
@@ -125,10 +129,12 @@
     <label class="field"><span>Von</span><DatePicker bind:value={from} /></label>
     <label class="field"><span>Bis</span><DatePicker bind:value={to} /></label>
     <label class="field grow"><span>Bezeichnung</span><input class="input" bind:value={label} placeholder="z. B. Weihnachtsferien" /></label>
-    <button class="btn" type="submit" disabled={!from}>Eintragen</button>
+    <button class="btn btn-primary" type="submit" disabled={!from}>Eintragen</button>
   </form>
 </section>
+{/if}
 
+{#if mode !== 'planning'}
 <section class="card section" id="settings-calendars" aria-labelledby="calendars-title">
   <div class="section-title">
     <h2 id="calendars-title">Kalender verbinden</h2>
@@ -146,7 +152,7 @@
         {#each EXPORT_PRESETS as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
       </select>
       <label class="check-row"><input type="checkbox" bind:checked={exportLessons} /> mit Lektionen</label>
-      <button class="btn btn-sm" type="button" on:click={exportNow} disabled={customInvalid}>Exportieren</button>
+      <button class="btn" type="button" on:click={exportNow} disabled={customInvalid}>Exportieren</button>
     </div>
     {#if exportRange === 'custom'}
       <div class="export-custom">
@@ -157,6 +163,7 @@
     {/if}
   </div>
 </section>
+{/if}
 
 <style>
   /* Same card layout as the other settings sections. */
@@ -256,20 +263,8 @@
   .free-form .grow {
     flex: 1;
   }
-  .icon-btn {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border: 0;
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--ink-3);
-    cursor: pointer;
-  }
-  .icon-btn:hover {
-    color: var(--danger);
-    background: var(--danger-soft);
+  .free-form .btn {
+    min-height: 40px;
   }
   .export {
     display: flex;
@@ -321,5 +316,24 @@
   }
   .export-row .select {
     width: auto;
+    min-height: 36px;
+    padding-block: 4px;
+  }
+  .check-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    font-size: var(--text-sm);
+    color: var(--ink-2);
+    cursor: pointer;
+    user-select: none;
+  }
+  .check-row input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
   }
 </style>

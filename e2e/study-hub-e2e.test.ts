@@ -71,10 +71,12 @@ test.describe('Study Hub v2 — Core Flows', () => {
 
   test('Create homework from the homework view', async ({ page }) => {
     await page.goto(`${BASE_URL}/#/homework`);
-    await page.locator('.add-toggle').click();
-    await page.getByLabel('Titel der Hausaufgabe').fill('Test Hausaufgabe');
-    await page.getByLabel('Fällig am').fill('2026-11-12');
-    await page.locator('form.add').getByRole('button', { name: 'Erfassen' }).click();
+    await page.getByLabel('Neue Hausaufgabe').click();
+    await page.keyboard.type('Test Hausaufgabe');
+    await page.getByRole('button', { name: 'Optionen' }).click();
+    await page.getByLabel('Fällig am').fill('12.11.2026');
+    await page.getByLabel('Fällig am').press('Tab');
+    await page.locator('form.quick-bar').getByRole('button', { name: 'Erfassen' }).click();
     await expect(page.locator('text=Test Hausaufgabe')).toBeVisible();
   });
 
@@ -175,7 +177,7 @@ test.describe('Study Hub v2 — Core Flows', () => {
     await page.goto(BASE_URL);
     const sidebar = page.locator('#app-sidebar');
 
-    await sidebar.getByRole('button', { name: 'Sidebar einklappen' }).click();
+    await sidebar.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
     await expect(sidebar).toHaveClass(/hidden/);
     await expect(sidebar).not.toHaveClass(/peek/);
 
@@ -189,7 +191,7 @@ test.describe('Study Hub v2 — Core Flows', () => {
 
     // Pinning it again restores the docked sidebar.
     await page.mouse.move(2, 400);
-    await sidebar.getByRole('button', { name: 'Sidebar anheften' }).click();
+    await sidebar.getByRole('button', { name: 'Seitenleiste anheften' }).click();
     await expect(sidebar).not.toHaveClass(/hidden/);
   });
 
@@ -199,7 +201,7 @@ test.describe('Study Hub v2 — Core Flows', () => {
     const sidebar = page.locator('#app-sidebar');
     await expect(sidebar.locator('.tiles')).toHaveCount(0);
 
-    await sidebar.getByRole('button', { name: 'Sidebar einklappen' }).click();
+    await sidebar.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
     await expect(sidebar).toHaveClass(/collapsed/);
     const settings = sidebar.getByRole('link', { name: 'Einstellungen' });
     await expect(settings).toBeVisible();
@@ -268,10 +270,10 @@ test.describe('Study Hub v2 — Core Flows', () => {
     });
     await page.goto(`${BASE_URL}/#/homework`);
     await page.getByRole('button', { name: 'Aktionen für Planbare Aufgabe' }).click();
-    await page.getByRole('menuitem', { name: 'Lernzeit einplanen' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Lernzeit einplanen' });
+    await page.getByRole('menuitem', { name: 'Lernzeit planen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Lernzeit planen' });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Einplanen' }).click();
+    await dialog.getByRole('button', { name: 'Planen', exact: true }).click();
     await expect(page.locator('[data-item-id="hw-plan"]')).toContainText('geplant');
     await page.goto(`${BASE_URL}/#/calendar?view=agenda`);
     await expect(page.locator('.agenda')).toContainText('Planbare Aufgabe');
@@ -316,7 +318,7 @@ test.describe('Study Hub v2 — Core Flows', () => {
     await form.getByLabel('Bezeichnung').fill('Mathe');
     await form.getByLabel('Start').fill('08:00');
     await form.getByLabel('Ende').fill('09:00');
-    await form.getByRole('button', { name: 'Erfassen' }).click();
+    await form.getByRole('button', { name: 'Erfassen', exact: true }).click();
     await expect(section).toContainText('Mathe');
 
     await page.getByRole('button', { name: 'Mathe löschen' }).click();
@@ -419,8 +421,8 @@ test.describe('Study Hub v2 — Core Flows', () => {
     const nav = page.getByRole('navigation', { name: 'Einstellungsbereiche' });
     await nav.getByRole('link', { name: 'Lernen' }).click();
     await expect(page).toHaveURL(/#\/settings\/study$/);
-    await page.getByRole('button', { name: '45', exact: true }).click();
-    await expect(page.getByRole('button', { name: '45', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: '45 Minuten', exact: true }).click();
+    await expect(page.getByRole('button', { name: '45 Minuten', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await nav.getByRole('link', { name: 'Übersicht' }).click();
     await expect(page.getByText('45 Min pro Runde')).toBeVisible();
     // Old search links still find their card.

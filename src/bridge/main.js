@@ -47,7 +47,6 @@ let parentOrigin = detectParentOrigin();
 let status = 'starting';
 let lastError = '';
 let sendTimer = null;
-let showUi = false;
 let booted = false; // nothing is reported before the cloud had its chance to load
 
 function detectParentOrigin() {
@@ -178,7 +177,6 @@ window.addEventListener('message', async (event) => {
   const msg = event.data;
   if (msg?.type !== 'studyhub:bridge-cmd') return;
   if (msg.cmd === 'show-ui') {
-    showUi = !!msg.visible;
     renderUi();
   }
   if (!originAllowed()) {

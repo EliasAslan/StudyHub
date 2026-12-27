@@ -21,7 +21,6 @@ const TABLES = Object.freeze({
   focus_timer: 'user_id',
 });
 
-export const ALLOWED_TABLES = Object.freeze(Object.keys(TABLES));
 const ONE_ROW_TABLES = new Set(['user_settings', 'focus_timer']);
 
 function assertTable(table) {

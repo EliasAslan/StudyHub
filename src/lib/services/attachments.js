@@ -128,26 +128,10 @@ export function attachmentIdsToPrune(records, validIds) {
     .map((r) => r.id);
 }
 
-/** Delete blobs whose owner no longer exists (after a sync merge or cascade). */
-export async function pruneOrphanedAttachments(validIds) {
-  const records = await listAllAttachments();
-  const ids = attachmentIdsToPrune(records, validIds);
-  if (!ids.length) return 0;
-  const db = await openDb();
-  const tx = db.transaction(STORE, 'readwrite');
-  const store = tx.objectStore(STORE);
-  await Promise.all(ids.map((id) => requestAsPromise(store.delete(id))));
-  return ids.length;
-}
-
 export async function clearAllAttachments() {
   const db = await openDb();
   const tx = db.transaction(STORE, 'readwrite');
   await requestAsPromise(tx.objectStore(STORE).clear());
-}
-
-export function attachmentUrl(blob) {
-  return URL.createObjectURL(blob);
 }
 
 export function formatBytes(bytes) {

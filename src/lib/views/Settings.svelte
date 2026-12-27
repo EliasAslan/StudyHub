@@ -44,18 +44,7 @@
   let programCode = '';
   let programColor = '#2b2b28';
   let busy = false;
-  let widgetAutoSave = $appState.settings.widgetAutoSave || false;
 
-
-  const CHROME_TONES = [
-    { value: 'neutral', label: 'Grau', hint: 'Ruhiges Grau' },
-    { value: 'plain', label: 'Wie die Seite', hint: 'Gleiche Farbe wie der Inhalt' },
-    { value: 'accent', label: 'Akzent', hint: 'Zarter Ton deiner Akzentfarbe' },
-    { value: 'program', label: 'Programm', hint: 'Wechselt mit dem gewählten Programm' },
-    { value: 'sand', label: 'Sand', hint: 'Warmer, heller Ton' },
-    { value: 'sage', label: 'Salbei', hint: 'Ruhiges Grün' },
-    { value: 'sky', label: 'Himmel', hint: 'Kühles Blau' },
-  ];
   $: chromeTone = $layoutPref.tone || 'neutral';
 
   // Design back to how a new install looks; data stays untouched.
@@ -67,7 +56,7 @@
     !settings.focusOnly &&
     !settings.navCollapsed &&
     $layoutPref.mode === 'zen' &&
-    chromeTone === 'neutral';
+    (chromeTone === 'neutral' || chromeTone === 'darker');
 
   function resetDesign() {
     const before = {
@@ -232,22 +221,43 @@
   let reminderDismissed = false;
   let reminderDismissedAtChangeCount = 0;
 
-  // Email reminders state (persisted via updateSettings)
+  // Email reminders state (persisted via updateSettings, synced on external updates)
   let remindersEmail = $appState.settings.email || '';
   let remindersOptIn = $appState.settings.emailReminders || false;
   let remindersDay = Number($appState.settings.remindersDay) || 5; // Friday per plan; WEEKDAYS.index from 1=Montag to 7Sonntag
   let remindersContent = ['todo', 'summary', 'none'].includes($appState.settings.remindersContent)
     ? $appState.settings.remindersContent
     : 'todo'; // todo, summary, none
+  let lastReminderKey = JSON.stringify([remindersEmail, remindersOptIn, remindersDay, remindersContent]);
   let remindersBusy = false;
   let remindersError = '';
   let remindersMessage = '';
 
+  $: {
+    const extEmail = $appState.settings.email || '';
+    const extOptIn = $appState.settings.emailReminders || false;
+    const extDay = Number($appState.settings.remindersDay) || 5;
+    const extContent = ['todo', 'summary', 'none'].includes($appState.settings.remindersContent)
+      ? $appState.settings.remindersContent
+      : 'todo';
+    const nextKey = JSON.stringify([extEmail, extOptIn, extDay, extContent]);
+    if (nextKey !== lastReminderKey) {
+      lastReminderKey = nextKey;
+      remindersEmail = extEmail;
+      remindersOptIn = extOptIn;
+      remindersDay = extDay;
+      remindersContent = extContent;
+    }
+  }
+
   function saveReminders() {
+    const email = remindersEmail.trim();
+    const day = Number(remindersDay) || 5;
+    lastReminderKey = JSON.stringify([email, remindersOptIn, day, remindersContent]);
     updateSettings({
-      email: remindersEmail.trim(),
+      email,
       emailReminders: remindersOptIn,
-      remindersDay: Number(remindersDay) || 5,
+      remindersDay: day,
       remindersContent,
     });
   }
@@ -289,21 +299,25 @@
       tone: 'neutral',
     },
     {
+      id: 'calendar',
+      icon: 'calendar',
+      title: 'Kalender',
+      detail: calendarNames ? `${calendarNames} verbunden` : 'Kein externer Kalender verbunden',
+      tone: calendarProblem ? 'error' : calendarNames ? 'ok' : 'neutral',
+    },
+    {
+      id: 'schedule',
+      icon: 'clock',
+      title: 'Stundenplan',
+      detail: lessons.length ? `${lessons.length} ${lessons.length === 1 ? 'Lektion' : 'Lektionen'} pro Woche` : 'Noch keine Lektionen',
+      tone: 'neutral',
+    },
+    {
       id: 'study',
       icon: 'focus',
       title: 'Lernen',
       detail: `${roundMinutes} Min pro Runde · Ton ${focusPrefs.sound === false ? 'aus' : 'an'}`,
       tone: 'neutral',
-    },
-    {
-      id: 'schedule',
-      icon: 'calendar',
-      title: 'Stundenplan & Kalender',
-      detail: [
-        lessons.length ? `${lessons.length} ${lessons.length === 1 ? 'Lektion' : 'Lektionen'} pro Woche` : 'Noch keine Lektionen',
-        calendarNames ? `${calendarNames} verbunden` : 'Kein Kalender verbunden',
-      ].join(' · '),
-      tone: calendarProblem ? 'error' : calendarNames ? 'ok' : 'neutral',
     },
     {
       id: 'notifications',
@@ -479,7 +493,7 @@
           {#if row.action}
             <button class="btn btn-sm" type="button" on:click={row.action.fn} disabled={row.action.disabled}>{row.action.label}</button>
           {/if}
-          <a class="status-go" href={categoryHref(row.id)} aria-label={`${row.title} öffnen`}><Icon name="chevronRight" size={16} /></a>
+          <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
         </li>
       {/each}
     </ul>
@@ -489,12 +503,17 @@
   <section class="card section compact-section" id="settings-theme" aria-labelledby="theme-title">
     <div class="section-title">
       <h2 id="theme-title">Look</h2>
-      <span class="hint">gilt sofort, auf diesem Gerät</span>
+      <div class="section-head-end reset-row" id="settings-design-reset">
+        <span class="hint">gilt sofort, auf diesem Gerät</span>
+        {#if !designIsDefault}
+          <button class="btn btn-xs btn-ghost" type="button" on:click={resetDesign}>Zurücksetzen</button>
+        {/if}
+      </div>
     </div>
     <div class="looks" role="group" aria-label="Look wählen">
       {#each LOOKS as look (look.id)}
         <button class="look" class:active={settings.look === look.id} type="button" aria-pressed={settings.look === look.id} on:click={() => pickLook(look)}>
-          <span class="look-window" data-look={look.id} data-theme={previewTheme} data-accent={look.accent} aria-hidden="true">
+          <span class="look-window" data-look={look.id} data-theme={previewTheme} data-accent={settings.look === look.id ? (settings.accent || look.accent) : look.accent} aria-hidden="true">
             <span class="lw-side"><i></i><i class="on"></i><i></i><i></i></span>
             <span class="lw-page">
               <b>Heute</b>
@@ -509,7 +528,7 @@
     </div>
 
     <div class="theme-grid">
-      <div class="segmented" role="group" aria-label="Design wählen" style:--seg-index={['light', 'dark', 'system'].indexOf(settings.theme)}>
+      <div class="segmented" role="group" aria-label="Design wählen" style:--seg-cols={3} style:--seg-index={Math.max(0, ['light', 'dark', 'system'].indexOf(settings.theme))}>
       {#each [{ value: 'light', label: 'Hell' }, { value: 'dark', label: 'Dunkel' }, { value: 'system', label: 'System' }] as option (option.value)}
         <button
           class="seg"
@@ -534,7 +553,8 @@
             aria-pressed={(settings.accent || 'blue') === option.value}
             aria-label={option.label}
             title={option.label}
-            style:--swatch={option.swatch}
+            data-accent={option.value}
+            data-theme={previewTheme}
             on:click={() => updateSettings({ accent: option.value })}
           >
             <span class="swatch" aria-hidden="true"></span>
@@ -579,21 +599,36 @@
     </div>
 
     <div class="layout-block" id="settings-sidebar">
-      <span class="accent-label" id="tone-label">Farbe der Seitenleiste <span class="accent-current">{(CHROME_TONES.find((t) => t.value === chromeTone) || CHROME_TONES[0]).label}</span></span>
-      <div class="accent-row" role="group" aria-labelledby="tone-label">
-        {#each CHROME_TONES as tone (tone.value)}
-          <button
-            class="tone-opt {tone.value}"
-            class:active={chromeTone === tone.value}
-            type="button"
-            aria-pressed={chromeTone === tone.value}
-            title={tone.hint}
-            on:click={() => layoutPref.update((p) => ({ ...p, tone: tone.value }))}
-          >
-            <span class="tone-preview" aria-hidden="true"><i></i><i></i><i></i></span>
-            {tone.label}
-          </button>
-        {/each}
+      <div class="setting-row-inline">
+        <div>
+          <span class="accent-label" id="tone-label">Seitenleiste</span>
+          <span class="setting-sub">Reines Grau (dunkler oder heller als die Seite), passend zur Seite oder Akzentfarbe</span>
+        </div>
+        <div
+          class="segmented inline cols-4"
+          role="group"
+          aria-labelledby="tone-label"
+          style:--seg-cols={4}
+          style:--seg-index={Math.max(0, ['darker', 'lighter', 'plain', 'accent'].indexOf(chromeTone === 'neutral' ? 'darker' : chromeTone))}
+        >
+          {#each [
+            { value: 'darker', label: 'Dunkler' },
+            { value: 'lighter', label: 'Heller' },
+            { value: 'plain', label: 'Wie Seite' },
+            { value: 'accent', label: 'Akzent' },
+          ] as tone (tone.value)}
+            {@const activeTone = ['darker', 'lighter', 'plain', 'accent'].includes(chromeTone) ? chromeTone : 'darker'}
+            <button
+              class="seg"
+              class:active={activeTone === tone.value}
+              type="button"
+              aria-pressed={activeTone === tone.value}
+              on:click={() => layoutPref.update((p) => ({ ...p, tone: tone.value }))}
+            >
+              {tone.label}
+            </button>
+          {/each}
+        </div>
       </div>
     </div>
 
@@ -608,7 +643,7 @@
       Eigene Navigation fürs Handy: ein Dock unten, ein Knopf für Schnellaktionen in der Mitte, Wischen auf Listen.
       «Automatisch» schaltet ihn auf Handys ein (schmaler Bildschirm mit Touch), nicht in schmalen Desktop-Fenstern.
     </p>
-    <div class="segmented phone-seg" role="group" aria-labelledby="phone-label" style:--seg-index={['auto', 'on', 'off'].indexOf($mobilePref.mode || 'auto')}>
+    <div class="segmented phone-seg" role="group" aria-labelledby="phone-label" style:--seg-cols={3} style:--seg-index={Math.max(0, ['auto', 'on', 'off'].indexOf($mobilePref.mode || 'auto'))}>
       {#each [{ value: 'auto', label: 'Automatisch' }, { value: 'on', label: 'Immer' }, { value: 'off', label: 'Aus' }] as option (option.value)}
         <button
           class="seg"
@@ -624,15 +659,134 @@
     <p class="phone-state" aria-live="polite">{$mobileMode ? 'Auf diesem Gerät gerade an.' : 'Auf diesem Gerät gerade aus.'}</p>
   </section>
 
-  <section class="card section compact-section" id="settings-design-reset" aria-label="Design zurücksetzen">
-    <div class="reset-row first">
-      <span>
-        <strong>Design zurücksetzen</strong>
-        <span class="reset-hint">Look «Stein», hell, Blau, Zen-Layout. Deine Daten bleiben.</span>
-      </span>
-      <button class="btn btn-sm" type="button" on:click={resetDesign} disabled={designIsDefault}>Zurücksetzen</button>
+  {:else if category === 'calendar'}
+  <section class="card section compact-section" id="settings-calendar-experience" aria-labelledby="calendar-view-title">
+    <div class="section-title">
+      <h2 id="calendar-view-title">Ansicht & Verhalten</h2>
+      <span class="hint">gilt für dieses Gerät</span>
+    </div>
+    <div class="settings-rows">
+      <div class="setting-row-inline">
+        <div>
+          <span class="accent-label" id="cal-mode-label">Kalender-Modus</span>
+          <span class="setting-sub">Workspace mit eigener Seitenleiste & Zoom oder klassische Ansicht mit Agenda</span>
+        </div>
+        <div
+          class="segmented inline cols-2"
+          role="group"
+          aria-labelledby="cal-mode-label"
+          style:--seg-cols={2}
+          style:--seg-index={calendarExpMode === 'classic' ? 1 : 0}
+        >
+          <button
+            class="seg"
+            class:active={calendarExpMode === 'workspace'}
+            type="button"
+            aria-pressed={calendarExpMode === 'workspace'}
+            on:click={() => calendarExperiencePref.set({ mode: 'workspace', migrated: true })}
+          >Workspace</button>
+          <button
+            class="seg"
+            class:active={calendarExpMode === 'classic'}
+            type="button"
+            aria-pressed={calendarExpMode === 'classic'}
+            on:click={() => calendarExperiencePref.set({ mode: 'classic', migrated: true })}
+          >Klassisch</button>
+        </div>
+      </div>
+
+      {#if calendarExpMode === 'workspace'}
+        <div class="setting-row-inline">
+          <div>
+            <span class="accent-label" id="month-flow-label">Monate blättern</span>
+            <span class="setting-sub">Seitlich Monat für Monat oder senkrecht Woche für Woche</span>
+          </div>
+          <div
+            class="segmented inline cols-2"
+            role="group"
+            aria-labelledby="month-flow-label"
+            style:--seg-cols={2}
+            style:--seg-index={$calendarPrefs.monthFlow === 'vertical' ? 1 : 0}
+          >
+            <button
+              class="seg"
+              class:active={$calendarPrefs.monthFlow !== 'vertical'}
+              type="button"
+              aria-pressed={$calendarPrefs.monthFlow !== 'vertical'}
+              on:click={() => calendarPrefs.update((p) => ({ ...p, monthFlow: 'horizontal' }))}
+            >Seitlich</button>
+            <button
+              class="seg"
+              class:active={$calendarPrefs.monthFlow === 'vertical'}
+              type="button"
+              aria-pressed={$calendarPrefs.monthFlow === 'vertical'}
+              on:click={() => calendarPrefs.update((p) => ({ ...p, monthFlow: 'vertical' }))}
+            >Senkrecht</button>
+          </div>
+        </div>
+      {/if}
+
+      <div class="setting-row-inline">
+        <div>
+          <span class="accent-label" id="cal-24h-label">Zeitachse (24 h)</span>
+          <span class="setting-sub">Immer den ganzen Tag (00–24 Uhr) statt nur deine Schulzeiten zeigen</span>
+        </div>
+        <div
+          class="segmented inline cols-2"
+          role="group"
+          aria-labelledby="cal-24h-label"
+          style:--seg-cols={2}
+          style:--seg-index={$calendarPrefs.fullDay ? 1 : 0}
+        >
+          <button
+            class="seg"
+            class:active={!$calendarPrefs.fullDay}
+            type="button"
+            aria-pressed={!$calendarPrefs.fullDay}
+            on:click={() => calendarPrefs.update((p) => ({ ...p, fullDay: false }))}
+          >Schultag</button>
+          <button
+            class="seg"
+            class:active={!!$calendarPrefs.fullDay}
+            type="button"
+            aria-pressed={!!$calendarPrefs.fullDay}
+            on:click={() => calendarPrefs.update((p) => ({ ...p, fullDay: true }))}
+          >24 h</button>
+        </div>
+      </div>
+
+      <div class="setting-row-inline">
+        <div>
+          <span class="accent-label" id="cal-wknd-label">Wochenende</span>
+          <span class="setting-sub">Samstag & Sonntag nur bei Terminen oder immer in der Woche einblenden</span>
+        </div>
+        <div
+          class="segmented inline cols-2"
+          role="group"
+          aria-labelledby="cal-wknd-label"
+          style:--seg-cols={2}
+          style:--seg-index={$calendarPrefs.weekend ? 1 : 0}
+        >
+          <button
+            class="seg"
+            class:active={!$calendarPrefs.weekend}
+            type="button"
+            aria-pressed={!$calendarPrefs.weekend}
+            on:click={() => calendarPrefs.update((p) => ({ ...p, weekend: false }))}
+          >Automatisch</button>
+          <button
+            class="seg"
+            class:active={!!$calendarPrefs.weekend}
+            type="button"
+            aria-pressed={!!$calendarPrefs.weekend}
+            on:click={() => calendarPrefs.update((p) => ({ ...p, weekend: true }))}
+          >Immer</button>
+        </div>
+      </div>
     </div>
   </section>
+
+  <PlanningSettings mode="calendars" />
 
   {:else if category === 'study'}
   <section class="card section" id="settings-programs" aria-labelledby="programs-title">
@@ -665,49 +819,13 @@
     <p class="muted small">Diese Werte bleiben auf diesem Gerät.</p>
   </section>
   {:else if category === 'schedule'}
-  <section class="card section compact-section" id="settings-calendar-experience" aria-labelledby="calendar-view-title">
-    <div class="section-title">
-      <h2 id="calendar-view-title">Kalender-Ansicht</h2>
-      <span class="hint">gilt für dieses Gerät</span>
-    </div>
-    <div class="layout-row" role="group" aria-labelledby="calendar-view-title">
-      {#each [
-        { value: 'workspace', label: 'Workspace', text: 'Eigene Kalender-Seitenleiste; Monat, Woche und Tag gehen ineinander über' },
-        { value: 'classic', label: 'Klassisch', text: 'Der bisherige Kalender; dazu eine Agenda und die Tagesleiste rechts' },
-      ] as option (option.value)}
-        <button
-          class="layout-opt"
-          class:active={calendarExpMode === option.value}
-          type="button"
-          aria-pressed={calendarExpMode === option.value}
-          on:click={() => calendarExperiencePref.set({ mode: option.value, migrated: true })}
-        >
-          <span class="layout-text">
-            <strong>{option.label}</strong>
-            <span>{option.text}</span>
-          </span>
-        </button>
-      {/each}
-    </div>
-    {#if calendarExpMode === 'workspace'}
-      <div class="month-flow">
-        <span id="month-flow-label">Monate blättern</span>
-        <div class="chip-row" role="group" aria-labelledby="month-flow-label">
-          <button class="chip" type="button" aria-pressed={$calendarPrefs.monthFlow !== 'vertical'} on:click={() => calendarPrefs.update((p) => ({ ...p, monthFlow: 'horizontal' }))}>Seitlich, Monat für Monat</button>
-          <button class="chip" type="button" aria-pressed={$calendarPrefs.monthFlow === 'vertical'} on:click={() => calendarPrefs.update((p) => ({ ...p, monthFlow: 'vertical' }))}>Senkrecht, Woche für Woche</button>
-        </div>
-      </div>
-    {/if}
-    <p class="muted small">Beide zeigen dieselben Termine und Aufgaben. Auf dem Handy gibt es eine eigene Ansicht.</p>
-  </section>
-
   <TimetableSettings />
 
-  <PlanningSettings />
+  <PlanningSettings mode="planning" />
 
   {:else if category === 'notifications'}
   <section class="card section" id="settings-email" aria-labelledby="email-title">
-    <div class="section-title clickable" role="button" tabindex="0" aria-expanded={remindersOpen} aria-controls="settings-reminders-body" on:click={() => (remindersOpen = !remindersOpen)} on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); remindersOpen = !remindersOpen; } }}>
+    <button class="section-title-btn" type="button" aria-expanded={remindersOpen} aria-controls="settings-reminders-body" on:click={() => (remindersOpen = !remindersOpen)}>
       <h2 id="email-title">Erinnerungen</h2>
       <span class="badge" class:is-busy={remindersBusy} class:is-error={!!remindersError}>
         <span class="sync-dot" aria-hidden="true"></span>
@@ -716,7 +834,7 @@
       <span class="section-toggle" class:open={remindersOpen} aria-hidden="true">
         <Icon name="chevronDown" size={15} />
       </span>
-    </div>
+    </button>
 
     {#if remindersOpen}
     <div id="settings-reminders-body" class="section-body">
@@ -796,13 +914,13 @@
               <span>E-Mail</span>
               <input class="input" type="email" bind:value={authEmail} autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="name@beispiel.ch" required />
             </label>
-            <label class="field">
-              <span>Passwort</span>
+            <div class="field">
+              <label for="auth-password-input">Passwort</label>
               <div class="password-control">
-                <input class="input" type={showAuthPassword ? 'text' : 'password'} bind:value={authPassword} autocomplete={authMode === 'signin' ? 'current-password' : 'new-password'} minlength={authMode === 'signup' ? 8 : 1} placeholder={authMode === 'signup' ? 'Mindestens 8 Zeichen' : 'Passwort'} required />
+                <input id="auth-password-input" class="input" type={showAuthPassword ? 'text' : 'password'} bind:value={authPassword} autocomplete={authMode === 'signin' ? 'current-password' : 'new-password'} minlength={authMode === 'signup' ? 8 : 1} placeholder={authMode === 'signup' ? 'Mindestens 8 Zeichen' : 'Passwort'} required />
                 <button type="button" class="password-toggle" aria-label={showAuthPassword ? 'Passwort verbergen' : 'Passwort anzeigen'} aria-pressed={showAuthPassword} on:click={() => (showAuthPassword = !showAuthPassword)}>{showAuthPassword ? 'Verbergen' : 'Anzeigen'}</button>
               </div>
-            </label>
+            </div>
             <button class="btn btn-primary auth-submit" type="submit" disabled={authBusy || !authEmail.trim() || !authPassword}>
               {authBusy ? 'Bitte warten…' : authMode === 'signin' ? 'Anmelden' : 'Konto erstellen'}
             </button>
@@ -810,12 +928,14 @@
           <p class="legal-note">
             {authMode === 'signup' ? 'Mit dem Konto gelten die' : 'Es gelten die'} <a href="/nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a>. Wie deine Daten verarbeitet werden, steht im <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a>.
           </p>
-          {#if authMode === 'signin'}
-            <button class="text-button" type="button" on:click={requestPasswordReset} disabled={authBusy || !authEmail.trim()}>Passwort vergessen?</button>
-            <button class="text-button auth-switch" type="button" on:click={() => setAuthMode('signup')}>Konto erstellen</button>
-          {:else}
-            <button class="text-button auth-switch" type="button" on:click={() => setAuthMode('signin')}>Schon ein Konto? Anmelden</button>
-          {/if}
+          <div class="auth-links">
+            {#if authMode === 'signin'}
+              <button class="text-button" type="button" on:click={requestPasswordReset} disabled={authBusy}>Passwort vergessen?</button>
+              <button class="text-button" type="button" on:click={() => setAuthMode('signup')}>Konto erstellen</button>
+            {:else}
+              <button class="text-button" type="button" on:click={() => setAuthMode('signin')}>Schon ein Konto? Anmelden</button>
+            {/if}
+          </div>
         </div>
       </div>    {:else}
       <div class="sync-dashboard">
@@ -876,7 +996,7 @@
         <Icon name="file" size={15} /> Nur Daten (.json)
       </button>
       <button class="btn" type="button" on:click={() => importInput?.click()} disabled={busy}>
-        Importieren
+        <Icon name="upload" size={15} /> Importieren
       </button>
       <input
         class="sr-only"
@@ -905,8 +1025,8 @@
               {busy ? 'Exportiert…' : 'Backup exportieren'}
             </button>
           {/if}
-          <button class="btn btn-ghost btn-xs" type="button" on:click={() => { reminderDismissed = true; reminderDismissedAtChangeCount = settings.changeCount + 25; }} aria-label="Erinnerung ausblenden">
-            <Icon name="x" size={12} aria-hidden="true" />
+          <button class="icon-btn icon-btn-sm" type="button" on:click={() => { reminderDismissed = true; reminderDismissedAtChangeCount = settings.changeCount + 25; }} aria-label="Erinnerung ausblenden">
+            <Icon name="x" size={14} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -920,7 +1040,9 @@
       <h2 id="reset-title">Zurücksetzen</h2>
     </div>
     <p class="muted small">Löscht alle Daten und Dateien auf diesem Gerät. Exportiere vorher ein Backup.</p>
-    <button class="btn btn-danger" type="button" on:click={() => (resetOpen = true)}>Alles löschen</button>
+    <div class="button-row">
+      <button class="btn btn-danger" type="button" on:click={() => (resetOpen = true)}>Alles löschen</button>
+    </div>
   </section>
   {:else if category === 'changelog'}
   <section class="card section" id="settings-changelog" aria-label="Was ist neu">
@@ -967,25 +1089,107 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    max-width: 880px;
+    gap: clamp(14px, 2vw, 20px);
+    width: min(100%, 960px);
+  }
+  .page.settings-page {
+    width: 100%;
+    max-width: 1120px;
   }
   .section {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4);
+    gap: 16px;
+    padding: clamp(17px, 2.8vw, 26px);
+    border-color: color-mix(in srgb, var(--rule) 78%, var(--accent-soft));
+    border-radius: var(--radius-soft);
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
     scroll-margin-top: 110px;
+    transition: border-color var(--motion), box-shadow var(--motion);
+  }
+  .section.compact-section {
+    gap: 8px;
+    padding: 14px 18px;
+    box-shadow: none;
+  }
+  .section.compact-section .section-title {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .section.compact-section .section-title h2 {
+    font-size: 0.9375rem;
+  }
+  .section:hover {
+    border-color: color-mix(in srgb, var(--rule-strong) 72%, var(--accent));
+    box-shadow: var(--shadow-2);
+  }
+  .section.danger {
+    border-color: color-mix(in srgb, var(--danger) 28%, var(--rule));
+    background: var(--surface);
+  }
+  .section-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: 2px;
+  }
+  .section-head-end {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
+  .section-title h2,
+  .section-title-btn h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .section-title-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    width: calc(100% + 16px);
+    margin: -6px -8px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--radius-2);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--motion-quick), transform 80ms var(--ease-out);
+  }
+  .section-title-btn:hover {
+    background: var(--surface-2);
+  }
+  .section-title-btn:active {
+    transform: scale(0.995);
+  }
+  .section-title-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .section-title-btn:hover .section-toggle {
+    color: var(--accent-strong);
   }
   .auth-card {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: var(--space-3);
-    max-width: 460px;
-    padding: var(--space-4);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-3);
-    background: var(--surface-2);
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
   .auth-form {
     display: flex;
@@ -1003,51 +1207,69 @@
   }
   .password-toggle {
     position: absolute;
-    right: var(--space-2);
-    min-height: 36px;
-    padding: 0 var(--space-2);
+    right: 6px;
+    min-height: 30px;
+    padding: 0 8px;
     border: 0;
-    border-radius: var(--radius-1);
+    border-radius: 6px;
     background: transparent;
-    color: var(--accent-strong);
+    color: var(--ink-2);
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 500;
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+  }
+  .password-toggle:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .password-toggle:active {
+    transform: scale(0.96);
   }
   .auth-submit {
     width: 100%;
+    min-height: 40px;
+    margin-top: var(--space-1);
+  }
+  .auth-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .text-button {
-    align-self: flex-start;
-    padding: var(--space-1) 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 2px 6px;
+    margin-left: -6px;
     border: 0;
+    border-radius: 6px;
     background: transparent;
     color: var(--accent-strong);
     font-size: var(--text-sm);
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color var(--motion-quick), color var(--motion-quick);
+  }
+  .text-button:hover {
+    background: var(--accent-soft);
     text-decoration: underline;
-    text-underline-offset: 3px;
+    text-underline-offset: 2px;
   }
-  .text-button:disabled {
-    opacity: 0.5;
+  .text-button:disabled,
+  .text-button:disabled:hover {
+    color: var(--ink-3);
+    background: transparent;
+    text-decoration: none;
     cursor: not-allowed;
-  }
-  .section.danger {
-    border-color: var(--danger);
-  }
-  .section-title {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-  .section-title h2 {
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--ink);
   }
   .hint,
   .small {
     font-size: var(--text-xs);
+  }
+  .hint {
+    color: var(--ink-3);
   }
   .program-list {
     display: flex;
@@ -1058,12 +1280,15 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: 44px;
-    padding: var(--space-1) var(--space-2);
+    min-height: 50px;
+    padding: 6px 10px;
+    border: 1px solid transparent;
     border-radius: var(--radius-2);
+    transition: background-color var(--motion), border-color var(--motion);
   }
   .program-row:hover {
-    background: var(--surface-2);
+    border-color: var(--rule);
+    background: var(--surface);
   }
   .dot {
     width: 10px;
@@ -1081,6 +1306,7 @@
   .program-name {
     font-weight: 600;
     font-size: var(--text-sm);
+    letter-spacing: -0.01em;
   }
   .program-code {
     font-size: 10px;
@@ -1088,12 +1314,24 @@
   }
   .segmented {
     position: relative;
-    display: flex;
-    gap: 2px;
+    display: grid;
+    grid-template-columns: repeat(var(--seg-cols, 3), minmax(0, 1fr));
+    gap: 0;
+    max-width: 440px;
     padding: 3px;
     border: 1px solid var(--rule);
-    border-radius: var(--radius-2);
+    border-radius: 10px;
     background: var(--surface-2);
+  }
+  .segmented.inline {
+    flex: none;
+    max-width: none;
+  }
+  .segmented.cols-2 {
+    min-width: min(212px, 100%);
+  }
+  .segmented.cols-4 {
+    min-width: min(324px, 100%);
   }
   .segmented::before {
     content: '';
@@ -1102,29 +1340,55 @@
     top: 3px;
     bottom: 3px;
     left: 3px;
-    width: calc((100% - 6px - 4px) / 3);
-    border-radius: var(--radius-1);
+    width: calc((100% - 6px) / var(--seg-cols, 3));
+    border-radius: 7px;
     background: var(--surface);
-    box-shadow: var(--shadow-1);
-    transform: translateX(calc(var(--seg-index, 0) * (100% + 2px)));
-    transition: transform var(--motion);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 0.5px var(--rule);
+    transform: translateX(calc(var(--seg-index, 0) * 100%));
+    transition: transform 200ms var(--ease-out);
     pointer-events: none;
   }
   .seg {
     position: relative;
     z-index: 1;
-    flex: 1;
-    min-height: 38px;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0 12px;
     border: 0;
-    border-radius: var(--radius-1);
+    border-radius: 7px;
     background: transparent;
     color: var(--ink-2);
     font-size: var(--text-sm);
-    font-weight: 600;
-    transition: color var(--motion);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color var(--motion-quick), transform 80ms var(--ease-out);
+  }
+  .seg:hover:not(.active) {
+    color: var(--ink);
   }
   .seg.active {
     color: var(--ink);
+    font-weight: 600;
+  }
+  .seg:active {
+    transform: scale(0.97);
+  }
+  .seg:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  @media (max-width: 600px) {
+    .segmented.inline {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+  @media (pointer: coarse) {
+    .seg {
+      min-height: 40px;
+    }
   }
   .theme-grid {
     display: grid;
@@ -1181,11 +1445,11 @@
     border: 0;
     border-radius: 12px;
     background: var(--surface-2);
-    box-shadow: inset 0 0 0 1px transparent;
+    box-shadow: inset 0 0 0 1px var(--rule);
     color: var(--ink);
     text-align: left;
     cursor: pointer;
-    transition: box-shadow var(--motion-quick), background var(--motion-quick), transform 100ms var(--ease-out);
+    transition: box-shadow var(--motion-quick), background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
   .layout-opt:hover {
     background: var(--surface-tint);
@@ -1281,69 +1545,33 @@
     font-size: var(--text-sm);
     font-weight: 600;
   }
-  .tone-opt {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 34px;
-    padding: 0 12px 0 8px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-medium);
-    background: var(--surface);
-    color: var(--ink-2);
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 500;
-    cursor: pointer;
-    transition: border-color var(--motion-quick), color var(--motion-quick);
-  }
-  .tone-opt:hover {
-    border-color: var(--rule-strong);
-    color: var(--ink);
-  }
-  .tone-opt.active {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-    color: var(--ink);
-  }
-  /* A small sidebar in exactly the colour the real one gets. */
-  .tone-preview {
+  .settings-rows {
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    width: 26px;
-    height: 24px;
-    padding: 0 5px;
-    border-radius: 6px;
-    background: var(--tone, var(--chrome-neutral));
-    box-shadow: inset 0 0 0 1px var(--rule-strong);
   }
-  .tone-preview i {
-    height: 2px;
-    border-radius: 1px;
-    background: var(--ink-3);
+  .settings-rows > .setting-row-inline {
+    padding: 12px 0;
+    border-top: 1px solid var(--rule);
   }
-  .tone-preview i:first-child {
-    background: var(--accent);
+  .settings-rows > .setting-row-inline:first-child {
+    padding-top: 4px;
+    border-top: 0;
   }
-  .tone-opt.plain {
-    --tone: var(--chrome-plain);
+  .settings-rows > .setting-row-inline:last-child {
+    padding-bottom: 2px;
   }
-  .tone-opt.accent {
-    --tone: var(--chrome-accent);
+  .setting-row-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
-  .tone-opt.program {
-    --tone: var(--chrome-program);
-  }
-  .tone-opt.sand {
-    --tone: var(--chrome-sand);
-  }
-  .tone-opt.sage {
-    --tone: var(--chrome-sage);
-  }
-  .tone-opt.sky {
-    --tone: var(--chrome-sky);
+  .setting-sub {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+    margin-top: 2px;
   }
   .accent-current {
     margin-left: var(--space-1);
@@ -1370,6 +1598,9 @@
     transition: transform 160ms var(--ease-out);
   }
 
+  .accent-opt:hover .swatch {
+    transform: scale(1.08);
+  }
   .accent-opt:active {
     transform: scale(0.94);
   }
@@ -1378,29 +1609,32 @@
     position: absolute;
     inset: -3px;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--swatch);
+    box-shadow: 0 0 0 2px var(--accent);
     opacity: 0;
     transform: scale(0.8);
-    transition: opacity 200ms var(--ease-out), transform 320ms var(--ease-spring);
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
   }
   .accent-opt.active::after {
     opacity: 1;
     transform: scale(1);
   }
   .accent-opt .swatch {
+    display: grid;
+    place-items: center;
     width: 22px;
     height: 22px;
-    background: var(--swatch);
-    box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2);
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.22);
+    transition: transform 140ms var(--ease-out);
   }
   .accent-opt.active .swatch::after {
     content: '';
     display: block;
     width: 8px;
     height: 8px;
-    margin: 7px auto 0;
     border-radius: 50%;
-    background: #fff;
+    background: var(--accent-ink);
   }
   @media (pointer: coarse) {
     .accent-opt {
@@ -1411,43 +1645,6 @@
       width: 30px;
       height: 30px;
     }
-    .accent-opt.active .swatch::after {
-      margin-top: 11px;
-    }
-  }
-  .swatch {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--swatch);
-    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
-  }
-  .schedule {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-    gap: var(--space-2);
-  }
-  .icon {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border: 0;
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--ink-3);
-  }
-  .icon.add {
-    width: 20px;
-    height: 20px;
-  }
-  .icon:hover {
-    background: var(--surface);
-    color: var(--danger);
-  }
-  .icon.add:hover {
-    color: var(--accent-strong);
   }
   .button-row {
     display: flex;
@@ -1463,10 +1660,16 @@
   }
   .sync-badge {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: var(--space-2);
+    padding: 7px 10px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--ink-2);
     font-size: var(--text-xs);
-    color: var(--ink-3);
+    font-weight: 650;
   }
   .sync-dot {
     width: 8px;
@@ -1474,33 +1677,53 @@
     border-radius: 50%;
     background: var(--ink-3);
   }
+  .sync-badge.on {
+    border-color: color-mix(in srgb, var(--ok) 25%, var(--rule));
+    background: var(--ok-soft);
+    color: var(--ok);
+  }
   .sync-badge.on .sync-dot {
     background: var(--ok);
   }
   .sync-badge.busy .sync-dot {
     background: var(--accent);
   }
+  .sync-badge.pending {
+    border-color: color-mix(in srgb, var(--warn) 30%, var(--rule));
+    background: var(--warn-soft);
+    color: var(--warn);
+  }
+  .sync-badge.error {
+    border-color: color-mix(in srgb, var(--danger) 35%, var(--rule));
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
   .sync-badge.error .sync-dot {
     background: var(--warn);
-  }
-  .auth-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    max-width: 420px;
   }
   .sync-error {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    padding: var(--space-2) var(--space-3);
+    max-width: 820px;
+    padding: 15px;
     border: 1px solid var(--warn);
-    border-radius: var(--radius-2);
+    border-radius: 13px;
     background: var(--warn-soft);
     color: var(--warn);
     font-size: var(--text-xs);
+    line-height: 1.55;
+  }
+  .sync-error strong {
+    color: var(--danger);
+    font-size: var(--text-sm);
+  }
+  .sync-error > span {
+    color: var(--ink);
+    font-size: var(--text-sm);
   }
   .sync-error details {
+    margin-top: 4px;
     color: var(--ink-2);
   }
   .sync-error code {
@@ -1517,118 +1740,19 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    font-size: var(--text-sm);
-  }
-  .pref-row input[type='checkbox'] {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--accent);
-  }
-  @media (max-width: 899px) {
-    .schedule {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  /* Settings page polish */
-  .page {
-    width: min(100%, 960px);
-    gap: clamp(14px, 2vw, 20px);
-  }
-  .section {
-    position: relative;
-    gap: 16px;
-    padding: clamp(17px, 2.8vw, 26px);
-    border-color: color-mix(in srgb, var(--rule) 78%, var(--accent-soft));
-    border-radius: var(--radius-soft);
-    background: var(--surface);
-    box-shadow: var(--shadow-1);
-    transition: border-color var(--motion), box-shadow var(--motion);
-  }
-  .section.compact-section {
-    gap: 8px;
-    padding: 14px 18px;
-    box-shadow: none;
-  }
-  .section.compact-section .section-title {
-    margin-bottom: 0;
-    padding-bottom: 0;
-  }
-  .section.compact-section .section-title h2 {
-    font-size: 0.9375rem;
-  }
-  .section:hover {
-    border-color: color-mix(in srgb, var(--rule-strong) 72%, var(--accent));
-    box-shadow: var(--shadow-2);
-  }
-  .section-title {
-    align-items: center;
-    margin-bottom: 2px;
-  }
-  .section-title h2 {
-    font-size: 1rem;
-    letter-spacing: -0.02em;
-  }
-  .hint {
-    color: var(--ink-3);
-  }
-  .program-row {
-    min-height: 50px;
-    padding: 6px 10px;
-    border: 1px solid transparent;
-    transition: background var(--motion), border-color var(--motion);
-  }
-  .program-row:hover {
-    border-color: var(--rule);
-    background: var(--surface);
-  }
-  .program-name {
-    letter-spacing: -0.01em;
-  }
-  .segmented {
-    max-width: 500px;
-    padding: 4px;
-    border-radius: 12px;
-  }
-  .seg {
-    min-height: 42px;
-    border-radius: 9px;
-    transition: background var(--motion), color var(--motion), box-shadow var(--motion);
-  }
-  .pref-row {
     padding: 9px 11px;
     border: 1px solid var(--rule);
     border-radius: 11px;
     background: color-mix(in srgb, var(--surface) 80%, transparent);
+    font-size: var(--text-sm);
   }
-  .input,
-  .select {
-    border-radius: 11px;
-    background: var(--surface);
-  }
-  .btn {
-    min-height: 40px;
-    border-radius: 8px;
-    font-weight: 600;
+  .pref-row:has(input:disabled) {
+    color: var(--ink-3);
+    cursor: not-allowed;
   }
   .auth-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1.04fr) minmax(320px, 0.96fr);
-    overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--rule));
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: var(--shadow-2);
-  }
-  .auth-card {
-    justify-content: center;
-    gap: 17px;
-    max-width: none;
-    padding: clamp(22px, 3.4vw, 34px);
-    border: 0;
-    border-left: 1px solid var(--rule);
-    border-radius: 0;
-    background: var(--surface);
+    display: block;
+    max-width: 460px;
   }
   .auth-card-heading {
     display: flex;
@@ -1636,58 +1760,25 @@
     gap: 6px;
   }
   .auth-card-heading h3 {
-    font-size: 1.38rem;
-    letter-spacing: -0.01em;
-  }
-  .auth-form {
-    gap: 15px;
-    max-width: none;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
   .auth-form .field {
     gap: 7px;
   }
-  .auth-form .field > span:first-child {
+  .auth-form .field > span:first-child,
+  .auth-form .field > label:first-child {
     color: var(--ink);
     font-size: var(--text-xs);
     font-weight: 500;
   }
   .auth-form .input {
-    min-height: 47px;
-    border-radius: 11px;
-    background: var(--surface);
+    min-height: 42px;
   }
   .auth-form .input::placeholder {
     color: var(--ink-3);
     opacity: 0.72;
-  }
-  .password-toggle {
-    min-height: 34px;
-    right: 6px;
-    border-radius: 8px;
-  }
-  .password-toggle:hover {
-    background: var(--accent-soft);
-  }
-  .auth-submit {
-    min-height: 40px;
-    margin-top: 2px;
-    border-radius: 8px;
-    font-size: var(--text-sm);
-  }
-  .text-button {
-    width: fit-content;
-    color: var(--accent-strong);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .text-button:hover {
-    text-decoration: underline;
-  }
-  .text-button:disabled,
-  .text-button:disabled:hover {
-    opacity: 1;
-    color: var(--ink-3);
-    text-decoration: none;
   }
   .auth-feedback {
     max-width: 720px;
@@ -1776,30 +1867,6 @@
     color: var(--ink-3);
     font-size: var(--text-xs);
   }
-  .sync-badge {
-    flex: none;
-    padding: 7px 10px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-pill);
-    background: var(--surface-2);
-    color: var(--ink-2);
-    font-weight: 650;
-  }
-  .sync-badge.on {
-    border-color: color-mix(in srgb, var(--ok) 25%, var(--rule));
-    background: var(--ok-soft);
-    color: var(--ok);
-  }
-  .sync-badge.pending {
-    border-color: color-mix(in srgb, var(--warn) 30%, var(--rule));
-    background: var(--warn-soft);
-    color: var(--warn);
-  }
-  .sync-badge.error {
-    border-color: color-mix(in srgb, var(--danger) 35%, var(--rule));
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
   .sync-details {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1837,43 +1904,10 @@
     border-radius: 50%;
     background: var(--ok);
   }
-  .sync-error {
-    max-width: 820px;
-    padding: 15px;
-    border-radius: 13px;
-    line-height: 1.55;
-  }
-  .sync-error strong {
-    color: var(--danger);
-    font-size: var(--text-sm);
-  }
-  .sync-error > span {
-    color: var(--ink);
-    font-size: var(--text-sm);
-  }
-  .sync-error details {
-    margin-top: 4px;
-  }
-  .section.danger {
-    border-color: color-mix(in srgb, var(--danger) 28%, var(--rule));
-    background: var(--surface);
-  }
-  @media (max-width: 760px) {
-    .auth-layout {
-      grid-template-columns: 1fr;
-    }
-    .auth-card {
-      border-top: 1px solid var(--rule);
-      border-left: 0;
-    }
-  }
   @media (max-width: 560px) {
     .section {
       padding: 16px;
       border-radius: 15px;
-    }
-    .auth-card {
-      padding: 19px;
     }
     .sync-identity {
       flex-wrap: wrap;
@@ -1900,68 +1934,6 @@
     border-color: var(--rule);
     box-shadow: none;
   }
-  .auth-layout {
-    display: block;
-    max-width: 460px;
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-  .auth-card {
-    gap: var(--space-3);
-    max-width: none;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  .auth-card-heading h3 {
-    font-size: var(--text-lg);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-  .auth-form {
-    gap: var(--space-3);
-  }
-  .auth-form .input {
-    min-height: 42px;
-  }
-  .auth-submit {
-    min-height: 42px;
-    margin-top: var(--space-1);
-    box-shadow: none;
-  }
-  .password-toggle {
-    color: var(--ink-2);
-    font-weight: 500;
-  }
-
-  /* Quieter utility sections */
-  .reset-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-top: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--rule);
-    font-size: var(--text-sm);
-  }
-  .reset-row.first {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-  .reset-hint {
-    color: var(--ink-3);
-    font-size: var(--text-xs);
-  }
-  .reset-row > span {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
 
   /* Checkboxes as compact switches */
   .pref-row input[type='checkbox'] {
@@ -1975,7 +1947,11 @@
     background: var(--surface-2);
     appearance: none;
     cursor: pointer;
-    transition: background var(--motion), border-color var(--motion);
+    transition: background-color var(--motion), border-color var(--motion);
+  }
+  .pref-row input[type='checkbox']:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
   .pref-row input[type='checkbox']::before {
     content: '';
@@ -1986,7 +1962,7 @@
     height: 14px;
     border-radius: 50%;
     background: var(--ink-3);
-    transition: transform var(--motion), background var(--motion);
+    transition: transform var(--motion), background-color var(--motion);
   }
   .pref-row input[type='checkbox']:checked {
     border-color: var(--accent);
@@ -2001,29 +1977,12 @@
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
-        .pref-row input[type='checkbox'],
+    .pref-row input[type='checkbox'],
     .pref-row input[type='checkbox']::before {
       transition: none;
     }
   }
 
-  /* Collapsible sections — the whole header is the affordance. */
-  .section-title.clickable {
-    cursor: pointer;
-    border-radius: var(--radius-2);
-    transition: background var(--motion);
-  }
-  .section-title.clickable:hover {
-    background: var(--surface-soft);
-  }
-  .section-title.clickable:active {
-    background: var(--surface-tint);
-    transform: scale(0.995);
-  }
-  .section-title.clickable:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
   .section-toggle {
     display: grid;
     place-items: center;
@@ -2039,20 +1998,6 @@
   }
   .section-toggle.open :global(svg) {
     transform: rotate(180deg);
-  }
-  button.section-toggle {
-    padding: 0;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    cursor: pointer;
-  }
-  button.section-toggle:hover {
-    background: var(--surface-2);
-    color: var(--ink);
-  }
-  .section-title.clickable:hover .section-toggle {
-    color: var(--accent-strong);
   }
   .section-body {
     display: flex;
@@ -2098,11 +2043,6 @@
   .reminder-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
 
   /* ---------- settings pages (SettingsLayout) ---------- */
-  .page.settings-page {
-    width: 100%;
-    max-width: 1120px;
-  }
-
   /* Übersicht: one row per area, status left, one action right. */
   .status-list {
     display: flex;
@@ -2132,8 +2072,8 @@
     color: var(--ink-2);
   }
   .status-icon.ok {
-    background: color-mix(in srgb, var(--success, #22a06b) 14%, transparent);
-    color: var(--success, #22a06b);
+    background: var(--ok-soft);
+    color: var(--ok);
   }
   .status-icon.warn {
     background: var(--warn-soft);
@@ -2219,19 +2159,6 @@
     line-height: 1.45;
     color: var(--ink-3);
   }
-  /* Lessons: the name gets the full width; the bin appears with the pointer or focus. */
-
-  .month-flow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    padding: 10px 0;
-    font-size: var(--text-sm);
-    font-weight: 500;
-  }
-
   /* Looks: a small window drawn with each look's own colours. */
   .looks {
     display: grid;
@@ -2262,6 +2189,9 @@
   }
   .look:hover .look-window {
     transform: translateY(-1px);
+  }
+  .look:active .look-window {
+    transform: scale(0.97);
   }
   .look.active .look-window {
     box-shadow: 0 0 0 1px var(--surface), 0 0 0 3px var(--accent);
@@ -2313,20 +2243,6 @@
     background: var(--frame);
     box-shadow: 0 0 0 1px var(--rule);
     color: var(--ink);
-  }
-  .look-window[data-theme='dark'] {
-    padding: 0;
-    background: var(--frame);
-  }
-  .look-window[data-theme='dark'] .lw-side {
-    margin: 5px 0 5px 5px;
-    padding: 8px 7px 0;
-    border-radius: 7px;
-    background: var(--chrome-neutral);
-    box-shadow: 4px 0 12px rgb(0 0 0 / 0.5);
-  }
-  .look-window[data-theme='dark'] .lw-page {
-    box-shadow: none;
   }
   .lw-page b {
     font-family: var(--font-display);

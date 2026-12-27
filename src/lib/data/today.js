@@ -395,10 +395,14 @@ export function todayTimeline(state, now = new Date()) {
     if (start == null || end == null) continue;
     items.push({ kind: 'lesson', id: l.id, start, end, title: lessonLabel(state, l), detail: l.room || '', moduleId: l.moduleId || null, ref: l });
   }
+  const allDayExams = [];
   for (const e of state?.exams || []) {
     if (e.date !== key) continue;
     const start = e.time ? toMinutes(e.time) : null;
-    if (start == null) continue;
+    if (start == null) {
+      allDayExams.push({ id: e.id, title: e.title || 'Prüfung', detail: moduleCode(state, e.moduleId), moduleId: e.moduleId || null, ref: e });
+      continue;
+    }
     items.push({ kind: 'exam', id: e.id, start, end: start + (Number(e.durationMinutes) || 60), title: e.title || 'Prüfung', detail: moduleCode(state, e.moduleId), moduleId: e.moduleId || null, ref: e });
   }
   const unplaced = [];
@@ -429,7 +433,7 @@ export function todayTimeline(state, now = new Date()) {
     item.from = fromMinutes(item.start);
     item.to = fromMinutes(item.end);
   }
-  return { key, items, unplaced, minute };
+  return { key, items, unplaced, allDayExams, minute };
 }
 
 /**

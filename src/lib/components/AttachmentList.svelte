@@ -197,6 +197,10 @@
   .upload {
     cursor: pointer;
   }
+  .upload:focus-within {
+    outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+    outline-offset: 2px;
+  }
   .hint {
     margin-top: var(--space-1);
     font-size: 10px;

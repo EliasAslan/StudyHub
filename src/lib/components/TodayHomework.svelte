@@ -3,11 +3,11 @@
    * Homework on Heute: late, due today, the next days, finished today.
    * Same entries as on the homework page, not a second list to keep up.
    */
-  import { appState, toggleHomework } from '../stores/app.js';
+  import { appState, toggleHomework, updateHomework } from '../stores/app.js';
   import { now as clockNow } from '../stores/clock.js';
   import { homeworkOverview } from '../data/today.js';
   import { formatMinutes } from '../data/planning.js';
-  import { formatDate, relativeDayLabel } from '../data/dates.js';
+  import { formatDate, relativeDayLabel, todayKey } from '../data/dates.js';
   import { moduleColorMap, moduleColor } from '../data/moduleColors.js';
   import { requestCapture } from '../stores/ui.js';
   import { toast } from '../stores/toast.js';
@@ -37,7 +37,22 @@
   function dueText(hw, group) {
     if (group === 'done' || group === 'today') return '';
     const rel = relativeDayLabel(hw.dueDate, nowDate);
-    return group === 'overdue' ? rel || formatDate(hw.dueDate, 'short') : formatDate(hw.dueDate, 'short');
+    if (group === 'overdue' || rel === 'Morgen') return rel || formatDate(hw.dueDate, 'short');
+    return formatDate(hw.dueDate, 'short');
+  }
+
+  function overdueToToday() {
+    const today = todayKey(nowDate);
+    const prev = view.overdue.map((h) => ({ id: h.id, dueDate: h.dueDate }));
+    for (const h of prev) updateHomework(h.id, { dueDate: today });
+    toast(`${prev.length} auf heute gelegt`, {
+      action: {
+        label: 'Rückgängig',
+        fn: () => {
+          for (const h of prev) updateHomework(h.id, { dueDate: h.dueDate });
+        },
+      },
+    });
   }
 
   function toggle(hw) {
@@ -47,9 +62,18 @@
 </script>
 
 <div class="today-hw">
+  {#if view.overdue.length === 0 && view.today.length === 0 && view.done.length > 0 && view.upcoming.length > 0}
+    <p class="today-clear">Heute alles erledigt</p>
+  {/if}
+
   {#each groups as group (group.key)}
     <section class="group {group.key}" aria-labelledby="thw-{group.key}">
-      <h3 id="thw-{group.key}">{group.label}{#if group.key === 'overdue' || group.key === 'done'}<span>{group.items.length}</span>{/if}</h3>
+      <div class="group-top">
+        <h3 id="thw-{group.key}">{group.label}{#if group.key === 'overdue' || group.key === 'today' || group.key === 'done'}<span>{group.items.length}</span>{/if}</h3>
+        {#if group.key === 'overdue'}
+          <button class="group-act" type="button" on:click={overdueToToday}>Auf heute legen</button>
+        {/if}
+      </div>
       <ul>
         {#each group.items as hw (hw.id)}
           {@const mod = modules.find((m) => m.id === hw.moduleId)}
@@ -73,8 +97,10 @@
           </li>
         {/each}
       </ul>
-      {#if group.key === 'upcoming' && hidden > 0}
-        <button class="more" type="button" on:click={() => (showAll = true)}>{hidden} weitere zeigen</button>
+      {#if group.key === 'upcoming' && (hidden > 0 || (showAll && view.upcoming.length > limit))}
+        <button class="more" type="button" on:click={() => (showAll = !showAll)}>
+          {showAll ? 'Weniger zeigen' : `${hidden} weitere zeigen`}
+        </button>
       {/if}
     </section>
   {/each}
@@ -84,6 +110,10 @@
       {view.undatedCount ? `Nichts mit Datum offen. ${view.undatedCount} ohne Datum im Eingang.` : 'Keine Hausaufgaben offen.'}
       <button type="button" on:click={() => requestCapture('homework')}>Hausaufgabe erfassen</button>
     </p>
+  {:else if view.undatedCount > 0}
+    <p class="undated-hint">
+      <a href="#/homework">{view.undatedCount} ohne Datum im Eingang</a>
+    </p>
   {/if}
 </div>
 
@@ -92,6 +122,47 @@
 {/if}
 
 <style>
+  .group-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .group-act {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color var(--motion-quick);
+  }
+  .group-act:hover {
+    color: var(--ink);
+  }
+  .today-clear {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: var(--radius-2);
+    background: var(--ok-soft);
+    color: var(--ok);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .undated-hint {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+  }
+  .undated-hint a {
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .undated-hint a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
   .today-hw {
     display: flex;
     flex-direction: column;

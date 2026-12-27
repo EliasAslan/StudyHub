@@ -517,8 +517,8 @@ export function createSession(data = {}) {
       date: data.date || todayKey(),
       start: data.start || '',
       minutes: Number(data.minutes) || hw?.estimateMinutes || 45,
-      status: 'planned',
-      focusedMinutes: 0,
+      status: data.status || 'planned',
+      focusedMinutes: Number(data.focusedMinutes) || 0,
       external: data.external || {},
     });
     ensureSession(entity);
@@ -540,20 +540,38 @@ export function deleteSession(id) {
 
 /**
  * Add focused minutes from the timer. A session link adds to that session;
- * a homework or exam link adds to today's planned session for it, if any.
+ * a homework or exam link adds to today's planned session for it, or logs
+ * a completed session so direct focus sessions always count toward progress.
  */
 export function logFocusMinutes({ link, minutes } = {}) {
   if (!link?.id || !(minutes > 0)) return null;
+  const rounded = Math.round(minutes);
   const state = get(appState);
   let target = null;
-  if (link.kind === 'session') target = (state.sessions || []).find((x) => x.id === link.id);
-  else {
-    const key = link.kind === 'exam' ? 'examId' : 'homeworkId';
-    const today = todayKey();
-    target = (state.sessions || []).find((x) => x[key] === link.id && x.date === today && x.status === 'planned');
+  if (link.kind === 'session') {
+    target = (state.sessions || []).find((x) => x.id === link.id);
+    if (!target) return null;
+    return updateSession(target.id, { focusedMinutes: (Number(target.focusedMinutes) || 0) + rounded });
   }
-  if (!target) return null;
-  return updateSession(target.id, { focusedMinutes: (Number(target.focusedMinutes) || 0) + Math.round(minutes) });
+  const key = link.kind === 'exam' ? 'examId' : 'homeworkId';
+  const today = todayKey();
+  target = (state.sessions || []).find((x) => x[key] === link.id && x.date === today && x.status === 'planned');
+  if (target) {
+    return updateSession(target.id, { focusedMinutes: (Number(target.focusedMinutes) || 0) + rounded });
+  }
+  const list = link.kind === 'exam' ? state.exams : state.homework;
+  const item = (list || []).find((x) => x.id === link.id);
+  if (!item) return null;
+  return createSession({
+    title: item.title || (link.kind === 'exam' ? 'Prüfungsvorbereitung' : 'Hausaufgabe'),
+    date: today,
+    start: '',
+    minutes: rounded,
+    focusedMinutes: rounded,
+    status: 'done',
+    moduleId: item.moduleId || null,
+    [key]: item.id,
+  });
 }
 
 export function updateLesson(id, patch) {
@@ -670,6 +688,7 @@ export const ACCENTS = ['ink', 'blue', 'indigo', 'purple', 'pink', 'red', 'orang
 export function applyAccent(accent) {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.accent = ACCENTS.includes(accent) ? accent : 'blue';
+  rememberStart();
 }
 
 export function applyLook(look) {
@@ -680,11 +699,11 @@ export function applyLook(look) {
 
 /** What index.html sets before the app loads, so a dark start never flashes white. */
 function rememberStart() {
-  const { theme, look } = document.documentElement.dataset;
+  const { theme, look, accent } = document.documentElement.dataset;
   const colour = globalThis.getComputedStyle?.(document.documentElement).getPropertyValue('--bg').trim();
   if (colour) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', colour));
   try {
-    localStorage.setItem('studyhub_start', JSON.stringify({ theme, look, colour }));
+    localStorage.setItem('studyhub_start', JSON.stringify({ theme, look, accent, colour }));
   } catch {
     /* only a nicer start */
   }
@@ -695,6 +714,9 @@ function rememberStart() {
  * account theme (from the website) no longer changes this window.
  */
 let themeOverride = null;
+let systemThemeQuery = null;
+let systemThemeListener = null;
+
 export function setThemeOverride(theme) {
   themeOverride = theme || null;
   applyTheme(themeOverride);
@@ -703,16 +725,30 @@ export function setThemeOverride(theme) {
 export function applyTheme(theme) {
   if (typeof document === 'undefined') return;
   if (themeOverride) theme = themeOverride;
-  const resolved =
-    theme === 'system'
-      ? window.matchMedia?.('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light'
-      : theme === 'dark'
-        ? 'dark'
-        : 'light';
-  document.documentElement.dataset.theme = resolved;
-  rememberStart();
+  if (systemThemeQuery && systemThemeListener) {
+    systemThemeQuery.removeEventListener?.('change', systemThemeListener);
+    systemThemeQuery = null;
+    systemThemeListener = null;
+  }
+  const applyResolved = () => {
+    const resolved =
+      theme === 'system'
+        ? window.matchMedia?.('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light'
+        : theme === 'dark'
+          ? 'dark'
+          : 'light';
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.backgroundColor = '';
+    rememberStart();
+  };
+  applyResolved();
+  if (theme === 'system' && typeof window !== 'undefined' && window.matchMedia) {
+    systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    systemThemeListener = () => applyResolved();
+    systemThemeQuery.addEventListener?.('change', systemThemeListener);
+  }
 }
 
 export function exportBackup() {

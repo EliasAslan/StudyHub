@@ -9,7 +9,7 @@
   import { now as clockNow } from '../stores/clock.js';
   import { todayKey, addDays } from '../data/dates.js';
   import { parseCapture } from '../data/naturalDate.js';
-  import { examConflicts, examConflictText } from '../data/planning.js';
+  import { examConflicts, examConflictText, lessonsOnDate, toMinutes } from '../data/planning.js';
   import { toast } from '../stores/toast.js';
   import Modal from './Modal.svelte';
   import DatePicker from './DatePicker.svelte';
@@ -34,6 +34,7 @@
   const uid = `exam-dlg-${Math.random().toString(36).slice(2, 7)}`;
 
   let wasOpen = false;
+  let titleInput;
   let form = blankForm();
   let gradeError = '';
   let notesInput;
@@ -117,7 +118,47 @@
     dispatch('close');
   }
 
-  function save() {
+  $: recentSubjects = (() => {
+    if (exam || lockModule) return [];
+    const seen = new Set();
+    const out = [];
+    for (const off of [0, -1, -2, -3]) {
+      const k = addDays(today, off);
+      const dayLabel = off === 0 ? 'Heute' : off === -1 ? 'Gestern' : '';
+      if (!dayLabel) {
+        const d = new Date(`${k}T12:00:00`);
+        if (d.getDay() === 0 || d.getDay() === 6) continue;
+      }
+      for (const l of lessonsOnDate($appState, k)) {
+        if (!l.moduleId || seen.has(l.moduleId)) continue;
+        const m = modules.find((x) => x.id === l.moduleId);
+        if (!m) continue;
+        seen.add(l.moduleId);
+        out.push({ id: m.id, label: m.code || m.title });
+      }
+      if (out.length >= 6) break;
+    }
+    return out.slice(0, 6);
+  })();
+
+  function applySuggestedDate(pickedDate) {
+    form.date = pickedDate;
+    dateTouched = true;
+    const modId = shownModule;
+    if (modId && (!timeTouched || !form.durationMinutes)) {
+      const match = lessonsOnDate($appState, pickedDate).find((l) => l.moduleId === modId);
+      if (match) {
+        if (!timeTouched && match.start) form.time = match.start;
+        if (!form.durationMinutes && match.start && match.end) {
+          const s = toMinutes(match.start);
+          const e = toMinutes(match.end);
+          if (s != null && e != null && e > s) form.durationMinutes = String(e - s);
+        }
+      }
+    }
+  }
+
+  function save(keepOpen = false) {
     const gradeNumber = !showResult || form.grade === '' ? null : Number(form.grade);
     if (gradeNumber !== null && (Number.isNaN(gradeNumber) || gradeNumber < 1 || gradeNumber > 6)) {
       gradeError = 'Bitte eine Note zwischen 1 und 6 angeben.';
@@ -146,8 +187,17 @@
 
     const saved = exam ? updateExam(exam.id, payload) : createExam(payload);
     toast(exam ? 'Prüfung gespeichert' : 'Prüfung erfasst');
-    open = false;
     dispatch('saved', saved);
+    if (keepOpen && !exam) {
+      form = { ...blankForm(), moduleId: finalModuleId || '' };
+      smartOverrides = {};
+      dateTouched = false;
+      timeTouched = false;
+      moduleTouched = Boolean(finalModuleId);
+      tick().then(() => titleInput?.focus?.());
+      return;
+    }
+    open = false;
     dispatch('close');
   }
 
@@ -171,10 +221,11 @@
 </script>
 
 <Modal {open} title={exam ? 'Prüfung bearbeiten' : 'Neue Prüfung'} on:close={close}>
-  <form class="exam-form" id={uid} on:submit|preventDefault={save}>
+  <form class="exam-form" id={uid} on:submit|preventDefault={() => save(false)}>
     <div class="field">
       <span id="{uid}-title-label">Titel</span>
       <SmartInput
+        bind:this={titleInput}
         ariaLabelledby="{uid}-title-label"
         autofocus
         bind:value={form.title}
@@ -202,6 +253,23 @@
       </label>
     {/if}
 
+    {#if recentSubjects.length}
+      <div class="recent-subjects" role="group" aria-label="Kürzlich im Unterricht">
+        <span class="recent-label">Kürzlich:</span>
+        {#each recentSubjects as sub (sub.id)}
+          <button
+            class="chip"
+            type="button"
+            aria-pressed={shownModule === sub.id}
+            on:click={() => {
+              form.moduleId = sub.id;
+              moduleTouched = true;
+            }}
+          >{sub.label}</button>
+        {/each}
+      </div>
+    {/if}
+
     <div class="when">
       <div class="field">
         <span id="{uid}-date-label">Datum</span>
@@ -219,10 +287,7 @@
     <DueSuggestions
       moduleId={(!exam && !moduleTouched && parsed?.moduleId) || form.moduleId}
       current={effectiveDate}
-      on:pick={(e) => {
-        form.date = e.detail;
-        dateTouched = true;
-      }}
+      on:pick={(e) => applySuggestedDate(e.detail)}
     />
     {#if dateWarning}<p class="date-warning" role="status"><Icon name="help" size={14} /> {dateWarning}</p>{/if}
 
@@ -233,7 +298,7 @@
         bind:value={form.notes}
         bind:this={notesInput}
         rows="3"
-        placeholder="Was kommt dran? Kapitel, Themen, Hilfsmittel …"
+        placeholder="Was kommt dran? Kapitel, Themen, Hilfsmittel…"
       ></textarea>
     </label>
 
@@ -277,11 +342,24 @@
     {/if}
     <span class="spacer"></span>
     <button class="btn btn-ghost" type="button" on:click={close}>Abbrechen</button>
+    {#if !exam}
+      <button class="btn" type="button" on:click={() => save(true)}>Speichern & nächste</button>
+    {/if}
     <button class="btn btn-primary" type="submit" form={uid}>{exam ? 'Speichern' : 'Erfassen'}</button>
   </svelte:fragment>
 </Modal>
 
 <style>
+  .recent-subjects {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .recent-label {
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+  }
   .exam-form {
     display: flex;
     flex-direction: column;
@@ -290,7 +368,7 @@
   .field em {
     font-style: normal;
     font-weight: 400;
-    color: var(--ink-subtle);
+    color: var(--ink-3);
     font-size: var(--text-xs);
   }
   .when {
@@ -302,14 +380,14 @@
     margin: var(--space-2) 0 0;
     padding: var(--space-3) var(--space-4) var(--space-4);
     border: 1px solid var(--rule);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-medium);
     background: var(--surface-2);
   }
   .result legend {
     padding: 0 6px;
     font-size: var(--text-xs);
     font-weight: 600;
-    color: var(--ink-muted);
+    color: var(--ink-2);
   }
   .result-grid {
     display: grid;
@@ -343,7 +421,7 @@
     align-items: center;
     gap: 6px;
     margin: -4px 0 0;
-    font-size: var(--fs-sm, 13px);
+    font-size: var(--text-sm);
     color: var(--warn);
   }
 </style>

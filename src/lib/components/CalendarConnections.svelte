@@ -266,12 +266,14 @@
   .status.busy i {
     animation: pulse 1s ease-in-out infinite;
   }
+  @media (prefers-reduced-motion: reduce) {
+    .status.busy i {
+      animation: none;
+    }
+  }
   .status.err {
     background: var(--danger-soft);
     color: var(--danger);
-  }
-  .status.off {
-    color: var(--ink-3);
   }
   @keyframes pulse {
     50% {
@@ -310,9 +312,19 @@
     font-size: var(--text-sm);
   }
   .cals summary {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 6px;
+    margin-left: -6px;
+    border-radius: 6px;
     cursor: pointer;
     font-size: var(--text-sm);
     color: var(--ink-2);
+    transition: color var(--motion-quick), background-color var(--motion-quick);
+  }
+  .cals summary:hover {
+    color: var(--ink);
+    background: var(--surface-2);
   }
   .foot a {
     color: inherit;
@@ -320,9 +332,19 @@
     text-underline-offset: 2px;
   }
   .tech summary {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    margin-left: -6px;
+    border-radius: 6px;
     color: var(--ink-3);
     font-size: var(--text-xs);
     cursor: pointer;
+    transition: color var(--motion-quick), background-color var(--motion-quick);
+  }
+  .tech summary:hover {
+    color: var(--ink);
+    background: var(--surface-2);
   }
   .tech p {
     margin: 6px 0 0;
@@ -396,22 +418,35 @@
     gap: 6px;
   }
   .chip {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 5px 11px;
+    min-height: 30px;
+    padding: 0 10px;
     border: 1px solid var(--rule);
-    border-radius: 999px;
+    border-radius: 8px;
+    background: var(--surface);
     color: var(--ink-2);
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
     user-select: none;
+    transition: background-color var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+  }
+  .chip:hover {
+    background: var(--surface-2);
+    border-color: var(--rule-strong);
+    color: var(--ink);
+  }
+  .chip:active {
+    transform: scale(0.97);
   }
   .chip.on {
-    border-color: transparent;
+    border-color: var(--accent);
     background: var(--accent-soft);
-    color: var(--ink);
+    color: var(--accent-strong);
+    font-weight: 600;
   }
   .chip input {
     position: absolute;
@@ -430,19 +465,25 @@
     padding-top: 10px;
     border-top: 1px solid var(--rule);
   }
-  .spacer {
-    flex: 1;
-  }
   .confirm {
+    flex-basis: 100%;
     color: var(--ink-2);
     font-size: var(--text-xs);
   }
-  .danger {
+  .btn.danger:not([disabled]) {
     background: var(--danger);
     border-color: var(--danger);
-    color: #fff;
+    color: var(--accent-ink);
   }
-  .danger-text {
+  .btn.danger:not([disabled]):hover {
+    background: color-mix(in srgb, var(--danger) 88%, var(--ink));
+    border-color: transparent;
+  }
+  .btn.danger-text:not([disabled]) {
+    color: var(--danger);
+  }
+  .btn-ghost.danger-text:not([disabled]):hover {
+    background: var(--danger-soft);
     color: var(--danger);
   }
   code {

@@ -91,6 +91,7 @@
 
   function touch(event) {
     if (!drawing?.touch || still || calm) return;
+    if (event.target?.closest?.('button, a, input, select, textarea, .look-panel')) return;
     drawing.touch(event.clientX / size.w, event.clientY / size.h, time);
   }
 

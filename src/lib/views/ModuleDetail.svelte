@@ -265,7 +265,7 @@
         { role: 'system', content: SYSTEM_PROMPT },
         {
           role: 'user',
-          content: `${buildContextBlock(context)}\n\nEntwirf einen kurzen Überblick über dieses Modul: 3–5 ruhige Sätze auf Deutsch, ausschließlich aus dem Kontext.`,
+          content: `${buildContextBlock(context)}\n\nEntwirf einen kurzen Überblick über dieses Modul: 3–5 ruhige Sätze auf Deutsch, ausschliesslich aus dem Kontext.`,
         },
       ],
     });
@@ -294,7 +294,7 @@
   </div>
 {:else}
   <div class="page">
-    <nav class="crumbs" aria-label="Brotkrümelnavigation">
+    <nav class="crumbs" aria-label="Pfad">
       <a href="#/modules">Module</a>
       <span aria-hidden="true">/</span>
       <span>{program?.name || ''}</span>
@@ -306,9 +306,9 @@
         <h1>{mod.title || 'Ohne Titel'}</h1>
         <p class="stats">
           <span>{openHw.length} offen</span>
-          <span>{notes.length} Notizen</span>
+          <span>{notes.length} {notes.length === 1 ? 'Notiz' : 'Notizen'}</span>
           <span>{exams.length} {exams.length === 1 ? 'Prüfung' : 'Prüfungen'}</span>
-          <span>{links.length} Links</span>
+          <span>{links.length} {links.length === 1 ? 'Link' : 'Links'}</span>
         </p>
       </div>
       <div class="head-actions">
@@ -377,7 +377,7 @@
             {#each topics as topic (topic.id)}
               <span class="chip">
                 {topic.name}
-                <button class="chip-x" type="button" aria-label={`${topic.name} entfernen`} on:click={() => deleteTopic(topic.id)}>✕</button>
+                <button class="chip-x" type="button" aria-label={`${topic.name} entfernen`} on:click={() => deleteTopic(topic.id)}><Icon name="x" size={11} /></button>
               </span>
             {/each}
             <form class="topic-add" on:submit|preventDefault={addTopic}>
@@ -843,11 +843,12 @@
     color: var(--ink-3);
   }
   .grade {
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-pill);
-    background: var(--ok-soft);
-    color: var(--ok);
-    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-1);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   .exam-row {
     display: flex;

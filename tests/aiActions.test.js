@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
-import { appState, replaceState } from '../src/lib/stores/app.js';
+import { appState, createSession, logFocusMinutes, replaceState } from '../src/lib/stores/app.js';
 import { defaultState } from '../src/lib/data/entities.js';
 import { planWrite } from '../src/lib/data/aiTools.js';
 import { executeActions, undoResults } from '../src/lib/services/ai/actions.js';
@@ -96,5 +96,22 @@ describe('executing AI actions through the app store', () => {
     const results = executeActions([stale, ok]);
     expect(results[0]).toMatchObject({ ok: false });
     expect(results[1]).toMatchObject({ ok: true });
+  });
+});
+
+describe('session focus persistence', () => {
+  it('preserves status and focusedMinutes in createSession and logFocusMinutes', () => {
+    const direct = createSession({
+      title: 'Direkte Session',
+      date: '2026-12-03',
+      minutes: 25,
+      focusedMinutes: 25,
+      status: 'done',
+      moduleId: 'm1',
+    });
+    expect(direct).toMatchObject({ status: 'done', focusedMinutes: 25, minutes: 25 });
+
+    const logged = logFocusMinutes({ link: { kind: 'homework', id: 'h1' }, minutes: 30 });
+    expect(logged).toMatchObject({ homeworkId: 'h1', status: 'done', focusedMinutes: 30, minutes: 30 });
   });
 });

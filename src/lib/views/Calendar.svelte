@@ -119,26 +119,29 @@
   // Phones start on the day, larger screens on the week.
   $: todayNow = new Date($clockNow);
   $: today = todayKey(todayNow);
+  $: todayDate = parseDateKey(today);
   $: view = routeView || (VIEWS.some((v) => v.id === $calendarPrefs.view) ? $calendarPrefs.view : $mobileMode ? 'agenda' : 'week');
-  $: weeks = monthModel(year, month, $appState, todayNow);
+  $: weeks = view === 'month' ? monthModel(year, month, $appState, todayDate) : [];
   $: selectedHomework = ($appState.homework || []).filter((h) => h.dueDate === selected);
   $: selectedExams = ($appState.exams || []).filter((e) => e.date === selected);
   $: selectedSessions = ($appState.sessions || []).filter((s) => s.date === selected);
   $: selectedLessons = lessonsOnDate($planningState, selected);
-  $: deadlines = upcomingDeadlines($appState, { limit: 6, now: todayNow });
+  $: deadlines = upcomingDeadlines($appState, { limit: 6, now: todayDate });
   $: monthName = new Intl.DateTimeFormat('de-CH', { month: 'long' }).format(new Date(year, month, 1));
-  $: weekdayLabels = weeks[0].map((d) => weekdayShort(new Date(d.key + 'T00:00:00')));
-  $: monthEntries = weeks
-    .flat()
-    .filter((day) => isInMonth(day.key))
-    .reduce(
-      (acc, day) => ({ homework: acc.homework + day.homework.length, exams: acc.exams + day.exams.length, sessions: acc.sessions + day.sessions.length }),
-      { homework: 0, exams: 0, sessions: 0 },
-    );
+  $: weekdayLabels = weeks[0] ? weeks[0].map((d) => weekdayShort(new Date(d.key + 'T00:00:00'))) : ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  $: monthEntries = weeks.length
+    ? weeks
+        .flat()
+        .filter((day) => isInMonth(day.key))
+        .reduce(
+          (acc, day) => ({ homework: acc.homework + day.homework.length, exams: acc.exams + day.exams.length, sessions: acc.sessions + day.sessions.length }),
+          { homework: 0, exams: 0, sessions: 0 },
+        )
+    : { homework: 0, exams: 0, sessions: 0 };
   $: weekDays = weekKeys(weekAnchor);
   $: weekTitle = weekRangeLabel(weekDays);
   $: weekNumber = isoWeekNumber(weekDays[0]);
-  $: agenda = agendaModel($appState, today, 14, todayNow);
+  $: agenda = view === 'agenda' ? agendaModel($appState, today, 14, todayDate) : [];
   $: dayTitle = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDateKey(weekAnchor));
   $: dayShortTitle = new Intl.DateTimeFormat('de-CH', { weekday: 'short', day: 'numeric', month: 'long' }).format(parseDateKey(weekAnchor));
   $: dayRelative = relativeDayLabel(weekAnchor, todayNow);
@@ -186,12 +189,20 @@
   // Desktop viewport width tracking (no getComputedStyle height probing).
   let pageEl;
   let winWidth = typeof window === 'undefined' ? 1280 : window.innerWidth;
+  let resizeRaf = 0;
   function onResize() {
-    winWidth = window.innerWidth;
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      winWidth = window.innerWidth;
+    });
   }
   onMount(() => {
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    };
   });
 
   // Right-hand inspector: 900–1279px defaults collapsed, 1280px+ defaults open.
@@ -1066,12 +1077,12 @@
 />
 
 {#if peek}
-  {#key peek.kind + peek.id + peek.x + peek.y}
+  {#key peek.kind + peek.id}
     <EventPeek kind={peek.kind} id={peek.id} x={peek.x} y={peek.y} on:close={() => (peek = null)} on:edit={(e) => peekEdit(e.detail)} on:plan={(e) => peekPlan(e.detail)} />
   {/key}
 {/if}
 {#if sessionPeek}
-  {#key sessionPeek.id + sessionPeek.x + sessionPeek.y}
+  {#key sessionPeek.id}
     <SessionPeek id={sessionPeek.id} x={sessionPeek.x} y={sessionPeek.y} on:close={() => (sessionPeek = null)} on:edit={(e) => openSession(e.detail)} />
   {/key}
 {/if}

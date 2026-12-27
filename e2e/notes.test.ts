@@ -152,7 +152,8 @@ test.describe('Study Hub — notes', () => {
     await page.goto(`${BASE_URL}/#/notes/n1`);
 
     const detail = page.locator('.detail-pane');
-    await detail.getByRole('button', { name: 'Lesen' }).click();
+    // Existing notes open in read mode; toggle shows "Schreiben".
+    await expect(detail.getByRole('button', { name: 'Schreiben' })).toBeVisible();
 
     await expect(detail.locator('.reading')).toContainText('Siehe Aufgabe 3 lösen');
     await expect(detail.locator('.reading .wiki', { hasText: 'DB' })).toBeVisible();
@@ -166,7 +167,7 @@ test.describe('Study Hub — notes', () => {
     await expect(page).toHaveURL(/#\/module\/m1/);
 
     await page.goto(`${BASE_URL}/#/notes/n1`);
-    await page.locator('.detail-pane').getByRole('button', { name: 'Lesen' }).click();
+    await expect(page.locator('.detail-pane .reading')).toBeVisible();
     await page.locator('.detail-pane .conn-chip', { hasText: 'Moodle' }).click();
     await expect(page).toHaveURL(/#\/links/);
   });

@@ -309,8 +309,8 @@
         class="collapse"
         type="button"
         on:click={toggleCollapsed}
-        aria-label={collapsed ? 'Sidebar anheften' : 'Sidebar einklappen'}
-        use:hint={{ text: collapsed ? 'Sidebar anheften' : 'Sidebar einklappen' }}
+        aria-label={collapsed ? 'Seitenleiste anheften' : 'Seitenleiste einklappen'}
+        use:hint={{ text: collapsed ? 'Seitenleiste anheften' : 'Seitenleiste einklappen' }}
       >
         <Icon name="sidebar" size={18} />
       </button>
@@ -401,9 +401,8 @@
     {#if !compact}
       <div class="section-head-row">
         <button class="section-head" type="button" aria-expanded={!modulesCollapsed} on:click={toggleModules}>
-          <span class="section-name">{currentProgram?.name || 'Module'}</span>
-          <span class="section-sub">Module</span>
-          <span class="section-chevron" class:closed={modulesCollapsed}><Icon name="chevronDown" size={13} stroke={2.2} /></span>
+          <span class="section-name">Module</span>
+          <span class="section-chevron" class:closed={modulesCollapsed}><Icon name="chevronDown" size={13} stroke={1.8} /></span>
         </button>
         {#if $isCalendarWorkspaceMode && isDesktop && programs.length > 1}
           <button
@@ -411,11 +410,11 @@
             type="button"
             on:click={cycleProgram}
             style:--dot={currentProgram?.accent}
-            title={`Programm wechseln (aktuell ${currentProgram?.name || '–'})`}
-            aria-label={`Zu ${nextProgramLabel} wechseln, aktuell ${currentProgram?.name || '–'}`}
+            title={`Zu ${nextProgramLabel} wechseln`}
+            aria-label={`Aktuelles Programm: ${currentProgram?.name || '–'}. Zu ${nextProgramLabel} wechseln`}
           >
             <span class="prog-dot" aria-hidden="true"></span>
-            <span>{nextProgramLabel}</span>
+            <span>{currentProgram?.name || '–'}</span>
           </button>
         {/if}
       </div>
@@ -428,6 +427,7 @@
             class="nav-link module-link"
             class:active={$route.name === 'module' && $route.id === mod.id}
             href="#{modulePath(mod.id)}"
+            aria-label={compact ? moduleTitle(mod) : undefined}
             aria-current={$route.name === 'module' && $route.id === mod.id ? 'page' : undefined}
             use:hint={compact ? { text: moduleTitle(mod) } : undefined}
           >
@@ -442,7 +442,7 @@
         {/each}
 
         {#if programModules.length === 0}
-          <a class="nav-link quiet" href="#/modules" use:hint={compact ? { text: 'Modul erstellen' } : undefined}>
+          <a class="nav-link quiet" href="#/modules" aria-label={compact ? 'Modul erstellen' : undefined} use:hint={compact ? { text: 'Modul erstellen' } : undefined}>
             <Icon name="plus" size={16} />
             {#if !compact}<span>Modul erstellen</span>{/if}
           </a>
@@ -464,21 +464,21 @@
 
     {#if !compact}<p class="section-label">Werkzeuge</p>{:else}<span class="rail-rule" aria-hidden="true"></span>{/if}
     {#if !desktopWorkspaceMode}
-      <a class="nav-link" class:active={name === 'notes' || name === 'note'} href="#/notes" aria-current={name === 'notes' || name === 'note' ? 'page' : undefined} use:hint={compact ? { text: 'Notizen' } : undefined}>
+      <a class="nav-link" class:active={name === 'notes' || name === 'note'} href="#/notes" aria-label={compact ? 'Notizen' : undefined} aria-current={name === 'notes' || name === 'note' ? 'page' : undefined} use:hint={compact ? { text: 'Notizen' } : undefined}>
         <Icon name="notes" size={17} />
         {#if !compact}<span>Notizen</span>{/if}
       </a>
     {/if}
-    <a class="nav-link" class:active={name === 'focus'} href="#/focus" aria-current={name === 'focus' ? 'page' : undefined} use:hint={compact ? { text: 'Fokus' } : undefined}>
+    <a class="nav-link" class:active={name === 'focus'} href="#/focus" aria-label={compact ? 'Fokus' : undefined} aria-current={name === 'focus' ? 'page' : undefined} use:hint={compact ? { text: 'Fokus' } : undefined}>
       <Icon name="focus" size={17} />
       {#if !compact}<span>Fokus</span>{/if}
     </a>
-    <a class="nav-link" class:active={name === 'links'} href="#/links" aria-current={name === 'links' ? 'page' : undefined} use:hint={compact ? { text: 'Links' } : undefined}>
+    <a class="nav-link" class:active={name === 'links'} href="#/links" aria-label={compact ? 'Links' : undefined} aria-current={name === 'links' ? 'page' : undefined} use:hint={compact ? { text: 'Links' } : undefined}>
       <Icon name="links" size={17} />
       {#if !compact}<span>Links</span>{/if}
     </a>
     {#if $aiReady}
-      <a class="nav-link" class:active={name === 'assistant'} href="#/assistant" aria-current={name === 'assistant' ? 'page' : undefined} use:hint={compact ? { text: 'Assistent' } : undefined}>
+      <a class="nav-link" class:active={name === 'assistant'} href="#/assistant" aria-label={compact ? 'Assistent' : undefined} aria-current={name === 'assistant' ? 'page' : undefined} use:hint={compact ? { text: 'Assistent' } : undefined}>
         <Icon name="sparkle" size={17} />
         {#if !compact}<span>Assistent</span>{/if}
       </a>
@@ -969,7 +969,6 @@
     font-weight: 600;
     letter-spacing: 0;
   }
-  .section-sub,
   .section-label {
     font-size: 0.75rem;
     font-weight: 500;
@@ -1042,7 +1041,6 @@
     font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
     font-weight: 500;
-    font-variant-numeric: tabular-nums;
   }
   .rail-code {
     max-width: 36px;

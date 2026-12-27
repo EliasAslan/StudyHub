@@ -15,14 +15,16 @@
   {/if}
   {#if title}<h2>{title}</h2>{/if}
   {#if text}<p class="muted">{text}</p>{/if}
-  <div class="row">
-    {#if actionLabel && action}
-      <button class="btn btn-primary" type="button" on:click={action}>{actionLabel}</button>
-    {/if}
-    {#if secondaryLabel && secondary}
-      <button class="btn btn-ghost" type="button" on:click={secondary}>{secondaryLabel}</button>
-    {/if}
-  </div>
+  {#if (actionLabel && action) || (secondaryLabel && secondary)}
+    <div class="row">
+      {#if actionLabel && action}
+        <button class="btn btn-primary" type="button" on:click={action}>{actionLabel}</button>
+      {/if}
+      {#if secondaryLabel && secondary}
+        <button class="btn btn-ghost" type="button" on:click={secondary}>{secondaryLabel}</button>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -31,14 +33,13 @@
     place-items: center;
     width: 36px;
     height: 36px;
-    border-radius: var(--radius-soft);
-    background: var(--accent-soft);
-    color: var(--accent-strong);
-    font-size: 20px;
+    border-radius: var(--radius-medium);
+    background: var(--surface-2);
+    color: var(--ink-2);
   }
   .empty h2 {
     font-size: var(--text-base);
-    font-weight: 650;
+    font-weight: 600;
   }
   .empty p {
     font-size: var(--text-sm);

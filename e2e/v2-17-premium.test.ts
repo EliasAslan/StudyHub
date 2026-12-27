@@ -180,8 +180,8 @@ test('calendar: zooming out ends at the month, the year has its own button', asy
 });
 
 test('calendar: the weeks can still run up and down', async ({ page }) => {
-  await page.goto(`${BASE_URL}/#/settings/schedule`);
-  await page.getByRole('button', { name: 'Senkrecht, Woche für Woche' }).click();
+  await page.goto(`${BASE_URL}/#/settings/calendar`);
+  await page.locator('#settings-calendar-experience').getByRole('button', { name: 'Senkrecht', exact: true }).click();
   await page.goto(`${BASE_URL}/#/calendar`);
   await page.getByRole('button', { name: 'Monat', exact: true }).click();
   await expect(page.locator('.pager')).toHaveCount(0);

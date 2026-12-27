@@ -79,6 +79,17 @@
     todayChoice.set({ ...choice, ...patch, date: today });
   }
 
+  function openPrimary() {
+    if (!primary) return;
+    if (primary.kind === 'homework') navigate(`/homework?id=${primary.id}`);
+    else if (primary.kind === 'exam') navigate(`/exams?id=${primary.id}`);
+    else if (primary.kind === 'session') navigate(`/calendar?session=${primary.id}`);
+  }
+
+  function altModule(alt) {
+    return alt?.moduleId ? ($appState.modules || []).find((m) => m.id === alt.moduleId) : null;
+  }
+
   function start() {
     if (!primary) return;
     const result = startFocusOn(primary, { minutes: primary.kind === 'session' ? Math.min(primary.minutes || 25, 90) : undefined });
@@ -228,7 +239,7 @@
     </div>
   {:else if primary}
     <p class="eyebrow" id="now-title">{primary.pinned ? 'Deine Wahl' : 'Als Nächstes'}</p>
-    <h2 class="title">{primary.title}</h2>
+    <h2 class="title"><button class="title-link" type="button" on:click={openPrimary}>{primary.title}</button></h2>
     <p class="meta">
       {#if module}<span class="mod"><i style:background={module.accent || 'var(--accent)'} aria-hidden="true"></i>{module.code || module.title}</span>{/if}
       {#each metaParts(primary) as part}<span>{part}</span>{/each}
@@ -244,6 +255,9 @@
         <button class="btn" type="button" on:click={() => onPlan(primary)}><Icon name="plan" size={15} /> Lernzeit planen</button>
       {/if}
       <span class="spacer"></span>
+      {#if !compact && rec.hiddenCount > 0}
+        <button class="text-btn" type="button" on:click={restoreHidden}>{rec.hiddenCount} ausgeblendet</button>
+      {/if}
       {#if !compact && rec.alternatives.length}
         <button class="text-btn" type="button" aria-expanded={choosing} on:click={() => (choosing = !choosing)}>Andere wählen</button>
       {/if}
@@ -252,9 +266,14 @@
     {#if choosing && !compact}
       <ul class="alternatives" aria-label="Andere Aufgaben">
         {#each rec.alternatives as alt (alt.key)}
+          {@const am = altModule(alt)}
           <li>
             <button type="button" class="alt" on:click={() => pick(alt)}>
-              <span class="alt-title">{alt.title}</span>
+              <span class="alt-title">
+                <Icon name={alt.kind === 'exam' ? 'exams' : alt.kind === 'session' ? 'plan' : 'homework'} size={13} />
+                {#if am}<i class="alt-dot" style:background={am.accent || 'var(--accent)'} aria-hidden="true"></i>{/if}
+                <span>{alt.title}</span>
+              </span>
               <span class="alt-why">{alt.reasons[0] || ''}</span>
             </button>
           </li>
@@ -342,6 +361,31 @@
     font-size: var(--text-xs);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .title-link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .title-link:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .alt-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .alt-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: none;
   }
   .now {
     display: flex;
@@ -481,10 +525,16 @@
     background: var(--surface-2);
   }
   .alt-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     min-width: 0;
-    overflow: hidden;
     font-size: var(--text-sm);
     font-weight: 550;
+  }
+  .alt-title > span {
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

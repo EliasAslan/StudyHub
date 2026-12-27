@@ -70,6 +70,7 @@
   import Icon from '../Icon.svelte';
 
   const SCALE_TABS = [
+    { id: 'year', label: 'Jahr' },
     { id: 'month', label: 'Monat' },
     { id: 'week', label: 'Woche' },
     { id: 'day', label: 'Tag' },
@@ -259,9 +260,55 @@
     }
   });
 
+  let safariGestureScale = 1;
+  function onGestureStart(event) {
+    event.preventDefault();
+    safariGestureScale = 1;
+    zoomAnchorCtx = resolveZoomAnchorAtPoint(event.clientX, event.clientY);
+    const stageRect = stageEl?.getBoundingClientRect();
+    if (stageRect && stageRect.width > 0 && stageRect.height > 0 && Number.isFinite(event.clientX)) {
+      const ox = Math.max(8, Math.min(92, Math.round(((event.clientX - stageRect.left) / stageRect.width) * 100)));
+      const oy = Math.max(8, Math.min(92, Math.round(((event.clientY - stageRect.top) / stageRect.height) * 100)));
+      zoomOrigin = `${ox}% ${oy}%`;
+    } else {
+      zoomOrigin = '50% 50%';
+    }
+  }
+  function onGestureChange(event) {
+    event.preventDefault();
+    const s = Number(event.scale) || 1;
+    const ratio = s / (safariGestureScale || 1);
+    safariGestureScale = s;
+    if (!Number.isFinite(ratio) || ratio <= 0) return;
+    const nowTs = Date.now();
+    if (nowTs < zoomLockUntil) return;
+    if (zoomIntent === 0 && zoomHours(ratio, event.clientY)) return;
+    const delta = (ratio - 1) * 260;
+    zoomIntent += Math.max(-44, Math.min(44, delta));
+    const canZoomIn = stepScale(scale, 1) !== null;
+    const canZoomOut = stepScale(scale, -1) !== null;
+    const liveScale = computeInteractiveZoomScale(zoomIntent, { canZoomIn, canZoomOut });
+    liveZoomScale = liveScale;
+    if (activeLayerEl && !reducedMotion()) {
+      clearTimeout(resetTransformTimer);
+      activeLayerEl.style.transition = 'none';
+      activeLayerEl.style.transformOrigin = zoomOrigin;
+      activeLayerEl.style.transform = `scale(${liveScale})`;
+    }
+    if (shouldCommitZoom(zoomIntent, { settling: false }) !== 0) finishZoomGesture(false);
+  }
+  function onGestureEnd(event) {
+    event.preventDefault();
+    if (zoomIntent !== 0) finishZoomGesture(true);
+    safariGestureScale = 1;
+  }
+
   onMount(() => {
     if (stageEl) {
       stageEl.addEventListener('wheel', onStageWheel, { passive: false });
+      stageEl.addEventListener('gesturestart', onGestureStart, { passive: false });
+      stageEl.addEventListener('gesturechange', onGestureChange, { passive: false });
+      stageEl.addEventListener('gestureend', onGestureEnd, { passive: false });
     }
     // Quiet background two-way sync pull when entering Calendar workspace
     scheduleCalendarPush(getState, 600);
@@ -269,7 +316,12 @@
 
   onDestroy(() => {
     unsubCmd();
-    if (stageEl) stageEl.removeEventListener('wheel', onStageWheel);
+    if (stageEl) {
+      stageEl.removeEventListener('wheel', onStageWheel);
+      stageEl.removeEventListener('gesturestart', onGestureStart);
+      stageEl.removeEventListener('gesturechange', onGestureChange);
+      stageEl.removeEventListener('gestureend', onGestureEnd);
+    }
     clearTimeout(transitionTimer);
     clearTimeout(zoomSettleTimer);
     clearTimeout(swipeSettleTimer);
@@ -525,14 +577,11 @@
 
   function stepScaleFromGesture(target, options = {}) {
     const fromTimeline = scale === 'week' || scale === 'day';
+    const toTimeline = target === 'week' || target === 'day';
     transitionToScale(target, {
       ...options,
-      ...(fromTimeline ? { topMinute: topMinuteAtDefaultZoom(timelineRef?.getTopMinute?.() ?? null) } : {}),
+      ...(fromTimeline ? { topMinute: toTimeline ? (timelineRef?.getTopMinute?.() ?? null) : topMinuteAtDefaultZoom(timelineRef?.getTopMinute?.() ?? null) } : {}),
     });
-    if (fromTimeline && hourHeight !== DEFAULT_HOUR_HEIGHT) {
-      hourHeight = DEFAULT_HOUR_HEIGHT;
-      storeHourHeight();
-    }
   }
 
   function zoomFromKeyboard(dir) {
@@ -644,16 +693,27 @@
   function onStageWheel(event) {
     const nowTs = Date.now();
 
-    // 1) Continuous 1:1 Touchpad Pinch / Ctrl+Cmd + Wheel Zoom
+    // 0) Alt + Wheel in Week/Day adjusts vertical hour density directly
+    if (event.altKey && !event.ctrlKey && !event.metaKey && (scale === 'week' || scale === 'day')) {
+      event.preventDefault();
+      if (event.deltaY === 0) return;
+      const discrete = isDiscreteMouseWheel(event, event.deltaY);
+      const factor = wheelZoomFactor(normalizeWheelDelta(event, event.deltaY), discrete);
+      timelineRef?.zoomBy?.(factor, event.clientY);
+      return;
+    }
+
+    // 1) Continuous 1:1 Touchpad Pinch / Ctrl+Cmd + Wheel Semantic Microscope Zoom
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
       const discrete = isDiscreteMouseWheel(event, event.deltaY);
       if (nowTs < zoomLockUntil) {
-        // The rest of a pinch that has just changed the scale.
-        if (!discrete) zoomLockUntil = Math.max(zoomLockUntil, nowTs + 120);
+        // Absorb trailing inertia of a pinch that just crossed a scale boundary.
+        if (!discrete) zoomLockUntil = Math.max(zoomLockUntil, nowTs + 110);
         return;
       }
       if (event.deltaY === 0) return;
+
       if (zoomIntent === 0) {
         const factor = wheelZoomFactor(normalizeWheelDelta(event, event.deltaY), discrete);
         if (zoomHours(factor, event.clientY)) return;
@@ -661,13 +721,17 @@
 
       if (zoomIntent === 0) {
         zoomAnchorCtx = resolveZoomAnchorAtPoint(event.clientX, event.clientY);
-        const stageRect = stageEl?.getBoundingClientRect();
-        if (stageRect && stageRect.width > 0 && stageRect.height > 0) {
-          const ox = Math.max(8, Math.min(92, Math.round(((event.clientX - stageRect.left) / stageRect.width) * 100)));
-          const oy = Math.max(8, Math.min(92, Math.round(((event.clientY - stageRect.top) / stageRect.height) * 100)));
-          zoomOrigin = `${ox}% ${oy}%`;
+        if (zoomAnchorCtx?.rect) {
+          zoomOrigin = computeOriginPercent(zoomAnchorCtx.rect);
         } else {
-          zoomOrigin = '50% 50%';
+          const stageRect = stageEl?.getBoundingClientRect();
+          if (stageRect && stageRect.width > 0 && stageRect.height > 0) {
+            const ox = Math.max(8, Math.min(92, Math.round(((event.clientX - stageRect.left) / stageRect.width) * 100)));
+            const oy = Math.max(8, Math.min(92, Math.round(((event.clientY - stageRect.top) / stageRect.height) * 100)));
+            zoomOrigin = `${ox}% ${oy}%`;
+          } else {
+            zoomOrigin = '50% 50%';
+          }
         }
       }
 
@@ -689,8 +753,9 @@
         return;
       }
 
-      // Continuous trackpad pinch: smooth 1:1 rubber-banded live scale toward cursor
-      const clampedDelta = Math.max(-44, Math.min(44, -event.deltaY));
+      // Continuous trackpad pinch: responsive 2.2x gain so a natural 2-finger pinch
+      // expands directly toward the focal cell/week and commits cleanly without feeling heavy.
+      const clampedDelta = Math.max(-52, Math.min(52, -event.deltaY * 2.2));
       zoomIntent += clampedDelta;
 
       const canZoomIn = stepScale(scale, 1) !== null;
@@ -736,7 +801,8 @@
     }
 
     // 3) Laptop Touchpad 2-Finger Horizontal Swipe ("Wischen" left <-> right)
-    // Normal vertical scroll (|deltaY| >= |deltaX|) is NEVER intercepted!
+    // Week mode owns 1:1 horizontal tape scrolling in SpatialTimeline; never hijack it here.
+    if (scale === 'week') return;
     if (Math.abs(event.deltaX) >= 2 && Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.25) {
       event.preventDefault();
       if (nowTs < swipeInertiaUntil) {
@@ -1099,14 +1165,12 @@
         Heute
       </button>
 
-      {#key periodTitle}
-        <h2 class="period-title" aria-live="polite">
-          <span>{periodTitle}</span>
-          {#if periodMeta}
-            <span class="period-meta mono">{periodMeta}</span>
-          {/if}
-        </h2>
-      {/key}
+      <h2 class="period-title" aria-live="polite">
+        <span>{periodTitle}</span>
+        {#if periodMeta}
+          <span class="period-meta mono">{periodMeta}</span>
+        {/if}
+      </h2>
     </div>
 
     <div class="ws-right">
@@ -1124,19 +1188,11 @@
         </button>
       {/if}
       <div
-        class="scale-group"
+        class="scale-seg"
         role="group"
         aria-label="Kalender-Skala"
+        style={`--idx:${Math.max(0, SCALE_TABS.findIndex((t) => t.id === scale))}`}
       >
-        <button
-          class="bar-btn year-btn"
-          class:away={scale === 'year'}
-          type="button"
-          aria-pressed={scale === 'year'}
-          title="Jahresübersicht (Y)"
-          on:click={() => transitionToScale(scale === 'year' ? 'month' : 'year')}
-        >Jahr</button>
-        <div class="scale-seg" class:none={scale === 'year'} style={`--idx:${Math.max(0, SCALE_TABS.findIndex((t) => t.id === scale))}`}>
         <span class="seg-thumb" aria-hidden="true"></span>
         {#each SCALE_TABS as tab (tab.id)}
           <button
@@ -1144,12 +1200,11 @@
             class:active={scale === tab.id}
             type="button"
             aria-pressed={scale === tab.id}
-            on:click={() => transitionToScale(tab.id)}
+            on:click={() => transitionToScale(tab.id === 'year' && scale === 'year' ? 'month' : tab.id)}
           >
             {tab.label}
           </button>
         {/each}
-        </div>
       </div>
     </div>
   </header>
@@ -1197,6 +1252,7 @@
               selected={transition.from.selectedDate}
               year={transition.from.year}
               month={transition.from.month}
+              fixed={monthsSideways}
               appStateData={$appState}
               entriesForFn={entriesForMonthDay}
               dayMenuFn={dayMenu}
@@ -1525,13 +1581,10 @@
     align-items: center;
     gap: 8px;
   }
-  .scale-seg.none .seg-thumb {
-    opacity: 0;
-  }
   .scale-seg {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 2px;
     border-radius: 9px;
     background: var(--surface-2);
@@ -1542,12 +1595,12 @@
     top: 2px;
     bottom: 2px;
     left: 2px;
-    width: calc((100% - 4px) / 3);
+    width: calc((100% - 4px) / 4);
     border-radius: 7px;
     background: var(--surface);
     box-shadow: var(--card-shadow);
     transform: translate3d(calc(var(--idx, 0) * 100%), 0, 0);
-    transition: transform 240ms cubic-bezier(0.32, 1.18, 0.6, 1);
+    transition: transform 220ms var(--ease-out);
     pointer-events: none;
   }
   .seg-btn {
@@ -1677,35 +1730,35 @@
     z-index: 2;
   }
 
-  /* Zoom IN: continuous A->B handoff from --from-scale (zero reset-to-1 frame snap) */
+  /* Microscope Zoom IN: camera dives into hovered origin as incoming detail expands to fit */
   .stage-layer.leaving.zoom-in {
-    animation: sp-leave-zoom-in 420ms cubic-bezier(0.22, 0.82, 0.24, 1) forwards;
+    animation: sp-leave-zoom-in 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
   .stage-layer.entering.zoom-in {
-    animation: sp-enter-zoom-in 460ms cubic-bezier(0.19, 1, 0.22, 1) both;
+    animation: sp-enter-zoom-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   @keyframes sp-leave-zoom-in {
     from { opacity: 1; transform: scale(var(--from-scale, 1)); }
-    to { opacity: 0; transform: scale(1.28); }
+    to { opacity: 0; transform: scale(1.95); }
   }
   @keyframes sp-enter-zoom-in {
-    from { opacity: 0; transform: scale(0.84); }
+    from { opacity: 0; transform: scale(0.58); }
     to { opacity: 1; transform: scale(1); }
   }
 
-  /* Zoom OUT: child shrinks smoothly from --from-scale back into parent slot */
+  /* Microscope Zoom OUT: child collapses cleanly back into its parent cell/week underneath */
   .stage-layer.leaving.zoom-out {
-    animation: sp-leave-zoom-out 420ms cubic-bezier(0.22, 0.82, 0.24, 1) forwards;
+    animation: sp-leave-zoom-out 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
   .stage-layer.entering.zoom-out {
-    animation: sp-enter-zoom-out 460ms cubic-bezier(0.19, 1, 0.22, 1) both;
+    animation: sp-enter-zoom-out 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   @keyframes sp-leave-zoom-out {
     from { opacity: 1; transform: scale(var(--from-scale, 1)); }
-    to { opacity: 0; transform: scale(0.80); }
+    to { opacity: 0; transform: scale(0.56); }
   }
   @keyframes sp-enter-zoom-out {
-    from { opacity: 0; transform: scale(1.18); }
+    from { opacity: 0; transform: scale(1.75); }
     to { opacity: 1; transform: scale(1); }
   }
 

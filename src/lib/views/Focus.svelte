@@ -29,6 +29,7 @@
   import { route, replacePath } from '../router.js';
   import { todayKey, relativeDayLabel } from '../data/dates.js';
   import Icon from '../components/Icon.svelte';
+  import Modal from '../components/Modal.svelte';
   import FocusSettings from '../components/FocusSettings.svelte';
   import NumberStepper from '../components/NumberStepper.svelte';
   import PomodoroStats from '../components/PomodoroStats.svelte';
@@ -45,6 +46,7 @@
   let custom = '';
   let engineTick = 0;
   let now = Date.now();
+  let settingsOpen = false;
   let focusMode = false;
   let pageRoot = null;
   let timerCard = null;
@@ -142,6 +144,13 @@
       state = detail.state;
       prefs = detail.prefs;
       auto = detail.auto || null;
+      if (detail.reason === 'prefs' && detail.prefs?.workMinutes) {
+        const nextMin = Math.round(Number(detail.prefs.workMinutes));
+        if (Number.isFinite(nextMin) && nextMin >= 1 && nextMin <= 480) {
+          minutes = nextMin;
+          custom = presets.includes(nextMin) ? '' : nextMin;
+        }
+      }
       if (detail.reason === 'tick') engineTick += 1;
     });
     const onFullscreen = () => {
@@ -153,6 +162,39 @@
         event.preventDefault();
         if (lookOpen) lookOpen = false;
         else setFocusMode(false);
+        return;
+      }
+      if (event.key === 'Tab' && focusMode && pageRoot) {
+        const focusables = [...pageRoot.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(
+          (el) => el.getClientRects().length > 0,
+        );
+        if (focusables.length) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement;
+          if (!pageRoot.contains(active)) {
+            event.preventDefault();
+            first.focus();
+          } else if (event.shiftKey && active === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && active === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.code === 'Space') {
+        event.preventDefault();
+        if (!state) start();
+        else if (isWork && !workDone) toggle();
+      } else if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        setFocusMode(!focusMode);
       }
     };
     document.addEventListener('fullscreenchange', onFullscreen);
@@ -245,13 +287,22 @@
       return;
     }
     minutes = Math.round(value);
+    if (presets.includes(minutes)) custom = '';
     updatePomodoroPrefs({ workMinutes: minutes });
   }
 </script>
 
 <svelte:window on:pointermove={wake} on:pointerdown={closeLook} on:keydown={wake} />
 
-<div class="focus-page" class:focus-mode={focusMode} class:idle={focusMode && idle} bind:this={pageRoot}>
+<div
+  class="focus-page"
+  class:focus-mode={focusMode}
+  class:idle={focusMode && idle}
+  role={focusMode ? 'dialog' : undefined}
+  aria-modal={focusMode ? 'true' : undefined}
+  aria-label={focusMode ? 'Fokusmodus' : undefined}
+  bind:this={pageRoot}
+>
   {#if focusMode}
     <div class="scene-box">
       {#if scene !== 'none'}{#key scene}<FocusScene {scene} slow={paused} />{/key}{/if}
@@ -274,9 +325,8 @@
         type="button"
         on:click={() => setFocusMode(false)}
         use:hint={{ text: 'Fokusmodus beenden', shortcut: 'Esc' }}
-        aria-label="Fokusmodus beenden"
       >
-        <Icon name="x" size={16} /> Beenden
+        <Icon name="x" size={16} /> <span class="sr-only">Fokusmodus </span>Beenden
       </button>
     </div>
     {#if lookOpen}
@@ -284,20 +334,28 @@
     {/if}
   {/if}
   <header class="focus-head">
-    <div>
-      <h1>Fokus</h1>
-      <p class="focus-intro">Arbeite in klaren Intervallen. Pausen und dein Verlauf bleiben automatisch gespeichert.</p>
+    <h1>Fokus</h1>
+    <div class="focus-head-actions">
+      <button
+        class="btn btn-ghost btn-sm"
+        type="button"
+        on:click={() => (settingsOpen = true)}
+        aria-label="Timer anpassen"
+        title="Pausen, Ton & Aussehen anpassen"
+      >
+        <Icon name="settings" size={15} /> Anpassen
+      </button>
+      <button
+        class="btn btn-sm focus-toggle"
+        type="button"
+        aria-pressed={focusMode}
+        on:click={() => setFocusMode(!focusMode)}
+        bind:this={focusToggle}
+        use:hint={focusMode ? { text: 'Fokusmodus beenden', shortcut: 'Esc' } : { text: 'Vollbild', shortcut: 'F' }}
+      >
+        <Icon name={focusMode ? 'x' : 'focus'} size={15} /> {focusMode ? 'Beenden' : 'Vollbild'}
+      </button>
     </div>
-    <button
-      class="btn focus-toggle"
-      type="button"
-      aria-pressed={focusMode}
-      on:click={() => setFocusMode(!focusMode)}
-      bind:this={focusToggle}
-      use:hint={focusMode ? { text: 'Fokusmodus beenden', shortcut: 'Esc' } : { text: 'Fokusmodus starten' }}
-    >
-      <Icon name={focusMode ? 'x' : 'focus'} size={16} /> {focusMode ? 'Ansicht verlassen' : 'Vollbild'}
-    </button>
   </header>
 
   <section class={'timer-card theme-' + (prefs.timerTheme || 'ring')} class:is-break={state && !isWork} style={'--fill:' + progress + '%'} aria-label="Fokus-Timer" tabindex="-1" bind:this={timerCard}>
@@ -348,7 +406,7 @@
     {/if}
 
     <div class="ring-wrap">
-      <TimerFace face={prefs.timerTheme || 'ring'} {clock} {progress} isBreak={!!state && !isWork} label={state && !isWork ? 'Pause' : 'Fokus'} />
+      <TimerFace face={prefs.timerTheme || 'ring'} {clock} {progress} isBreak={!!state && !isWork} label="" />
     </div>
 
     {#if auto}
@@ -394,7 +452,6 @@
       <button class="btn btn-primary start" type="button" on:click={start}>
         <Icon name="focus" size={18} /> Fokus starten
       </button>
-      <p class="hint">Deine Zeit bleibt gespeichert, auch wenn du zu einer anderen Seite wechselst.</p>
     {:else if isWork && !workDone}
       <div class="actions main-actions">
         <button class="btn btn-primary pause-btn" type="button" on:click={toggle}>
@@ -411,12 +468,15 @@
         <button class="btn btn-ghost" type="button" on:click={stop}>Beenden</button>
       </div>
       <div class="breaks" role="group" aria-label="Andere Pause wählen">
-        <button class="chip" class:is-active={recommended === 'short'} type="button" on:click={() => chooseBreak('short')}>
-          Kurz · {cycle.shortBreakMinutes} Min
-        </button>
-        <button class="chip" class:is-active={recommended === 'long'} type="button" on:click={() => chooseBreak('long')}>
-          Lang · {cycle.longBreakMinutes} Min
-        </button>
+        {#if recommended === 'long'}
+          <button class="chip" type="button" on:click={() => chooseBreak('short')}>
+            Stattdessen kurz · {cycle.shortBreakMinutes} Min
+          </button>
+        {:else}
+          <button class="chip" type="button" on:click={() => chooseBreak('long')}>
+            Stattdessen lang · {cycle.longBreakMinutes} Min
+          </button>
+        {/if}
       </div>
     {:else if breakDone}
       <div class="actions">
@@ -442,17 +502,17 @@
     <PomodoroStats />
   {/if}
 
-  <details class="prefs card">
-    <summary>
-      <span class="prefs-title">Timer einstellen</span>
-      <span class="prefs-now">Pausen {cycle.shortBreakMinutes} und {cycle.longBreakMinutes} Min · Ton {prefs.sound === false ? 'aus' : 'an'}</span>
-      <Icon name="chevronDown" size={16} />
-    </summary>
+  <Modal open={settingsOpen} title="Timer anpassen" on:close={() => (settingsOpen = false)}>
     <FocusSettings showRound={false} />
-  </details>
+  </Modal>
 </div>
 
 <style>
+  .focus-head-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
   .auto-next {
     display: flex;
     align-items: center;
@@ -504,10 +564,7 @@
   :global(body.pomodoro-immersive .scrim) { display:none !important; }
   :global(body.pomodoro-immersive #app-sidebar) { display:none; }
 
-  .focus-intro { margin-top:var(--space-2); max-width:52ch; color:var(--ink-2); font-size:var(--text-sm); }
   .focus-toggle { flex:none; }
-  /* Phone: the title and an icon-sized Vollbild button share one line. */
-  :global([data-phone]) .focus-intro { display:none; }
   /* Phone: a smaller ring so "Fokus starten" sits above the dock without scrolling. */
   :global([data-phone]) .timer-card:is(.theme-ring, .theme-wave, .theme-square) .ring-wrap { width: min(64vw, clamp(170px, 100dvh - 620px, 240px)); }
   :global([data-phone]) .focus-head { flex-direction:row; align-items:center; }
@@ -517,7 +574,7 @@
     :global([data-phone]) .timer-card:not(.focus-mode .timer-card) { gap: var(--space-2); padding: var(--space-3); }
     :global([data-phone]) .duration .chip { min-height: 34px; }
   }
-  .focus-mode .focus-head, .focus-mode .prefs, .focus-mode :global(.pomodoro-stats) { display:none; }
+  .focus-mode .focus-head, .focus-mode :global(.pomodoro-stats) { display:none; }
   .focus-mode {
     position:fixed; inset:0; z-index:1000; width:100vw; height:100dvh; max-width:none;
     margin:0;
@@ -567,7 +624,7 @@
     top:calc(max(16px, env(safe-area-inset-top, 0px)) + 50px);
     right:max(16px, env(safe-area-inset-right, 0px));
     width:min(360px, calc(100vw - 32px)); max-height:calc(100dvh - 90px);
-    padding:4px 16px 8px; overflow:auto;
+    padding:4px 16px 8px; overflow:auto; overscroll-behavior:contain;
     border-radius:var(--radius-large); background:var(--surface);
     box-shadow:var(--shadow-3, var(--shadow-2)), 0 0 0 1px var(--rule);
   }
@@ -757,55 +814,8 @@
     display: flex;
     gap: var(--space-2);
   }
-  .hint {
-    max-width: 44ch;
-    font-size: var(--text-xs);
-    color: var(--ink-3);
-    text-align: center;
-  }
   .timer-context { max-width:48ch; text-align:center; }
   .timer-context p { color:var(--ink-2); font-size:var(--text-sm); }
-
-  .prefs {
-    padding: 0 var(--space-5);
-  }
-  .prefs summary {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-height: 56px;
-    cursor: pointer;
-    list-style: none;
-  }
-  .prefs summary::-webkit-details-marker {
-    display: none;
-  }
-  .prefs summary:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-    border-radius: var(--radius-2);
-  }
-  .prefs summary :global(svg) {
-    flex: none;
-    color: var(--ink-3);
-    transition: transform var(--motion);
-  }
-  .prefs[open] summary :global(svg) {
-    transform: rotate(180deg);
-  }
-  .prefs[open] {
-    padding-bottom: var(--space-4);
-  }
-  .prefs-title {
-    font-size: 0.9375rem;
-    font-weight: 600;
-  }
-  .prefs-now {
-    flex: 1;
-    color: var(--ink-3);
-    font-size: var(--text-xs);
-    text-align: right;
-  }
   @media (max-width: 600px) {
     .focus-head { align-items:flex-start; flex-direction:column; }
     .timer-card { padding:var(--space-4); }

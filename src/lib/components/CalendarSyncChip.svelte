@@ -38,7 +38,7 @@
   }
 
   function openSettings() {
-    navigate('/settings/schedule?section=settings-calendars');
+    navigate('/settings/calendar?section=settings-calendars');
   }
 
   async function syncNow() {

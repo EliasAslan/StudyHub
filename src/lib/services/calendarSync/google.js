@@ -138,11 +138,6 @@ async function tokenFromServer(payload) {
   return true;
 }
 
-/** True when a lasting sign-in is stored (no click needed after a reload). */
-export async function hasLastingSignIn() {
-  return !!(await readRefresh());
-}
-
 /**
  * Get an access token. With a stored refresh token this happens in the
  * background. Otherwise `interactive` opens Google's popup (call it from a

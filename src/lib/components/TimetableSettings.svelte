@@ -36,6 +36,7 @@
   import DatePicker from './DatePicker.svelte';
   import TimeField from './TimeField.svelte';
   import Icon from './Icon.svelte';
+  import Modal from './Modal.svelte';
 
   let now = new Date();
   onMount(() => {
@@ -217,7 +218,7 @@
     event.currentTarget.parentElement?.querySelectorAll('button')[next - 1]?.focus();
   }
 
-  function save() {
+  function save(keepOpen = false) {
     if (!minutes) return toast('Ende muss nach dem Start liegen.');
     if (!form.moduleId && !form.label.trim()) return toast('Modul oder Bezeichnung angeben.');
     const payload = {
@@ -237,10 +238,14 @@
     }
     createLesson({ ...payload, timetableId: selected?.id || null });
     toast('Lektion erfasst');
-    // Ready for the next one, right after this one.
-    touched = false;
-    form = blank(payload.dayOfWeek, payload.end);
-    tick().then(() => formEl?.querySelector('#lesson-module')?.focus({ preventScroll: true }));
+    if (keepOpen) {
+      // Ready for the next one, right after this one.
+      touched = false;
+      form = blank(payload.dayOfWeek, payload.end);
+      tick().then(() => formEl?.querySelector('#lesson-module')?.focus({ preventScroll: true }));
+      return;
+    }
+    closeForm();
   }
 
   function remove(lesson) {
@@ -275,8 +280,8 @@
         </span>
       {/if}
       <span class="spacer"></span>
-      <button class="btn btn-xs btn-ghost" type="button" on:click={addPeriod}>Zeitraum anhängen</button>
-      <button class="btn btn-xs btn-ghost" type="button" on:click={() => setUp(nextYear)}>{schoolYearLabel(nextYear)} anlegen</button>
+      <button class="btn btn-xs" type="button" on:click={addPeriod}><Icon name="plus" size={12} /> Zeitraum anhängen</button>
+      <button class="btn btn-xs" type="button" on:click={() => setUp(nextYear)}><Icon name="plus" size={12} /> {schoolYearLabel(nextYear)} anlegen</button>
     </div>
 
     <div class="year-bar" role="group" aria-label="Zeiträume">
@@ -305,7 +310,7 @@
           <label class="field"><span>Beginn</span><DatePicker value={selected.from} required on:change={(e) => change({ from: e.detail })} /></label>
           <label class="field"><span>Ende</span><DatePicker value={selected.to} required on:change={(e) => change({ to: e.detail })} /></label>
         {/key}
-        <button class="icon-btn" type="button" aria-label={`${selected.name} löschen`} on:click={removePeriod}><Icon name="trash" size={15} /></button>
+        <button class="icon-btn icon-btn-bordered icon-btn-danger" type="button" aria-label={`${selected.name} löschen`} on:click={removePeriod}><Icon name="trash" size={15} /></button>
       </div>
       {#if problem}<p class="conflict" role="alert">{problem} Nichts geändert.</p>{/if}
     {/if}
@@ -349,11 +354,10 @@
     {/each}
   </div>
 
-  {#if !formOpen}
-    <button class="btn btn-sm add" type="button" on:click={() => addOn(1)}><Icon name="plus" size={14} /> Lektion hinzufügen</button>
-  {:else}
-    <form class="lesson-form" bind:this={formEl} on:submit|preventDefault={save} on:input={() => (touched = true)}>
-      <h3>{editing ? 'Lektion bearbeiten' : 'Neue Lektion'}{selected ? ` · ${selected.name}` : ''}</h3>
+  <button class="btn btn-sm add" type="button" on:click={() => addOn(1)}><Icon name="plus" size={14} /> Lektion hinzufügen</button>
+
+  <Modal open={formOpen} title={`${editing ? 'Lektion bearbeiten' : 'Neue Lektion'}${selected ? ` · ${selected.name}` : ''}`} on:close={closeForm}>
+    <form class="lesson-form" bind:this={formEl} on:submit|preventDefault={() => save(false)} on:input={() => (touched = true)}>
       <div class="day-picker" role="radiogroup" aria-label="Tag">
         {#each WEEKDAYS as day (day.value)}
           <button
@@ -395,11 +399,27 @@
         <p class="conflict" role="status">Überschneidet sich mit {conflicts.map((l) => `${lessonTitle($appState, l)} (${l.start}–${l.end})`).join(', ')}.</p>
       {/if}
       <div class="form-actions">
-        <button class="btn btn-ghost" type="button" on:click={closeForm}>{editing ? 'Abbrechen' : 'Fertig'}</button>
+        {#if editing}
+          <button
+            class="btn btn-ghost"
+            type="button"
+            on:click={() => {
+              const nextDay = form.day < 5 ? Number(form.day) + 1 : 1;
+              editing = null;
+              form = { ...form, day: nextDay };
+              touched = true;
+            }}
+          >Duplizieren</button>
+          <span class="spacer"></span>
+        {/if}
+        <button class="btn btn-ghost" type="button" on:click={closeForm}>Abbrechen</button>
+        {#if !editing}
+          <button class="btn" type="button" on:click={() => save(true)}>Weitere erfassen</button>
+        {/if}
         <button class="btn btn-primary" type="submit">{editing ? 'Speichern' : 'Erfassen'}</button>
       </div>
     </form>
-  {/if}
+  </Modal>
 </section>
 
 <style>
@@ -423,12 +443,6 @@
     font-size: 0.9375rem;
     font-weight: 600;
     letter-spacing: -0.01em;
-  }
-  h3 {
-    margin: 0;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    letter-spacing: 0;
   }
   .hint,
   .muted {
@@ -465,13 +479,18 @@
     min-height: 32px;
     padding-block: 4px;
   }
+  @media (pointer: coarse) {
+    .copy .select {
+      min-height: 44px;
+    }
+  }
 
   /* The school year as one bar: widths are real lengths, gaps are real gaps. */
   .year-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     margin-bottom: -8px;
     font-size: var(--text-sm);
   }
@@ -511,6 +530,14 @@
   .period:hover {
     background: var(--surface-tint);
   }
+  .period:active {
+    transform: scale(0.985);
+  }
+  .period:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    z-index: 2;
+  }
   .period.past {
     color: var(--ink-3);
   }
@@ -529,6 +556,8 @@
   .p-state {
     font-size: var(--text-xs);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .period.active .p-state {
     font-weight: 600;
@@ -544,10 +573,21 @@
     pointer-events: none;
   }
   .period-edit {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) minmax(132px, auto) minmax(132px, auto) auto;
+    align-items: end;
     gap: var(--space-3);
+  }
+  @media (max-width: 640px) {
+    .period-edit {
+      grid-template-columns: 1fr 1fr;
+    }
+    .period-edit .grow {
+      grid-column: 1 / -1;
+    }
+    .period-edit .icon-btn {
+      justify-self: end;
+    }
   }
   .period-edit .field {
     flex: 0 1 180px;
@@ -556,6 +596,7 @@
     flex: 1 1 180px;
   }
   .period-edit .icon-btn {
+    width: 40px;
     height: 40px;
   }
   .device-note {
@@ -611,7 +652,7 @@
     flex-direction: column;
     gap: 1px;
     width: 100%;
-    padding: 7px 8px;
+    padding: 7px 30px 7px 8px;
     border: 0;
     border-radius: 8px;
     background: transparent;
@@ -619,6 +660,7 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+    transition: background-color var(--motion-quick);
   }
   .lesson-main:hover {
     background: color-mix(in srgb, var(--c) 8%, transparent);
@@ -660,9 +702,14 @@
     background: var(--surface);
     color: var(--ink-3);
     cursor: pointer;
+    transition: opacity var(--motion-quick), color var(--motion-quick), background-color var(--motion-quick), transform 80ms var(--ease-out);
   }
   .l-del:hover {
     color: var(--danger);
+    background: var(--danger-soft);
+  }
+  .l-del:active {
+    transform: scale(0.94);
   }
   @media (hover: hover) {
     .l-del {
@@ -696,8 +743,9 @@
     gap: 2px;
     max-width: 420px;
     padding: 3px;
+    border: 1px solid var(--rule);
     border-radius: 10px;
-    background: var(--surface-tint);
+    background: var(--surface-2);
   }
   .day-option {
     min-height: 32px;
@@ -707,12 +755,20 @@
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
+    transition: color var(--motion-quick), background-color var(--motion-quick), transform 80ms var(--ease-out);
+  }
+  .day-option:hover:not([aria-checked='true']) {
+    color: var(--ink);
+  }
+  .day-option:active {
+    transform: scale(0.95);
   }
   .day-option[aria-checked='true'] {
     background: var(--surface);
     color: var(--accent-strong);
+    font-weight: 600;
     box-shadow: var(--shadow-1);
   }
   .times {
@@ -726,6 +782,7 @@
   }
   .durations {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
     min-height: 40px;
@@ -749,6 +806,8 @@
   }
   .form-actions {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
     gap: var(--space-2);
   }

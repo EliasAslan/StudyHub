@@ -89,16 +89,16 @@
   // The three you worked on last, with a look inside. Only where it saves a search.
   $: latest = [...allNotes].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 3);
   $: showLatest = !wide && !hasFilters && allNotes.length > 5;
-  $: sections = groupByTime(showLatest ? notes.filter((n) => !latest.includes(n)) : notes, new Date($clockNow));
+  $: sections = groupByTime(showLatest ? notes.filter((n) => favs.has(n.id) || !latest.includes(n)) : notes, new Date($clockNow), favs);
 
   const monthFmt = new Intl.DateTimeFormat('de-CH', { month: 'long', year: 'numeric' });
 
-  function groupByTime(list, now) {
+  function groupByTime(list, now, favSet) {
     const week = startOfWeek(now).getTime();
     const out = [];
     for (const n of list) {
       const at = n.updatedAt || n.createdAt || 0;
-      const label = favs.has(n.id) ? 'Favoriten' : at >= week ? 'Diese Woche' : at >= week - 7 * 86400000 ? 'Letzte Woche' : monthFmt.format(at);
+      const label = favSet.has(n.id) ? 'Favoriten' : at >= week ? 'Diese Woche' : at >= week - 7 * 86400000 ? 'Letzte Woche' : monthFmt.format(at);
       const last = out[out.length - 1];
       if (last?.label === label) last.items.push(n);
       else out.push({ label, items: [n] });
@@ -427,9 +427,6 @@
     place-items: center;
     flex: 1;
     min-height: 220px;
-  }
-  .list-pane.wide {
-    height: calc(var(--view-h, 100vh) - var(--space-6));
   }
   .list-pane.wide .list-scroll {
     flex: 1;

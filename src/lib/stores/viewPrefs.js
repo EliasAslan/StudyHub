@@ -29,8 +29,8 @@ export function persistedStore(key, initial) {
 export const LAYOUTS = ['zen', 'classic'];
 export const layoutPref = persistedStore('studyhub_layout', { mode: 'zen', tone: 'neutral' });
 
-/** Colour of the sidebar: grey, like the page, or a light tint (app.css, --chrome-*). */
-export const CHROME_TONES = ['neutral', 'plain', 'accent', 'program', 'sand', 'sage', 'sky'];
+/** Colour of the sidebar: neutral, darker, lighter, plain, or pure accent tint (app.css, --chrome-*). */
+export const CHROME_TONES = ['neutral', 'darker', 'lighter', 'plain', 'accent', 'program', 'sand', 'sage', 'sky'];
 
 export function applyLayout(mode, tone = 'neutral') {
   if (typeof document === 'undefined') return;
@@ -81,7 +81,6 @@ export function choiceFor(value, date) {
  * Phone mode per device: 'auto' (phones: narrow screen and a touch pointer),
  * 'on' or 'off'. Never synced: a phone and a laptop want different answers.
  */
-export const MOBILE_MODES = ['auto', 'on', 'off'];
 export const mobilePref = persistedStore('studyhub_mobile_mode', { mode: 'auto' });
 
 /** Whether phone mode applies, from the preference and the device. Pure. */

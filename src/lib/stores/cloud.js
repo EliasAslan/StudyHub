@@ -20,7 +20,7 @@ import {
 } from '../services/syncStatus.js';
 import { normalizeState } from '../data/entities.js';
 import { saveRestorePoint, contentSignature } from '../services/restorePoints.js';
-import { getState, replaceState, applyTheme, applyAccent, setSyncHandler, markCloudSynced } from './app.js';
+import { getState, replaceState, applyTheme, applyAccent, applyLook, setSyncHandler, markCloudSynced } from './app.js';
 
 const configured = isNeonConfigured();
 
@@ -222,6 +222,7 @@ async function applyMerged(result, { upload }) {
   replaceState(merged, { saveNow: true });
   applyTheme(merged.settings.theme);
   applyAccent(merged.settings.accent);
+  applyLook(merged.settings.look);
   if (upload) {
     await uploadMergedData(clientOrThrow(), merged, { cloudTables: result.cloudTables, uid: result.uid });
   }

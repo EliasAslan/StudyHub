@@ -326,6 +326,10 @@
         </section>
 
         <div class="sb-tools">
+          <a class="export-row" href="#/settings/schedule" title="Wochen-Stundenplan und Quartale bearbeiten">
+            <Icon name="clock" size={14} />
+            <span>Stundenplan bearbeiten</span>
+          </a>
           <CalendarSyncChip />
           <button
             class="export-row"
@@ -358,7 +362,10 @@
 </aside>
 
 {#if hidden && !peek}
-  <div class="peek-zone" aria-hidden="true" on:mouseenter={showPeek}></div>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="peek-zone" on:mouseenter={showPeek}>
+    <button class="grip" type="button" aria-label="Kalender-Seitenleiste zeigen" title="Kalender-Seitenleiste zeigen" on:click={showPeek}><i aria-hidden="true"></i></button>
+  </div>
 {/if}
 
 <style>
@@ -419,6 +426,7 @@
       height: auto;
       padding-top: 10px;
       border-radius: 14px;
+      background: var(--chrome-tint);
       box-shadow: var(--sidebar-lift);
     }
   }
@@ -426,7 +434,32 @@
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 60;
-    width: 10px;
+    display: flex;
+    align-items: center;
+    width: 12px;
+  }
+  .grip {
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: 72px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .grip i {
+    width: 4px;
+    height: 44px;
+    border-radius: 999px;
+    background: var(--rule-strong);
+    opacity: 0.45;
+    transition: opacity var(--motion-quick), background-color var(--motion-quick);
+  }
+  .grip:hover i,
+  .grip:focus-visible i {
+    opacity: 1;
+    background: var(--accent);
   }
 
   .sidebar-body {

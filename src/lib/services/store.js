@@ -33,14 +33,6 @@ export function generateId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
-export function clone(obj) {
-  return JSON.parse(JSON.stringify(obj));
-}
-
-export function getSeedData() {
-  return defaultState();
-}
-
 /** Load state. A failed read never overwrites stored data and latches saves off. */
 export function load() {
   let raw;
@@ -149,10 +141,23 @@ export function deleteWithTombstone(state, collection, id, now = Date.now()) {
   }
 
   if (collection === 'topics') {
-    for (const n of state.notes || []) if (n.topicId === id) n.topicId = null;
-    for (const h of state.homework || []) if (h.topicId === id) h.topicId = null;
+    for (const n of state.notes || []) {
+      if (n.topicId === id) {
+        n.topicId = null;
+        n.updatedAt = now;
+      }
+    }
+    for (const h of state.homework || []) {
+      if (h.topicId === id) {
+        h.topicId = null;
+        h.updatedAt = now;
+      }
+    }
     for (const e of state.exams || []) {
-      if (Array.isArray(e.topicIds)) e.topicIds = e.topicIds.filter((t) => t !== id);
+      if (Array.isArray(e.topicIds) && e.topicIds.includes(id)) {
+        e.topicIds = e.topicIds.filter((t) => t !== id);
+        e.updatedAt = now;
+      }
     }
   }
 
@@ -333,6 +338,7 @@ export function importData(jsonString) {
         accent: /^#[0-9a-fA-F]{6}$/.test(m?.accent) ? m.accent : '#4f46e5',
         order: Number.isFinite(m?.order) ? m.order : i,
         attachments: Array.isArray(m?.attachments) ? m.attachments : [],
+        overviewNoteId: typeof m?.overviewNoteId === 'string' && m.overviewNoteId ? m.overviewNoteId : null,
         createdAt: cleanTimestamp(m?.createdAt, now),
         updatedAt: cleanTimestamp(m?.updatedAt, now),
       };
@@ -407,6 +413,7 @@ export function importData(jsonString) {
       label: cleanText(l?.label, 120),
       url: cleanText(l?.url, 1000),
       kind: LINK_KINDS.includes(l?.kind) ? l.kind : 'custom',
+      color: cleanText(l?.color, 40),
       order: Number.isFinite(l?.order) ? l.order : i,
       createdAt: cleanTimestamp(l?.createdAt, now),
       updatedAt: cleanTimestamp(l?.updatedAt, now),
@@ -624,17 +631,5 @@ export function summarizeSessions(sessions = []) {
     focusMinutes: Math.round(focusMinutes),
     breaks: breaks.length,
     averageDuration: work.length > 0 ? Math.round(focusMinutes / work.length) : 0,
-  };
-}
-
-export function getSessionStats(state) {
-  const sessions = state?.sessions || [];
-  const summary = summarizeSessions(sessions);
-  return {
-    total: sessions.length,
-    completedWorkMinutes: summary.focusMinutes,
-    completedBreaks: summary.breaks,
-    averageDuration: summary.averageDuration,
-    completedWorkRounds: summary.workRounds,
   };
 }

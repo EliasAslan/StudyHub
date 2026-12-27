@@ -3,13 +3,13 @@
    * Unified Homework create/edit dialog — single source of truth across
    * Homework, Calendar, ModuleDetail, Home/Shell quick capture, and Phone CommandCenter.
    */
-  import { createEventDispatcher } from 'svelte';
-  import { appState, createHomework, updateHomework } from '../stores/app.js';
+  import { createEventDispatcher, tick } from 'svelte';
+  import { appState, createHomework, updateHomework, deleteHomework, restoreEntity } from '../stores/app.js';
   import { now as clockNow } from '../stores/clock.js';
   import { todayKey, addDays } from '../data/dates.js';
   import { parseCapture } from '../data/naturalDate.js';
   import { RECURRENCE_OPTIONS, recurrenceFromValue, recurrenceValue } from '../data/recurrence.js';
-  import { formatMinutes } from '../data/planning.js';
+  import { formatMinutes, lessonsOnDate } from '../data/planning.js';
   import { toast } from '../stores/toast.js';
   import Modal from './Modal.svelte';
   import DatePicker from './DatePicker.svelte';
@@ -32,6 +32,7 @@
   const ESTIMATES = [15, 30, 45, 60, 90];
 
   let wasOpen = false;
+  let titleInput;
   let title = '';
   let dueDate = '';
   let noDueDate = false;
@@ -136,7 +137,32 @@
     dispatch('close');
   }
 
-  function save() {
+  $: recentSubjects = (() => {
+    if (homework || lockModule) return [];
+    const seen = new Set();
+    const out = [];
+    const today = todayKey(dayNow);
+    const offsets = [0, -1, -2, -3];
+    for (const off of offsets) {
+      const k = addDays(today, off);
+      const dayLabel = off === 0 ? 'Heute' : off === -1 ? 'Gestern' : '';
+      if (!dayLabel) {
+        const d = new Date(`${k}T12:00:00`);
+        if (d.getDay() === 0 || d.getDay() === 6) continue;
+      }
+      for (const l of lessonsOnDate($appState, k)) {
+        if (!l.moduleId || seen.has(l.moduleId)) continue;
+        const m = modules.find((x) => x.id === l.moduleId);
+        if (!m) continue;
+        seen.add(l.moduleId);
+        out.push({ id: m.id, label: m.code || m.title, dayLabel: dayLabel || 'Kürzlich' });
+      }
+      if (out.length >= 6) break;
+    }
+    return out.slice(0, 6);
+  })();
+
+  function save(keepOpen = false) {
     const finalTitle = (!homework && parsed ? parsed.title : title.trim()) || title.trim();
     if (!finalTitle) return;
 
@@ -164,9 +190,40 @@
       : createHomework(payload);
 
     toast(homework ? 'Hausaufgabe gespeichert' : 'Hausaufgabe erfasst');
-    open = false;
     dispatch('saved', saved);
+    if (keepOpen && !homework) {
+      title = '';
+      smartOverrides = {};
+      dateTouched = false;
+      dueDate = defaultDueDate();
+      noDueDate = false;
+      estimate = '';
+      estimateTouched = false;
+      important = false;
+      importantTouched = false;
+      steps = [];
+      newStep = '';
+      recurrence = 'none';
+      // Keep picked module for rapid logging of the same subject
+      moduleTouched = Boolean(finalModuleId);
+      moduleId = finalModuleId || '';
+      tick().then(() => titleInput?.focus?.());
+      return;
+    }
+    open = false;
     dispatch('close');
+  }
+
+  function remove() {
+    if (!homework) return;
+    const snapshot = { ...homework };
+    deleteHomework(homework.id);
+    open = false;
+    dispatch('deleted', snapshot);
+    dispatch('close');
+    toast('Hausaufgabe gelöscht', {
+      action: { label: 'Rückgängig', fn: () => restoreEntity('homework', snapshot) },
+    });
   }
 
   /** Leaving for a note keeps what was changed here. */
@@ -178,10 +235,11 @@
 </script>
 
 <Modal {open} title={homework ? 'Hausaufgabe bearbeiten' : 'Neue Hausaufgabe'} on:close={close}>
-  <form class="stack" id={uid} on:submit|preventDefault={save}>
+  <form class="stack" id={uid} on:submit|preventDefault={() => save(false)}>
     <div class="field">
       <span id="{uid}-title-label">Titel</span>
       <SmartInput
+        bind:this={titleInput}
         ariaLabelledby="{uid}-title-label"
         autofocus
         bind:value={title}
@@ -219,6 +277,23 @@
         dateTouched = true;
       }}
     />
+
+    {#if recentSubjects.length}
+      <div class="recent-subjects" role="group" aria-label="Kürzlich im Unterricht">
+        <span class="recent-label">Kürzlich:</span>
+        {#each recentSubjects as sub (sub.id)}
+          <button
+            class="chip"
+            type="button"
+            aria-pressed={shownModule === sub.id}
+            on:click={() => {
+              moduleId = sub.id;
+              moduleTouched = true;
+            }}
+          >{sub.label}</button>
+        {/each}
+      </div>
+    {/if}
 
     <div class="two">
       {#if !lockModule}
@@ -323,7 +398,18 @@
   </form>
 
   <svelte:fragment slot="footer">
+    {#if homework}
+      <button class="btn btn-ghost danger" type="button" on:click={remove}>
+        <Icon name="trash" size={15} /> Löschen
+      </button>
+    {/if}
+    <span class="spacer"></span>
     <button class="btn btn-ghost" type="button" on:click={close}>Abbrechen</button>
+    {#if !homework}
+      <button class="btn" type="button" disabled={!title.trim()} on:click={() => save(true)}>
+        Speichern & nächste
+      </button>
+    {/if}
     <button class="btn btn-primary" type="submit" form={uid} disabled={!title.trim()}>
       {homework ? 'Speichern' : 'Erfassen'}
     </button>
@@ -331,6 +417,22 @@
 </Modal>
 
 <style>
+  .spacer {
+    flex: 1;
+  }
+  .danger {
+    color: var(--danger);
+  }
+  .recent-subjects {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .recent-label {
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+  }
   .stack {
     display: flex;
     flex-direction: column;
@@ -358,7 +460,7 @@
   .plain legend {
     font-size: var(--text-xs);
     font-weight: 500;
-    color: var(--ink-muted);
+    color: var(--ink-2);
     margin-bottom: 6px;
   }
   .chip-row {

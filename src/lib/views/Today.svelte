@@ -180,7 +180,7 @@
             {#if context.plannedMinutes}
               {formatMinutes(context.plannedMinutes)} geplant
             {:else if context.lessonsLeft}
-              noch {context.lessonsLeft} {context.lessonsLeft === 1 ? 'Lekt.' : 'Lekt.'}
+              noch {context.lessonsLeft} {context.lessonsLeft === 1 ? 'Lektion' : 'Lektionen'}
             {:else}
               Tagesplan
             {/if}
@@ -377,7 +377,7 @@
     date={plan.date || ''}
     start={plan.start || ''}
     on:close={() => (plan = null)}
-    on:saved={() => (plan = null)}
+    on:saved={(e) => { if (!e.detail?.keepOpen) plan = null; }}
   />
 {/if}
 
@@ -512,16 +512,14 @@
     white-space: nowrap;
   }
   .glance-tile.warn {
-    border-color: color-mix(in srgb, var(--warn) 32%, var(--rule));
-    background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface));
+    border-color: color-mix(in srgb, var(--warn) 36%, var(--rule));
   }
   .glance-tile.warn .glance-v,
   .glance-tile.warn .glance-s {
     color: var(--warn);
   }
   .glance-tile.exam-soon {
-    border-color: color-mix(in srgb, var(--ev-exam) 30%, var(--rule));
-    background: color-mix(in srgb, var(--ev-exam-bg) 75%, var(--surface));
+    border-color: color-mix(in srgb, var(--ev-exam) 34%, var(--rule));
   }
   .glance-tile.exam-soon .glance-v {
     color: var(--ev-exam);

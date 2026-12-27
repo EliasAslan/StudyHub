@@ -62,6 +62,13 @@
     else onOpen(`/calendar?date=${row.date}`);
   }
 
+  function openRow(row) {
+    if (row.kind === 'exam') onOpen(`/exams?id=${encodeURIComponent(row.id)}`);
+    else if (row.kind === 'unplanned') onOpen(`/homework?id=${encodeURIComponent(row.id)}`);
+    else if (row.kind === 'conflict') onOpen(`/calendar?session=${encodeURIComponent(row.id)}`);
+    else onOpen(`/calendar?date=${row.date}`);
+  }
+
   function actionLabel(row) {
     if (row.kind === 'conflict') return 'Ansehen';
     if (row.kind === 'tight') return 'Woche';
@@ -70,6 +77,7 @@
 </script>
 
 <div class="ahead">
+  <p class="days-legend">Freie Zeit · nächste 7 Tage</p>
   <nav class="days" aria-label="Die nächsten sieben Tage">
     {#each ahead.week as day (day.key)}
       {@const tight = day.neededMinutes > day.freeMinutes + day.plannedMinutes && !day.freeDay}
@@ -92,15 +100,15 @@
         {@const mod = moduleOf(row.moduleId)}
         <li class="row {row.kind}">
           <span class="when">{row.kind === 'tight' ? '' : shortDay(row.date)}</span>
-          <span class="main">
+          <button class="main row-open" type="button" on:click={() => openRow(row)}>
             <span class="title">
               {#if mod}<i class="dot" style:background={mod.accent || 'var(--accent)'} aria-hidden="true"></i>{/if}
-              {row.kind === 'tight' ? `${row.title} wird knapp` : row.title}
+              <span class="title-text">{row.kind === 'tight' ? `${row.title} wird knapp` : row.title}</span>
             </span>
             <span class="text" class:warn={row.needsAction}>{row.kind === 'exam' ? `Prüfung · ${row.text}` : row.text}</span>
-          </span>
+          </button>
           {#if actionLabel(row)}
-            <button class="row-btn" type="button" on:click={() => act(row)}>{actionLabel(row)}</button>
+            <button class="row-btn" type="button" aria-label={`${actionLabel(row)}: ${row.title}`} on:click={() => act(row)}>{actionLabel(row)}</button>
           {/if}
         </li>
       {/each}
@@ -116,6 +124,24 @@
 </div>
 
 <style>
+  .days-legend {
+    margin: 0 0 6px;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  .row-open {
+    border: 0;
+    background: none;
+    padding: 0;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .row-open:hover .title {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .ahead {
     display: flex;
     flex-direction: column;
@@ -218,9 +244,12 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
-    overflow: hidden;
     font-size: var(--text-sm);
     font-weight: 500;
+  }
+  .title-text {
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

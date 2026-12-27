@@ -39,9 +39,8 @@
     <Icon name={isCalendar ? 'calendar' : 'today'} size={16} />
   </button>
 {:else}
-  <div
+  <nav
     class="ws-dock-switch"
-    role="navigation"
     aria-label="Workspace wechseln"
     style:--ws-idx={isCalendar ? 1 : 0}
   >
@@ -54,7 +53,7 @@
       use:hint={{ text: 'Study-Workspace', shortcut: studyHint }}
       on:click={onStudyClick}
     >
-      <span class="ws-dot study" aria-hidden="true"></span>
+      <Icon name="today" size={14} />
       <span>Study</span>
     </a>
     <a
@@ -65,10 +64,10 @@
       use:hint={{ text: 'Kalender-Workspace', shortcut: calHint }}
       on:click={onCalendarClick}
     >
-      <span class="ws-dot cal" aria-hidden="true"></span>
+      <Icon name="calendar" size={14} />
       <span>Kalender</span>
     </a>
-  </div>
+  </nav>
 {/if}
 
 <style>
@@ -78,22 +77,22 @@
     grid-template-columns: 1fr 1fr;
     flex: 1;
     min-width: 0;
-    padding: 3px;
+    padding: 2px;
     border-radius: 10px;
     background: var(--chrome-hover);
     box-shadow: inset 0 0 0 1px var(--rule);
   }
   .ws-thumb {
     position: absolute;
-    top: 3px;
-    bottom: 3px;
-    left: 3px;
-    width: calc(50% - 3px);
-    border-radius: 7px;
+    top: 2px;
+    bottom: 2px;
+    left: 2px;
+    width: calc(50% - 2px);
+    border-radius: 8px;
     background: var(--chrome-raised);
-    box-shadow: 0 0 0 1px var(--frame-edge), 0 1px 4px rgb(20 19 17 / 0.09);
+    box-shadow: 0 0 0 1px var(--frame-edge), 0 1px 3px rgb(20 19 17 / 0.08);
     transform: translate3d(calc(var(--ws-idx, 0) * 100%), 0, 0);
-    transition: transform 360ms cubic-bezier(0.22, 1.12, 0.36, 1);
+    transition: transform 240ms var(--ease-out);
     pointer-events: none;
   }
   .ws-opt {
@@ -105,52 +104,33 @@
     gap: 6px;
     height: 28px;
     padding: 0 8px;
-    border-radius: 7px;
+    border-radius: 8px;
     color: var(--ink-2);
-    font-size: 0.78rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     text-decoration: none;
     white-space: nowrap;
-    transition: color 150ms var(--ease-out), transform 100ms var(--ease-out);
+    transition: color 140ms var(--ease-out), transform 100ms var(--ease-out);
   }
   .ws-opt:hover {
     color: var(--ink);
   }
   .ws-opt:active {
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
   .ws-opt.active {
     color: var(--ink);
     font-weight: 600;
   }
-  .ws-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    flex: none;
-    transition: transform 200ms var(--ease-out), opacity 160ms var(--ease-out);
-  }
-  .ws-dot.study {
-    background: var(--accent);
-    opacity: 0.55;
-  }
-  .ws-dot.cal {
-    background: var(--ev-session);
-    opacity: 0.55;
-  }
-  .ws-opt.active .ws-dot {
-    opacity: 1;
-    transform: scale(1.15);
-  }
 
   .ws-rail-btn {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 9px;
+    border-radius: 8px;
     background: var(--chrome-raised);
     box-shadow: 0 0 0 1px var(--frame-edge);
     color: var(--ink);
@@ -172,8 +152,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .ws-thumb,
-    .ws-opt,
-    .ws-dot {
+    .ws-opt {
       transition: none;
     }
   }

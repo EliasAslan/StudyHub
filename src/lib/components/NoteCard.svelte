@@ -25,12 +25,13 @@
   /** Card preview: read like text, not like Markdown source. */
   function plainExcerpt(body) {
     return String(body || '')
+      .replace(/```[\s\S]*?```/g, ' ')
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
       .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
       .replace(/\[\[([^\]]+)\]\]/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+\.\s+)/gm, '')
-      .replace(/(\*\*|__|~~|`)/g, '')
+      .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s*|[-*+]\s+|\d+\.\s+)/gm, '')
+      .replace(/(\*\*|__|~~|`|\*|_)/g, '')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 160);

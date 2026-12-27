@@ -184,7 +184,7 @@
               <span class="p-counts muted">{p.counts?.notes ?? 0} Notizen · {p.counts?.homework ?? 0} Hausaufgaben · {p.counts?.exams ?? 0} Prüfungen</span>
               <span class="p-actions">
                 <button class="btn btn-xs" type="button" on:click={() => (confirmPoint = p)}>Wiederherstellen</button>
-                <button class="icon-btn" type="button" aria-label="Punkt löschen" on:click={() => removePoint(p)}><Icon name="trash" size={13} /></button>
+                <button class="icon-btn icon-btn-sm icon-btn-danger" type="button" aria-label="Punkt löschen" on:click={() => removePoint(p)}><Icon name="trash" size={13} /></button>
               </span>
             </li>
           {/each}
@@ -290,10 +290,6 @@
     letter-spacing: -0.02em;
     color: var(--ink);
   }
-  /* The refresh button sits flush right and does not make the title row taller. */
-  .section-title .btn {
-    margin: -6px -12px -6px 0;
-  }
   .muted.small {
     margin: 0;
     color: var(--ink-3);
@@ -305,11 +301,20 @@
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-4);
+    gap: var(--space-2) var(--space-4);
     padding: 12px 0;
     border-top: 1px solid var(--rule);
+  }
+  .text {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+  .row > .btn {
+    flex: none;
+    white-space: nowrap;
   }
   .row:first-child {
     border-top: 0;
@@ -391,12 +396,20 @@
   .link-like {
     background: none;
     border: 0;
+    border-radius: 4px;
     padding: 0;
-    color: var(--accent);
+    color: var(--accent-strong);
     font: inherit;
     font-size: var(--text-sm);
     cursor: pointer;
     text-align: left;
+    overflow-wrap: anywhere;
+    transition: color var(--motion-quick);
+  }
+  .link-like:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .btn-row {
     display: flex;
@@ -415,21 +428,6 @@
   }
   .diag dd {
     margin: 0;
-  }
-  .icon-btn {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border: 0;
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--ink-3);
-    cursor: pointer;
-  }
-  .icon-btn:hover {
-    color: var(--danger);
-    background: var(--danger-soft);
   }
   @media (max-width: 560px) {
     .points li {

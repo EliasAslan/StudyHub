@@ -44,10 +44,10 @@
         </button>
       {/each}
     </div>
-    <label class="field">
-      <span>Anderes Datum</span>
-      <DatePicker bind:value={custom} />
-    </label>
+    <div class="field">
+      <span id="reschedule-date-label">Anderes Datum</span>
+      <DatePicker bind:value={custom} ariaLabelledby="reschedule-date-label" />
+    </div>
   {/if}
   <svelte:fragment slot="footer">
     <button class="btn btn-ghost" type="button" on:click={() => dispatch('close')}>Abbrechen</button>

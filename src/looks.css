@@ -1,182 +1,226 @@
 /* Looks (Einstellungen > Darstellung): each one is a whole direction, drawn for
-   light and dark. "stein" is the default in app.css. An element can carry
-   data-look and data-theme itself; that is how the previews are drawn.
+   light and dark. "stein" is the default in app.css; explicit [data-look="stein"]
+   blocks ensure the Stein preview card never inherits another active look's tokens.
    Text colours keep at least 4.5:1 on --surface-2 (tests/looks.test.js). */
 
+[data-look="stein"] {
+  --bg: #f5f4f0;
+  --frame: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #efeee9;
+  --surface-sunken: #f7f6f2;
+  --surface-soft: #f7f6f2;
+  --surface-tint: #e7e5df;
+  --ink: #141311;
+  --ink-2: #3b3934;
+  --ink-3: #524f49;
+  --rule: rgb(20 19 17 / 0.10);
+  --rule-soft: rgb(20 19 17 / 0.06);
+  --rule-strong: rgb(20 19 17 / 0.18);
+  --chrome-neutral: #f4f4f2;
+  --chrome-cal: #f2f4f3;
+  --chrome-ink: #24221f;
+  --chrome-hover: rgb(20 19 17 / 0.065);
+  --chrome-active: rgb(20 19 17 / 0.11);
+  --frame-edge: rgb(20 19 17 / 0.115);
+}
+
+[data-theme="dark"][data-look="stein"] {
+  --bg: #141412;
+  --frame: #141412;
+  --surface: #1e1e1b;
+  --surface-2: #2a2926;
+  --surface-sunken: #11110f;
+  --surface-soft: #1e1e1b;
+  --surface-tint: #33312d;
+  --ink: #f4f3ef;
+  --ink-2: #bcb9b1;
+  --ink-3: #99968e;
+  --rule: rgb(244 243 239 / 0.11);
+  --rule-soft: rgb(244 243 239 / 0.07);
+  --rule-strong: rgb(244 243 239 / 0.20);
+  --chrome-neutral: #1b1b1a;
+  --chrome-cal: #1a1d1c;
+  --chrome-ink: #e2dfd8;
+  --chrome-hover: rgb(244 243 239 / 0.075);
+  --chrome-active: rgb(244 243 239 / 0.13);
+  --frame-edge: rgb(244 243 239 / 0.11);
+}
+
 [data-look="papier"] {
-  --bg: #f3ead8;
-  --frame: #fffcf4;
-  --surface: #fffefa;
-  --surface-2: #f4ecdb;
-  --surface-sunken: #faf4e6;
-  --surface-soft: #faf4e6;
-  --surface-tint: #ebe0ca;
-  --ink: #2b2118;
-  --ink-2: #51432f;
-  --ink-3: #695839;
-  --rule: rgb(43 33 24 / 0.1);
-  --rule-soft: rgb(43 33 24 / 0.06);
-  --rule-strong: rgb(43 33 24 / 0.18);
-  --chrome-neutral: #e9dec6;
-  --chrome-cal: #e2dfc9;
-  --chrome-ink: #2b2118;
-  --chrome-hover: rgb(43 33 24 / 0.07);
-  --chrome-active: rgb(43 33 24 / 0.12);
-  --frame-edge: rgb(43 33 24 / 0.12);
+  --bg: #f6f3ec;
+  --frame: #fffefb;
+  --surface: #ffffff;
+  --surface-2: #f1ede4;
+  --surface-sunken: #f8f5ef;
+  --surface-soft: #f8f5ef;
+  --surface-tint: #eae4d8;
+  --ink: #1e1913;
+  --ink-2: #483e32;
+  --ink-3: #635645;
+  --rule: rgb(30 25 19 / 0.09);
+  --rule-soft: rgb(30 25 19 / 0.055);
+  --rule-strong: rgb(30 25 19 / 0.17);
+  --chrome-neutral: #f5f2eb;
+  --chrome-cal: #f3f1ea;
+  --chrome-ink: #1e1913;
+  --chrome-hover: rgb(30 25 19 / 0.06);
+  --chrome-active: rgb(30 25 19 / 0.11);
+  --frame-edge: rgb(30 25 19 / 0.11);
 }
 
 [data-theme="dark"][data-look="papier"] {
-  --bg: #1a1611;
-  --frame: #1a1611;
-  --surface: #241f18;
-  --surface-2: #31291f;
-  --surface-sunken: #14110d;
-  --surface-soft: #241f18;
-  --surface-tint: #3a3125;
-  --ink: #f5ecdc;
-  --ink-2: #cdbfa8;
-  --ink-3: #ad9f86;
-  --rule: rgb(245 236 220 / 0.11);
-  --rule-soft: rgb(245 236 220 / 0.07);
-  --rule-strong: rgb(245 236 220 / 0.2);
-  --chrome-neutral: #2d261d;
-  --chrome-cal: #292a1f;
-  --chrome-ink: #f5ecdc;
-  --chrome-hover: rgb(245 236 220 / 0.07);
-  --chrome-active: rgb(245 236 220 / 0.12);
-  --frame-edge: rgb(245 236 220 / 0.12);
+  --bg: #161411;
+  --frame: #161411;
+  --surface: #1f1c18;
+  --surface-2: #2b2721;
+  --surface-sunken: #12100e;
+  --surface-soft: #1f1c18;
+  --surface-tint: #353028;
+  --ink: #f5efe6;
+  --ink-2: #c9bfb0;
+  --ink-3: #a69c8c;
+  --rule: rgb(245 239 230 / 0.10);
+  --rule-soft: rgb(245 239 230 / 0.06);
+  --rule-strong: rgb(245 239 230 / 0.19);
+  --chrome-neutral: #1d1a16;
+  --chrome-cal: #1c1b17;
+  --chrome-ink: #f5efe6;
+  --chrome-hover: rgb(245 239 230 / 0.07);
+  --chrome-active: rgb(245 239 230 / 0.12);
+  --frame-edge: rgb(245 239 230 / 0.11);
 }
 
 [data-look="nebel"] {
-  --bg: #e9eef4;
-  --frame: #fbfcfe;
+  --bg: #f3f5f8;
+  --frame: #ffffff;
   --surface: #ffffff;
-  --surface-2: #e9eef5;
-  --surface-sunken: #f3f6fa;
-  --surface-soft: #f3f6fa;
-  --surface-tint: #dce4ee;
-  --ink: #101923;
-  --ink-2: #33414f;
-  --ink-3: #4b5a69;
-  --rule: rgb(16 25 35 / 0.1);
-  --rule-soft: rgb(16 25 35 / 0.06);
-  --rule-strong: rgb(16 25 35 / 0.18);
-  --chrome-neutral: #d9e1ea;
-  --chrome-cal: #d5e2e8;
-  --chrome-ink: #101923;
-  --chrome-hover: rgb(16 25 35 / 0.07);
-  --chrome-active: rgb(16 25 35 / 0.12);
-  --frame-edge: rgb(16 25 35 / 0.12);
+  --surface-2: #edf0f4;
+  --surface-sunken: #f6f8fa;
+  --surface-soft: #f6f8fa;
+  --surface-tint: #e4e8ee;
+  --ink: #111820;
+  --ink-2: #384452;
+  --ink-3: #526070;
+  --rule: rgb(17 24 32 / 0.09);
+  --rule-soft: rgb(17 24 32 / 0.055);
+  --rule-strong: rgb(17 24 32 / 0.17);
+  --chrome-neutral: #f2f4f7;
+  --chrome-cal: #f0f3f6;
+  --chrome-ink: #111820;
+  --chrome-hover: rgb(17 24 32 / 0.06);
+  --chrome-active: rgb(17 24 32 / 0.11);
+  --frame-edge: rgb(17 24 32 / 0.11);
 }
 
 [data-theme="dark"][data-look="nebel"] {
-  --bg: #0f141b;
-  --frame: #0f141b;
-  --surface: #18202a;
-  --surface-2: #243040;
-  --surface-sunken: #0b0f15;
-  --surface-soft: #18202a;
-  --surface-tint: #2b394b;
-  --ink: #eaf0f7;
-  --ink-2: #b5c1cf;
-  --ink-3: #93a2b3;
-  --rule: rgb(234 240 247 / 0.11);
-  --rule-soft: rgb(234 240 247 / 0.07);
-  --rule-strong: rgb(234 240 247 / 0.2);
-  --chrome-neutral: #1f2935;
-  --chrome-cal: #1c2c36;
-  --chrome-ink: #eaf0f7;
-  --chrome-hover: rgb(234 240 247 / 0.07);
-  --chrome-active: rgb(234 240 247 / 0.12);
-  --frame-edge: rgb(234 240 247 / 0.12);
+  --bg: #111418;
+  --frame: #111418;
+  --surface: #181d23;
+  --surface-2: #242b33;
+  --surface-sunken: #0d1014;
+  --surface-soft: #181d23;
+  --surface-tint: #2d3640;
+  --ink: #eef2f6;
+  --ink-2: #b8c2cd;
+  --ink-3: #95a2b0;
+  --rule: rgb(238 242 246 / 0.10);
+  --rule-soft: rgb(238 242 246 / 0.06);
+  --rule-strong: rgb(238 242 246 / 0.19);
+  --chrome-neutral: #171c22;
+  --chrome-cal: #161c21;
+  --chrome-ink: #eef2f6;
+  --chrome-hover: rgb(238 242 246 / 0.07);
+  --chrome-active: rgb(238 242 246 / 0.12);
+  --frame-edge: rgb(238 242 246 / 0.11);
 }
 
 [data-look="wald"] {
-  --bg: #e8efe6;
-  --frame: #fbfdfa;
+  --bg: #f3f5f3;
+  --frame: #ffffff;
   --surface: #ffffff;
-  --surface-2: #e8efe6;
-  --surface-sunken: #f2f6f0;
-  --surface-soft: #f2f6f0;
-  --surface-tint: #dae5d8;
-  --ink: #142019;
-  --ink-2: #35463b;
-  --ink-3: #4c5e52;
-  --rule: rgb(20 32 25 / 0.1);
-  --rule-soft: rgb(20 32 25 / 0.06);
-  --rule-strong: rgb(20 32 25 / 0.18);
-  --chrome-neutral: #d6e1d5;
-  --chrome-cal: #d2e2dc;
-  --chrome-ink: #142019;
-  --chrome-hover: rgb(20 32 25 / 0.07);
-  --chrome-active: rgb(20 32 25 / 0.12);
-  --frame-edge: rgb(20 32 25 / 0.12);
+  --surface-2: #ecefeb;
+  --surface-sunken: #f6f8f6;
+  --surface-soft: #f6f8f6;
+  --surface-tint: #e3e8e3;
+  --ink: #141c17;
+  --ink-2: #39463e;
+  --ink-3: #526157;
+  --rule: rgb(20 28 23 / 0.09);
+  --rule-soft: rgb(20 28 23 / 0.055);
+  --rule-strong: rgb(20 28 23 / 0.17);
+  --chrome-neutral: #f2f5f2;
+  --chrome-cal: #f0f4f1;
+  --chrome-ink: #141c17;
+  --chrome-hover: rgb(20 28 23 / 0.06);
+  --chrome-active: rgb(20 28 23 / 0.11);
+  --frame-edge: rgb(20 28 23 / 0.11);
 }
 
 [data-theme="dark"][data-look="wald"] {
-  --bg: #0f1511;
-  --frame: #0f1511;
-  --surface: #18201a;
-  --surface-2: #253028;
-  --surface-sunken: #0b100d;
-  --surface-soft: #18201a;
-  --surface-tint: #2c3930;
-  --ink: #eaf2ec;
-  --ink-2: #b4c3b8;
-  --ink-3: #92a497;
-  --rule: rgb(234 242 236 / 0.11);
-  --rule-soft: rgb(234 242 236 / 0.07);
-  --rule-strong: rgb(234 242 236 / 0.2);
-  --chrome-neutral: #1f2a22;
-  --chrome-cal: #1c2b28;
-  --chrome-ink: #eaf2ec;
-  --chrome-hover: rgb(234 242 236 / 0.07);
-  --chrome-active: rgb(234 242 236 / 0.12);
-  --frame-edge: rgb(234 242 236 / 0.12);
+  --bg: #111512;
+  --frame: #111512;
+  --surface: #181e1a;
+  --surface-2: #242c26;
+  --surface-sunken: #0d110e;
+  --surface-soft: #181e1a;
+  --surface-tint: #2d3730;
+  --ink: #eef3ef;
+  --ink-2: #b8c4bc;
+  --ink-3: #95a49a;
+  --rule: rgb(238 243 239 / 0.10);
+  --rule-soft: rgb(238 243 239 / 0.06);
+  --rule-strong: rgb(238 243 239 / 0.19);
+  --chrome-neutral: #171d19;
+  --chrome-cal: #161c18;
+  --chrome-ink: #eef3ef;
+  --chrome-hover: rgb(238 243 239 / 0.07);
+  --chrome-active: rgb(238 243 239 / 0.12);
+  --frame-edge: rgb(238 243 239 / 0.11);
 }
 
 [data-look="pflaume"] {
-  --bg: #f1eaf2;
-  --frame: #fefbfe;
+  --bg: #f5f4f6;
+  --frame: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f2eaf3;
-  --surface-sunken: #f8f3f9;
-  --surface-soft: #f8f3f9;
-  --surface-tint: #e8dcea;
-  --ink: #22162a;
-  --ink-2: #4a3a52;
-  --ink-3: #64526c;
-  --rule: rgb(34 22 42 / 0.1);
-  --rule-soft: rgb(34 22 42 / 0.06);
-  --rule-strong: rgb(34 22 42 / 0.18);
-  --chrome-neutral: #e5dbe7;
-  --chrome-cal: #dfdcea;
-  --chrome-ink: #22162a;
-  --chrome-hover: rgb(34 22 42 / 0.07);
-  --chrome-active: rgb(34 22 42 / 0.12);
-  --frame-edge: rgb(34 22 42 / 0.12);
+  --surface-2: #efedf2;
+  --surface-sunken: #f8f7f9;
+  --surface-soft: #f8f7f9;
+  --surface-tint: #e7e4ec;
+  --ink: #1b1620;
+  --ink-2: #443b4d;
+  --ink-3: #5d5267;
+  --rule: rgb(27 22 32 / 0.09);
+  --rule-soft: rgb(27 22 32 / 0.055);
+  --rule-strong: rgb(27 22 32 / 0.17);
+  --chrome-neutral: #f4f2f6;
+  --chrome-cal: #f2f1f5;
+  --chrome-ink: #1b1620;
+  --chrome-hover: rgb(27 22 32 / 0.06);
+  --chrome-active: rgb(27 22 32 / 0.11);
+  --frame-edge: rgb(27 22 32 / 0.11);
 }
 
 [data-theme="dark"][data-look="pflaume"] {
-  --bg: #16111a;
-  --frame: #16111a;
-  --surface: #211a26;
-  --surface-2: #302638;
-  --surface-sunken: #110d14;
-  --surface-soft: #211a26;
-  --surface-tint: #392d42;
-  --ink: #f3ebf5;
-  --ink-2: #c8bacd;
-  --ink-3: #a898af;
-  --rule: rgb(243 235 245 / 0.11);
-  --rule-soft: rgb(243 235 245 / 0.07);
-  --rule-strong: rgb(243 235 245 / 0.2);
-  --chrome-neutral: #2a2131;
-  --chrome-cal: #262438;
-  --chrome-ink: #f3ebf5;
-  --chrome-hover: rgb(243 235 245 / 0.07);
-  --chrome-active: rgb(243 235 245 / 0.12);
-  --frame-edge: rgb(243 235 245 / 0.12);
+  --bg: #141217;
+  --frame: #141217;
+  --surface: #1d1a21;
+  --surface-2: #29252f;
+  --surface-sunken: #100e13;
+  --surface-soft: #1d1a21;
+  --surface-tint: #332e3b;
+  --ink: #f3eff6;
+  --ink-2: #c5bccd;
+  --ink-3: #a399ad;
+  --rule: rgb(243 239 246 / 0.10);
+  --rule-soft: rgb(243 239 246 / 0.06);
+  --rule-strong: rgb(243 239 246 / 0.19);
+  --chrome-neutral: #1c1920;
+  --chrome-cal: #1b1921;
+  --chrome-ink: #f3eff6;
+  --chrome-hover: rgb(243 239 246 / 0.07);
+  --chrome-active: rgb(243 239 246 / 0.12);
+  --frame-edge: rgb(243 239 246 / 0.11);
 }
 
 [data-look="tinte"] {

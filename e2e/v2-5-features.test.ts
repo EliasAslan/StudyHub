@@ -257,7 +257,7 @@ test.describe('Homework', () => {
     await expect(row.getByRole('button')).toHaveCount(3); // box, title, ⋯
     await row.getByRole('button', { name: 'Aktionen für Aufgaben S. 84' }).click();
     const menu = page.getByRole('menu', { name: 'Aktionen für Aufgaben S. 84' });
-    for (const item of ['Lernzeit einplanen', 'Auf morgen', 'Verschieben…', 'Als wichtig markieren', 'Bearbeiten', 'Löschen']) {
+    for (const item of ['Lernzeit planen', 'Auf morgen', 'Verschieben…', 'Als wichtig markieren', 'Bearbeiten', 'Löschen']) {
       await expect(menu.getByRole('menuitem', { name: item })).toBeVisible();
     }
     await page.keyboard.press('Escape');
@@ -311,7 +311,7 @@ test.describe('Mouse', () => {
 
     await page.goto(`${BASE_URL}/#/exams`);
     await page.locator('[data-item-id="ex-1"]').first().click({ button: 'right' });
-    await expect(page.getByRole('menu', { name: 'Aktionen für Funktionen' }).getByRole('menuitem', { name: 'Lernzeit einplanen' })).toBeVisible();
+    await expect(page.getByRole('menu', { name: 'Aktionen für Funktionen' }).getByRole('menuitem', { name: 'Lernzeit planen' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
 

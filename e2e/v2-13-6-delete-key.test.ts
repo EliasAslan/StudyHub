@@ -79,6 +79,6 @@ test.describe('Entf löscht Termine', () => {
   test('the shortcut help lists Entf', async ({ page }) => {
     await page.keyboard.press('?');
     const help = page.getByRole('dialog', { name: 'Tastaturkürzel' });
-    await expect(help).toContainText('Angeklickten Termin löschen');
+    await expect(help).toContainText('Termin löschen');
   });
 });

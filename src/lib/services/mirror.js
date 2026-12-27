@@ -10,7 +10,6 @@ const STORE = 'data';
 const KEY = 'state';
 let dbPromise = null;
 let timer = null;
-let lastWrittenAt = null;
 
 function openDb() {
   if (dbPromise) return dbPromise;
@@ -69,10 +68,6 @@ export async function readMirror() {
   } catch {
     return null;
   }
-}
-
-export function mirrorWrittenAt() {
-  return lastWrittenAt;
 }
 
 /** Approximate size of the main localStorage entry, in bytes (UTF-16 → ×2). */

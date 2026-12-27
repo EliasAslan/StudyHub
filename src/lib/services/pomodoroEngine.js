@@ -267,7 +267,7 @@ function showNotification(title, body) {
     const n = new window.Notification(title, {
       body,
       tag: 'studyhub-pomodoro',
-      silent: !!ensurePrefs().sound,
+      silent: true,
     });
     n.onclick = () => {
       try {
@@ -499,7 +499,7 @@ export function resetPomodoro() {
 export function subscribePomodoro(fn) {
   subscribers.add(fn);
   try {
-    fn({ state: current, prefs: ensurePrefs(), reason: 'subscribe' });
+    fn({ state: current, prefs: ensurePrefs(), auto: getAutoContinue(), reason: 'subscribe' });
   } catch {}
   return () => subscribers.delete(fn);
 }
@@ -513,12 +513,6 @@ export function updatePomodoroPrefs(patch = {}) {
   savePomodoroPrefs(prefs);
   emit('prefs');
   return { ...prefs };
-}
-
-export function sendTestNotification() {
-  showNotification('Benachrichtigungen aktiv', 'Du wirst benachrichtigt, wenn eine Fokusrunde oder Pause endet.');
-  playChime();
-  return notificationStatus();
 }
 
 /**

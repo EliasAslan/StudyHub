@@ -94,7 +94,7 @@
     if (!hw.done) {
       items.push(
         { label: 'Fokus starten', icon: 'focus', run: () => navigate(focusPath('homework', hw.id)) },
-        { label: 'Lernzeit einplanen', icon: 'plan', run: () => (planOpen = true) },
+        { label: 'Lernzeit planen', icon: 'plan', run: () => (planOpen = true) },
         { separator: true },
         { label: 'Auf morgen', icon: 'move', disabled: hw.dueDate === addDays(todayKey(now), 1), run: postpone },
         { label: 'Verschieben…', icon: 'calendar', run: () => (moveOpen = true) },
@@ -265,7 +265,7 @@
     <div class="sheet-actions">
       {#if !hw.done}
         <button type="button" on:click={() => sheetAction(() => navigate(focusPath('homework', hw.id)))}><Icon name="focus" size={18} />Fokus starten</button>
-        <button type="button" on:click={() => sheetAction(() => (planOpen = true))}><Icon name="plan" size={18} />Lernzeit einplanen</button>
+        <button type="button" on:click={() => sheetAction(() => (planOpen = true))}><Icon name="plan" size={18} />Lernzeit planen</button>
         <button type="button" on:click={() => sheetAction(postpone)}><Icon name="move" size={18} />Auf morgen</button>
         <button type="button" on:click={() => sheetAction(() => (moveOpen = true))}><Icon name="calendar" size={18} />Verschieben…</button>
         <button type="button" on:click={() => sheetAction(() => updateHomework(hw.id, { important: !hw.important }))}><Icon name="star" size={18} />{hw.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren'}</button>
@@ -284,22 +284,23 @@
     flex: none;
     align-items: center;
     gap: 6px;
-    height: 32px;
+    height: 30px;
     padding: 0 10px;
-    border: 1px solid transparent;
+    border: 1px solid var(--rule);
     border-radius: var(--radius-medium);
-    background: transparent;
-    color: var(--ink-3);
+    background: var(--surface);
+    color: var(--ink-2);
     font-size: var(--text-xs);
     font-weight: 500;
     text-decoration: none;
-    transition: border-color var(--motion-quick), background-color var(--motion-quick), color var(--motion-quick);
+    opacity: 0.78;
+    pointer-events: auto;
+    transition: opacity 140ms var(--ease-out), border-color var(--motion-quick), color var(--motion-quick);
   }
   .hw-row:hover .focus-btn,
-  .focus-btn:focus-visible {
-    border-color: var(--rule);
-    background: var(--surface);
-    color: var(--ink-2);
+  .hw-row:focus-within .focus-btn,
+  .hw-row.menu-open .focus-btn {
+    opacity: 1;
   }
   .hw-row .focus-btn:hover {
     border-color: var(--accent);
@@ -327,19 +328,20 @@
   /* Phone mode: icon-only focus button, a sheet for ⋯; rows can be swiped. */
   :global(:root[data-phone]) .focus-btn {
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 0;
     background: none;
     color: var(--ink-3);
     opacity: 1;
+    pointer-events: auto;
   }
   :global(:root[data-phone]) .focus-label {
     display: none;
   }
   :global(:root[data-phone]) .more-btn {
-    width: 40px;
+    width: 44px;
     height: 44px;
   }
   /* Quick actions: shown while the pointer is on the row (never in phone mode). */
@@ -424,7 +426,7 @@
   }
   :global(.hw-wrap[data-swipe='right'][data-swipe-ready])::before {
     background: var(--ok);
-    color: #fff;
+    color: var(--accent-ink);
   }
   :global(.hw-wrap[data-swipe='left'][data-swipe-ready])::before {
     background: var(--accent);

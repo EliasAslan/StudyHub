@@ -4,7 +4,6 @@
  * one link format: { kind, id }.
  */
 
-import { get } from 'svelte/store';
 import { focusTask } from '../stores/viewPrefs.js';
 import { getPomodoro, startPomodoro, setPomodoroLink, resumePomodoro, STATUS, PHASE } from './pomodoroEngine.js';
 
@@ -36,8 +35,4 @@ export function startFocusOn(candidate, { minutes } = {}) {
   }
   const result = startPomodoro({ link, ...(minutes ? { minutes } : {}) });
   return result.ok ? 'started' : 'busy';
-}
-
-export function currentFocusTask() {
-  return get(focusTask);
 }

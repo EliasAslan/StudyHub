@@ -350,12 +350,6 @@ export function agendaModel(state, fromKey, days = 14, now = new Date()) {
   return out;
 }
 
-/** Days between today and a date key, or null. */
-export function daysFromToday(key, now = new Date()) {
-  if (!key) return null;
-  return daysBetween(todayKey(now), key);
-}
-
 export { dateKey };
 
 /**

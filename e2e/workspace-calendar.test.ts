@@ -149,7 +149,7 @@ test.describe('Workspace Transformation & Spatial Calendar', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await seedApp(page);
 
-    await page.goto(`${BASE_URL}/#/settings/schedule`);
+    await page.goto(`${BASE_URL}/#/settings/calendar`);
     const expSection = page.locator('#settings-calendar-experience');
     await expect(expSection).toBeVisible();
     await expect(expSection.getByRole('button', { name: /Workspace/ })).toHaveAttribute('aria-pressed', 'true');
@@ -165,7 +165,7 @@ test.describe('Workspace Transformation & Spatial Calendar', () => {
     await expect(page.locator('.planner', { hasText: 'Lernblock Analysis' })).toBeVisible();
 
     // Switch back to Workspace -> same seeded data still intact
-    await page.goto(`${BASE_URL}/#/settings/schedule`);
+    await page.goto(`${BASE_URL}/#/settings/calendar`);
     await page.locator('#settings-calendar-experience').getByRole('button', { name: /Workspace/ }).click();
     await page.goto(`${BASE_URL}/#/calendar`);
     await expect(page.getByRole('complementary', { name: 'Kalender-Workspace-Navigation' })).toBeVisible();
