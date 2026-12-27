@@ -82,6 +82,7 @@
     flex-direction: column;
     gap: var(--space-4);
     max-width: 880px;
+    margin-inline: auto;
   }
   .eyebrow {
     font-size: var(--text-xs);

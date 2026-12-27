@@ -188,7 +188,7 @@
   }
 </script>
 
-<div class="page">
+<div class="page task-page">
   <header class="page-head">
     <h1>Prüfungen</h1>
     <button class="btn btn-primary" type="button" on:click={openCreate}>
@@ -576,7 +576,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-    max-width: 960px;
+    width: 100%;
+    max-width: var(--page-width);
+    margin-inline: auto;
   }
   .page-head {
     display: flex;

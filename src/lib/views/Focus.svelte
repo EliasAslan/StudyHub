@@ -444,7 +444,7 @@
             fallback={minutes}
             label="Eigene Dauer in Minuten"
             unit={custom === '' || custom == null ? '' : 'Min'}
-            placeholder="Min"
+            placeholder="Eigene"
             on:change={applyCustom}
           />
         </div>

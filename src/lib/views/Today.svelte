@@ -388,19 +388,12 @@
     display: flex;
     flex-direction: column;
     gap: 32px;
-    max-width: 1000px;
-    margin: 8px auto 0;
+    max-width: var(--page-width);
+    margin: 0 auto;
   }
   .today.phone {
     gap: 16px;
     margin-top: 0;
-  }
-  /* Large monitors: a little more room, so the page does not sit as a narrow
-     strip in the middle (lines stay short enough to read). */
-  @media (min-width: 1800px) {
-    .today {
-      max-width: 1180px;
-    }
   }
 
   /* ---------- phone mode redesign ---------- */

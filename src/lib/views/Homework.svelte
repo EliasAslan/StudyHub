@@ -293,7 +293,7 @@
   }
 </script>
 
-<div class="page">
+<div class="page task-page">
   <header class="page-head">
     <div class="head-title">
       <h1>Hausaufgaben</h1>
@@ -552,14 +552,6 @@
     align-items: center;
     gap: var(--space-2);
   }
-  @media (max-width: 560px) {
-    .quick-row {
-      flex-wrap: wrap;
-    }
-    .quick-input {
-      flex: 1 1 calc(100% - 28px);
-    }
-  }
   .quick-plus {
     display: grid;
     place-items: center;
@@ -569,6 +561,17 @@
   .quick-input {
     flex: 1;
     min-width: 0;
+  }
+  @media (max-width: 560px) {
+    .quick-row {
+      flex-wrap: wrap;
+    }
+    .quick-row .btn-xs {
+      margin-left: auto;
+    }
+    .quick-input {
+      flex: 1 1 calc(100% - 28px);
+    }
   }
   .quick-input :global(.input) {
     border-color: transparent;
@@ -608,7 +611,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-    max-width: 960px;
+    width: 100%;
+    max-width: var(--page-width);
+    margin-inline: auto;
   }
   .page-head {
     display: flex;

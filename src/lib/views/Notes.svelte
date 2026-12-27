@@ -300,7 +300,8 @@
     flex-direction: column;
     gap: var(--space-4);
     width: 100%;
-    max-width: 960px;
+    max-width: var(--page-width);
+    margin-inline: auto;
     min-width: 0;
   }
   .page.detail:not(.wide) {

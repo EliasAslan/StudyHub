@@ -6,6 +6,33 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.23.0
+
+_27.12.2026_
+
+- **Behoben, leeres Feld über jeder Seite:** Seit dem letzten Update lag über allen Seiten ein leerer,
+  gestrichelter Kasten. Er ist weg.
+- **Eigene Farben:** Unter Einstellungen, Darstellung, wählst du jetzt eine beliebige Akzentfarbe. Study Hub
+  passt sie so an, dass Text darauf in Hell und Dunkel gut lesbar bleibt.
+- **Fachfarben an einem Ort:** Alle Fächer mit ihrer Farbe stehen untereinander und lassen sich direkt
+  ändern. Fächer ohne eigene Farbe bekommen automatisch verschiedene. Heute, Kalender und Module zeigen
+  überall dieselbe Farbe.
+- **Schriftgrösse:** Klein, Normal oder Gross, gilt für dieses Gerät.
+- **Kalender, Lektionen anklicken:** Ein Klick auf eine Lektion zeigt Zimmer, offene Hausaufgaben und die
+  nächste Prüfung des Fachs. Von dort erfasst du eine Hausaufgabe, die schon auf die nächste Lektion
+  gesetzt ist.
+- **Kalender, übersichtlicher:** Viele Einträge ohne Uhrzeit werden zu «+4 weitere» zusammengefasst und
+  klappen auf Wunsch auf. Überschneidungen machen nur noch die betroffenen Einträge schmaler, nicht den
+  ganzen Tag. Die aktuelle Uhrzeit steht am Rand.
+- **Kalender, Zoom mit Knöpfen:** Neben Ctrl und Mausrad gibt es Minus, Plus und einen Klick zurück auf 100 %.
+- **Handy, neue Wochenansicht:** Die ganze Woche auf einen Blick als farbiges Zeitraster. Tippe auf einen Eintrag,
+  einen Tag oder eine freie Stunde, wische zur nächsten Woche, ändere die Höhe mit zwei Fingern. Die Liste
+  gibt es weiterhin.
+- **Handy, Bedienung:** «Mehr» zeigt alle Bereiche als grosse Kacheln, die untere Leiste ist nicht mehr
+  durchsichtig, und im Monat wechselst du ebenfalls durch Wischen.
+- **Tablet:** Der Kalender hat einen eigenen Platz in der unteren Leiste.
+- **Ruhigere Seiten:** Alle Hauptseiten beginnen an derselben Kante, und lange Titel im Kalender werden sauber gekürzt.
+
 ## 2.22.0
 
 _27.12.2026_

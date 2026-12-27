@@ -522,7 +522,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+    width: 100%;
     max-width: 820px;
+    margin-inline: auto;
     min-height: calc(100dvh - 150px);
   }
   .page-head {

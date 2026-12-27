@@ -155,7 +155,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-    max-width: 960px;
+    width: 100%;
+    max-width: var(--page-width);
+    margin-inline: auto;
   }
   .page-head {
     display: flex;
