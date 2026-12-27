@@ -178,7 +178,7 @@ test.describe('Handy', () => {
     // The first tap marks the hour, the second opens the form.
     await grid.locator('.col').nth(1).tap({ position: { x: 20, y: 105 } });
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await grid.getByRole('button', { name: /Neuer Eintrag, Dienstag.*10:00/ }).tap();
+    await grid.getByRole('button', { name: /Neuer Eintrag, Dienstag.*10:00 bis 11:00/ }).tap();
     await expect(page.getByRole('dialog')).toContainText('Di · gestern');
     await page.getByRole('dialog').getByRole('button', { name: 'Schliessen' }).tap();
     await expect(page.getByRole('dialog')).toHaveCount(0);

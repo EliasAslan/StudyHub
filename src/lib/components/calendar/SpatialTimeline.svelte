@@ -1873,6 +1873,7 @@
   .ev-block:hover .resize-handle::after { opacity: 0.75; }
 
   .ghost-block {
+    touch-action: none;
     position: absolute;
     left: 4px;
     right: 4px;

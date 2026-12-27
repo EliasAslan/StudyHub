@@ -20,6 +20,9 @@
   import { now as clockNow } from '../stores/clock.js';
   import { calendarPrefs } from '../stores/viewPrefs.js';
   import { toast } from '../stores/toast.js';
+  import { mobileMode } from '../stores/mobile.js';
+  import { touchDraw } from '../actions/touchDraw.js';
+  import TouchSlot from './calendar/TouchSlot.svelte';
   import Icon from './Icon.svelte';
   import { isDeleteKey } from '../actions/deleteKey.js';
   import { moduleColorMap, moduleColor as colorOf } from '../data/moduleColors.js';
@@ -672,8 +675,30 @@
       dispatch('lesson', { lesson: c.lesson, date: c.date, x: event.clientX, y: event.clientY });
       return;
     }
+    if (c.touch && $mobileMode) {
+      // Marked on the click that follows; marked now, that click would already hit it.
+      tapped = { key: c.date, start: c.start, end: c.end };
+      return;
+    }
     const minutes = c.moved ? c.end - c.start : 60;
     dispatch('new', { date: c.date, start: fromMinutes(c.start), minutes, x: event.clientX, y: event.clientY });
+  }
+  // Phone: a tap marks an hour that can be dragged longer, holding draws at once.
+  let touchSlot = null; // {key, start, end}
+  let tapped = null;
+  function markTapped() {
+    if (tapped) touchSlot = tapped;
+    tapped = null;
+  }
+  $: if (anchor) touchSlot = null;
+  function touchPlace(target) {
+    const el = $mobileMode ? target.closest('.col') : null;
+    if (!el || target.closest('.block:not(.lesson):not([data-draw])')) return null;
+    return { key: el.dataset.day, el };
+  }
+  function openTouchSlot(slot, at) {
+    dispatch('new', { date: slot.key, start: fromMinutes(slot.start), minutes: slot.end - slot.start, ...at });
+    touchSlot = null;
   }
   function createKey(event, day) {
     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
@@ -847,7 +872,7 @@
   <!-- Time grid -->
   <!-- Scrolls on its own; focusable so the keyboard can scroll it too. -->
   <!-- svelte-ignore a11y-no-noninteractive-tabindex -->
-  <div class="body" bind:this={bodyEl} bind:clientHeight={bodyHeight} tabindex="0" role="region" aria-label="Wochenraster" on:pointerleave={hideHoverGuide}>
+  <div class="body" class:phone={$mobileMode} bind:this={bodyEl} use:touchDraw={{ place: touchPlace, minuteAt, range, slot: touchSlot, change: (next) => ((create = null), (touchSlot = next)), done: openTouchSlot }} bind:clientHeight={bodyHeight} tabindex="0" role="region" aria-label="Wochenraster" on:pointerleave={hideHoverGuide}>
     <div class="gutter hours" style={`height:${height}px`} aria-hidden="true">
       {#each hours as h}
         <span class="hour" class:covered={showsNow && Math.abs(h - nowMinutes) * PX < 13} style={`top:${(h - range.start) * PX + PAD}px`}>{h >= 24 * 60 ? '24:00' : fromMinutes(h)}</span>
@@ -872,9 +897,20 @@
         on:pointerdown={(e) => createDown(e, day)}
         on:pointermove={(e) => { createMove(e); onColHoverMove(e); }}
         on:pointerup={createUp}
+        on:click|self={markTapped}
         on:pointercancel={() => (create = null)}
         on:keydown={(e) => createKey(e, day)}
       >
+        {#if touchSlot?.key === day.key}
+          <TouchSlot
+            day={day.key}
+            start={touchSlot.start}
+            end={touchSlot.end}
+            top={(touchSlot.start - range.start) * PX + PAD}
+            height={Math.max(30, (touchSlot.end - touchSlot.start) * PX - 2)}
+            on:click={(e) => openTouchSlot(touchSlot, { x: e.clientX, y: e.clientY })}
+          />
+        {/if}
         {#if create && create.date === day.key && create.moved}
           <div class="block ghost" style={ghostStyle(create.start, create.end - create.start, PX)} aria-hidden="true">
             <span class="b-time mono">{fromMinutes(create.start)}–{fromMinutes(create.end)}</span>
@@ -1444,6 +1480,11 @@
   }
   .block.exam .b-title :global(svg) {
     color: var(--c);
+  }
+  .body.phone {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .block.ghost {
     left: 3px;

@@ -739,7 +739,7 @@
           />
         {:else}
           <div class="phone-cal-card">
-            <WeekPlanner peekable on:lesson={(e) => openLessonPeek(e.detail)} on:peek={(e) => openPeek(e.detail)} mode="day" anchor={weekAnchor} on:open={(e) => openSession(e.detail)} on:new={(e) => planNew(e.detail)} />
+            <WeekPlanner peekable on:lesson={(e) => openLessonPeek(e.detail)} on:peek={(e) => openPeek(e.detail)} mode="day" anchor={weekAnchor} {ghost} on:open={(e) => openSession(e.detail)} on:new={(e) => gridNew(e.detail)} />
           </div>
         {/if}
       </div>

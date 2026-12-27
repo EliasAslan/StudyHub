@@ -6,6 +6,15 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.24.1
+
+_27.12.2026_
+
+- **Handy, Termin durch Ziehen erstellen:** Tippe im Zeitraster auf eine freie Stelle und zieh den markierten
+  Bereich nach unten, bis die Dauer stimmt. Oder halte kurz gedrückt und zieh direkt los. Beim Loslassen
+  öffnet sich das Formular mit Beginn und Ende. Das geht in der Wochen- und in der Tagesansicht; bisher
+  bewegte sich dabei nur die Seite.
+
 ## 2.24.0
 
 _27.12.2026_

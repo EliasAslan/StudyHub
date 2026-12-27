@@ -14,7 +14,8 @@
   import { fromMinutes } from '../../data/planning.js';
   import { dayBlocks, dayModel } from '../../data/dayBlocks.js';
   import { sessionColor } from '../../data/appointments.js';
-  import Icon from '../Icon.svelte';
+  import { scrollParent, touchDraw } from '../../actions/touchDraw.js';
+  import TouchSlot from './TouchSlot.svelte';
 
   /** Date keys of the columns. */
   export let days = [];
@@ -27,7 +28,7 @@
   const DEFAULT = 50;
 
   let bodyEl;
-  let slot = null; // {key, start}: the empty hour that was tapped
+  let slot = null; // {key, start, end}: the time marked for a new entry
 
   $: today = todayKey(new Date($clockNow));
   $: nowMin = new Date($clockNow).getHours() * 60 + new Date($clockNow).getMinutes();
@@ -43,8 +44,9 @@
   $: hourPx = live || Math.max(MIN, Math.min(MAX, Number($calendarPrefs.phoneHour) || DEFAULT));
   $: px = hourPx / 60;
   $: height = (range.end - range.start) * px;
-  $: ghost = draft && days.includes(draft.date) && draft.start ? { key: draft.date, start: toMin(draft.start), minutes: draft.minutes || 60 } : slot && { ...slot, minutes: 60 };
-  $: if (days) slot = null;
+  $: ghost = draft && days.includes(draft.date) && draft.start ? { key: draft.date, start: toMin(draft.start), end: Math.min(24 * 60, toMin(draft.start) + (draft.minutes || 60)) } : slot;
+  $: firstDay = days[0];
+  $: if (firstDay) slot = null;
 
   function toMin(text) {
     const [h, m] = String(text).split(':').map(Number);
@@ -102,17 +104,28 @@
     else openExternalEvent(b.item);
   }
 
-  // The first tap marks an hour, the second one on it opens the new entry: a
-  // stray touch while scrolling never opens a form.
+  // A tap marks an hour, dragging it sets the length; a tap on it opens the
+  // form. Holding an empty place draws at once (actions/touchDraw.js). A stray
+  // touch while scrolling never opens a form.
+  function minuteAt(el, y) {
+    return range.start + (y - el.getBoundingClientRect().top) / px;
+  }
+  function placeAt(target) {
+    const el = target.closest('.col');
+    // Lessons are the background; on an own entry holding does nothing.
+    if (!el || target.closest('.block:not(.lesson)')) return null;
+    return { key: el.dataset.key, el };
+  }
   function tapColumn(event, key) {
-    const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
-    const start = Math.floor((range.start + y / px) / 30) * 30;
-    slot = { key, start: Math.max(range.start, Math.min(range.end - 30, start)) };
+    const start = Math.max(range.start, Math.min(range.end - 30, Math.floor(minuteAt(event.currentTarget, event.clientY) / 30) * 30));
+    slot = { key, start, end: Math.min(range.end, start + 60) };
+  }
+  function openForm(s, at) {
+    dispatch('new', { date: s.key, start: fromMinutes(s.start), minutes: s.end - s.start, ...at });
+    slot = null;
   }
   function create(event) {
-    if (!slot) return;
-    dispatch('new', { date: slot.key, start: fromMinutes(slot.start), minutes: 60, x: event.clientX, y: event.clientY });
-    slot = null;
+    if (slot) openForm(slot, { x: event.clientX, y: event.clientY });
   }
 
   // Two fingers: the time between them stays where it is.
@@ -120,15 +133,10 @@
     let pinch = null;
     const distance = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const middle = (t) => (t[0].clientY + t[1].clientY) / 2;
-    const scroller = () => {
-      let el = bodyEl.parentElement;
-      while (el && !(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
-      return el || document.scrollingElement;
-    };
     const start = (e) => {
       if (e.touches.length !== 2) return;
       const box = bodyEl.getBoundingClientRect();
-      pinch = { from: Math.max(20, distance(e.touches)), px: hourPx, hour: (middle(e.touches) - box.top) / hourPx, scroller: scroller() };
+      pinch = { from: Math.max(20, distance(e.touches)), px: hourPx, hour: (middle(e.touches) - box.top) / hourPx, scroller: scrollParent(bodyEl) };
       slot = null;
     };
     const move = (e) => {
@@ -175,13 +183,13 @@
     {/each}
   </div>
 
-  <div class="body" bind:this={bodyEl} style:height={`${height}px`}>
+  <div class="body" bind:this={bodyEl} use:touchDraw={{ place: placeAt, minuteAt, range, slot, change: (next) => (slot = next), done: openForm }} style:height={`${height}px`}>
     <div class="gutter" aria-hidden="true">
       {#each hours as h (h)}<span style:top={`${(h - range.start) * px}px`}>{h === range.start ? '' : h / 60}</span>{/each}
     </div>
     {#each columns as c (c.key)}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="col" class:today={c.key === today} class:free={c.freeDay} style:--hour={`${hourPx}px`} on:click|self={(e) => tapColumn(e, c.key)}>
+      <div class="col" data-key={c.key} class:today={c.key === today} class:free={c.freeDay} style:--hour={`${hourPx}px`} on:click|self={(e) => tapColumn(e, c.key)}>
         {#each c.blocks as b (b.id)}
           <button class="block {b.kind}" class:done={b.item.status === 'done'} class:past={c.key < today || (c.key === today && b.end <= nowMin)} type="button" style={styleFor(b)} aria-label={labelFor(b)} on:click={(e) => openBlock(e, b, c.key)}>
             <span class:wrap={(b.end - b.start) * px > 44}>{textFor(b)}</span>
@@ -192,10 +200,7 @@
           <i class="now" style:top={`${(nowMin - range.start) * px}px`} aria-hidden="true"></i>
         {/if}
         {#if ghost && ghost.key === c.key}
-          <button class="ghost" type="button" style={`top:${(ghost.start - range.start) * px}px;height:${Math.max(30, ghost.minutes * px - 2)}px`} aria-label={`Neuer Eintrag, ${formatDate(c.key, 'long')}, ${fromMinutes(ghost.start)}`} on:click={create}>
-            <Icon name="plus" size={16} />
-            <small>{fromMinutes(ghost.start)}</small>
-          </button>
+          <TouchSlot day={c.key} start={ghost.start} end={ghost.end} top={(ghost.start - range.start) * px} height={Math.max(30, (ghost.end - ghost.start) * px - 2)} on:click={create} />
         {/if}
       </div>
     {/each}
@@ -277,6 +282,9 @@
     margin-bottom: 12px;
     padding-right: 4px;
     touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .gutter {
     position: relative;
@@ -365,29 +373,8 @@
     background: var(--danger);
     pointer-events: none;
   }
-  .ghost {
-    position: absolute;
-    right: 1px;
-    left: 1px;
-    z-index: 3;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 1.5px dashed var(--accent);
-    border-radius: 6px;
-    background: var(--accent-soft);
-    color: var(--accent-strong);
-    font: inherit;
-  }
-  .ghost small {
-    font-size: 0.625rem;
-    font-variant-numeric: tabular-nums;
-  }
   .head:focus-visible,
-  .block:focus-visible,
-  .ghost:focus-visible {
+  .block:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
