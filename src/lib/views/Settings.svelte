@@ -23,6 +23,8 @@
   import { calendarPrefs, calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref, textSizePref, TEXT_SIZES } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
   import { cloud, signIn, signUp, signOut, resetPassword, runSync, loadCloud } from '../stores/cloud.js';
+  import { explainAuthError } from '../services/account.js';
+  import AccountSettings from '../components/AccountSettings.svelte';
   import { aiSettings, aiHealth } from '../stores/ai.js';
   import { deleteAllChats } from '../stores/assistantChats.js';
   import AiSettings from '../components/AiSettings.svelte';
@@ -165,30 +167,6 @@
     authMode = mode;
     authError = '';
     authMessage = '';
-  }
-
-  function explainAuthError(error, fallback) {
-    const message = String(error?.message || error?.error?.message || error?.cause?.message || '').trim();
-    const raw = message.toLowerCase();
-    if (/invalid.*(credential|password)|incorrect.*password|user.*not found|invalid email or password/.test(raw)) {
-      return 'E-Mail oder Passwort stimmt nicht. Prüfe deine Angaben oder setze dein Passwort zurück.';
-    }
-    if (/already.*(registered|exists)|user already/.test(raw)) {
-      return 'Für diese E-Mail gibt es schon ein Konto. Melde dich an oder setze dein Passwort zurück.';
-    }
-    if (/signup_not_allowed|sign.?up.*(disabled|not allowed)/.test(raw)) {
-      return 'Die Kontoerstellung ist in Neon Auth deaktiviert. Bitte kontaktiere die Administration.';
-    }
-    if (/invalid.*domain|origin.*not.*allowed|trusted.*origin/.test(raw)) {
-      return 'Diese App-Adresse ist in Neon Auth nicht freigegeben. Füge die Website-Adresse zu den erlaubten Neon Auth Domains hinzu.';
-    }
-    if (/password.*(short|length)|at least.*characters/.test(raw)) {
-      return 'Wähle ein Passwort mit mindestens 8 Zeichen.';
-    }
-    if (/email.*(invalid|valid)/.test(raw)) return 'Bitte gib eine gültige E-Mail-Adresse ein.';
-    if (/rate limit|too many requests/.test(raw)) return 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.';
-    if (/failed to fetch|network|offline|timeout/.test(raw)) return 'Keine Verbindung. Prüfe dein Internet und versuche es erneut.';
-    return message ? `${fallback} (Neon: ${message})` : fallback;
   }
 
   async function requestPasswordReset() {
@@ -366,6 +344,13 @@
       title: 'KI-Assistent',
       detail: ai.enabled ? `An · ${ai.model || 'kein Modell'}` : 'Aus',
       tone: ai.enabled ? ($aiHealth.kind === 'error' ? 'error' : 'ok') : 'neutral',
+    },
+    {
+      id: 'account',
+      icon: 'user',
+      title: 'Konto',
+      detail: signedIn ? [$cloud.name, $cloud.email].filter(Boolean).join(' · ') : 'Nicht angemeldet',
+      tone: signedIn ? 'ok' : 'neutral',
     },
     {
       id: 'data',
@@ -956,6 +941,9 @@
     <ConnectorSettings />
   </section>
 
+  {:else if category === 'account'}
+  <AccountSettings />
+
   {:else if category === 'data'}
   <section class="card section" id="settings-cloud" aria-labelledby="sync-title">
     <div class="section-title">
@@ -1008,8 +996,9 @@
       </div>    {:else}
       <div class="sync-dashboard">
         <div class="sync-identity">
-          <span class="account-avatar" aria-hidden="true">{($cloud.email || 'S').slice(0, 1).toUpperCase()}</span>
-          <div class="identity-copy"><strong>{$cloud.email}</strong><span>Dein Study-Hub-Konto</span></div>
+          <span class="account-avatar" aria-hidden="true">{($cloud.name || $cloud.email || 'S').slice(0, 1).toUpperCase()}</span>
+          <div class="identity-copy"><strong>{$cloud.name || $cloud.email}</strong><span>{$cloud.name ? $cloud.email : 'Dein Study-Hub-Konto'}</span></div>
+          <a class="btn btn-sm" href="#/settings/account">Konto verwalten</a>
         </div>
         <div class="sync-details">
           <div><span class="detail-label">Letzte Synchronisierung</span><strong>{$cloud.lastSynced}</strong></div>

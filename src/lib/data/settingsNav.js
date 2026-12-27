@@ -13,7 +13,8 @@ export const SETTINGS_CATEGORIES = [
   { id: 'study', group: 'Lernen & Werkzeuge', label: 'Lernen', icon: 'focus', hint: 'Programme & Fokus-Timer', sections: ['settings-programs', 'settings-focus'] },
   { id: 'ai', group: 'Lernen & Werkzeuge', label: 'KI-Assistent', icon: 'sparkle', hint: 'Anbieter, Schlüssel, Claude & ChatGPT', sections: ['settings-ai', 'settings-connector'] },
   { id: 'notifications', group: 'Lernen & Werkzeuge', label: 'Benachrichtigungen', icon: 'bell', hint: 'Erinnerungen per E-Mail', sections: ['settings-email'] },
-  { id: 'data', group: 'System', label: 'Daten & Konto', icon: 'database', hint: 'Cloud, Backup & Datensicherheit', sections: ['settings-cloud', 'settings-data', 'settings-safety', 'settings-reset'] },
+  { id: 'account', group: 'System', label: 'Konto', icon: 'user', hint: 'Name, E-Mail, Passwort & Löschen', sections: ['settings-account', 'settings-password', 'settings-devices', 'settings-account-delete'] },
+  { id: 'data', group: 'System', label: 'Daten & Cloud', icon: 'database', hint: 'Cloud, Backup & Datensicherheit', sections: ['settings-cloud', 'settings-data', 'settings-safety', 'settings-reset'] },
   { id: 'widget', group: 'System', label: 'Desktop-App', icon: 'monitor', hint: 'Download für Windows', sections: ['settings-desktop-widgets'], href: '#/desktop' },
   { id: 'changelog', group: 'System', label: 'Was ist neu', icon: 'star', hint: 'Versionen von Webseite & Desktop-App', sections: ['settings-changelog'] },
 ];

@@ -6,6 +6,24 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.24.0
+
+_27.12.2026_
+
+- **Neu, Seite «Konto»:** Unter Einstellungen, Konto, verwaltest du dein Study-Hub-Konto an einem Ort.
+- **Passwort vergessen, jetzt vollständig:** Der Link in der E-Mail öffnet eine Seite, auf der du ein neues
+  Passwort wählst. Bisher fehlte sie, und der Link führte ins Leere. Ist ein Link abgelaufen, forderst du
+  dort gleich einen neuen an.
+- **Passwort ändern:** Mit dem bisherigen Passwort, auf Wunsch werden andere Geräte dabei abgemeldet.
+- **Name:** Gib deinem Konto einen Namen. Angemeldet wird weiter mit der E-Mail.
+- **Geräte abmelden:** Alle anderen Geräte auf einmal oder nur dieses.
+- **Konto löschen:** Löscht nach Eingabe deines Passworts alles, was von dir in der Cloud liegt, und trennt
+  verbundene KI-Apps. Die Daten auf deinem Gerät bleiben. Lässt der Anmeldedienst das Löschen des Logins
+  nicht zu, sagt dir Study Hub das vorher.
+- **E-Mail ändern:** Study Hub fragt den Anmeldedienst, ob es geht. Zurzeit bietet er es laut seiner
+  Anleitung nicht an; dann steht das dort, statt dass es scheitert.
+- «Daten & Konto» in den Einstellungen heisst jetzt «Daten & Cloud».
+
 ## 2.23.0
 
 _27.12.2026_

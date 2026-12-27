@@ -108,7 +108,7 @@ see [Upgrading](#upgrading-from-v20).
   ticks without copy and paste. See `desktop/Seelen-StudyHub/README.md`.
 - **Data protection** — backups **with files** (`.zip`), a safety copy in IndexedDB after
   every save, restore points before anything replaces local data (cloud merge, import, reset),
-  and *Einstellungen → Daten & Konto → Datensicherheit* with storage use, files, restore points
+  and *Einstellungen → Daten & Cloud → Datensicherheit* with storage use, files, restore points
   and a sync check. Open tabs no longer overwrite each other's changes.
 
 ## What is new in v2.2
@@ -565,6 +565,18 @@ their Study Hub account on `/connect` and allow read-only or read and write. No 
   The app at the other end decides whether it really asks the user.
 - **Setup.** Run the migration once in the Neon SQL editor, before or after the deploy. No Vercel
   variables are needed. `npm run dev` does not run the `api/` functions.
+
+
+## Account page
+
+`src/lib/services/account.js` holds every call around the login. They go to the Better Auth client
+underneath the Supabase-style one (`auth.getBetterAuthInstance()`), because the latter does not cover them.
+
+- The reset mail comes back to `/?token=…#/passwort` (`?error=INVALID_TOKEN` once used up). `main.js` mounts
+  `ResetPassword.svelte` there instead of the app. The site must be in Neon Auth's allowed domains.
+- Whether Neon allows changing the e-mail or deleting the login is asked when the user opens the form, with a
+  request that cannot change anything. Without login deletion only the cloud rows go.
+- A new table with user rows must be added to `ACCOUNT_TABLES`.
 
 ## Email reminders (optional)
 

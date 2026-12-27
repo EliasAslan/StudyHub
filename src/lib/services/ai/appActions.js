@@ -289,7 +289,7 @@ async function manageApp({ action, calendarId }) {
       return failed ? { ok: false, error: failed.error || 'Du bist offline.' } : { ok: true };
     }
     case 'sync_cloud':
-      if (!get(cloud).session) return { ok: false, error: 'Nicht angemeldet. Anmelden: Einstellungen → Daten & Konto.' };
+      if (!get(cloud).session) return { ok: false, error: 'Nicht angemeldet. Anmelden: Einstellungen → Daten & Cloud.' };
       await runSync({ reason: 'manual' });
       return get(cloud).lastError ? { ok: false, error: 'Der Abgleich hat nicht geklappt.' } : { ok: true };
     case 'show_calendar':

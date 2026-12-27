@@ -10,7 +10,9 @@ import {
   mergeStates,
   uploadMergedData,
   getLastSyncedUid,
+  clearLastSyncedUid,
 } from '../services/cloudSync.js';
+import * as account from '../services/account.js';
 import {
   getSyncStatus,
   recordSyncSuccess,
@@ -29,6 +31,7 @@ export const cloud = writable({
   ready: false,
   session: null,
   email: null,
+  name: '',
   syncing: false,
   lastSynced: formatLastSynced(getSyncStatus()),
   lastError: null,
@@ -46,6 +49,8 @@ let syncTimer = null;
 let inFlight = null;
 let syncAfterFlight = false;
 let autoRetryCount = 0;
+/** While the account is being deleted, nothing may be uploaded again. */
+let syncPaused = false;
 
 function isOnline() {
   return typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -86,6 +91,7 @@ function applySession(session) {
     ready: true,
     session,
     email: user?.email || null,
+    name: user?.user_metadata?.displayName || '',
     accountUid: getLastSyncedUid(),
   });
 }
@@ -183,11 +189,80 @@ export async function signUp(email, password) {
   });
 }
 
+/** The address of this app without query and hash, e.g. https://…/ */
+function appAddress() {
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
 export async function resetPassword(email) {
-  const neon = clientOrThrow();
-  const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}#/settings` : undefined;
-  const { error } = await neon.auth.resetPasswordForEmail(email, { redirectTo });
+  await account.requestPasswordReset(clientOrThrow(), email, appAddress());
+}
+
+/** Read the session from the server, past the client's cache. */
+async function reloadSession() {
+  const { data, error } = await clientOrThrow().auth.getSession({ forceFetch: true });
   if (error) throw error;
+  if (data?.session) applySession(data.session);
+}
+
+export async function saveAccountName(name) {
+  await account.changeName(clientOrThrow(), name);
+  await reloadSession();
+}
+
+export async function changeAccountPassword(input) {
+  await account.changePassword(clientOrThrow(), input);
+  // The password is changed by now: a failed refresh is not a failed change.
+  await reloadSession().catch(() => {});
+}
+
+export function signOutOtherDevices() {
+  return account.signOutOtherDevices(clientOrThrow());
+}
+
+export function canChangeEmail() {
+  return account.emailChangeAvailable(clientOrThrow(), get(cloud).email);
+}
+
+/** Returns "changed", or "mail" while the new address waits to be confirmed. */
+export async function changeAccountEmail(newEmail) {
+  await account.requestEmailChange(clientOrThrow(), newEmail, `${appAddress()}#/settings/account`);
+  await reloadSession().catch(() => {});
+  return get(cloud).email?.toLowerCase() === newEmail.toLowerCase() ? 'changed' : 'mail';
+}
+
+export function canDeleteLogin() {
+  return account.loginDeletionAvailable(clientOrThrow());
+}
+
+/**
+ * Delete everything in the cloud and, where the server allows it, the login.
+ * The data on this device stays. Returns what happened to the login:
+ * "deleted", "mail" (confirm by link) or "kept".
+ */
+export async function deleteAccount(password, { withLogin }) {
+  const neon = clientOrThrow();
+  const { email, session } = get(cloud);
+  syncPaused = true;
+  clearPending();
+  try {
+    await inFlight?.catch(() => {});
+    await account.confirmPassword(neon, email, password);
+    await account.deleteCloudRows(neon, session?.user?.id);
+    let login = 'kept';
+    if (withLogin) login = await account.deleteLogin(neon, password).catch(() => 'kept');
+    // Other devices still hold the data and would upload it again.
+    if (login !== 'deleted') await account.signOutOtherDevices(neon).catch(() => {});
+    // This device may join another account from now on.
+    clearLastSyncedUid();
+    // With the login gone the server may refuse; the session is over either way.
+    await neon.auth.signOut().catch(() => {});
+    clearPending();
+    patch({ session: null, email: null, name: '', accountUid: null, lastError: null, message: '' });
+    return login;
+  } finally {
+    syncPaused = false;
+  }
 }
 
 export async function signOut() {
@@ -195,11 +270,11 @@ export async function signOut() {
   const { error } = await neon.auth.signOut();
   if (error) throw error;
   clearPending();
-  patch({ session: null, email: null, message: 'Abgemeldet. Lokale Daten bleiben.' });
+  patch({ session: null, email: null, name: '', message: 'Abgemeldet. Lokale Daten bleiben.' });
 }
 
 export function scheduleSync(delay = 3500) {
-  if (!configured || !get(cloud).session) return;
+  if (!configured || syncPaused || !get(cloud).session) return;
   patch({ syncPending: true });
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = null;
@@ -231,7 +306,7 @@ async function applyMerged(result, { upload }) {
 
 /** Merge cloud + local, apply locally, and upload the merged result. */
 export async function runSync({ reason = 'manual', upload = true } = {}) {
-  if (!configured) return null;
+  if (!configured || syncPaused) return null;
   if (!isOnline()) {
     patch({ online: false, syncPending: !!get(cloud).session });
     if (reason === 'auto') return null;

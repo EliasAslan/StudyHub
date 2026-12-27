@@ -132,6 +132,10 @@ export const SETTINGS_INDEX = [
   { id: 'seelen', label: 'Seelen-UI-Widget einrichten', href: '#/settings/widget', keywords: ['seelen', 'widget', 'insel', 'dynamic island', 'desktop', 'installieren', 'install'] },
   { id: 'email', label: 'Erinnerungen', section: 'settings-email', keywords: ['e-mail', 'email', 'mail', 'benachrichtigung', 'benachrichtigungen', 'reminder', 'notification'] },
   { id: 'cloud', label: 'Cloud', section: 'settings-cloud', keywords: ['sync', 'synchronisieren', 'synchronisation', 'konto', 'account', 'anmelden', 'login', 'abmelden', 'registrieren'] },
+  { id: 'account', label: 'Konto', section: 'settings-account', keywords: ['account', 'benutzername', 'username', 'anzeigename', 'e-mail ändern', 'email ändern', 'profil'] },
+  { id: 'password', label: 'Passwort ändern', section: 'settings-password', keywords: ['passwort', 'password', 'pw', 'kennwort', 'passwort vergessen', 'passwort zurücksetzen'] },
+  { id: 'devices', label: 'Andere Geräte abmelden', section: 'settings-devices', keywords: ['geräte', 'sitzung', 'sitzungen', 'abmelden', 'logout'] },
+  { id: 'account-delete', label: 'Konto löschen', section: 'settings-account-delete', keywords: ['konto löschen', 'account löschen', 'delete account'] },
   { id: 'reset', label: 'Alle Daten löschen', section: 'settings-reset', keywords: ['reset', 'löschen', 'delete', 'alles löschen', 'zurücksetzen'] },
 ];
 
