@@ -6,6 +6,18 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.25.0
+
+_31.12.2026_
+
+- **Ruhigere Hauptseiten:** Heute, Hausaufgaben, Prüfungen und Notizen wurden entschlackt, damit das Wichtigste sofort ins Auge fällt.
+- **Heute:** Die empfohlene Aufgabe aus «Als Nächstes» erscheint nicht mehr doppelt in der Liste darunter. Freie Zeit im Tagesablauf zeigt feine Linien statt grosser Kästchen, und beim Erststart geht es direkt mit einer Aufgabe los (mit Beispiel-Vorschau auf dem Desktop).
+- **Hausaufgaben:** Kontextabhängige Zeilen ohne doppeltes Datum unter Heute und Morgen, kompakte Fachkürzel, ruhigere Filterleiste und einklappbare «Weitere Optionen» (Wiederholen, Teilaufgaben, Wichtig) beim Erfassen.
+- **Prüfungen:** Kompakte Vorschau der nächsten Prüfung mit Lernfortschrittsbalken und aufklappbaren Details (Stoffnotiz, Aufgaben, Notizen). Beim Erfassen liegen Uhrzeit, Dauer und Vorbereitung kompakt unter «Uhrzeit & Vorbereitung».
+- **Notizen:** Eine ruhige chronologische Liste mit angehefteten Favoriten, Fachkürzeln und dezenter Fusszeile statt doppelter Kartenbänder.
+- **Kalender & Handy:** Keine doppelte Fristen-Liste in der Kalender-Seitenleiste, Mini-Kalender in Monat und Jahr ausgeblendet, ruhigere Zoom-Leiste. Auf dem Handy wurde der doppelte +-Knopf im Kalender entfernt, der Kopfbereich stark komprimiert und die untere Leiste verfeinert.
+- **Einstellungen:** Klarer Hinweis im Cloud-Bereich, dass PDFs und Fotos im ZIP-Backup liegen, sowie ehrlicher Status bei E-Mail-Erinnerungen mit Link zu den Browser-Benachrichtigungen unter Lernen.
+
 ## 2.24.1
 
 _27.12.2026_
