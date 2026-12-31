@@ -407,28 +407,28 @@
     const out = [];
     if (categories.exams !== false) {
       for (const e of day.exams || []) {
-        out.push({ kind: 'exam', id: `e-${e.id}`, title: e.title, time: e.time || '', color: colorOf(colors, e.moduleId, 'var(--ev-exam)') });
+        out.push({ kind: 'exam', id: `e-${e.id}`, title: e.title, time: e.time || '', color: 'var(--ev-exam)' });
       }
     }
     const sorted = (day.sessions || []).filter((s) => categories[sessionCategory(s)] !== false).sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')));
     for (const s of sorted) {
-      out.push({ kind: 'session', id: `s-${s.id}`, title: sessionName(s), time: s.start || '', color: colorOf(colors, s.moduleId, sessionColor(s)) });
+      out.push({ kind: 'session', id: `s-${s.id}`, title: sessionName(s), time: s.start || '', color: sessionColor(s) });
     }
     if (categories.external !== false) {
       const extAllDay = $planningState.externalAllDay?.[day.key] || [];
       for (const [i, ev] of extAllDay.entries()) {
-        out.push({ kind: 'external', id: `x-ad-${ev.id || i}`, title: ev.title || 'Google-Termin', time: '', color: 'var(--ev-external)', raw: ev });
+        out.push({ kind: 'external', id: `x-ad-${ev.id || i}`, title: ev.title || 'Google-Termin', time: '', color: ev.color || 'var(--ev-external)', raw: ev });
       }
       const extBusy = [...($planningState.externalBusy?.[day.key] || [])]
         .sort((a, b) => (Number(a.start) || 0) - (Number(b.start) || 0));
       for (const [i, ev] of extBusy.entries()) {
         const timeStr = typeof ev.start === 'number' ? fromMinutes(ev.start) : (ev.start || '');
-        out.push({ kind: 'external', id: `x-${ev.id || i}`, title: ev.title || 'Google-Termin', time: timeStr, color: 'var(--ev-external)', raw: ev });
+        out.push({ kind: 'external', id: `x-${ev.id || i}`, title: ev.title || 'Google-Termin', time: timeStr, color: ev.color || 'var(--ev-external)', raw: ev });
       }
     }
     if (categories.homework !== false) {
       for (const h of day.homework || []) {
-        out.push({ kind: 'hw', id: `h-${h.id}`, title: h.title, time: '', color: colorOf(colors, h.moduleId, 'var(--ev-homework)') });
+        out.push({ kind: 'hw', id: `h-${h.id}`, title: h.title, time: '', color: 'var(--ev-homework)' });
       }
     }
     return out;
@@ -1160,6 +1160,15 @@
   <!-- Clean, restrained Workspace Header -->
   <header class="ws-bar">
     <div class="ws-left">
+      <button
+        class="bar-btn today-btn"
+        class:away={isAwayFromToday}
+        type="button"
+        on:click={goToday}
+      >
+        Heute
+      </button>
+
       <div class="nav-pair" role="group" aria-label="Zeitraum wechseln">
         <button
           class="nav-btn"
@@ -1181,15 +1190,6 @@
         </button>
       </div>
 
-      <button
-        class="bar-btn today-btn"
-        class:away={isAwayFromToday}
-        type="button"
-        on:click={goToday}
-      >
-        Heute
-      </button>
-
       <h2 class="period-title" aria-live="polite">
         <span>{periodTitle}</span>
         {#if periodMeta}
@@ -1200,23 +1200,24 @@
 
     <div class="ws-right">
       {#if scale === 'week' || scale === 'day'}
-        <button
-          class="bar-btn full-day"
-          class:away={fullDay}
-          type="button"
-          aria-pressed={fullDay}
-          aria-label="24 h, Ganzen Tag zeigen"
-          title={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen (00–24 Uhr)'}
-          on:click={() => calendarPrefs.update((p) => ({ ...p, fullDay: !fullDay }))}
-        >
-          24 h
-        </button>
-      {/if}
-      {#if scale === 'week' || scale === 'day'}
-        <div class="zoom-ctl" role="group" aria-label="Stundenhöhe">
-          <button class="nav-btn" type="button" aria-label="Verkleinern" title="Verkleinern (-)" disabled={shownHourHeight <= minHourHeight + 0.5} on:click={() => timelineRef?.zoomBy(1 / 1.25)}><Icon name="minus" size={14} /></button>
-          <button class="zoom-pct mono" type="button" aria-label={`Zoom ${zoomPercent} %, zurücksetzen`} title="Zurücksetzen. Auch mit Ctrl + Mausrad oder zwei Fingern" on:click={resetHourZoom}>{zoomPercent} %</button>
-          <button class="nav-btn" type="button" aria-label="Vergrössern" title="Vergrössern (+)" disabled={shownHourHeight >= MAX_HOUR_HEIGHT - 0.5} on:click={() => timelineRef?.zoomBy(1.25)}><Icon name="plus" size={14} /></button>
+        <div class="ws-density" class:engaged={fullDay || zoomPercent !== 100}>
+          <button
+            class="density-btn full-day"
+            class:active={fullDay}
+            type="button"
+            aria-pressed={fullDay}
+            aria-label="24 h, Ganzen Tag zeigen"
+            title={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen (00–24 Uhr)'}
+            on:click={() => calendarPrefs.update((p) => ({ ...p, fullDay: !fullDay }))}
+          >
+            24 h
+          </button>
+          <span class="density-sep" aria-hidden="true"></span>
+          <div class="zoom-ctl" role="group" aria-label="Stundenhöhe">
+            <button class="density-icon" type="button" aria-label="Verkleinern" title="Verkleinern (-)" disabled={shownHourHeight <= minHourHeight + 0.5} on:click={() => timelineRef?.zoomBy(1 / 1.25)}><Icon name="minus" size={13} /></button>
+            <button class="zoom-pct mono" type="button" aria-label={`Zoom ${zoomPercent} %, zurücksetzen`} title="Zurücksetzen. Auch mit Ctrl + Mausrad oder zwei Fingern" on:click={resetHourZoom}>{zoomPercent} %</button>
+            <button class="density-icon" type="button" aria-label="Vergrössern" title="Vergrössern (+)" disabled={shownHourHeight >= MAX_HOUR_HEIGHT - 0.5} on:click={() => timelineRef?.zoomBy(1.25)}><Icon name="plus" size={13} /></button>
+          </div>
         </div>
       {/if}
       <div
@@ -1567,15 +1568,14 @@
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
-    transition: background-color var(--motion-quick), color var(--motion-quick), transform 90ms var(--ease-out);
-  }
-  .nav-btn:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .nav-btn:active,
-  .bar-btn:active {
-    transform: scale(0.95);
+  .bar-btn:active,
+  .density-btn:active,
+  .density-icon:active:not(:disabled),
+  .zoom-pct:active {
+    transform: scale(0.97);
   }
   .bar-btn {
     height: 28px;
@@ -1588,32 +1588,113 @@
     font-size: var(--text-xs);
     font-weight: 500;
     cursor: pointer;
-    transition: background-color var(--motion-quick), color var(--motion-quick), border-color var(--motion-quick), transform 90ms var(--ease-out);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .nav-btn:disabled {
-    opacity: 0.35;
+  .nav-btn:disabled,
+  .density-icon:disabled {
+    opacity: 0.32;
     cursor: default;
+  }
+
+  /* Quiet, recessed density controls (24 h + hour zoom) */
+  .ws-density {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 28px;
+    padding: 0 3px;
+    border-radius: 8px;
+    opacity: 0.72;
+    transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ws-density.engaged,
+  .ws-density:focus-within {
+    opacity: 1;
+    background: var(--surface-2);
+  }
+  .density-btn {
+    height: 22px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .density-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 600;
+  }
+  .density-sep {
+    width: 1px;
+    height: 12px;
+    margin: 0 2px;
+    background: var(--rule);
+    flex: none;
   }
   .zoom-ctl {
     display: inline-flex;
     align-items: center;
     flex: none;
   }
-  .zoom-pct {
-    min-width: 46px;
-    height: 28px;
-    padding: 0 2px;
+  .density-icon {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
     border: 0;
-    border-radius: 7px;
+    border-radius: 5px;
     background: transparent;
-    color: var(--ink-2);
-    font-size: 0.7rem;
+    color: var(--ink-3);
     cursor: pointer;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .zoom-pct:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  .zoom-pct {
+    min-width: 40px;
+    height: 22px;
+    padding: 0 3px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink-3);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+  .ws-density.engaged .zoom-pct {
+    color: var(--ink-2);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .nav-btn:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+    .bar-btn:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+    .ws-density:hover {
+      opacity: 1;
+      background: var(--surface-2);
+    }
+    .density-btn:hover,
+    .density-icon:hover:not(:disabled),
+    .zoom-pct:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
+  }
+  .density-btn:focus-visible,
+  .density-icon:focus-visible,
   .zoom-pct:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
@@ -1624,17 +1705,14 @@
     }
   }
   @media (max-width: 959.98px) {
-    .zoom-ctl {
+    .zoom-ctl,
+    .density-sep {
       display: none;
     }
   }
   .full-day {
     flex: none;
     white-space: nowrap;
-  }
-  .bar-btn:hover {
-    background: var(--surface-2);
-    color: var(--ink);
   }
   .bar-btn.away {
     border-color: color-mix(in srgb, var(--accent) 36%, var(--rule));

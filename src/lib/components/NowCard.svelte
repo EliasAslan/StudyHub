@@ -169,11 +169,16 @@
           ? 'Pause starten'
           : 'Nächste Runde';
 
-  function metaParts(c) {
+  function metaLine(c) {
     const parts = [];
-    if (c.kind === 'exam') parts.push(`Prüfung, ${formatDate(c.item.date, 'short')}`);
-    else if (c.kind === 'homework' && c.item.dueDate) parts.push(`fällig ${formatDate(c.item.dueDate, 'short')}`);
-    else if (c.kind === 'session') parts.push(c.item.start ? `Lernzeit um ${c.item.start}` : 'Lernzeit heute');
+    if (c.pinned) {
+      parts.push(...c.reasons.slice(0, 2));
+    } else if (c.reasons.length) {
+      parts.push(c.reasons[0]);
+    }
+    if (c.kind === 'exam' && c.item.date && !parts.some((p) => p.includes('heute') || p.includes('morgen'))) {
+      parts.push(formatDate(c.item.date, 'short'));
+    }
     if (c.minutes) parts.push(formatMinutes(c.minutes));
     return parts;
   }
@@ -238,30 +243,37 @@
       </div>
     </div>
   {:else if primary}
-    <p class="eyebrow" id="now-title">{primary.pinned ? 'Deine Wahl' : 'Als Nächstes'}</p>
+    <div class="now-top">
+      <p class="eyebrow" id="now-title">{primary.pinned ? 'Deine Wahl' : 'Als Nächstes'}</p>
+      {#if module}
+        <span class="mod"><i style:background={$moduleColors.get(module.id)} aria-hidden="true"></i>{module.code || module.title}</span>
+      {/if}
+    </div>
     <h2 class="title"><button class="title-link" type="button" on:click={openPrimary}>{primary.title}</button></h2>
     <p class="meta">
-      {#if module}<span class="mod"><i style:background={$moduleColors.get(module.id)} aria-hidden="true"></i>{module.code || module.title}</span>{/if}
-      {#each metaParts(primary) as part}<span>{part}</span>{/each}
+      <span class="sr-only">Warum jetzt: </span>
+      {#each metaLine(primary) as part}<span>{part}</span>{/each}
     </p>
-    <p class="why"><span class="why-label">Warum jetzt</span> {primary.reasons.join(' · ')}</p>
     <div class="actions">
-      <button class="btn btn-primary" type="button" on:click={start}>
-        <Icon name="play" size={15} /> {primary.kind === 'session' ? 'Lernzeit starten' : 'Fokus starten'}
-      </button>
-      {#if primary.kind === 'homework' || primary.kind === 'session'}
-        <button class="btn" type="button" on:click={complete}><Icon name="check" size={15} stroke={2.2} /> Erledigt</button>
-      {:else if primary.kind === 'exam'}
-        <button class="btn" type="button" on:click={() => onPlan(primary)}><Icon name="plan" size={15} /> Lernzeit planen</button>
-      {/if}
-      <span class="spacer"></span>
-      {#if !compact && rec.hiddenCount > 0}
-        <button class="text-btn" type="button" on:click={restoreHidden}>{rec.hiddenCount} ausgeblendet</button>
-      {/if}
-      {#if !compact && rec.alternatives.length}
-        <button class="text-btn" type="button" aria-expanded={choosing} on:click={() => (choosing = !choosing)}>Andere wählen</button>
-      {/if}
-      <button class="text-btn" type="button" on:click={dismiss}>Nicht jetzt</button>
+      <div class="primary-actions">
+        <button class="btn btn-primary" type="button" on:click={start}>
+          <Icon name="play" size={15} /> {primary.kind === 'session' ? 'Lernzeit starten' : 'Fokus starten'}
+        </button>
+        {#if primary.kind === 'homework' || primary.kind === 'session'}
+          <button class="btn" type="button" on:click={complete}><Icon name="check" size={15} stroke={2.2} /> Erledigt</button>
+        {:else if primary.kind === 'exam'}
+          <button class="btn" type="button" on:click={() => onPlan(primary)}><Icon name="plan" size={15} /> Lernzeit planen</button>
+        {/if}
+      </div>
+      <div class="quiet-actions">
+        {#if !compact && rec.hiddenCount > 0}
+          <button class="text-btn" type="button" on:click={restoreHidden}>{rec.hiddenCount} ausgeblendet</button>
+        {/if}
+        {#if !compact && rec.alternatives.length}
+          <button class="text-btn" type="button" aria-expanded={choosing} on:click={() => (choosing = !choosing)}>Andere wählen</button>
+        {/if}
+        <button class="text-btn" type="button" on:click={dismiss}>Nicht jetzt</button>
+      </div>
     </div>
     {#if choosing && !compact}
       <ul class="alternatives" aria-label="Andere Aufgaben">
@@ -322,6 +334,7 @@
     border: 0;
     border-radius: var(--radius-medium);
     -webkit-tap-highlight-color: transparent;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .play {
     background: var(--accent);
@@ -333,7 +346,7 @@
   }
   .play:active,
   .row-done:active {
-    transform: scale(0.94);
+    transform: scale(0.97);
   }
   .row-copy {
     display: flex;
@@ -371,11 +384,6 @@
     text-align: left;
     cursor: pointer;
   }
-  .title-link:hover {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
-  }
   .alt-title {
     display: inline-flex;
     align-items: center;
@@ -390,8 +398,8 @@
   .now {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 24px;
+    gap: 6px;
+    padding: 20px 24px;
     border: 1px solid var(--rule);
     border-radius: var(--radius-large);
     background: var(--surface);
@@ -400,6 +408,12 @@
   .now.quiet {
     background: var(--surface-soft);
     box-shadow: var(--card-shadow);
+  }
+  .now-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
   }
   .eyebrow {
     color: var(--accent-strong);
@@ -412,8 +426,8 @@
   }
   .title {
     font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 500;
+    font-size: 1.4375rem;
+    font-weight: 550;
     line-height: 1.2;
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
@@ -430,8 +444,9 @@
     color: var(--ink-2);
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
+    line-height: 1.45;
   }
-  .meta > * + *::before {
+  .meta > span:not(.sr-only) + span:not(.sr-only)::before {
     content: '·';
     margin-right: 8px;
     color: var(--ink-3);
@@ -440,7 +455,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: var(--ink);
+    color: var(--ink-2);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     font-weight: 500;
@@ -449,50 +464,59 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
+    flex: none;
   }
   .why {
-    margin-top: 4px;
+    margin-top: 2px;
     color: var(--ink-2);
     font-size: var(--text-sm);
-    line-height: 1.5;
-  }
-  .why-label {
-    color: var(--ink);
-    font-weight: 500;
-  }
-  .why-label::after {
-    content: ' · ';
-    color: var(--ink-3);
-    font-weight: 400;
+    line-height: 1.45;
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 10px 16px;
     min-width: 0;
-    margin-top: 12px;
+    margin-top: 10px;
   }
-  .spacer {
-    flex: 1 1 8px;
+  .primary-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .primary-actions .btn,
+  .timer .actions .btn {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .primary-actions .btn:active,
+  .timer .actions .btn:active {
+    transform: scale(0.97);
+  }
+  .quiet-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
   }
   .text-btn {
-    min-height: 32px;
-    padding: 0 8px;
+    min-height: 30px;
+    padding: 0 4px;
     border: 0;
-    border-radius: var(--radius-medium);
+    border-radius: var(--radius-small);
     background: none;
-    color: var(--ink-2);
+    color: var(--ink-3);
     font: inherit;
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color var(--motion-quick), color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .text-btn:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  .text-btn:active {
+    transform: scale(0.97);
   }
   .text-btn[aria-expanded='true'] {
     color: var(--accent-strong);
@@ -500,7 +524,7 @@
   .alternatives {
     display: flex;
     flex-direction: column;
-    margin: 12px -12px -8px;
+    margin: 10px -12px -6px;
     padding: 6px 0 0;
     border-top: 1px solid var(--rule);
   }
@@ -519,8 +543,11 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .alt:hover,
+  .alt:active {
+    transform: scale(0.985);
+  }
   .alt:focus-visible {
     background: var(--surface-2);
   }
@@ -542,6 +569,7 @@
     flex: none;
     color: var(--ink-3);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
 
   /* ---- running timer ---- */
@@ -580,58 +608,92 @@
     color: var(--ink-2);
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .title-link:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+    .text-btn:hover {
+      color: var(--ink);
+    }
+    .alt:hover {
+      background: var(--surface-2);
+    }
+  }
+
   @media (max-width: 600px) {
     .now {
-      padding: 18px 18px 16px;
+      padding: 16px 18px 14px;
     }
-    .actions .btn {
+    .primary-actions {
+      width: 100%;
+    }
+    .primary-actions .btn {
       flex: 1 1 auto;
     }
-    /* The quiet choices get their own row under a hairline. */
-    .spacer {
-      flex-basis: 100%;
-      height: 1px;
-      margin: 4px 0 0;
-      background: var(--rule);
-    }
-    .text-btn {
-      flex: 1;
-      min-height: 40px;
+    .quiet-actions {
+      width: 100%;
+      justify-content: flex-end;
+      gap: 4px 14px;
     }
   }
   :global(:root[data-phone]) .now {
-    padding: 16px 16px 12px;
-    border-radius: 18px;
-    gap: 5px;
+    padding: 14px 16px 10px;
+    border-radius: 14px;
+    background: var(--surface-sunken);
+    box-shadow: none;
+    gap: 4px;
   }
   :global(:root[data-phone]) .title {
-    font-size: 1.25rem;
+    font-size: 1.125rem;
   }
   :global(:root[data-phone]) .actions {
+    gap: 6px;
+    margin-top: 8px;
+  }
+  :global(:root[data-phone]) .primary-actions {
+    width: 100%;
     gap: 8px;
-    margin-top: 10px;
   }
-  :global(:root[data-phone]) .actions .btn {
+  :global(:root[data-phone]) .primary-actions .btn {
     flex: 1 1 0;
-    min-height: 46px;
-    border-radius: 12px;
+    min-height: 42px;
+    border-radius: 10px;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 500;
   }
-  :global(:root[data-phone]) .spacer {
-    flex-basis: 100%;
-    height: 1px;
-    margin: 4px 0 0;
-    background: var(--rule);
+  :global(:root[data-phone]) .quiet-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 4px 14px;
   }
   :global(:root[data-phone]) .text-btn {
-    flex: 1;
-    min-height: 40px;
-    border-radius: 10px;
+    min-height: 32px;
+    padding: 0 4px;
+    font-size: var(--text-xs);
   }
   :global(:root[data-phone]) .alt {
-    min-height: 46px;
+    min-height: 44px;
     padding: 10px 12px;
     border-radius: 10px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .play,
+    .row-done,
+    .primary-actions .btn,
+    .timer .actions .btn,
+    .text-btn,
+    .alt {
+      transition: none;
+    }
+    .play:active,
+    .row-done:active,
+    .primary-actions .btn:active,
+    .timer .actions .btn:active,
+    .text-btn:active,
+    .alt:active {
+      transform: none;
+    }
   }
 </style>

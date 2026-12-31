@@ -73,12 +73,12 @@
   function colorFor(b) {
     if (b.kind === 'external') return b.item.color || 'var(--ink-3)';
     if (b.kind === 'exam') return 'var(--ev-exam)';
-    return $moduleColors.get(b.item.moduleId) || (b.kind === 'session' ? sessionColor(b.item) : 'var(--ink-3)');
+    if (b.kind === 'session') return sessionColor(b.item);
+    return $moduleColors.get(b.item.moduleId) || 'var(--ink-3)';
   }
   function styleFor(b) {
-    const from = b.onLesson ? 20 : 0;
-    const w = (100 - from) / b.lanes;
-    return `top:${(b.start - range.start) * px}px;height:${Math.max(18, (b.end - b.start) * px - 2)}px;left:${from + b.lane * w}%;width:calc(${w}% - 1px);--c:${colorFor(b)}`;
+    const w = 100 / b.lanes;
+    return `top:${(b.start - range.start) * px}px;height:${Math.max(18, (b.end - b.start) * px - 2)}px;left:${b.lane * w}%;width:calc(${w}% - 1px);--c:${colorFor(b)}`;
   }
   /** Columns are narrow: lessons show the short code of the subject. */
   function textFor(b) {
@@ -221,19 +221,21 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: 1px;
     min-width: 0;
-    min-height: 66px;
-    padding: 4px 0;
+    min-height: 54px;
+    padding: 3px 0;
     border: 0;
     border-radius: 10px;
     background: none;
     color: var(--ink);
     font: inherit;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .head:active {
     background: var(--surface-2);
+    transform: scale(0.97);
   }
   .wd {
     color: var(--ink-2);
@@ -262,11 +264,11 @@
     min-height: 15px;
   }
   .marks b {
-    min-width: 15px;
+    min-width: 16px;
     padding: 0 3px;
     border-radius: 5px;
-    font-size: 0.65rem;
-    line-height: 15px;
+    font-size: 0.6875rem;
+    line-height: 16px;
     text-align: center;
   }
   .marks .exam {
@@ -293,7 +295,7 @@
     position: absolute;
     right: 5px;
     color: var(--ink-3);
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
     transform: translateY(-50%);
   }
@@ -329,9 +331,10 @@
   }
   /* Lessons are the quiet base of the week, own entries stand out with an edge. */
   .block:not(.lesson) {
-    z-index: 1;
-    border: 1.5px solid var(--c);
-    background: color-mix(in srgb, var(--c) 10%, var(--surface));
+    z-index: 2;
+    border: 1px solid var(--c);
+    background: color-mix(in srgb, var(--c) 14%, var(--surface));
+    box-shadow: 0 0 0 1px var(--surface);
   }
   .block span {
     max-width: 100%;
@@ -339,6 +342,7 @@
     font-size: 0.6875rem;
     font-weight: 600;
     line-height: 1.2;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
   .block span.wrap {
@@ -354,7 +358,7 @@
     max-width: 100%;
     overflow: hidden;
     color: var(--ink-2);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     white-space: nowrap;
   }
   .block.past {
@@ -373,9 +377,18 @@
     background: var(--danger);
     pointer-events: none;
   }
+  .block:active {
+    transform: scale(0.97);
+  }
   .head:focus-visible,
   .block:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .head,
+    .block {
+      transition: none;
+    }
   }
 </style>

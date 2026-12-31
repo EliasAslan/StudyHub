@@ -131,10 +131,10 @@
   /* One easing curve everywhere: crisp feedback, unhurried settle. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --motion: 150ms var(--ease-out);
+  --motion: 160ms var(--ease-out);
   --motion-quick: 140ms var(--ease-out);
-  --motion-smooth: 260ms var(--ease-out);
-  --motion-page: 240ms var(--ease-out);
+  --motion-smooth: 220ms var(--ease-out);
+  --motion-page: 220ms var(--ease-out);
   --sidebar-w: 264px;
   --sidebar-w-collapsed: 72px;
   --tabbar-h: 60px;
@@ -413,7 +413,7 @@ body {
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: var(--text-base);
-  line-height: 1.5;
+  line-height: 1.52;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -423,13 +423,13 @@ h2,
 h3,
 h4 {
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.18;
   font-weight: 500;
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
-h1 { font-size: var(--text-3xl); }
+h1 { font-size: var(--text-3xl); letter-spacing: -0.025em; }
 /* One page title everywhere: editorial weight, size and tracking carry the hierarchy. */
 main h1 {
   font-family: var(--font-display);
@@ -456,9 +456,9 @@ main h1 {
   padding: 0 12px;
   white-space: nowrap;
 }
-h2 { font-size: var(--text-2xl); }
-h3 { font-size: var(--text-xl); }
-h4 { font-size: var(--text-lg); }
+h2 { font-size: var(--text-2xl); letter-spacing: -0.02em; }
+h3 { font-size: var(--text-xl); letter-spacing: -0.015em; }
+h4 { font-size: var(--text-lg); letter-spacing: -0.01em; }
 
 p {
   margin: 0;
@@ -513,6 +513,10 @@ ol {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 :focus-visible {
@@ -632,7 +636,7 @@ ol {
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--motion), border-color var(--motion), transform var(--motion), box-shadow var(--motion), color var(--motion);
+  transition: background-color var(--motion), border-color var(--motion), transform var(--motion), color var(--motion);
 }
 
 .btn:active {
@@ -956,8 +960,8 @@ ol {
 
 /* A list entry opened from another page (see actions/reveal.js). */
 .is-revealed {
-  background: var(--accent-soft) !important;
-  transition: background 600ms var(--ease-out);
+  background-color: var(--accent-soft) !important;
+  transition: background-color 600ms var(--ease-out);
 }
 
 .chip {
@@ -974,7 +978,7 @@ ol {
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+  transition: background-color var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
 }
 
 .chip:active {
@@ -1110,6 +1114,19 @@ ol {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+  }
+  .dock,
+  .fab-menu,
+  .focus-tool,
+  .look-panel {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
 

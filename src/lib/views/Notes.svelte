@@ -3,14 +3,13 @@
   import { appState } from '../stores/app.js';
   import { navigate, replacePath, route } from '../router.js';
   import { persistedStore } from '../stores/viewPrefs.js';
-  import { extractTags, plainExcerpt } from '../data/markdown.js';
+  import { extractTags } from '../data/markdown.js';
   import NoteListRow from '../components/NoteListRow.svelte';
   import { noteFavorites } from '../stores/notes.js';
   import NoteDetail from './NoteDetail.svelte';
   import { moduleColorMap, moduleColor } from '../data/moduleColors.js';
   import { now as clockNow } from '../stores/clock.js';
-  import { startOfWeek, dateKey, formatDate } from '../data/dates.js';
-  import { notePath } from '../router.js';
+  import { startOfWeek } from '../data/dates.js';
   import EmptyState from '../components/EmptyState.svelte';
   import KnowledgeSummary from '../components/KnowledgeSummary.svelte';
   import Icon from '../components/Icon.svelte';
@@ -47,6 +46,9 @@
     (t) => $filters.moduleId === 'all' || t.moduleId === $filters.moduleId,
   );
   $: allNotes = $appState.notes || [];
+  $: favs = new Set(Array.isArray($noteFavorites) ? $noteFavorites : []);
+  $: favCount = allNotes.filter((n) => favs.has(n.id)).length;
+
   $: notes = allNotes
     .filter((n) => $filters.moduleId === 'all' || n.moduleId === $filters.moduleId)
     .filter((n) => $filters.topicId === 'all' || n.topicId === $filters.topicId)
@@ -59,8 +61,6 @@
       return `${n.title} ${n.body}`.toLowerCase().includes(q);
     })
     .sort((a, b) => Number(favs.has(b.id)) - Number(favs.has(a.id)) || (b.updatedAt || 0) - (a.updatedAt || 0));
-  $: favs = new Set(Array.isArray($noteFavorites) ? $noteFavorites : []);
-  $: favCount = allNotes.filter((n) => favs.has(n.id)).length;
 
   $: tagCounts = (() => {
     const map = new Map();
@@ -86,19 +86,22 @@
   $: moduleCounts = modules
     .map((m) => ({ ...m, count: allNotes.filter((n) => n.moduleId === m.id).length }))
     .filter((m) => m.count || m.id === $filters.moduleId);
-  // The three you worked on last, with a look inside. Only where it saves a search.
-  $: latest = [...allNotes].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 3);
-  $: showLatest = !wide && !hasFilters && allNotes.length > 5;
-  $: sections = groupByTime(showLatest ? notes.filter((n) => favs.has(n.id) || !latest.includes(n)) : notes, new Date($clockNow), favs);
 
-  const monthFmt = new Intl.DateTimeFormat('de-CH', { month: 'long', year: 'numeric' });
+  $: sections = groupByTime(notes, new Date($clockNow), favs);
 
   function groupByTime(list, now, favSet) {
-    const week = startOfWeek(now).getTime();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const weekStart = startOfWeek(now).getTime();
     const out = [];
     for (const n of list) {
       const at = n.updatedAt || n.createdAt || 0;
-      const label = favSet.has(n.id) ? 'Favoriten' : at >= week ? 'Diese Woche' : at >= week - 7 * 86400000 ? 'Letzte Woche' : monthFmt.format(at);
+      const label = favSet.has(n.id)
+        ? 'Favoriten'
+        : at >= todayStart
+          ? 'Heute'
+          : at >= weekStart
+            ? 'Diese Woche'
+            : 'Älter';
       const last = out[out.length - 1];
       if (last?.label === label) last.items.push(n);
       else out.push({ label, items: [n] });
@@ -160,7 +163,8 @@
         </div>
       </header>
 
-      <div class="filters">
+      {#if allNotes.length > 0 || hasFilters}
+      <div class="controls">
         <div class="filter-bar">
           <input
             class="input search"
@@ -172,6 +176,7 @@
           />
           <button
             class="chip filter-toggle"
+            class:is-active={filtersOpen || activeFilterCount > 0}
             type="button"
             aria-expanded={filtersOpen}
             aria-controls="notes-filter-grid"
@@ -182,6 +187,7 @@
             <Icon name={filtersOpen ? 'chevronDown' : 'chevronRight'} size={13} />
           </button>
         </div>
+
         {#if filtersOpen}
           <div class="filter-grid" id="notes-filter-grid">
             <select
@@ -210,44 +216,67 @@
                 Filter zurücksetzen ({activeFilterCount})
               </button>
             {/if}
+            {#if tagCounts.length}
+              <div class="tag-filter-row" role="group" aria-label="Tags">
+                {#each tagCounts as [tag, count] (tag)}
+                  <button
+                    class="chip"
+                    class:is-active={$filters.tag === tag}
+                    type="button"
+                    aria-pressed={$filters.tag === tag}
+                    on:click={() => setTag($filters.tag === tag ? 'all' : tag)}
+                  >
+                    #{tag}<span class="tag-count">{count}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
+
+        {#if moduleCounts.length || favCount || $filters.tag !== 'all'}
+          <div class="scope-row" role="group" aria-label="Notizen eingrenzen">
+            <button
+              class="chip"
+              class:is-active={!hasScope}
+              type="button"
+              aria-pressed={!hasScope}
+              on:click={() => {
+                setFilter({ favorites: false, moduleId: 'all', topicId: 'all' });
+                setTag('all');
+              }}
+            >Alle</button>
+            {#if favCount}
+              <button
+                class="chip"
+                class:is-active={$filters.favorites}
+                type="button"
+                aria-pressed={!!$filters.favorites}
+                title="Favoriten gelten auf diesem Gerät"
+                on:click={() => setFilter({ favorites: !$filters.favorites })}
+              >
+                <Icon name="star" size={12} /> Favoriten<span class="tag-count">{favCount}</span>
+              </button>
+            {/if}
+            {#each moduleCounts as m (m.id)}
+              <button
+                class="chip"
+                class:is-active={$filters.moduleId === m.id}
+                type="button"
+                aria-pressed={$filters.moduleId === m.id}
+                on:click={() => setFilter({ moduleId: $filters.moduleId === m.id ? 'all' : m.id, topicId: 'all' })}
+              >
+                <i style:background={moduleColor(colors, m.id)} aria-hidden="true"></i>{m.code || m.title}<span class="tag-count">{m.count}</span>
+              </button>
+            {/each}
+            {#if $filters.tag !== 'all' && !filtersOpen}
+              <button class="chip is-active" type="button" aria-pressed="true" on:click={() => setTag('all')}>
+                #{$filters.tag} <Icon name="x" size={11} />
+              </button>
+            {/if}
           </div>
         {/if}
       </div>
-
-      {#if moduleCounts.length || tagCounts.length || favCount}
-        <div class="tags" role="group" aria-label="Notizen eingrenzen">
-          <button class="chip" class:is-active={!hasScope} type="button" aria-pressed={!hasScope} on:click={() => { setFilter({ favorites: false, moduleId: 'all', topicId: 'all' }); setTag('all'); }}>Alle</button>
-          {#if favCount}
-            <button class="chip" class:is-active={$filters.favorites} type="button" aria-pressed={!!$filters.favorites} title="Favoriten gelten auf diesem Gerät" on:click={() => setFilter({ favorites: !$filters.favorites })}>
-              <Icon name="star" size={12} /> Favoriten<span class="tag-count">{favCount}</span>
-            </button>
-          {/if}
-          {#each moduleCounts as m (m.id)}
-            <button class="chip" class:is-active={$filters.moduleId === m.id} type="button" aria-pressed={$filters.moduleId === m.id} on:click={() => setFilter({ moduleId: $filters.moduleId === m.id ? 'all' : m.id, topicId: 'all' })}>
-              <i style:background={moduleColor(colors, m.id)} aria-hidden="true"></i>{m.title || m.code}<span class="tag-count">{m.count}</span>
-            </button>
-          {/each}
-          {#each tagCounts as [tag, count] (tag)}
-            <button class="chip" class:is-active={$filters.tag === tag} type="button" aria-pressed={$filters.tag === tag} on:click={() => setTag($filters.tag === tag ? 'all' : tag)}>
-              #{tag}<span class="tag-count">{count}</span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-
-      {#if showLatest}
-        <section class="latest" aria-labelledby="latest-title">
-          <h2 id="latest-title">Weiterschreiben</h2>
-          <div class="cards">
-            {#each latest as n (n.id)}
-              <a class="card-note" href="#{notePath(n.id)}">
-                <strong>{n.title || 'Ohne Titel'}</strong>
-                <span class="peek">{plainExcerpt(n.body, 220) || 'Noch kein Text'}</span>
-                <small>{formatDate(dateKey(new Date(n.updatedAt || n.createdAt)), 'short')}</small>
-              </a>
-            {/each}
-          </div>
-        </section>
       {/if}
 
       <div class="list-scroll">
@@ -265,12 +294,10 @@
         {:else}
           <div class="list-empty">
             <EmptyState
-              title="Keine Notizen gefunden"
-              text={hasFilters ? 'Filter zurücksetzen oder neue Notiz erfassen.' : 'Text, Foto oder beides.'}
-              actionLabel="Neue Notiz"
-              action={openCreate}
-              secondaryLabel={hasFilters ? 'Filter zurücksetzen' : ''}
-              secondary={resetFilters}
+              title={hasFilters ? 'Keine passenden Notizen' : 'Noch keine Notizen'}
+              text={hasFilters ? 'Setze die Filter zurück oder erfasse eine neue Notiz.' : 'Halte Stoff, Fotos oder Fragen fest — verknüpft mit deinen Modulen und Prüfungen.'}
+              actionLabel={hasFilters ? 'Filter zurücksetzen' : ''}
+              action={hasFilters ? resetFilters : null}
             >
               <svelte:fragment slot="icon"><Icon name="notes" size={20} /></svelte:fragment>
             </EmptyState>
@@ -309,15 +336,15 @@
   }
   .page.wide {
     display: grid;
-    grid-template-columns: minmax(280px, 330px) minmax(0, 1fr);
-    gap: var(--space-5);
+    grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+    gap: var(--space-6);
     max-width: 1120px;
     align-items: stretch;
   }
   .list-pane {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-4);
     min-width: 0;
   }
   .list-pane.wide {
@@ -335,7 +362,6 @@
   .head-titles {
     min-width: 0;
   }
-  /* Full-width list: title and action share one line. */
   .page:not(.wide) .page-head {
     flex-direction: row;
     align-items: center;
@@ -351,7 +377,7 @@
   .wide h1 {
     font-size: 1.75rem;
   }
-  .filters {
+  .controls {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -362,6 +388,7 @@
   }
   .filter-bar .search {
     flex: 1;
+    min-width: 0;
   }
   .filter-toggle {
     display: inline-flex;
@@ -369,12 +396,17 @@
     gap: 6px;
     flex: none;
     min-height: 40px;
-    border: 1px solid var(--rule-strong);
+    border: 1px solid var(--rule);
     border-radius: var(--radius-medium);
     background: var(--surface);
+    color: var(--ink-2);
     cursor: pointer;
     font: inherit;
     font-size: var(--text-sm);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .filter-toggle:active {
+    transform: scale(0.97);
   }
   .filter-count {
     padding: 1px 6px;
@@ -382,6 +414,7 @@
     background: var(--accent);
     color: var(--accent-ink);
     font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
   }
   .filter-grid {
@@ -391,6 +424,13 @@
     border: 1px solid var(--rule);
     border-radius: var(--radius-2);
     background: var(--surface);
+    animation: panel-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -4px, 0);
+    }
   }
   .filter-grid .select {
     width: 100%;
@@ -399,24 +439,59 @@
     justify-self: start;
     color: var(--accent-strong);
   }
-  .tags {
+  .scope-row {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1);
+    gap: 4px;
   }
-  .tags .chip {
+  .scope-row .chip {
     cursor: pointer;
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-3);
     font: inherit;
     font-size: var(--text-xs);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .tags .chip:hover {
+  .scope-row .chip.is-active {
+    border-color: var(--accent-soft);
     background: var(--accent-soft);
     color: var(--accent-strong);
   }
+  .scope-row .chip:active {
+    transform: scale(0.97);
+  }
+  .scope-row i {
+    width: 6px;
+    height: 6px;
+    margin-right: 5px;
+    border-radius: 50%;
+    flex: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .scope-row .chip:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+    .scope-row .chip.is-active:hover {
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+    }
+  }
   .tag-count {
-    margin-left: 5px;
-    font-size: 10px;
+    margin-left: 4px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.6875rem;
     color: var(--ink-3);
+  }
+  .tag-filter-row {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--rule-soft);
   }
   .list-scroll {
     display: flex;
@@ -424,10 +499,10 @@
     min-height: 0;
   }
   .list-empty {
-    display: grid;
-    place-items: center;
-    flex: 1;
-    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
   }
   .list-pane.wide .list-scroll {
     flex: 1;
@@ -435,104 +510,23 @@
     overflow-y: auto;
     padding-right: 2px;
   }
-  .latest h2,
   .part h2 {
     margin: 0 0 6px;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    color: var(--ink-2);
-  }
-  .latest {
-    margin: 12px 0 8px;
-  }
-  .cards {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .card-note {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    height: 148px;
-    padding: 16px 18px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
-    background: var(--surface);
-    color: var(--ink);
-    text-decoration: none;
-    transition: border-color var(--motion), box-shadow var(--motion);
-  }
-  .card-note:hover {
-    border-color: var(--rule-strong);
-    box-shadow: var(--shadow-hover);
-  }
-  .card-note strong {
-    overflow: hidden;
-    font-family: var(--font-read);
-    font-size: 1.125rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .card-note .peek {
-    display: -webkit-box;
-    flex: 1;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    line-height: 1.5;
-  }
-  .card-note small {
-    color: var(--ink-3);
     font-size: var(--text-xs);
-  }
-  .tags i {
-    width: 7px;
-    height: 7px;
-    margin-right: 6px;
-    border-radius: 50%;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--ink-3);
   }
   .part + .part {
-    margin-top: 20px;
+    margin-top: var(--space-5);
   }
   .rows {
     display: flex;
     flex-direction: column;
-    margin: 0 -14px;
+    margin: 0 -10px;
   }
   .wide .rows {
     margin: 0;
-  }
-  @media (max-width: 720px) {
-    .tags {
-      flex-wrap: nowrap;
-      margin: 0 calc(-1 * var(--space-4));
-      padding: 0 var(--space-4);
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .tags .chip {
-      flex: none;
-    }
-    /* A strip to swipe through instead of three squeezed cards. */
-    .cards {
-      grid-template-columns: repeat(3, 72%);
-      margin: 0 calc(-1 * var(--space-4));
-      padding: 0 var(--space-4);
-      overflow-x: auto;
-      scroll-snap-type: x proximity;
-      scrollbar-width: none;
-    }
-    .card-note {
-      scroll-snap-align: center;
-    }
-    .rows {
-      margin: 0 -8px;
-    }
   }
   .rows :global(.row + .row) {
     position: relative;
@@ -541,20 +535,25 @@
     content: '';
     position: absolute;
     top: 0;
-    left: 14px;
-    right: 14px;
+    left: 12px;
+    right: 12px;
     height: 1px;
     background: var(--rule-soft);
     pointer-events: none;
+    transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .rows :global(.row:hover::before),
-  .rows :global(.row:hover + .row::before),
+  @media (hover: hover) and (pointer: fine) {
+    .rows :global(.row:hover::before),
+    .rows :global(.row:hover + .row::before) {
+      opacity: 0;
+    }
+  }
   .rows :global(.row.active::before),
   .rows :global(.row.active + .row::before) {
     opacity: 0;
   }
   .summary-wrap {
-    margin-top: var(--space-3);
+    margin-top: var(--space-5);
   }
   .detail-pane {
     min-width: 0;
@@ -566,6 +565,41 @@
     }
     .page:not(.wide) .filter-grid .reset {
       grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 720px) {
+    .scope-row {
+      flex-wrap: nowrap;
+      margin: 0 calc(-1 * var(--space-4));
+      padding: 0 var(--space-4) 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+    }
+    .scope-row .chip {
+      flex: none;
+    }
+    .rows {
+      margin: 0 -8px;
+    }
+  }
+  :global([data-phone]) .page-head {
+    gap: var(--space-2);
+  }
+  :global([data-phone]) .head-actions {
+    gap: 6px;
+  }
+  :global([data-phone]) .scope-row .chip {
+    min-height: 36px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .filter-toggle,
+    .scope-row .chip,
+    .filter-grid,
+    .rows :global(.row + .row::before) {
+      animation: none;
+      transition: none;
     }
   }
 </style>

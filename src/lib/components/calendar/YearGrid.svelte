@@ -78,6 +78,11 @@
 </script>
 
 <div class="year-scroll">
+  <div class="year-legend" aria-hidden="true">
+    <span><i class="lg-dot exam"></i>Prüfung</span>
+    <span><strong class="lg-pill">P</strong>Anzahl Prüfungen</span>
+    <span><i class="lg-heat"></i>Aufgaben & Lernzeiten</span>
+  </div>
   <div class="year-grid" role="grid" aria-label="Jahresübersicht">
     {#each months as m (m.monthIndex)}
       <section
@@ -151,8 +156,44 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 20px 24px 32px;
+    padding: 16px 24px 32px;
     background: var(--frame);
+  }
+  .year-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    max-width: 1280px;
+    margin: 0 auto 14px;
+    color: var(--ink-3);
+    font-size: 0.75rem;
+  }
+  .year-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .lg-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ev-exam);
+  }
+  .lg-pill {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--ev-exam-bg);
+    color: var(--ev-exam);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+  }
+  .lg-heat {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
   }
   .year-grid {
     display: grid;
@@ -180,15 +221,17 @@
     border: 1px solid var(--rule-soft);
     border-radius: 10px;
     background: var(--frame);
-    transition: border-color var(--motion-quick), background-color var(--motion-quick), transform 140ms var(--ease-out);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .month-card:hover {
-    border-color: var(--rule-strong);
-    background: var(--surface-soft);
-    transform: translateY(-1px);
+  @media (hover: hover) and (pointer: fine) {
+    .month-card:hover {
+      border-color: var(--rule-strong);
+      background: var(--surface-soft);
+      transform: translateY(-1px);
+    }
   }
   .month-card:active {
-    transform: scale(0.985);
+    transform: scale(0.97);
   }
   .month-card.current {
     border-color: color-mix(in srgb, var(--accent) 34%, var(--rule));
@@ -210,8 +253,10 @@
     cursor: pointer;
     transition: color var(--motion-quick);
   }
-  .month-head:hover .month-name {
-    color: var(--accent-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .month-head:hover .month-name {
+      color: var(--accent-strong);
+    }
   }
   .month-name {
     font-size: 0.875rem;
@@ -245,7 +290,7 @@
   }
   .wd-row span {
     text-align: center;
-    font-size: 0.64rem;
+    font-size: 0.6875rem;
     font-weight: 500;
     color: var(--ink-3);
     padding-bottom: 2px;
@@ -270,7 +315,7 @@
     background: transparent;
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     transition: background-color 100ms var(--ease-out);
@@ -293,11 +338,13 @@
     background: color-mix(in srgb, var(--accent) 24%, transparent);
     font-weight: 600;
   }
-  .y-day:hover {
-    background: var(--surface-2);
+  @media (hover: hover) and (pointer: fine) {
+    .y-day:hover {
+      background: var(--surface-2);
+    }
   }
   .y-day:active {
-    transform: scale(0.9);
+    transform: scale(0.97);
   }
   .y-day.selected {
     box-shadow: inset 0 0 0 1px var(--accent);
@@ -326,5 +373,11 @@
   .y-day:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .month-card,
+    .y-day {
+      transition: none;
+    }
   }
 </style>

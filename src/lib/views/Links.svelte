@@ -57,16 +57,18 @@
     </button>
   </header>
 
-  <div class="filters">
-    <select class="select" value={$filters.moduleId} aria-label="Modul filtern" on:change={(e) => setFilter(e.target.value)}>
-      <option value="all">Alle Links</option>
-      <option value="">Ohne Modul</option>
-      {#each modules as m (m.id)}
-        <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
-      {/each}
-    </select>
-    <span class="count">{links.length} {links.length === 1 ? 'Link' : 'Links'}</span>
-  </div>
+  {#if ($appState.links || []).length > 0 || $filters.moduleId !== 'all'}
+    <div class="filters">
+      <select class="select" value={$filters.moduleId} aria-label="Modul filtern" on:change={(e) => setFilter(e.target.value)}>
+        <option value="all">Alle Links</option>
+        <option value="">Ohne Modul</option>
+        {#each modules as m (m.id)}
+          <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
+        {/each}
+      </select>
+      <span class="count">{links.length} {links.length === 1 ? 'Link' : 'Links'}</span>
+    </div>
+  {/if}
 
   {#if links.length}
     <div class="card list">
@@ -87,8 +89,6 @@
     <EmptyState
       title="Keine Links"
       text="Teams, OneNote, Schulwebsite oder YouTube an einem Ort."
-      actionLabel="Link erfassen"
-      action={openCreate}
     />
   {/if}
 </div>

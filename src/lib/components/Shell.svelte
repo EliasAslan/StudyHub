@@ -880,8 +880,11 @@
     }
   }
   /* ---- phone mode: the dock replaces header, tab bar and round button ---- */
+  :global(:root[data-phone] body) {
+    background: var(--frame);
+  }
   :global(:root[data-phone]) .main-wrap {
-    padding-bottom: calc(64px + 40px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(60px + 44px + env(safe-area-inset-bottom, 0px));
   }
   :global(:root[data-phone]) main {
     padding: 4px var(--space-4) var(--space-4);
@@ -922,20 +925,19 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 38px;
+    min-height: 36px;
     min-width: 44px;
     margin-left: auto;
     padding: 0 12px 0 10px;
     border: 1px solid var(--rule);
-    border-radius: 11px;
-    background: var(--surface);
+    border-radius: 10px;
+    background: var(--surface-sunken);
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-xs);
-    font-weight: 550;
-    box-shadow: var(--card-shadow);
+    font-weight: 500;
     -webkit-tap-highlight-color: transparent;
-    transition: background var(--motion-quick), transform 100ms var(--ease-out);
+    transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
   .phone-search:active {
     background: var(--surface-2);
@@ -962,28 +964,33 @@
   .task-switch {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 4px;
-    width: min(1120px, calc(100% - 2 * var(--space-4)));
-    margin: var(--space-3) auto 0;
-    padding: 4px;
-    border-radius: 14px;
+    gap: 2px;
+    width: min(640px, calc(100% - 2 * var(--space-4)));
+    margin: 8px auto 0;
+    padding: 3px;
+    border-radius: 10px;
     background: var(--surface-2);
   }
   .task-switch a {
     display: grid;
     place-items: center;
-    min-height: 40px;
-    border-radius: 11px;
+    min-height: 36px;
+    border-radius: 8px;
     color: var(--ink-2);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 500;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
+    transition: color var(--motion-quick), background-color var(--motion-quick), transform 100ms var(--ease-out);
+  }
+  .task-switch a:active {
+    transform: scale(0.97);
   }
   .task-switch a.active {
     background: var(--seg-thumb);
     color: var(--ink);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
   }
   :global(:root[data-phone]) .task-switch + main {
     padding-top: var(--space-4);
@@ -1067,10 +1074,10 @@
     border-radius: 50%;
     background: var(--chrome-hover);
     color: var(--ink);
-    transition: background var(--motion-quick), transform 100ms var(--ease-out);
+    transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
   .icon-btn:active {
-    transform: scale(0.92);
+    transform: scale(0.94);
     background: var(--chrome-active);
   }
   .fab {
@@ -1087,7 +1094,7 @@
     background: var(--accent);
     color: var(--accent-ink);
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
-    transition: background var(--motion-quick);
+    transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
   .fab:hover {
     background: var(--accent-strong);
@@ -1104,7 +1111,7 @@
     padding: 0;
     border: 0;
     background: color-mix(in srgb, var(--overlay) 45%, transparent);
-    animation: fade-in 120ms ease-out backwards;
+    animation: fade-in 140ms var(--ease-out) backwards;
   }
   @keyframes fade-in {
     from {
@@ -1114,6 +1121,13 @@
   @keyframes menu-in {
     from {
       opacity: 0;
+      transform: scale(0.96) translateY(4px);
+    }
+  }
+  @keyframes menu-in-top {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(-4px);
     }
   }
   .fab-menu {
@@ -1128,9 +1142,19 @@
     padding: var(--space-2);
     border: 0;
     border-radius: 12px;
-    background: var(--surface);
-    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.14);
-    animation: menu-in 120ms ease-out backwards;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: 0 0 0 1px var(--rule), 0 10px 28px rgb(0 0 0 / 0.14);
+    transform-origin: bottom right;
+    animation: menu-in 170ms var(--ease-out) backwards;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .fab-menu {
+      background: var(--surface);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   }
   .fab-menu-title {
     padding: var(--space-1) var(--space-3) var(--space-2);
@@ -1150,6 +1174,10 @@
     color: var(--ink);
     font-size: var(--text-sm);
     text-align: left;
+    transition: background-color 110ms var(--ease-out), color 110ms var(--ease-out), transform 80ms var(--ease-out);
+  }
+  .fab-item:active {
+    transform: scale(0.98);
   }
   /* macOS menus: the hovered item fills with the accent. */
   .fab-item:hover,
@@ -1305,10 +1333,12 @@
       bottom: auto;
       left: 12px;
       right: auto;
+      transform-origin: top left;
+      animation-name: menu-in-top;
     }
     /* Phone mode forced on a wide screen: one centred phone-width column. */
     :global(:root[data-phone] body) {
-      background: var(--bg);
+      background: var(--frame);
     }
     :global(:root[data-phone] #app-sidebar) {
       display: none;

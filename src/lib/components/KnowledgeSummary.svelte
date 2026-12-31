@@ -4,146 +4,135 @@
   import { noteStats } from '../data/noteStats.js';
 
   $: stats = noteStats($appState);
+  $: moduleCount = new Set(($appState.notes || []).map((n) => n.moduleId).filter(Boolean)).size;
+  $: hasDetails = stats.unresolved.length > 0 || stats.orphans.length > 0;
 </script>
 
 {#if stats.noteCount}
-  <details class="knowledge">
-    <summary>
-      <span class="summary-title">Wissen</span>
-      <span class="summary-stats mono">{stats.noteCount} Notizen · {stats.linkCount} Verweise · {stats.tags.length} Tags</span>
-    </summary>
-    <div class="body">
-      <div class="stats">
-        <div class="stat">
-          <span class="value mono">{stats.noteCount}</span>
-          <span class="label">Notizen</span>
+  <footer class="knowledge-foot" aria-label="Notizen-Übersicht">
+    {#if hasDetails}
+      <details class="knowledge">
+        <summary class="strip">
+          <span class="summary-stats">
+            {stats.noteCount} {stats.noteCount === 1 ? 'Notiz' : 'Notizen'} · {stats.linkCount} {stats.linkCount === 1 ? 'Verweis' : 'Verweise'}{#if moduleCount} · {moduleCount} {moduleCount === 1 ? 'Modul' : 'Module'}{/if}
+          </span>
+        </summary>
+        <div class="details-body">
+          {#if stats.unresolved.length}
+            <p class="line">
+              <span class="line-label">Offen</span>
+              <span>{stats.unresolved.slice(0, 3).join(' · ')}{#if stats.unresolved.length > 3}<span class="more"> +{stats.unresolved.length - 3}</span>{/if}</span>
+            </p>
+          {/if}
+          {#if stats.orphans.length}
+            <div class="line">
+              <span class="line-label">{stats.orphans.length} ohne Verbindung</span>
+              <div class="links">
+                {#each stats.orphans.slice(0, 4) as note (note.id)}
+                  <a class="orphan-link" href="#{notePath(note.id)}">{note.title || 'Ohne Titel'}</a>
+                {/each}
+                {#if stats.orphans.length > 4}<span class="more">+{stats.orphans.length - 4}</span>{/if}
+              </div>
+            </div>
+          {/if}
         </div>
-        <div class="stat">
-          <span class="value mono">{stats.linkCount}</span>
-          <span class="label">Verweise</span>
-        </div>
-        <div class="stat">
-          <span class="value mono">{stats.tags.length}</span>
-          <span class="label">Tags</span>
-        </div>
-      </div>
-
-      {#if stats.unresolved.length}
-        <p class="line">
-          <span class="line-label">Offen</span>
-          {stats.unresolved.slice(0, 3).join(' · ')}{#if stats.unresolved.length > 3}<span class="more"> +{stats.unresolved.length - 3}</span>{/if}
-        </p>
-      {/if}
-
-      {#if stats.orphans.length}
-        <div class="line">
-          <span class="line-label">{stats.orphans.length} ohne Verbindung</span>
-          <div class="chips">
-            {#each stats.orphans.slice(0, 4) as note (note.id)}
-              <a class="chip orphan" href="#{notePath(note.id)}">{note.title || 'Ohne Titel'}</a>
-            {/each}
-            {#if stats.orphans.length > 4}<span class="more">+{stats.orphans.length - 4}</span>{/if}
-          </div>
-        </div>
-      {/if}
-    </div>
-  </details>
+      </details>
+    {:else}
+      <p class="strip">
+        <span class="summary-stats">
+          {stats.noteCount} {stats.noteCount === 1 ? 'Notiz' : 'Notizen'} · {stats.linkCount} {stats.linkCount === 1 ? 'Verweis' : 'Verweise'}{#if moduleCount} · {moduleCount} {moduleCount === 1 ? 'Modul' : 'Module'}{/if}
+        </span>
+      </p>
+    {/if}
+  </footer>
 {/if}
 
 <style>
-  .knowledge {
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-2);
-    background: var(--surface);
+  .knowledge-foot {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule-soft);
   }
-  summary {
+  .strip {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  summary.strip {
     cursor: pointer;
     list-style: none;
+    transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  summary::-webkit-details-marker {
+  summary.strip::-webkit-details-marker {
     display: none;
   }
-  summary::before {
-    content: '+';
-    margin-right: 2px;
-    color: var(--ink-3);
-    font-family: var(--font-mono);
-    font-size: 12px;
-  }
-  details[open] summary::before {
-    content: '−';
-  }
-  .summary-title {
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--ink-2);
+  @media (hover: hover) and (pointer: fine) {
+    summary.strip:hover {
+      color: var(--ink-2);
+    }
   }
   .summary-stats {
-    margin-left: auto;
-    font-size: 10px;
-    color: var(--ink-3);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .body {
+  .details-body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding: 0 var(--space-3) var(--space-3);
+    gap: 6px;
+    padding-top: var(--space-2);
+    animation: fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-2);
-  }
-  .stat {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    padding: var(--space-2);
-    border-radius: var(--radius-1);
-    background: var(--surface-2);
-  }
-  .value {
-    font-size: var(--text-lg);
-    font-weight: 600;
-    line-height: 1.1;
-  }
-  .label {
-    font-size: 10px;
-    color: var(--ink-3);
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -3px, 0);
+    }
   }
   .line {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1);
+    align-items: baseline;
+    gap: 4px 8px;
+    margin: 0;
     font-size: var(--text-xs);
-    color: var(--ink-2);
+    color: var(--ink-3);
   }
   .line-label {
-    font-weight: 600;
-    color: var(--ink-3);
+    font-weight: 500;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
   }
-  .chips {
+  .links {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1);
+    gap: 4px 10px;
   }
-  .orphan {
+  .orphan-link {
+    color: var(--ink-2);
     text-decoration: none;
-    background: var(--surface-2);
+    transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .orphan:hover {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .orphan-link:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
   }
   .more {
-    font-size: 10px;
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    summary.strip,
+    .details-body,
+    .orphan-link {
+      animation: none;
+      transition: none;
+    }
   }
 </style>

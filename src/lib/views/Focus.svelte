@@ -222,7 +222,7 @@
   $: progress = state ? progressPct(state, now) : 0;
   $: label = state ? phaseLabel(state) : 'Bereit';
   $: round = state ? roundLabel(state).replace('/', ' von ') : '';
-  $: timerStatus = !state ? 'Wähle eine Dauer und starte deine erste Runde.' : paused ? 'Pausiert. Setze fort, wenn du bereit bist.' : workDone ? 'Runde geschafft. Gönn dir eine Pause.' : breakDone ? 'Pause vorbei. Starte die nächste Runde.' : isWork ? 'Eine Sache. Ein Timer. Kein Multitasking.' : 'Kurz weg vom Bildschirm. Du kommst zurück.';
+  $: timerStatus = workDone ? 'Runde geschafft.' : breakDone ? 'Pause vorbei.' : '';
 
   async function setFocusMode(enabled) {
     if (enabled === focusMode) return;
@@ -416,7 +416,7 @@
       </div>
     {/if}
 
-    {#if state}
+    {#if timerStatus}
       <div class="timer-context">
         <p>{timerStatus}</p>
       </div>
@@ -615,9 +615,11 @@
     min-height:40px; padding:var(--space-2) var(--space-3);
     border:0; border-radius:var(--radius-2);
     background:color-mix(in srgb, var(--ink) 7%, transparent); color:var(--ink-2);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
     font:inherit; font-size:var(--text-sm); cursor:pointer;
-    transition:background var(--motion), color var(--motion);
+    transition:background-color var(--motion), color var(--motion), transform 90ms var(--ease-out);
   }
+  .focus-tool:active { transform:scale(0.96); }
   .focus-tool:hover, .focus-tool:focus-visible, .focus-tool[aria-expanded='true'] { background:color-mix(in srgb, var(--ink) 13%, transparent); color:var(--ink); }
   .look-panel {
     position:fixed; z-index:1005;
@@ -625,8 +627,19 @@
     right:max(16px, env(safe-area-inset-right, 0px));
     width:min(360px, calc(100vw - 32px)); max-height:calc(100dvh - 90px);
     padding:4px 16px 8px; overflow:auto; overscroll-behavior:contain;
-    border-radius:var(--radius-large); background:var(--surface);
+    border-radius:var(--radius-large);
+    background:color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4);
     box-shadow:var(--shadow-3, var(--shadow-2)), 0 0 0 1px var(--rule);
+    transform-origin:top right;
+    animation:look-in 170ms var(--ease-out) backwards;
+  }
+  @keyframes look-in {
+    from { opacity:0; transform:scale(0.96) translateY(-4px); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .focus-tool { background:var(--surface-2); backdrop-filter:none; -webkit-backdrop-filter:none; }
+    .look-panel { background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none; }
   }
   .look-panel :global(.pick:first-child) { border-top:0; }
   .focus-tools, .focus-mode .actions, .focus-mode .timer-context, .focus-mode .status-row, .focus-mode .task-pick { transition:opacity 600ms var(--ease-out); }
@@ -650,6 +663,7 @@
     border-radius: var(--radius-large);
     background: var(--surface);
     box-shadow: var(--card-elevated);
+    font-variant-numeric: tabular-nums;
   }
   .task {
     display: flex;
@@ -688,10 +702,14 @@
     border-radius: var(--radius-1);
     background: transparent;
     color: var(--ink-3);
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
   }
   .task-clear:hover {
     background: var(--surface-2);
     color: var(--ink);
+  }
+  .task-clear:active {
+    transform: scale(0.94);
   }
   .task-pick {
     width: min(100%, 460px);
@@ -779,7 +797,7 @@
   }
   .pause-btn {
     min-width: 160px;
-    transition: transform var(--motion), background var(--motion);
+    transition: transform var(--motion), background-color var(--motion);
   }
   .pause-btn:active {
     transform: scale(0.97);

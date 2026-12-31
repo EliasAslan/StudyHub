@@ -1,6 +1,6 @@
 <script>
-  import { appState, deleteExam, restoreEntity, toggleHomework } from '../stores/app.js';
-  import { todayKey, daysUntil, formatDate, formatDayMonth, relativeDayLabel } from '../data/dates.js';
+  import { appState, moduleColors, deleteExam, restoreEntity, toggleHomework } from '../stores/app.js';
+  import { todayKey, daysUntil, formatDate, formatDayMonth, relativeDayLabel, weekdayShort, parseDateKey } from '../data/dates.js';
   import { toast } from '../stores/toast.js';
   import { now as clockNow } from '../stores/clock.js';
   import { hint } from '../actions/hint.js';
@@ -11,7 +11,7 @@
   import { rowMenu } from '../stores/contextMenu.js';
   import PlanSessionDialog from '../components/PlanSessionDialog.svelte';
   import { revealItem } from '../actions/reveal.js';
-  import { examPreparation, formatMinutes } from '../data/planning.js';
+  import { examPreparation } from '../data/planning.js';
   import { notesForItem } from '../data/wikiLinks.js';
   import { noteLinkIndex } from '../stores/notes.js';
   import { notePath } from '../router.js';
@@ -20,6 +20,8 @@
   let open = false;
   let editing = null;
   let editFocus = null;
+  let heroDetailsOpen = false;
+  let lastNextId = null;
 
   $: modules = $appState.modules || [];
   $: dayNow = new Date($clockNow);
@@ -72,6 +74,10 @@
   }
 
   $: nextPrereq = next ? openHomeworkForExam(next) : [];
+  $: if ((next?.id || null) !== lastNextId) {
+    lastNextId = next?.id || null;
+    heroDetailsOpen = false;
+  }
 
   // #/exams?id=<id> (from Kalender or Heute) lands on that exam.
   // The name check matters: this view stays up while the next one is loading.
@@ -100,18 +106,58 @@
     return mod ? mod.code || mod.title : '';
   }
 
+  function moduleColorOf(exam) {
+    return exam?.moduleId ? $moduleColors.get(exam.moduleId) || '' : '';
+  }
+
   /** "Mo., 7. Dez. · 08:15" */
   function whenLabel(exam) {
     if (!exam.date) return 'ohne Datum';
     return [formatDate(exam.date, 'short'), exam.time].filter(Boolean).join(' · ');
   }
 
-  /** The big countdown on the next exam: { num, unit }. */
-  function countdown(exam) {
+  /** Compact time/weekday for rows that already show a date block. */
+  function rowWhenLabel(exam) {
+    if (!exam.date) return 'ohne Datum';
+    const d = parseDateKey(exam.date);
+    const wd = d ? weekdayShort(d) : '';
+    return [wd, exam.time].filter(Boolean).join(' · ');
+  }
+
+  /** Compact countdown pill on the hero card. */
+  function countdownPill(exam) {
     const days = daysUntil(exam.date, dayNow);
-    if (days === 0) return { num: '', unit: 'Heute' };
-    if (days === 1) return { num: '', unit: 'Morgen' };
-    return { num: String(days), unit: 'Tage' };
+    if (days === 0) return 'Heute';
+    if (days === 1) return 'Morgen';
+    return `in ${days} Tagen`;
+  }
+
+  function fmtHours(minutes) {
+    if (!minutes) return '0';
+    return (minutes / 60).toFixed(1).replace(/\.0$/, '');
+  }
+
+  function prepProgressLabel(p) {
+    const doneMin = p?.done || 0;
+    const totalMin = doneMin + (p?.planned || 0);
+    if (!totalMin) return 'Noch keine Lernzeit geplant';
+    if (totalMin >= 60) return `${fmtHours(doneMin)} / ${fmtHours(totalMin)} h gelernt`;
+    return `${doneMin} / ${totalMin} Min. gelernt`;
+  }
+
+  function prepProgressRatio(p) {
+    const doneMin = p?.done || 0;
+    const totalMin = doneMin + (p?.planned || 0);
+    if (!totalMin) return 0;
+    return Math.min(1, doneMin / totalMin);
+  }
+
+  function detailSummary(exam, prereq, notes) {
+    const parts = [];
+    if (exam?.notes?.trim()) parts.push('Stoffnotiz');
+    if (prereq.length) parts.push(`${prereq.length} ${prereq.length === 1 ? 'Aufgabe' : 'Aufgaben'}`);
+    if (notes.length) parts.push(`${notes.length} ${notes.length === 1 ? 'Notiz' : 'Notizen'}`);
+    return parts.join(' · ');
   }
 
   function homeworkLabel(n) {
@@ -206,74 +252,116 @@
     </div>
 
     {#if next}
-      {@const cd = countdown(next)}
+      {@const nextPrep = prep[next.id]}
+      {@const nextNotes = nextPrep.notes}
+      {@const hasRichDetail = Boolean(next.notes?.trim() || nextPrereq.length)}
+      {@const summaryText = hasRichDetail ? detailSummary(next, nextPrereq, nextNotes) : ''}
+      {@const ratio = prepProgressRatio(nextPrep)}
+      {@const nextColor = moduleColorOf(next)}
       <article class="next" class:soon={daysUntil(next.date, dayNow) <= 1} data-item-id={next.id} use:rowMenu={examMenu(next)}>
         <button class="next-open" type="button" on:click={() => openEdit(next)}>
-          <span class="countdown">
-            {#if cd.num}<span class="cd-num mono">{cd.num}</span>{/if}
-            <span class="cd-unit" class:solo={!cd.num}>{cd.unit}</span>
-          </span>
-          <span class="next-body">
-            <span class="eyebrow">Nächste Prüfung</span>
-            <span class="next-title">{next.title}</span>
+          <span class="next-top">
+            <span class="cd-badge" class:urgent={daysUntil(next.date, dayNow) <= 1}>{countdownPill(next)}</span>
             <span class="next-meta">
-              {#if moduleLabel(next)}<span class="mod">{moduleLabel(next)}</span>{/if}
+              {#if moduleLabel(next)}
+                <span class="mod">
+                  {#if nextColor}<i class="mod-dot" style:background={nextColor} aria-hidden="true"></i>{/if}
+                  {moduleLabel(next)}
+                </span>
+                <span class="sep" aria-hidden="true">·</span>
+              {/if}
               <span>{whenLabel(next)}</span>
-              {#if next.gradeNote}<span class="note">{next.gradeNote}</span>{/if}
+              {#if next.gradeNote}
+                <span class="sep" aria-hidden="true">·</span>
+                <span class="note">{next.gradeNote}</span>
+              {/if}
             </span>
-            <span class="prep">
-              <span class="prep-part" class:none={!prep[next.id].done}><strong>{prep[next.id].done ? formatMinutes(prep[next.id].done) : 'Noch nicht'}</strong> gelernt</span>
-              <span class="prep-part" class:none={!prep[next.id].planned}><strong>{prep[next.id].planned ? formatMinutes(prep[next.id].planned) : 'Nichts'}</strong> geplant</span>
-            </span>
-            {#if next.notes?.trim()}
-              <span class="next-notes">{next.notes.trim()}</span>
+            {#if typeof next.grade === 'number'}
+              <span class="grade mono {gradeBand(next.grade)}">
+                {gradeLabel(next.grade)}<span class="sr-only"> von 6</span>
+              </span>
             {/if}
           </span>
-          {#if typeof next.grade === 'number'}
-            <span class="grade mono {gradeBand(next.grade)}">
-              {gradeLabel(next.grade)}<span class="sr-only"> von 6</span>
+          <span class="next-title">{next.title}</span>
+          <span class="prep-meter">
+            <span class="prep-track" aria-hidden="true">
+              <span class="prep-fill" style:transform={`scaleX(${ratio})`}></span>
             </span>
-          {/if}
+            <span class="prep-label" class:muted={nextPrep.done + nextPrep.planned === 0}>
+              {prepProgressLabel(nextPrep)}
+            </span>
+          </span>
         </button>
-        {#if nextPrereq.length}
-          <div class="prereq-list" aria-label="Vor der Prüfung erledigen">
-            <div class="prereq-head">
-              <span>Vor der Prüfung erledigen</span>
-              <a href={`#/homework?module=${next.moduleId}`}>Alle {nextPrereq.length}</a>
-            </div>
-            <ul>
-              {#each nextPrereq.slice(0, 4) as item (item.id)}
-                <li>
-                  <button class="prereq-tick" type="button" aria-label={`Erledigt: ${item.title}`} on:click={() => tickPrereq(item)}>
-                    <span class="prereq-box" aria-hidden="true"></span>
-                  </button>
-                  <span class="prereq-title">{item.title}</span>
-                  {#if item.dueDate}
-                    <span class="prereq-due mono">{relativeDayLabel(item.dueDate, dayNow) || formatDate(item.dueDate, 'short')}</span>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          </div>
-        {/if}
 
         <div class="next-actions">
-          <a class="btn btn-sm" href={`#${focusPath('exam', next.id)}`}>
+          <a class="btn btn-sm btn-primary" href={`#${focusPath('exam', next.id)}`}>
             <Icon name="focus" size={15} /> Lernen
           </a>
-          <button class="btn btn-sm btn-ghost" type="button" on:click={() => (planExam = next.id)}>
+          <button class="btn btn-sm" type="button" on:click={() => (planExam = next.id)}>
             <Icon name="plan" size={14} /> Lernzeit planen
           </button>
-          {#each prep[next.id].notes.slice(0, 3) as note (note.id)}
-            <a class="btn btn-sm btn-ghost" href={`#${notePath(note.id)}`}><Icon name="notes" size={14} /> {note.title}</a>
-          {/each}
-          <a class="btn btn-sm btn-ghost" href={`#/notes/new?for=exam:${next.id}`}><Icon name="plus" size={14} /> Notiz</a>
-          {#if !next.notes?.trim()}
-            <button class="btn btn-sm btn-ghost" type="button" on:click={() => openEdit(next, 'notes')}>
-              <Icon name="edit" size={14} /> Vorbereitung notieren
-            </button>
+          {#if !hasRichDetail}
+            {#each nextNotes.slice(0, 3) as note (note.id)}
+              <a class="btn btn-sm btn-ghost" href={`#${notePath(note.id)}`}><Icon name="notes" size={14} /> {note.title}</a>
+            {/each}
           {/if}
+          <a class="btn btn-sm btn-ghost add-note-link" href={`#/notes/new?for=exam:${next.id}`}><Icon name="plus" size={14} /> Notiz</a>
         </div>
+
+        {#if hasRichDetail}
+          <div class="hero-details">
+            <button
+              class="details-toggle"
+              type="button"
+              aria-expanded={heroDetailsOpen}
+              aria-controls="next-exam-details"
+              on:click={() => (heroDetailsOpen = !heroDetailsOpen)}
+            >
+              <span class="details-summary">{summaryText}</span>
+              <span class="details-chev" class:open={heroDetailsOpen} aria-hidden="true">
+                <Icon name="chevronDown" size={15} />
+              </span>
+            </button>
+            {#if heroDetailsOpen}
+              <div class="details-body" id="next-exam-details">
+                {#if next.notes?.trim()}
+                  <p class="next-notes">{next.notes.trim()}</p>
+                {/if}
+                {#if nextPrereq.length}
+                  <div class="prereq-list" aria-label="Vor der Prüfung erledigen">
+                    <div class="prereq-head">
+                      <span>Vor der Prüfung erledigen</span>
+                      <a href={`#/homework?module=${next.moduleId}`}>Alle {nextPrereq.length}</a>
+                    </div>
+                    <ul>
+                      {#each nextPrereq.slice(0, 4) as item (item.id)}
+                        <li>
+                          <button class="prereq-tick" type="button" aria-label={`Erledigt: ${item.title}`} on:click={() => tickPrereq(item)}>
+                            <span class="prereq-box" aria-hidden="true"></span>
+                          </button>
+                          <span class="prereq-title">{item.title}</span>
+                          {#if item.dueDate}
+                            <span class="prereq-due mono">{relativeDayLabel(item.dueDate, dayNow) || formatDate(item.dueDate, 'short')}</span>
+                          {/if}
+                        </li>
+                      {/each}
+                    </ul>
+                  </div>
+                {/if}
+                {#if nextNotes.length}
+                  <div class="linked-notes">
+                    {#each nextNotes.slice(0, 4) as note (note.id)}
+                      <a class="note-chip" href={`#${notePath(note.id)}`}>
+                        <Icon name="notes" size={13} />
+                        <span>{note.title}</span>
+                      </a>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {/if}
+          </div>
+        {/if}
       </article>
 
       {#if later.length}
@@ -281,6 +369,7 @@
           {#each later as exam (exam.id)}
             {@const dm = formatDayMonth(exam.date)}
             {@const hw = openHomeworkForExam(exam).length}
+            {@const modColor = moduleColorOf(exam)}
             <div class="exam-row" data-item-id={exam.id} use:rowMenu={examMenu(exam)}>
               <button class="exam-open" type="button" on:click={() => openEdit(exam)} use:hint={{ text: 'Bearbeiten' }}>
                 <span class="date-block" aria-hidden="true">
@@ -290,14 +379,16 @@
                 <span class="exam-main">
                   <span class="title">{exam.title}</span>
                   <span class="meta">
-                    {#if moduleLabel(exam)}<span class="mod">{moduleLabel(exam)}</span>{/if}
-                    <span>{whenLabel(exam)}</span>
-                    {#if exam.notes?.trim()}
-                      <span class="has-notes"><Icon name="notes" size={12} /> Vorbereitung</span>
+                    {#if moduleLabel(exam)}
+                      <span class="mod">
+                        {#if modColor}<i class="mod-dot" style:background={modColor} aria-hidden="true"></i>{/if}
+                        {moduleLabel(exam)}
+                      </span>
                     {/if}
-                    {#if prep[exam.id].done}<span>{formatMinutes(prep[exam.id].done)} gelernt</span>{/if}
-                    {#if prep[exam.id].planned}<span>{formatMinutes(prep[exam.id].planned)} geplant</span>{/if}
-                    {#if prep[exam.id].notes.length}<span>{prep[exam.id].notes.length === 1 ? '1 Notiz' : `${prep[exam.id].notes.length} Notizen`}</span>{/if}
+                    <span>{rowWhenLabel(exam)}</span>
+                    {#if prep[exam.id].done || prep[exam.id].planned}
+                      <span class="meta-num">{prepProgressLabel(prep[exam.id])}</span>
+                    {/if}
                   </span>
                 </span>
                 {#if typeof exam.grade === 'number'}
@@ -308,36 +399,38 @@
                   <span class="rel-pill">{relativeDayLabel(exam.date, dayNow)}</span>
                 {/if}
               </button>
-              {#if hw}
+              <div class="row-actions">
+                {#if hw}
+                  <a
+                    class="hw-badge mono"
+                    href={`#/homework?module=${exam.moduleId}`}
+                    title={homeworkLabel(hw)}
+                  >{hw} offen</a>
+                {/if}
+                <button
+                  class="icon-btn icon-btn-sm"
+                  type="button"
+                  aria-label={`Lernzeit planen: ${exam.title}`}
+                  use:hint={{ text: 'Lernzeit planen' }}
+                  on:click={() => (planExam = exam.id)}
+                >
+                  <Icon name="plan" size={15} />
+                </button>
                 <a
-                  class="hw-badge mono"
-                  href={`#/homework?module=${exam.moduleId}`}
-                  title={homeworkLabel(hw)}
-                >{hw} offen</a>
-              {/if}
-              <button
-                class="icon-btn icon-btn-sm"
-                type="button"
-                aria-label={`Lernzeit planen: ${exam.title}`}
-                use:hint={{ text: 'Lernzeit planen' }}
-                on:click={() => (planExam = exam.id)}
-              >
-                <Icon name="plan" size={15} />
-              </button>
-              <a
-                class="icon-btn icon-btn-sm"
-                href={`#${focusPath('exam', exam.id)}`}
-                aria-label={`Lernen mit Fokus: ${exam.title}`}
-                use:hint={{ text: 'Lernen mit Fokus' }}
-              >
-                <Icon name="focus" size={15} />
-              </a>
+                  class="icon-btn icon-btn-sm"
+                  href={`#${focusPath('exam', exam.id)}`}
+                  aria-label={`Lernen mit Fokus: ${exam.title}`}
+                  use:hint={{ text: 'Lernen mit Fokus' }}
+                >
+                  <Icon name="focus" size={15} />
+                </a>
+              </div>
             </div>
           {/each}
         </div>
       {/if}
     {:else}
-      <EmptyState title="Keine Prüfung geplant" text="Datum festhalten, Vorbereitung notieren, Note später ergänzen." actionLabel="Prüfung erfassen" action={openCreate} />
+      <EmptyState title="Keine Prüfung geplant" text="Datum festhalten, Vorbereitung notieren, Note später ergänzen." />
     {/if}
   </section>
 
@@ -354,7 +447,6 @@
         <div class="grade-ledger" role="group" aria-label="Noten nach Modul filtern">
           <button class="ledger-item" class:active={filterMod === null} type="button" aria-pressed={filterMod === null} on:click={() => (filterMod = null)}>
             <span class="mod-name">Alle</span>
-            {#if average !== null}<strong class="mono">{fmtAvg(average)}</strong>{/if}
           </button>
           {#each byModule as m (m.key)}
             <button class="ledger-item" class:active={filterMod === m.key} type="button" aria-pressed={filterMod === m.key} on:click={() => (filterMod = filterMod === m.key ? null : m.key)}>
@@ -372,6 +464,7 @@
           <div class="card list">
             {#each filteredUngraded as exam (exam.id)}
               {@const dm = formatDayMonth(exam.date)}
+              {@const modColor = moduleColorOf(exam)}
               <div class="exam-row past" data-item-id={exam.id} use:rowMenu={examMenu(exam)}>
                 <button class="exam-open" type="button" on:click={() => openEdit(exam)} use:hint={{ text: 'Bearbeiten' }}>
                   <span class="date-block" aria-hidden="true">
@@ -381,8 +474,13 @@
                   <span class="exam-main">
                     <span class="title">{exam.title}</span>
                     <span class="meta">
-                      {#if moduleLabel(exam)}<span class="mod">{moduleLabel(exam)}</span>{/if}
-                      <span>{whenLabel(exam)}</span>
+                      {#if moduleLabel(exam)}
+                        <span class="mod">
+                          {#if modColor}<i class="mod-dot" style:background={modColor} aria-hidden="true"></i>{/if}
+                          {moduleLabel(exam)}
+                        </span>
+                      {/if}
+                      {#if exam.time}<span>{exam.time}</span>{/if}
                     </span>
                   </span>
                 </button>
@@ -399,6 +497,7 @@
           <div class="card list">
             {#each filteredGraded as exam (exam.id)}
               {@const dm = formatDayMonth(exam.date)}
+              {@const modColor = moduleColorOf(exam)}
               <div class="exam-row past" data-item-id={exam.id} use:rowMenu={examMenu(exam)}>
                 <button class="exam-open" type="button" on:click={() => openEdit(exam)} use:hint={{ text: 'Bearbeiten' }}>
                   <span class="date-block" aria-hidden="true">
@@ -408,8 +507,12 @@
                   <span class="exam-main">
                     <span class="title">{exam.title}</span>
                     <span class="meta">
-                      {#if moduleLabel(exam)}<span class="mod">{moduleLabel(exam)}</span>{/if}
-                      <span>{whenLabel(exam)}</span>
+                      {#if moduleLabel(exam)}
+                        <span class="mod">
+                          {#if modColor}<i class="mod-dot" style:background={modColor} aria-hidden="true"></i>{/if}
+                          {moduleLabel(exam)}
+                        </span>
+                      {/if}
                       {#if exam.gradeNote}<span class="note">{exam.gradeNote}</span>{/if}
                     </span>
                   </span>
@@ -431,147 +534,6 @@
 <ExamDialog {open} exam={editing} focusOn={editFocus} on:close={() => (open = false)} />
 
 <style>
-  .prereq-list {
-    margin: 0 var(--space-4) var(--space-3);
-    padding: 10px 12px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-2);
-    background: var(--surface-2);
-  }
-  .prereq-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 6px;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--ink-2);
-  }
-  .prereq-head a {
-    color: var(--ink-3);
-    font-weight: 500;
-    text-decoration: none;
-  }
-  .prereq-head a:hover {
-    color: var(--ink);
-    text-decoration: underline;
-  }
-  .prereq-list ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .prereq-list li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: var(--text-sm);
-    color: var(--ink);
-  }
-  .prereq-tick {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
-    flex: none;
-  }
-  .prereq-box {
-    width: 15px;
-    height: 15px;
-    border: 1.5px solid var(--rule-strong);
-    border-radius: 4px;
-    background: var(--surface);
-    transition: border-color var(--motion-quick), background-color var(--motion-quick);
-  }
-  .prereq-tick:hover .prereq-box {
-    border-color: var(--accent);
-  }
-  .prereq-title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .prereq-due {
-    flex: none;
-    font-size: 11px;
-    color: var(--ink-3);
-  }
-  .hw-badge {
-    flex: none;
-    padding: 2px 8px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-1);
-    background: var(--surface-2);
-    color: var(--ink-2);
-    font-size: 11px;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: border-color var(--motion-quick), color var(--motion-quick);
-  }
-  .hw-badge:hover {
-    border-color: var(--rule-strong);
-    color: var(--ink);
-  }
-  .grade-ledger {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: var(--space-3);
-  }
-  .ledger-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 10px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-2);
-    background: var(--surface);
-    color: var(--ink-2);
-    font-size: var(--text-xs);
-    cursor: pointer;
-    transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
-  }
-  .ledger-item:hover {
-    border-color: var(--rule-strong);
-    color: var(--ink);
-  }
-  .ledger-item.active {
-    border-color: var(--accent);
-    background: var(--surface-2);
-    color: var(--ink);
-  }
-  .ledger-item strong.good { color: var(--ok); }
-  .ledger-item strong.bad { color: var(--danger); }
-  .ledger-item .mod-count {
-    color: var(--ink-3);
-    font-size: 11px;
-  }
-  .past-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-  .past-group + .past-group {
-    margin-top: var(--space-4);
-  }
-  .past-sub {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--ink-3);
-  }
   .page {
     display: flex;
     flex-direction: column;
@@ -586,6 +548,13 @@
     justify-content: space-between;
     gap: var(--space-4);
   }
+  :global(:root[data-phone]) .page-head {
+    align-items: center;
+    justify-content: flex-end;
+  }
+  :global(:root[data-phone]) .page-head h1 {
+    display: none;
+  }
   .section-title {
     justify-content: flex-start;
     gap: var(--space-2);
@@ -594,19 +563,22 @@
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
   }
   .avg {
     margin-left: auto;
     color: var(--ink-3);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
   .avg strong {
     margin-left: 4px;
     color: var(--ink);
     font-weight: 650;
+    font-variant-numeric: tabular-nums;
   }
 
-  /* The next exam: one calm card with a countdown, like Jetzt on Heute. */
+  /* Distilled hero card for the next exam */
   .next {
     display: flex;
     flex-direction: column;
@@ -617,10 +589,13 @@
     background: var(--surface);
     box-shadow: var(--card-elevated);
   }
+  .next.soon {
+    border-color: color-mix(in srgb, var(--ev-exam) 28%, var(--rule));
+  }
   .next-open {
     display: flex;
-    align-items: flex-start;
-    gap: var(--space-4);
+    flex-direction: column;
+    gap: 10px;
     width: 100%;
     padding: 0;
     border: 0;
@@ -634,69 +609,181 @@
     outline: 2px solid var(--accent-strong);
     outline-offset: 4px;
   }
-  .countdown {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 76px;
-    height: 76px;
-    flex: none;
-    border-radius: var(--radius-3);
-    background: var(--ev-exam-bg);
-    color: var(--ev-exam);
-  }
-  .cd-num {
-    font-family: var(--font-mono);
-    font-size: 1.75rem;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-    letter-spacing: -0.02em;
-  }
-  .cd-unit {
-    margin-top: 2px;
-    font-size: var(--text-xs);
-    font-weight: 500;
-  }
-  .cd-unit.solo {
-    margin: 0;
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-  .next-body {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-    flex: 1;
-  }
-  .eyebrow {
-    color: var(--ev-exam);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-  .next-title {
-    font-size: 1.125rem;
-    font-weight: 650;
-    line-height: 1.3;
-  }
-  .next-meta {
+  .next-top {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 8px;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
+    align-items: center;
+    gap: 8px 10px;
+    width: 100%;
   }
-  .next-meta > span + span::before {
-    content: '·';
-    margin-right: 8px;
+  .cd-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: var(--radius-pill);
+    background: var(--ev-exam-bg);
+    color: var(--ev-exam);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .cd-badge.urgent {
+    background: var(--ev-exam);
+    color: var(--accent-ink);
+  }
+  .next-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .next-top .grade {
+    margin-left: auto;
+  }
+  .mod {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .mod-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .sep {
+    color: var(--ink-3);
+  }
+  .next-title {
+    font-size: 1.2rem;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .prep-meter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 2px;
+  }
+  .prep-track {
+    position: relative;
+    flex: 1;
+    max-width: 240px;
+    height: 5px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .prep-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    transform-origin: left center;
+    transition: transform 220ms var(--ease-out);
+  }
+  .prep-label {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .prep-label.muted {
     color: var(--ink-3);
     font-weight: 400;
   }
+  .next-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .next-actions .btn {
+    gap: 6px;
+    text-decoration: none;
+    transition: transform 150ms var(--ease-out), opacity 150ms var(--ease-out);
+  }
+  .next-actions .btn:active {
+    transform: scale(0.97);
+  }
+  .add-note-link {
+    margin-left: auto;
+    color: var(--ink-3);
+  }
+
+  /* Single collapsible disclosure row for exam notes, prereq homework & linked notes */
+  .hero-details {
+    margin-top: 2px;
+    border-top: 1px solid var(--rule-soft);
+    padding-top: var(--space-2);
+  }
+  .details-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 34px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: var(--radius-2);
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 150ms var(--ease-out), opacity 150ms var(--ease-out);
+  }
+  .details-toggle:active {
+    transform: scale(0.99);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .details-toggle:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+  }
+  .details-summary {
+    font-variant-numeric: tabular-nums;
+  }
+  .details-chev {
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    transition: transform 200ms var(--ease-out);
+  }
+  .details-chev.open {
+    transform: rotate(180deg);
+  }
+  .details-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-2) 6px 2px;
+    animation: detail-in 180ms var(--ease-out);
+  }
+  @keyframes detail-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
   .next-notes {
-    display: -webkit-box;
-    margin-top: var(--space-2);
+    margin: 0;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-2);
     background: var(--surface-sunken);
@@ -704,27 +791,133 @@
     font-size: var(--text-sm);
     line-height: 1.45;
     white-space: pre-line;
-    overflow: hidden;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
   }
-  .next-actions {
+  .prereq-list {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding-left: calc(76px + var(--space-4));
+    flex-direction: column;
+    gap: 2px;
   }
-  .next-actions .btn {
-    gap: 6px;
-    text-decoration: none;
-  }
-  .mod {
+  .prereq-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2px;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--ink-2);
   }
+  .prereq-head a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 0 6px;
+    color: var(--ink-2);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  :global(:root[data-phone]) .prereq-head a {
+    min-height: 36px;
+    color: var(--accent-strong);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .prereq-head a:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
+  }
+  .prereq-list ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .prereq-list li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    font-size: var(--text-sm);
+    color: var(--ink);
+  }
+  .prereq-tick {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-left: -8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    flex: none;
+  }
+  :global(:root[data-phone]) .prereq-tick {
+    width: 38px;
+    height: 38px;
+    margin-left: -10px;
+  }
+  .prereq-box {
+    width: 15px;
+    height: 15px;
+    border: 1.5px solid var(--rule-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    transition: transform 150ms var(--ease-out);
+  }
+  .prereq-tick:active .prereq-box {
+    transform: scale(0.92);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .prereq-tick:hover .prereq-box {
+      border-color: var(--accent);
+    }
+  }
+  .prereq-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .prereq-due {
+    flex: none;
+    font-size: 11px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .linked-notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .note-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-2);
+    background: var(--surface-sunken);
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    text-decoration: none;
+    transition: transform 150ms var(--ease-out);
+  }
+  .note-chip:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .note-chip:hover {
+      border-color: var(--rule-strong);
+      color: var(--ink);
+    }
+  }
 
-  /* The rest: a compact list. */
+  /* Secondary upcoming & past exam rows */
   .list {
     padding: var(--space-1);
   }
@@ -737,7 +930,6 @@
     align-items: center;
     gap: var(--space-1);
     border-radius: var(--radius-2);
-    transition: background var(--motion-quick);
   }
   .exam-row + .exam-row::before {
     content: '';
@@ -749,12 +941,14 @@
     background: var(--rule-soft);
     pointer-events: none;
   }
-  .exam-row:hover::before,
-  .exam-row:hover + .exam-row::before {
-    opacity: 0;
-  }
-  .exam-row:hover {
-    background: var(--surface-2);
+  @media (hover: hover) and (pointer: fine) {
+    .exam-row:hover::before,
+    .exam-row:hover + .exam-row::before {
+      opacity: 0;
+    }
+    .exam-row:hover {
+      background: var(--surface-2);
+    }
   }
   .exam-open {
     display: flex;
@@ -762,7 +956,7 @@
     gap: var(--space-3);
     flex: 1;
     min-width: 0;
-    min-height: 60px;
+    min-height: 58px;
     padding: var(--space-2);
     border: 0;
     border-radius: var(--radius-2);
@@ -774,6 +968,48 @@
   .exam-open:focus-visible {
     outline: 2px solid var(--accent-strong);
     outline-offset: 2px;
+  }
+  .row-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-right: 4px;
+    flex: none;
+    transition: opacity 160ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .row-actions {
+      opacity: 0;
+    }
+    .exam-row:hover .row-actions,
+    .exam-row:focus-within .row-actions {
+      opacity: 1;
+    }
+  }
+  .hw-badge {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    min-height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-1);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: transform 150ms var(--ease-out);
+  }
+  .hw-badge:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hw-badge:hover {
+      border-color: var(--rule-strong);
+      color: var(--ink);
+    }
   }
   .date-block {
     display: flex;
@@ -823,20 +1059,13 @@
   .meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 8px;
+    align-items: center;
+    gap: 2px 10px;
     color: var(--ink-3);
     font-size: var(--text-xs);
   }
-  .meta > span + span::before {
-    content: '·';
-    margin-right: 8px;
-    color: var(--ink-3);
-    font-weight: 400;
-  }
-  .has-notes {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
+  .meta-num {
+    font-variant-numeric: tabular-nums;
   }
   .note {
     color: var(--ink-2);
@@ -888,59 +1117,107 @@
     font-size: var(--text-xs);
     font-weight: 600;
     cursor: pointer;
-    transition: background var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick);
+    transition: transform 150ms var(--ease-out);
   }
-  .add-grade:hover {
-    border-style: solid;
+  .add-grade:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .add-grade:hover {
+      border-style: solid;
+      background: var(--surface);
+      color: var(--ink);
+    }
+  }
+  .grade-ledger {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: var(--space-3);
+  }
+  .ledger-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-2);
     background: var(--surface);
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: transform 150ms var(--ease-out);
+  }
+  .ledger-item:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ledger-item:hover {
+      border-color: var(--rule-strong);
+      color: var(--ink);
+    }
+  }
+  .ledger-item.active {
+    border-color: var(--accent);
+    background: var(--surface-2);
     color: var(--ink);
+  }
+  .ledger-item strong.good { color: var(--ok); }
+  .ledger-item strong.bad { color: var(--danger); }
+  .ledger-item .mod-count {
+    color: var(--ink-3);
+    font-size: 11px;
+  }
+  .past-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .past-group + .past-group {
+    margin-top: var(--space-4);
+  }
+  .past-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-3);
   }
 
   @media (pointer: coarse) {
     .exam-open {
-      min-height: 68px;
-    }
-    .icon {
-      width: 44px;
-      height: 44px;
+      min-height: 64px;
     }
   }
   @media (max-width: 560px) {
     .next {
       padding: var(--space-3);
     }
-    .countdown {
-      width: 60px;
-      height: 60px;
+    .prep-track {
+      max-width: none;
     }
-    .cd-num {
-      font-size: 1.5rem;
-    }
-    .next-actions {
-      padding-left: 0;
-    }
-    .rel-pill {
+    .rel-pill,
+    .hw-badge {
       display: none;
     }
-    .when,
-    .result-grid {
-      grid-template-columns: 1fr;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .prep-fill,
+    .next-actions .btn,
+    .details-toggle,
+    .details-chev,
+    .details-body,
+    .prereq-box,
+    .note-chip,
+    .row-actions,
+    .hw-badge,
+    .add-grade,
+    .ledger-item {
+      transition: none;
+      animation: none;
     }
-  }
-  .prep {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    margin-top: 6px;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-  }
-  .prep-part strong {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .prep-part.none strong {
-    color: inherit;
-    font-weight: 400;
   }
 </style>

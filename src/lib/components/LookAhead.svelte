@@ -77,7 +77,6 @@
 </script>
 
 <div class="ahead">
-  <p class="days-legend">Freie Zeit · nächste 7 Tage</p>
   <nav class="days" aria-label="Die nächsten sieben Tage">
     {#each ahead.week as day (day.key)}
       {@const tight = day.neededMinutes > day.freeMinutes + day.plannedMinutes && !day.freeDay}
@@ -102,10 +101,14 @@
           <span class="when">{row.kind === 'tight' ? '' : shortDay(row.date)}</span>
           <button class="main row-open" type="button" on:click={() => openRow(row)}>
             <span class="title">
-              {#if mod}<i class="dot" style:background={$moduleColors.get(mod.id)} aria-hidden="true"></i>{/if}
+              {#if mod}
+                <i class="dot" style:background={$moduleColors.get(mod.id)} aria-hidden="true"></i>
+              {:else if row.kind === 'exam'}
+                <i class="dot exam-dot" aria-hidden="true"></i>
+              {/if}
               <span class="title-text">{row.kind === 'tight' ? `${row.title} wird knapp` : row.title}</span>
             </span>
-            <span class="text" class:warn={row.needsAction}>{row.kind === 'exam' ? `Prüfung · ${row.text}` : row.text}</span>
+            <span class="text" class:warn={row.needsAction}>{row.text}</span>
           </button>
           {#if actionLabel(row)}
             <button class="row-btn" type="button" aria-label={`${actionLabel(row)}: ${row.title}`} on:click={() => act(row)}>{actionLabel(row)}</button>
@@ -124,11 +127,6 @@
 </div>
 
 <style>
-  .days-legend {
-    margin: 0 0 6px;
-    font-size: 11px;
-    color: var(--ink-3);
-  }
   .row-open {
     border: 0;
     background: none;
@@ -138,14 +136,10 @@
     font: inherit;
     cursor: pointer;
   }
-  .row-open:hover .title {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
   .ahead {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
   .days {
     display: grid;
@@ -162,11 +156,10 @@
     border-radius: var(--radius-medium);
     color: var(--ink);
     text-decoration: none;
-    transition: background-color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .day:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  .day:active {
+    transform: scale(0.97);
   }
   .wd {
     color: var(--ink-3);
@@ -221,11 +214,11 @@
     grid-template-columns: 52px minmax(0, 1fr) auto;
     align-items: center;
     gap: 12px;
-    min-height: 48px;
+    min-height: 46px;
     padding: 8px 0;
   }
   .row + .row {
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--rule-soft);
   }
   .when {
     color: var(--ink-3);
@@ -245,7 +238,7 @@
     gap: 6px;
     min-width: 0;
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: 550;
   }
   .title-text {
     min-width: 0;
@@ -259,35 +252,38 @@
     height: 6px;
     border-radius: 50%;
   }
+  .exam-dot {
+    background: var(--ev-exam);
+  }
   .text {
     color: var(--ink-2);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
   .text.warn {
     color: var(--warn);
   }
   .row-btn {
-    min-height: 32px;
-    padding: 0 12px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-medium);
-    background: var(--surface);
-    color: var(--ink);
+    min-height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-small);
+    background: transparent;
+    color: var(--accent-strong);
     font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 500;
+    font-size: var(--text-xs);
+    font-weight: 600;
     cursor: pointer;
-    transition: background-color var(--motion-quick), border-color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .row-btn:hover {
-    border-color: var(--rule-strong);
-    background: var(--surface-2);
+  .row-btn:active {
+    transform: scale(0.97);
   }
   .more {
     align-self: flex-start;
     min-height: 32px;
     padding: 0 8px;
-    margin-left: 46px;
+    margin-left: 56px;
     border: 0;
     border-radius: 8px;
     background: none;
@@ -295,13 +291,42 @@
     font: inherit;
     font-size: var(--text-sm);
     cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .more:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  .more:active {
+    transform: scale(0.97);
   }
   .calm {
     color: var(--ink-2);
     font-size: var(--text-sm);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .row-open:hover .title-text {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .day:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+    .row-btn:hover {
+      background: var(--accent-soft);
+    }
+    .more:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .day,
+    .row-btn,
+    .more {
+      transition: none;
+    }
+    .day:active,
+    .row-btn:active,
+    .more:active {
+      transform: none;
+    }
   }
 </style>

@@ -83,44 +83,47 @@
     </div>
 
     {#if showZoom}
-      <button
-        class="tool-btn full-day"
-        class:active={fullDay}
-        type="button"
-        aria-label={fullDay ? '24 h, Nur meine Zeiten zeigen' : '24 h, Ganzen Tag zeigen'}
-        title={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen (00–24 Uhr)'}
-        on:click={() => dispatch('fullDay')}
-      >24 h</button>
-      <div class="zoom" class:zoomed={Math.abs(zoom - 1) > 0.01} role="group" aria-label="Zeitachse zoomen">
+      <div class="density-cluster" class:engaged={fullDay || Math.abs(zoom - 1) > 0.01}>
         <button
-          class="z-btn"
+          class="density-btn full-day"
+          class:active={fullDay}
           type="button"
-          aria-label="Verkleinern"
-          title="Verkleinern (−)"
-          disabled={zoom <= zoomMin}
-          on:click={() => dispatch('zoom', -1)}
-        >
-          <Icon name="minus" size={13} />
-        </button>
-        <button
-          class="zoom-val mono"
-          type="button"
-          title="Auf den Schultag einpassen"
-          aria-label={`Zoom ${Math.round(zoom * 100)} %, zurücksetzen`}
-          on:click={() => dispatch('zoomReset')}
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <button
-          class="z-btn"
-          type="button"
-          aria-label="Vergrössern"
-          title="Vergrössern (+)"
-          disabled={zoom >= zoomMax}
-          on:click={() => dispatch('zoom', 1)}
-        >
-          <Icon name="plus" size={13} />
-        </button>
+          aria-label={fullDay ? '24 h, Nur meine Zeiten zeigen' : '24 h, Ganzen Tag zeigen'}
+          title={fullDay ? 'Nur meine Zeiten zeigen' : 'Ganzen Tag zeigen (00–24 Uhr)'}
+          on:click={() => dispatch('fullDay')}
+        >24 h</button>
+        <span class="density-sep" aria-hidden="true"></span>
+        <div class="zoom" role="group" aria-label="Zeitachse zoomen">
+          <button
+            class="z-btn"
+            type="button"
+            aria-label="Verkleinern"
+            title="Verkleinern (−)"
+            disabled={zoom <= zoomMin}
+            on:click={() => dispatch('zoom', -1)}
+          >
+            <Icon name="minus" size={13} />
+          </button>
+          <button
+            class="zoom-val mono"
+            type="button"
+            title="Auf den Schultag einpassen"
+            aria-label={`Zoom ${Math.round(zoom * 100)} %, zurücksetzen`}
+            on:click={() => dispatch('zoomReset')}
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            class="z-btn"
+            type="button"
+            aria-label="Vergrössern"
+            title="Vergrössern (+)"
+            disabled={zoom >= zoomMax}
+            on:click={() => dispatch('zoom', 1)}
+          >
+            <Icon name="plus" size={13} />
+          </button>
+        </div>
       </div>
     {/if}
 
@@ -222,9 +225,11 @@
   .nav-btn:active,
   .tool-btn:active,
   .z-btn:active:not(:disabled),
+  .density-btn:active,
+  .zoom-val:active,
   .today-btn:active,
   .add-btn:active {
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
   @media (hover: hover) and (pointer: fine) {
     .nav-btn:hover,
@@ -240,14 +245,6 @@
     .add-btn:hover {
       background: var(--accent-strong);
     }
-  }
-  .tool-btn.full-day {
-    width: auto;
-    padding: 0 8px;
-    font: inherit;
-    font-size: var(--text-xs);
-    font-weight: 500;
-    white-space: nowrap;
   }
   .tool-btn.active {
     color: var(--accent-strong);
@@ -339,29 +336,62 @@
     font-weight: 600;
   }
 
-  /* Quiet zoom cluster */
+  /* Quiet, recessed density cluster (24 h + zoom) */
+  .density-cluster {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 28px;
+    padding: 0 3px;
+    border-radius: 7px;
+    opacity: 0.72;
+    transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .density-cluster.engaged,
+  .density-cluster:focus-within {
+    opacity: 1;
+    background: var(--surface-2);
+  }
+  .density-btn {
+    height: 22px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .density-btn.active {
+    color: var(--accent-strong);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .density-sep {
+    width: 1px;
+    height: 12px;
+    margin: 0 2px;
+    background: var(--rule);
+    flex: none;
+  }
   .zoom {
     display: inline-flex;
     align-items: center;
-    height: 28px;
-    padding: 0 2px;
-    border-radius: 7px;
-    background: transparent;
-    border: 1px solid transparent;
-    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
-  }
-  .zoom.zoomed {
-    background: var(--surface-2);
-    border-color: var(--rule-soft);
-  }
-  .zoom:focus-within {
-    border-color: var(--rule);
-    background: var(--surface-2);
   }
   @media (hover: hover) and (pointer: fine) {
-    .zoom:hover {
+    .density-cluster:hover {
+      opacity: 1;
       background: var(--surface-2);
-      border-color: var(--rule-soft);
+    }
+    .density-btn:hover,
+    .zoom-val:hover {
+      background: var(--surface);
+      color: var(--ink);
     }
   }
   .z-btn {
@@ -375,17 +405,22 @@
     cursor: default;
   }
   .zoom-val {
-    min-width: 38px;
+    min-width: 36px;
     height: 22px;
     padding: 0 4px;
     border: 0;
     border-radius: 5px;
     background: transparent;
-    color: var(--ink-2);
+    color: var(--ink-3);
     font-size: 0.72rem;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+  .density-cluster.engaged .zoom-val {
+    color: var(--ink-2);
+  }
+  .density-btn:focus-visible,
   .zoom-val:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
@@ -497,7 +532,8 @@
     }
   }
   @media (max-width: 1020px) {
-    .zoom {
+    .zoom,
+    .density-sep {
       display: none;
     }
   }

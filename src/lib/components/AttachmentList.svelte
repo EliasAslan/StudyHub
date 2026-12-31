@@ -177,7 +177,7 @@
     white-space: nowrap;
   }
   .size {
-    font-size: 10px;
+    font-size: 0.6875rem;
     color: var(--ink-3);
   }
   .icon {
@@ -203,7 +203,7 @@
   }
   .hint {
     margin-top: var(--space-1);
-    font-size: 10px;
+    font-size: 0.6875rem;
     color: var(--ink-3);
   }
   .preview-img {

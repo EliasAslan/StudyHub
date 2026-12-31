@@ -257,8 +257,8 @@
     const h = Math.max(20, (Math.min(b.end, range.end) - Math.max(b.start, range.start)) * px - 2);
     if (b.kind === 'lesson') return `top:${top}px;height:${h}px;--c:${moduleColor(b.item.moduleId, 'var(--ink-3)')};`;
     const w = 100 / b.lanes;
-    const fallback = b.kind === 'exam' ? 'var(--ev-exam)' : b.kind === 'external' ? b.item.color || 'var(--ink-3)' : sessionColor(b.item);
-    return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--c:${moduleColor(b.item.moduleId, fallback)};`;
+    const c = b.kind === 'exam' ? 'var(--ev-exam)' : b.kind === 'external' ? b.item.color || 'var(--ink-3)' : sessionColor(b.item);
+    return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--c:${c};`;
   }
 
   function timeRange(b) {
@@ -844,7 +844,7 @@
               on:click={(e) => tagClick(e, 'homework', hw)}
               on:keydown={(e) => tagKey(e, 'homework', hw, day.key)}
               draggable="false"
-            ><Icon name="check" size={12} /><span class="t">{hw.title}</span>{#if single}<span class="tag-note">fällig</span>{/if}</a>
+            ><Icon name="homework" size={12} /><span class="t">{hw.title}</span>{#if single}<span class="tag-note">fällig</span>{/if}</a>
           {/each}
           {#each day.sessions.filter((s) => !s.start) as se (se.id)}
             <button
@@ -1047,7 +1047,7 @@
               {#if it.kind === 'exam'}
                 <a class="wl-item exam" href={`#/exams?id=${it.item.id}`} on:click={(e) => peekable && (e.preventDefault(), dispatch('peek', { kind: 'exam', id: it.item.id, x: e.clientX, y: e.clientY }))}><span class="mono">{it.item.time || 'ganztags'}</span><span class="wl-t">{it.item.title}</span><span class="wl-k">Prüfung</span></a>
               {:else if it.kind === 'due'}
-                <a class="wl-item due" href={`#/homework?id=${it.item.id}`} on:click={(e) => peekable && (e.preventDefault(), dispatch('peek', { kind: 'homework', id: it.item.id, x: e.clientX, y: e.clientY }))}><span class="mono">fällig</span><span class="wl-t">{it.item.title}</span><span class="wl-k">Hausaufgabe</span></a>
+                <a class="wl-item due" href={`#/homework?id=${it.item.id}`} on:click={(e) => peekable && (e.preventDefault(), dispatch('peek', { kind: 'homework', id: it.item.id, x: e.clientX, y: e.clientY }))}><span class="wl-due-tag">fällig</span><span class="wl-t">{it.item.title}</span><span class="wl-k">Hausaufgabe</span></a>
               {:else if it.kind === 'session'}
                 <button class="wl-item session" class:appointment={isAppointment(it.item)} class:done={it.item.status !== 'planned'} type="button" on:click={() => dispatch('open', it.item)}>
                   <span class="mono">{it.item.start || (isAppointment(it.item) ? 'ganztags' : 'offen')}</span><span class="wl-t">{sessionName(it.item)}</span><span class="wl-k">{isAppointment(it.item) ? 'Termin' : formatMinutes(it.item.minutes)}</span>
@@ -1827,7 +1827,11 @@
     background: var(--ev-homework-bg);
     --wl-bar: var(--ev-homework);
   }
-  .wl-item.due .mono,
+  .wl-due-tag {
+    color: var(--ev-homework);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
   .wl-item.due .wl-k {
     color: var(--ev-homework);
   }

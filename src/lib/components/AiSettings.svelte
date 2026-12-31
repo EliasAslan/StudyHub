@@ -30,8 +30,8 @@
 
 {#if !ai.enabled}
   <p class="muted small">
-    Die KI bleibt aus, bis du sie hier aktivierst. Dann erscheint der Assistent, und er kann deine Einträge lesen,
-    anlegen und ändern. Gespeicherte Zugänge und Schlüssel bleiben erhalten, wenn du sie ausschaltest.
+    Aktiviert kann der Assistent deine Einträge lesen, anlegen und ändern (vor kritischen Aktionen fragt er nach).
+    Schlüssel bleiben verschlüsselt auf diesem Gerät — Ausschalten pausiert den Assistenten nur; zum Entfernen löschst du den jeweiligen Zugang.
   </p>
 {:else}
   {#if ai.connections.length}

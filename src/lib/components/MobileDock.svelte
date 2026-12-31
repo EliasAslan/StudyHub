@@ -69,6 +69,7 @@
   });
 </script>
 
+<div class="dock-scrim" class:hidden={keyboard} aria-hidden="true"></div>
 <nav class="dock" class:hidden={keyboard} aria-label="Hauptnavigation">
   {#each PLACES.slice(0, 2) as place (place.id)}
     <a class="place" class:active={active === place.id} href={place.href} aria-current={active === place.id ? 'page' : undefined}>
@@ -101,26 +102,61 @@
 </nav>
 
 <style>
+  .dock-scrim {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 55;
+    height: calc(92px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(
+      to top,
+      var(--frame) 24%,
+      color-mix(in srgb, var(--frame) 72%, transparent) 58%,
+      transparent 100%
+    );
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-out);
+  }
+  .dock-scrim.hidden {
+    opacity: 0;
+  }
   .dock {
     position: fixed;
     left: 50%;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     z-index: 60;
     display: grid;
-    grid-template-columns: 1fr 1fr 64px 1fr 1fr;
+    grid-template-columns: 1fr 1fr 60px 1fr 1fr;
     align-items: center;
     width: min(440px, calc(100vw - 24px));
-    height: 64px;
-    padding: 0 8px;
+    height: 60px;
+    padding: 0 6px;
     border-radius: 18px;
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(20px) saturate(1.6);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
     box-shadow:
+      inset 0 0.5px 0 rgb(255 255 255 / 0.5),
       0 0 0 1px var(--rule),
-      var(--shadow-2);
+      0 8px 24px rgb(20 19 17 / 0.09);
     transform: translateX(-50%);
     transition:
-      transform 240ms var(--ease-out),
+      transform 220ms var(--ease-out),
       opacity 160ms var(--ease-out);
+  }
+  :global([data-theme='dark']) .dock {
+    box-shadow:
+      inset 0 0.5px 0 rgb(255 255 255 / 0.12),
+      0 0 0 1px var(--rule-strong),
+      0 10px 28px rgb(0 0 0 / 0.42);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .dock {
+      background: var(--surface);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   }
   .dock.hidden {
     opacity: 0;
@@ -143,6 +179,7 @@
     font: inherit;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
+    transition: color var(--motion-quick), transform 100ms var(--ease-out);
   }
   .pill {
     display: grid;
@@ -150,7 +187,7 @@
     width: 50px;
     height: 29px;
     border-radius: 14px;
-    transition: background var(--motion-quick), transform 120ms var(--ease-out);
+    transition: background-color var(--motion-quick);
   }
   .label {
     max-width: 100%;
@@ -167,13 +204,13 @@
   .place.active .pill {
     background: var(--accent-soft);
   }
-  .place:active .pill {
-    transform: scale(0.92);
+  .place:active {
+    transform: scale(0.96);
   }
   .place:focus-visible,
   .command:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+    outline-offset: -2px;
   }
   .command {
     position: relative;
@@ -184,17 +221,17 @@
     height: 48px;
     padding: 0;
     border: 0;
-    border-radius: 12px;
+    border-radius: 13px;
     background: var(--accent);
     color: var(--accent-ink);
-    box-shadow: var(--shadow-1);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), var(--shadow-1);
     -webkit-tap-highlight-color: transparent;
     transition:
-      transform 160ms var(--ease-out),
+      transform 140ms var(--ease-out),
       background-color var(--motion-quick);
   }
   .command:active {
-    transform: scale(0.93);
+    transform: scale(0.96);
   }
   .command.open :global(svg) {
     transform: rotate(45deg);
@@ -214,6 +251,8 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .dock,
+    .dock-scrim,
+    .place,
     .command :global(svg) {
       transition: none;
     }

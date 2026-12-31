@@ -30,6 +30,7 @@
   import { formatDate, dateKey } from '../data/dates.js';
   import { toast } from '../stores/toast.js';
   import { aiReady } from '../stores/ai.js';
+  import { moduleColorMap, moduleColor } from '../data/moduleColors.js';
   import AttachmentList from '../components/AttachmentList.svelte';
   import AiButton from '../components/AiButton.svelte';
   import MarkdownBody from '../components/MarkdownBody.svelte';
@@ -156,6 +157,8 @@
   $: prevNote = siblingIndex > 0 ? siblings[siblingIndex - 1] : null;
   $: nextNote = siblingIndex >= 0 && siblingIndex < siblings.length - 1 ? siblings[siblingIndex + 1] : null;
   $: noteTopic = note?.topicId ? ($appState.topics || []).find((t) => t.id === note.topicId) : null;
+  $: noteModule = moduleId ? modules.find((m) => m.id === moduleId) || null : null;
+  $: noteModuleColor = noteModule ? moduleColor(moduleColorMap(modules), noteModule.id) : '';
   $: index = $noteLinkIndex;
   $: outgoing = note ? outgoingLinks($appState, note.id, index) : [];
   $: back = note ? backlinks($appState, note.id) : [];
@@ -790,14 +793,6 @@
           </details>
         {/if}
       </nav>
-      <div class="head-meta">
-        {#if type !== 'note'}<span class="type">{typeLabel(type)}</span>{/if}
-        {#if isNewRoute}
-          <span class="saved">neu</span>
-        {:else if savedAt}
-          <span class="saved">{dirty || titleDirty ? 'speichert…' : `gespeichert ${formatDate(dateKey(new Date(savedAt)), 'short')}`}</span>
-        {/if}
-      </div>
       <div class="head-actions">
         {#if note && $aiReady}
           <AiButton label="KI fragen" kind="note" id={note.id} />
@@ -995,6 +990,22 @@
       {:else}
         <h2 class="read-title" class:sr-only={firstLine && firstLine === (title || note?.title)}>{title || note?.title || 'Ohne Titel'}</h2>
       {/if}
+      {#if noteModule || type !== 'note' || savedAt || isNewRoute}
+        <p class="note-meta-line">
+          {#if noteModule}
+            <a class="meta-module" href="#{modulePath(noteModule.id)}">
+              <i style:background={noteModuleColor} aria-hidden="true"></i>
+              <span>{noteModule.code || noteModule.title}</span>
+            </a>
+          {/if}
+          {#if type !== 'note'}<span class="type">{typeLabel(type)}</span>{/if}
+          {#if isNewRoute}
+            <span>Neu</span>
+          {:else if savedAt}
+            <span class="meta-date">{dirty || titleDirty ? 'Speichert…' : `Zuletzt geändert ${formatDate(dateKey(new Date(savedAt)), 'short')}`}</span>
+          {/if}
+        </p>
+      {/if}
       <!-- Shortcut only; «Schreiben» in the bar and Ctrl+E do the same by keyboard. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="reading note-body" on:click={writeHere}>
@@ -1101,85 +1112,151 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-4);
     width: 100%;
-    max-width: 760px;
+    max-width: 740px;
     margin: 0 auto;
+    padding-bottom: var(--space-7);
     min-width: 0;
+  }
+  .note-meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin: -8px 0 4px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .meta-module {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-2);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .meta-module i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .meta-module:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
+  }
+  .note-meta-line .type {
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+  .meta-date {
+    font-variant-numeric: tabular-nums;
   }
   .note-bar {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: var(--space-3);
-    min-height: 36px;
-    margin-bottom: var(--space-4);
+    min-height: 40px;
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--rule-soft);
   }
   .crumbs {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 6px;
     min-width: 0;
+    flex: 1;
     font-size: var(--text-sm);
     color: var(--ink-3);
     white-space: nowrap;
   }
   .crumbs > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--ink-2);
     text-decoration: none;
   }
-  .crumbs > a:hover {
-    color: var(--ink);
-    text-decoration: underline;
+  @media (hover: hover) and (pointer: fine) {
+    .crumbs > a:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
   }
   .recent {
     position: relative;
-    margin-left: 4px;
+    flex: none;
+    margin-left: 2px;
   }
   .recent summary {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    height: 26px;
+    height: 28px;
     padding: 0 8px;
-    border-radius: 7px;
+    border-radius: var(--radius-1);
     color: var(--ink-2);
     cursor: pointer;
     list-style: none;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .recent summary:active {
+    transform: scale(0.97);
   }
   .recent summary::-webkit-details-marker {
     display: none;
   }
-  .recent summary:hover,
   .recent[open] summary {
     background: var(--surface-2);
     color: var(--ink);
   }
+  @media (hover: hover) and (pointer: fine) {
+    .recent summary:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+  }
   .recent-menu {
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 6px);
     left: 0;
     z-index: 45;
     width: min(280px, calc(100vw - 32px));
+    max-height: min(360px, 60vh);
+    overflow-y: auto;
     padding: 4px;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-large);
     background: var(--surface);
     box-shadow: var(--shadow-2);
+    animation: pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .recent-menu a {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 34px;
+    min-height: 36px;
     padding: 0 10px;
-    border-radius: 7px;
+    border-radius: var(--radius-1);
     color: var(--ink);
     text-decoration: none;
   }
-  .recent-menu a:hover,
   .recent-menu a:focus-visible {
     background: var(--surface-2);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .recent-menu a:hover {
+      background: var(--surface-2);
+    }
   }
   .recent-menu a span {
     overflow: hidden;
@@ -1189,24 +1266,16 @@
     flex: none;
     color: var(--ink-3);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
   .recent-menu .new {
     justify-content: flex-start;
     gap: 6px;
     margin-top: 4px;
-    border-top: 1px solid var(--rule);
-    border-radius: 0 0 7px 7px;
+    border-top: 1px solid var(--rule-soft);
+    border-radius: 0 0 var(--radius-1) var(--radius-1);
     color: var(--accent-strong);
     font-weight: 550;
-  }
-  .head-meta {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-left: auto;
-    color: var(--ink-3);
-    font-size: var(--text-xs);
-    white-space: nowrap;
   }
   .type {
     color: var(--ink-2);
@@ -1216,16 +1285,21 @@
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule-soft);
     color: var(--ink-3);
     font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
   }
   .sib a {
     color: var(--ink-2);
     text-decoration: none;
   }
-  .sib a:hover {
-    color: var(--ink);
-    text-decoration: underline;
+  @media (hover: hover) and (pointer: fine) {
+    .sib a:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
   }
   .sib > :last-child {
     text-align: right;
@@ -1233,6 +1307,7 @@
   .foot-note {
     color: var(--ink-3);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
   /* Writing only: the page is the text. The bar comes back under the pointer. */
   .immersive {
@@ -1247,11 +1322,12 @@
     z-index: 2;
     margin: 0;
     padding: 14px 20px;
+    border-bottom: 0;
     background: color-mix(in srgb, var(--surface) 88%, transparent);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     opacity: 0;
-    transition: opacity var(--motion-smooth);
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .immersive .note-bar:hover,
   .immersive .note-bar:focus-within {
@@ -1268,22 +1344,7 @@
     flex: none;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--space-2);
-  }
-  /* Narrow screens: status on its own line, actions get the full width below. */
-  @media (max-width: 600px) {
-    .note-bar {
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      margin-bottom: 0;
-    }
-    .head-meta {
-      white-space: nowrap;
-    }
-    .head-actions {
-      flex-wrap: nowrap;
-      width: 100%;
-    }
+    gap: 4px;
   }
   .mode-btn {
     color: var(--ink-2);
@@ -1323,9 +1384,9 @@
     border: 1px solid var(--rule);
     border-radius: var(--radius-large);
     box-shadow: var(--shadow-2);
-    animation: meta-in 160ms var(--ease-out);
+    animation: pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  @keyframes meta-in {
+  @keyframes pop-in {
     from {
       opacity: 0;
       transform: translate3d(0, -4px, 0);
@@ -1347,7 +1408,7 @@
     font-weight: 500;
   }
   .meta-field .select {
-    min-height: 34px;
+    min-height: 36px;
     padding: 0 10px;
     font-size: var(--text-sm);
   }
@@ -1355,7 +1416,7 @@
     display: flex;
     justify-content: flex-end;
     padding-top: var(--space-2);
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--rule-soft);
   }
   /* Toolbar buttons: borderless until hovered, same height as the mode button. */
   .icon-btn {
@@ -1364,29 +1425,35 @@
     width: 34px;
     height: 34px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--radius-2);
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
-    transition: background var(--motion-quick), color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .icon-btn:hover {
-    color: var(--ink);
-    background: var(--surface-2);
+  .icon-btn:active {
+    transform: scale(0.95);
   }
-  .icon-btn.danger:hover {
-    color: var(--danger);
-    background: var(--danger-soft);
+  @media (hover: hover) and (pointer: fine) {
+    .icon-btn:hover {
+      color: var(--ink);
+      background: var(--surface-2);
+    }
+    .icon-btn.danger:hover {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
   }
   .title-input {
     width: 100%;
-    padding: 0;
+    padding: 4px 0 0;
     border: 0;
     background: transparent;
     color: var(--ink);
     font-family: var(--font-read);
-    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    font-size: clamp(1.75rem, 3.6vw, 2.25rem);
     font-weight: 600;
+    line-height: 1.2;
     letter-spacing: -0.02em;
   }
   .title-input::placeholder {
@@ -1413,21 +1480,23 @@
     font-size: var(--text-sm);
   }
   .templates summary {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 6px;
     height: 28px;
     padding: 0 8px;
-    border-radius: 7px;
+    border-radius: var(--radius-1);
     cursor: pointer;
     list-style: none;
   }
   .templates summary::-webkit-details-marker {
     display: none;
   }
-  .templates summary:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .templates summary:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
   }
   .optional {
     margin-left: 2px;
@@ -1444,17 +1513,24 @@
     cursor: pointer;
     font: inherit;
     font-size: var(--text-xs);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .tpl-chip:hover {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+  .tpl-chip:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tpl-chip:hover {
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+    }
   }
   .editor-wrap {
     position: relative;
+    margin-top: var(--space-1);
   }
   .body-input {
     width: 100%;
-    min-height: 320px;
+    min-height: 360px;
     padding: var(--space-4);
     border: 1px solid var(--rule);
     border-radius: var(--radius-soft);
@@ -1464,10 +1540,11 @@
     font-size: var(--text-lg);
     line-height: 1.75;
     resize: vertical;
-    transition: border-color var(--motion), background var(--motion);
   }
-  .body-input:hover {
-    border-color: var(--rule-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .body-input:hover {
+      border-color: var(--rule-strong);
+    }
   }
   .body-input:focus {
     border-color: var(--accent);
@@ -1480,7 +1557,7 @@
   .suggest {
     position: absolute;
     z-index: 40;
-    width: 280px;
+    width: min(280px, calc(100vw - 32px));
     max-width: 100%;
     padding: var(--space-1);
     border: 1px solid var(--rule-strong);
@@ -1513,13 +1590,13 @@
     white-space: nowrap;
   }
   .suggest-sub {
-    font-size: 10px;
+    font-size: 0.6875rem;
     color: var(--ink-3);
   }
   .suggest-foot {
     padding: var(--space-2);
-    border-top: 1px solid var(--rule);
-    font-size: 10px;
+    border-top: 1px solid var(--rule-soft);
+    font-size: 0.6875rem;
     color: var(--ink-3);
   }
   kbd {
@@ -1528,22 +1605,26 @@
     border-radius: 4px;
     background: var(--surface-2);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 0.6875rem;
   }
   .read-title {
+    margin: 4px 0 0;
     font-family: var(--font-read);
-    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    font-size: clamp(1.75rem, 3.6vw, 2.25rem);
     font-weight: 600;
+    line-height: 1.2;
     letter-spacing: -0.02em;
   }
   .note-body {
-    min-height: 200px;
+    min-height: 240px;
+    margin-top: var(--space-1);
     cursor: text;
   }
   .connections,
   .attachments-block {
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--rule);
+    margin-top: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--rule-soft);
   }
   .conn-group + .conn-group {
     margin-top: var(--space-3);
@@ -1552,7 +1633,7 @@
     margin-bottom: var(--space-1);
     font-size: var(--text-xs);
     font-weight: 600;
-    color: var(--ink-2);
+    color: var(--ink-3);
   }
   .chips {
     display: flex;
@@ -1563,10 +1644,10 @@
     cursor: pointer;
     font: inherit;
     font-size: var(--text-xs);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .conn-chip:hover {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+  .conn-chip:active {
+    transform: scale(0.97);
   }
   .conn-chip.unresolved {
     border-style: dashed;
@@ -1574,9 +1655,15 @@
     background: transparent;
     color: var(--ink-2);
   }
-  .conn-chip.unresolved:hover {
-    border-color: var(--accent);
-    color: var(--accent-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .conn-chip:hover {
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+    }
+    .conn-chip.unresolved:hover {
+      border-color: var(--accent);
+      color: var(--accent-strong);
+    }
   }
   .more-actions {
     position: relative;
@@ -1590,7 +1677,7 @@
   }
   .more-menu {
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 6px);
     right: 0;
     z-index: 30;
     padding: var(--space-1);
@@ -1598,17 +1685,19 @@
     border-radius: var(--radius-2);
     background: var(--surface);
     box-shadow: var(--shadow-2);
+    animation: pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .more-menu :global(.ai-btn) {
     white-space: nowrap;
   }
   .conn-chip .kind {
-    font-size: 10px;
+    font-size: 0.6875rem;
     color: var(--ink-3);
   }
   .conn-chip .count {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.6875rem;
     color: var(--ink-3);
   }
   .back-link {
@@ -1628,7 +1717,7 @@
     justify-content: space-between;
     gap: var(--space-2);
     padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--rule);
+    border: 1px solid var(--rule-soft);
     border-radius: var(--radius-2);
   }
   .mention-title {
@@ -1639,14 +1728,78 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .mention-title:hover {
-    color: var(--ink);
-    text-decoration: underline;
+  @media (hover: hover) and (pointer: fine) {
+    .mention-title:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
   }
   .fav-btn.on {
     color: var(--warn);
   }
   .fav-btn.on :global(svg) {
     fill: currentColor;
+  }
+  @media (max-width: 600px) {
+    .note-bar {
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-bottom: var(--space-2);
+    }
+    .crumbs > a,
+    .recent summary {
+      min-height: 36px;
+    }
+    .head-actions {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      width: 100%;
+    }
+    .head-actions .mode-btn {
+      margin-right: auto;
+      padding-left: 0;
+    }
+    .recent-menu,
+    .meta-sheet {
+      position: fixed;
+      top: auto;
+      right: 12px;
+      left: 12px;
+      width: auto;
+      max-width: none;
+      margin-top: 6px;
+    }
+    .meta-field .select {
+      min-height: 44px;
+    }
+    .meta-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  :global([data-phone]) .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  :global([data-phone]) .recent-menu,
+  :global([data-phone]) .meta-sheet {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .recent summary,
+    .recent-menu,
+    .immersive .note-bar,
+    .meta-sheet,
+    .icon-btn,
+    .tpl-chip,
+    .conn-chip,
+    .more-menu {
+      animation: none;
+      transition: none;
+    }
   }
 </style>

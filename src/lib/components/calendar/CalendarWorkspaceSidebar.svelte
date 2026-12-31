@@ -2,8 +2,8 @@
   /**
    * Dedicated left sidebar for the Calendar workspace (desktop).
    * Calm, uncluttered Study Hub Zen layout: Brand row, Search + Capture row,
-   * Mini Calendar, Category visibility filters, Upcoming deadlines, and the
-   * bottom-dock Workspace Switcher. (Scale selection lives in the top bar.)
+   * contextual Mini Calendar (hidden in Month/Year), Category visibility filters,
+   * and the bottom-dock Workspace Switcher. (Scale selection lives in the top bar.)
    */
   import { onMount } from 'svelte';
   import { appState } from '../../stores/app.js';
@@ -21,7 +21,6 @@
     workspaceTransition,
   } from '../../stores/workspace.js';
   import { monthModel } from '../../data/calendar.js';
-  import { upcomingDeadlines } from '../../data/deadlines.js';
   import { weekKeys } from '../../data/planning.js';
   import {
     todayKey,
@@ -29,7 +28,6 @@
     formatMonth,
     formatDate,
     weekdayShort,
-    relativeDayLabel,
   } from '../../data/dates.js';
   import { downloadIcs } from '../../services/calendarExport.js';
   import Icon from '../Icon.svelte';
@@ -83,14 +81,14 @@
   $: anchorMonth = anchorDateObj.getMonth();
   $: activeWeekKeys = weekKeys(ws.anchorDate);
 
+  $: showMiniCalendar = ws.scale !== 'month' && ws.scale !== 'year';
   $: miniDate = new Date(anchorYear, anchorMonth + miniOffset, 1);
   $: miniYear = miniDate.getFullYear();
   $: miniMonth = miniDate.getMonth();
   $: miniPrefix = `${miniYear}-${String(miniMonth + 1).padStart(2, '0')}`;
-  $: miniWeeks = monthModel(miniYear, miniMonth, $appState, todayNow);
-  $: weekdayLabels = miniWeeks[0].map((d) => weekdayShort(parseDateKey(d.key)).slice(0, 2));
+  $: miniWeeks = showMiniCalendar ? monthModel(miniYear, miniMonth, $appState, todayNow) : [];
+  $: weekdayLabels = miniWeeks[0] ? miniWeeks[0].map((d) => weekdayShort(parseDateKey(d.key)).slice(0, 2)) : ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
-  $: upcoming = upcomingDeadlines($appState, { limit: 5, now: todayNow });
   $: hasExternalEvents =
     Object.values($planningState.externalBusy || {}).some((l) => l?.length) ||
     Object.values($planningState.externalAllDay || {}).some((l) => l?.length);
@@ -129,15 +127,6 @@
 
   function exportCurrentWeek() {
     downloadIcs($appState, { from: activeWeekKeys[0], to: activeWeekKeys[6] });
-  }
-
-  function openUpcoming(item) {
-    closeDrawer();
-    if (item.date) {
-      setCalendarAnchor(item.date);
-      dispatchCalendarCommand('jumpTo', { date: item.date });
-    }
-    dispatchCalendarCommand('peek', { kind: item.kind, id: item.item.id });
   }
 </script>
 
@@ -230,54 +219,56 @@
 
     {#if !compact}
       <div class="sidebar-scroll">
-        <section class="sb-section mini" aria-labelledby="ws-mini-title">
-          <div class="mini-head">
-            <h2 id="ws-mini-title">{formatMonth(miniYear, miniMonth)}</h2>
-            <div class="mini-nav">
-              <button
-                class="mini-nav-btn"
-                type="button"
-                aria-label="Vorheriger Monat"
-                on:click={() => (miniOffset -= 1)}
-              >
-                <Icon name="chevronLeft" size={13} />
-              </button>
-              <button
-                class="mini-nav-btn"
-                type="button"
-                aria-label="Nächster Monat"
-                on:click={() => (miniOffset += 1)}
-              >
-                <Icon name="chevronRight" size={13} />
-              </button>
-            </div>
-          </div>
-          <div class="mini-grid" role="group" aria-label="Datum wählen">
-            {#each weekdayLabels as wd}
-              <span class="mini-wd" aria-hidden="true">{wd}</span>
-            {/each}
-            {#each miniWeeks as wk, wi (wi)}
-              {#each wk as day (day.key)}
+        {#if showMiniCalendar}
+          <section class="sb-section mini" aria-labelledby="ws-mini-title">
+            <div class="mini-head">
+              <h2 id="ws-mini-title">{formatMonth(miniYear, miniMonth)}</h2>
+              <div class="mini-nav">
                 <button
-                  class="mini-day"
-                  class:out={day.key.slice(0, 7) !== miniPrefix}
-                  class:today={day.isToday}
-                  class:selected={day.key === ws.selectedDate}
-                  class:in-week={ws.scale === 'week' && activeWeekKeys.includes(day.key)}
+                  class="mini-nav-btn"
                   type="button"
-                  aria-label={`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}`}
-                  aria-current={day.key === ws.selectedDate ? 'date' : undefined}
-                  on:click={() => pickMiniDate(day.key)}
+                  aria-label="Vorheriger Monat"
+                  on:click={() => (miniOffset -= 1)}
                 >
-                  {Number(day.key.slice(8))}
-                  {#if day.exams.length || day.homework.length || day.sessions.length}
-                    <i class="mini-dot" class:exam={day.exams.length > 0} aria-hidden="true"></i>
-                  {/if}
+                  <Icon name="chevronLeft" size={13} />
                 </button>
+                <button
+                  class="mini-nav-btn"
+                  type="button"
+                  aria-label="Nächster Monat"
+                  on:click={() => (miniOffset += 1)}
+                >
+                  <Icon name="chevronRight" size={13} />
+                </button>
+              </div>
+            </div>
+            <div class="mini-grid" role="group" aria-label="Datum wählen">
+              {#each weekdayLabels as wd}
+                <span class="mini-wd" aria-hidden="true">{wd}</span>
               {/each}
-            {/each}
-          </div>
-        </section>
+              {#each miniWeeks as wk, wi (wi)}
+                {#each wk as day (day.key)}
+                  <button
+                    class="mini-day"
+                    class:out={day.key.slice(0, 7) !== miniPrefix}
+                    class:today={day.isToday}
+                    class:selected={day.key === ws.selectedDate}
+                    class:in-week={ws.scale === 'week' && activeWeekKeys.includes(day.key)}
+                    type="button"
+                    aria-label={`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}`}
+                    aria-current={day.key === ws.selectedDate ? 'date' : undefined}
+                    on:click={() => pickMiniDate(day.key)}
+                  >
+                    {Number(day.key.slice(8))}
+                    {#if day.exams.length || day.homework.length || day.sessions.length}
+                      <i class="mini-dot" class:exam={day.exams.length > 0} aria-hidden="true"></i>
+                    {/if}
+                  </button>
+                {/each}
+              {/each}
+            </div>
+          </section>
+        {/if}
 
         <section class="sb-section" aria-labelledby="ws-cat-title">
           <p class="sb-heading" id="ws-cat-title">Kalender</p>
@@ -300,29 +291,6 @@
             {/each}
           </div>
           <CalendarToggles />
-        </section>
-
-        <section class="sb-section" aria-labelledby="ws-upcoming-title">
-          <p class="sb-heading" id="ws-upcoming-title">Demnächst</p>
-          {#if upcoming.length}
-            <div class="upcoming-list">
-              {#each upcoming as item (item.kind + item.item.id)}
-                <button
-                  class="upcoming-row"
-                  type="button"
-                  on:click={() => openUpcoming(item)}
-                >
-                  <span class="up-dot" class:exam={item.kind === 'exam'} aria-hidden="true"></span>
-                  <span class="up-title">{item.item.title}</span>
-                  <span class="up-date" class:overdue={item.days < 0}>
-                    {relativeDayLabel(item.date, todayNow) || formatDate(item.date, 'short')}
-                  </span>
-                </button>
-              {/each}
-            </div>
-          {:else}
-            <p class="sb-empty">Keine anstehenden Fristen</p>
-          {/if}
         </section>
 
         <div class="sb-tools">
@@ -734,8 +702,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    height: 27px;
-    padding: 0;
+    height: 30px;
+    padding: 0 0 4px;
     border: 0;
     border-radius: 6px;
     background: transparent;
@@ -810,14 +778,16 @@
     font-weight: 500;
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--motion-quick), color var(--motion-quick), transform 90ms var(--ease-out);
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .cat-row:hover {
-    background: var(--chrome-hover);
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .cat-row:hover {
+      background: var(--chrome-hover);
+      color: var(--ink);
+    }
   }
   .cat-row:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
   .cat-row.off {
     color: var(--ink-3);
@@ -832,7 +802,6 @@
     border: 1.5px solid var(--cat-c, var(--ink-3));
     background: transparent;
     color: var(--accent-ink);
-    transition: background-color 140ms var(--ease-out);
   }
   .cat-box.checked {
     background: var(--cat-c, var(--accent));
@@ -844,68 +813,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .upcoming-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
-  .upcoming-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 30px;
-    padding: 4px 8px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--chrome-ink);
-    font: inherit;
-    font-size: 0.78rem;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color var(--motion-quick), color var(--motion-quick), transform 90ms var(--ease-out);
-  }
-  .upcoming-row:hover {
-    background: var(--chrome-hover);
-    color: var(--ink);
-  }
-  .upcoming-row:active {
-    transform: scale(0.98);
-  }
-  .up-dot {
-    width: 6px;
-    height: 6px;
-    flex: none;
-    border-radius: 50%;
-    background: var(--ev-homework);
-  }
-  .up-dot.exam {
-    background: var(--ev-exam);
-  }
-  .up-title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .up-date {
-    flex: none;
-    font-size: 0.68rem;
-    color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
-  }
-  .up-date.overdue {
-    color: var(--warn);
-    font-weight: 600;
-  }
-  .sb-empty {
-    margin: 0;
-    padding: 2px 8px;
-    font-size: 0.75rem;
-    color: var(--ink-3);
   }
 
   .sb-tools {
@@ -941,12 +848,6 @@
     font-size: 0.78rem;
     font-weight: 400;
   }
-  .export-row:hover,
-  .sb-tools :global(.connect:hover) {
-    background: var(--chrome-hover);
-    color: var(--ink);
-  }
-
   .compact-spacer {
     flex: 1;
   }
@@ -972,19 +873,26 @@
     color: var(--ink-2);
     text-decoration: none;
     cursor: pointer;
-    transition: background-color var(--motion-quick), color var(--motion-quick), transform 90ms var(--ease-out);
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .dock-btn:hover {
-    background: var(--chrome-hover);
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .export-row:hover,
+    .sb-tools :global(.connect:hover) {
+      background: var(--chrome-hover);
+      color: var(--ink);
+    }
+    .dock-btn:hover {
+      background: var(--chrome-hover);
+      color: var(--ink);
+    }
   }
+  .export-row:active,
   .dock-btn:active {
-    transform: scale(0.93);
+    transform: scale(0.97);
   }
 
   .mini-day:focus-visible,
   .cat-row:focus-visible,
-  .upcoming-row:focus-visible,
   .dock-btn:focus-visible,
   .search:focus-visible,
   .capture:focus-visible {

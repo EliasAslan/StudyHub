@@ -5,13 +5,11 @@
    */
   import { isAppointment, sessionColor, sessionName } from '../data/appointments.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
-  import { appState, moduleColors } from '../stores/app.js';
+  import { moduleColors } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { now as clockNow } from '../stores/clock.js';
   import { todayTimeline } from '../data/today.js';
-  import { formatMinutes, fromMinutes, lessonsOnDate } from '../data/planning.js';
-  import { addDays, todayKey } from '../data/dates.js';
-  import { lessonLabel } from '../data/schedule.js';
+  import { formatMinutes, fromMinutes } from '../data/planning.js';
   import { navigate } from '../router.js';
   import { startFocusOn } from '../services/focusStart.js';
   import Icon from './Icon.svelte';
@@ -25,12 +23,9 @@
   export let onOpenItem = null;
 
   let showPast = false;
-  let dayOffset = 0; // 0 = heute, -1 = gestern
 
   $: nowDate = new Date($clockNow);
   $: line = todayTimeline($planningState, nowDate);
-  $: yesterdayKey = addDays(todayKey(nowDate), -1);
-  $: yesterdayLessons = dayOffset === -1 ? lessonsOnDate($planningState, yesterdayKey) : [];
   // Free gaps that are over say nothing; other past items fold away.
   $: visible = line.items.filter((i) => !(i.kind === 'free' && i.past));
   $: past = visible.filter((i) => i.past);
@@ -72,32 +67,6 @@
 </script>
 
 <div class="timeline" class:compact>
-  {#if !compact}
-    <div class="day-nav" role="group" aria-label="Tag wählen">
-      <button class="day-btn" class:active={dayOffset === -1} type="button" aria-pressed={dayOffset === -1} on:click={() => (dayOffset = -1)}>Gestern</button>
-      <button class="day-btn" class:active={dayOffset === 0} type="button" aria-pressed={dayOffset === 0} on:click={() => (dayOffset = 0)}>Heute</button>
-    </div>
-  {/if}
-
-  {#if dayOffset === -1}
-    {#if yesterdayLessons.length}
-      <ol class="yesterday-list">
-        {#each yesterdayLessons as l (l.id)}
-          <li class="item lesson" style:--bar={accent({ kind: 'lesson', moduleId: l.moduleId })}>
-            <span class="time"><span>{l.start}</span><span class="to">{l.end}</span></span>
-            <div class="body static">
-              <span class="title">{lessonLabel($appState, l)}</span>
-              {#if l.room || l.teacher}
-                <span class="detail">{[l.room, l.teacher].filter(Boolean).join(' · ')}</span>
-              {/if}
-            </div>
-          </li>
-        {/each}
-      </ol>
-    {:else}
-      <p class="empty-y">Gestern standen keine Lektionen im Stundenplan</p>
-    {/if}
-  {:else}
   {#if line.allDayExams?.length}
     <div class="allday-exams">
       {#each line.allDayExams as ex (ex.id)}
@@ -125,27 +94,31 @@
           {#if item.kind !== 'free'}<span class="to">{item.to}</span>{/if}
         </span>
         {#if item.kind === 'free'}
-          <span class="body free-body">
-            <span class="title">{#if item.now}<span class="live">jetzt</span>{/if}Frei <span class="detail">· {item.now ? `noch ${item.detail}` : item.detail}</span></span>
+          <span class="free-gap">
+            <span class="free-rule" aria-hidden="true"></span>
+            <span class="free-label">{#if item.now}<span class="live">jetzt</span>{/if}{item.now ? `noch ${item.detail}` : item.detail} frei</span>
+            <span class="free-rule" aria-hidden="true"></span>
             {#if !item.past}
-              <button class="row-btn" type="button" on:click={() => onPlan(null, fromMinutes(Math.ceil(item.start / 15) * 15))}>
-                <Icon name="plus" size={13} stroke={2} /> Lernzeit
+              <button class="free-plan" type="button" on:click={() => onPlan(null, fromMinutes(Math.ceil(item.start / 15) * 15))}>
+                <Icon name="plus" size={12} stroke={2} /> Lernzeit
               </button>
             {/if}
           </span>
         {:else}
-          <button class="body" type="button" on:click={() => openItem(item)}>
-            <span class="title">{item.title}</span>
-            <span class="detail">
-              {#if item.now}<span class="live">jetzt</span>{/if}
-              {[kindLabel(item), item.detail].filter(Boolean).join(' · ')}
-            </span>
-          </button>
-          {#if item.kind === 'session' && !isAppointment(item.ref) && !item.done && !item.past}
-            <button class="row-btn start" type="button" on:click={() => startSession(item)} aria-label={`${item.title} starten`}>
-              <Icon name="play" size={13} /> Starten
+          <div class="block-wrap {item.kind}" class:with-act={item.kind === 'session' && !isAppointment(item.ref) && !item.done && !item.past}>
+            <button class="body" type="button" on:click={() => openItem(item)}>
+              <span class="title">{item.title}</span>
+              <span class="detail">
+                {#if item.now}<span class="live">jetzt</span>{/if}
+                {[kindLabel(item), item.detail].filter(Boolean).join(' · ')}
+              </span>
             </button>
-          {/if}
+            {#if item.kind === 'session' && !isAppointment(item.ref) && !item.done && !item.past}
+              <button class="row-btn start" type="button" on:click={() => startSession(item)} aria-label={`${item.title} starten`}>
+                <Icon name="play" size={13} /> Starten
+              </button>
+            {/if}
+          </div>
         {/if}
       </li>
     {/each}
@@ -172,44 +145,9 @@
       {/each}
     </ul>
   {/if}
-  {/if}
 </div>
 
 <style>
-  .day-nav {
-    display: inline-flex;
-    align-self: flex-start;
-    gap: 2px;
-    margin-bottom: 8px;
-    padding: 2px;
-    border-radius: var(--radius-2);
-    background: var(--surface-2);
-  }
-  .day-btn {
-    border: 0;
-    border-radius: var(--radius-1);
-    background: transparent;
-    color: var(--ink-3);
-    font: inherit;
-    font-size: var(--text-xs);
-    font-weight: 500;
-    padding: 3px 10px;
-    cursor: pointer;
-    transition: background-color var(--motion-quick), color var(--motion-quick);
-  }
-  .day-btn.active {
-    background: var(--seg-thumb);
-    color: var(--ink);
-    box-shadow: var(--card-shadow);
-  }
-  .body.static {
-    cursor: default;
-  }
-  .empty-y {
-    margin: 4px 0;
-    font-size: var(--text-sm);
-    color: var(--ink-3);
-  }
   .allday-exams {
     display: flex;
     flex-direction: column;
@@ -230,10 +168,10 @@
     font-size: var(--text-sm);
     text-align: left;
     cursor: pointer;
-    transition: border-color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .allday-exam:hover {
-    border-color: var(--ev-exam);
+  .allday-exam:active {
+    transform: scale(0.985);
   }
   .allday-exam :global(svg) {
     color: var(--ev-exam);
@@ -267,22 +205,48 @@
   .item {
     position: relative;
     display: grid;
-    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-columns: 52px minmax(0, 1fr);
     align-items: center;
     gap: 12px;
     min-height: 48px;
     padding: 4px 0;
   }
+  .item.free {
+    min-height: 28px;
+    padding: 2px 0;
+  }
+  .block-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    border-radius: var(--radius-medium);
+  }
+  .block-wrap > .body {
+    flex: 1;
+    min-width: 0;
+  }
+  .block-wrap.with-act {
+    padding-right: 6px;
+  }
+  .block-wrap.session {
+    background: var(--ev-session-bg);
+  }
+  .block-wrap.exam {
+    background: var(--ev-exam-bg);
+  }
   .time {
     display: flex;
     flex-direction: column;
-    align-self: start;
-    padding-top: 8px;
+    align-self: center;
     color: var(--ink-2);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     font-variant-numeric: tabular-nums;
-    line-height: 1.35;
+    line-height: 1.3;
+  }
+  .item.free .time {
+    color: var(--ink-3);
   }
   .time .to {
     color: var(--ink-3);
@@ -302,7 +266,10 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .body:active {
+    transform: scale(0.985);
   }
   .body::before {
     content: '';
@@ -313,9 +280,6 @@
     width: 2px;
     border-radius: 2px;
     background: var(--bar);
-  }
-  button.body:hover {
-    background: var(--surface-2);
   }
   .title {
     overflow: hidden;
@@ -329,6 +293,7 @@
     color: var(--ink-2);
     font-size: var(--text-sm);
     font-weight: 400;
+    font-variant-numeric: tabular-nums;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -336,7 +301,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    margin-right: 8px;
+    margin-right: 6px;
     color: var(--ok);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -349,21 +314,12 @@
     border-radius: 50%;
     background: currentColor;
   }
-  .session .body {
-    background: var(--ev-session-bg);
+  .session .block-wrap .body,
+  .exam .block-wrap .body {
+    background: transparent;
   }
-  .exam .body {
-    background: var(--ev-exam-bg);
-  }
-  .session button.body:hover,
-  .exam button.body:hover {
-    filter: brightness(0.97);
-  }
-  .current .body:not(.free-body) {
+  .current .block-wrap:not(.session):not(.exam) {
     background: var(--surface-2);
-  }
-  .current .free-body {
-    border-color: color-mix(in srgb, var(--accent) 55%, var(--rule-strong));
   }
   .past .title,
   .past .time {
@@ -372,35 +328,55 @@
   .past .body::before {
     opacity: 0.45;
   }
-  /* Free time: no bar, a quiet dashed outline that invites planning. */
-  .free-body {
-    flex-direction: row;
+
+  /* Free time: quiet 1-line inline gap divider that informs without competing. */
+  .free-gap {
+    display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
-    padding: 6px 6px 6px 16px;
-    border: 1px dashed var(--rule-strong);
-    cursor: default;
+    min-width: 0;
+    padding: 0 4px 0 8px;
   }
-  .free-body::before {
-    display: none;
+  .free-rule {
+    flex: 1;
+    height: 1px;
+    background: var(--rule);
   }
-  .free .title {
-    color: var(--ink-2);
-    font-weight: 500;
+  .current .free-rule {
+    background: color-mix(in srgb, var(--accent) 35%, var(--rule));
   }
-  .free .detail {
+  .free-label {
+    flex: none;
     color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
-  /* Narrow: free time may wrap instead of hiding how long it lasts. */
-  @media (max-width: 420px) {
-    .free .title {
-      white-space: normal;
-    }
+  .current .free-label {
+    color: var(--ink-2);
   }
-  .item.free {
-    grid-template-columns: 56px minmax(0, 1fr);
+  .free-plan {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    min-height: 26px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius-small);
+    background: transparent;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+  .free-plan:active {
+    transform: scale(0.97);
+  }
+
   .row-btn {
     display: inline-flex;
     flex: none;
@@ -416,19 +392,10 @@
     font-size: var(--text-sm);
     font-weight: 500;
     cursor: pointer;
-    transition: background-color var(--motion-quick), border-color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .row-btn:hover {
-    border-color: var(--rule-strong);
-    background: var(--surface-2);
-  }
-  .free .row-btn {
-    border-color: transparent;
-    background: transparent;
-    color: var(--accent-strong);
-  }
-  .free .row-btn:hover {
-    background: var(--accent-soft);
+  .row-btn:active {
+    transform: scale(0.97);
   }
   .now-mark {
     display: flex;
@@ -474,11 +441,12 @@
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .fold:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  .fold:active {
+    transform: scale(0.97);
   }
   .unplaced-head {
     margin: 14px 0 4px 64px;
@@ -499,8 +467,11 @@
     background: var(--accent);
   }
   .compact .item {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: 44px minmax(0, 1fr);
     min-height: 40px;
+  }
+  .compact .item.free {
+    min-height: 24px;
   }
   .compact .title {
     font-size: var(--text-sm);
@@ -508,25 +479,51 @@
   .compact .detail {
     font-size: var(--text-xs);
   }
+  @media (hover: hover) and (pointer: fine) {
+    .allday-exam:hover {
+      border-color: var(--ev-exam);
+    }
+    button.body:hover {
+      background: var(--surface-2);
+    }
+    .session .block-wrap:hover,
+    .exam .block-wrap:hover {
+      opacity: 0.92;
+    }
+    .free-plan:hover {
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+    }
+    .row-btn:hover {
+      border-color: var(--rule-strong);
+      background: var(--surface-2);
+    }
+    .fold:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+  }
   :global(:root[data-phone]) .item {
-    grid-template-columns: 46px minmax(0, 1fr) auto;
+    grid-template-columns: 44px minmax(0, 1fr);
     gap: 10px;
-    min-height: 52px;
+    min-height: 48px;
     padding: 4px 0;
   }
   :global(:root[data-phone]) .item.free {
-    grid-template-columns: 46px minmax(0, 1fr);
+    min-height: 30px;
+    padding: 2px 0;
   }
   :global(:root[data-phone]) .now-mark span {
-    width: 46px;
+    width: 44px;
   }
   :global(:root[data-phone]) .body {
     padding: 9px 10px 9px 14px;
     border-radius: 12px;
   }
-  :global(:root[data-phone]) .free-body {
-    padding: 7px 6px 7px 12px;
-    border-radius: 12px;
+  :global(:root[data-phone]) .free-plan {
+    min-height: 32px;
+    padding: 0 8px;
+    color: var(--accent-strong);
   }
   :global(:root[data-phone]) .row-btn {
     min-height: 36px;
@@ -540,5 +537,21 @@
   }
   :global(:root[data-phone]) .unplaced li {
     padding-left: 56px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .allday-exam,
+    .body,
+    .free-plan,
+    .row-btn,
+    .fold {
+      transition: none;
+    }
+    .allday-exam:active,
+    .body:active,
+    .free-plan:active,
+    .row-btn:active,
+    .fold:active {
+      transform: none;
+    }
   }
 </style>

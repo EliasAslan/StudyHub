@@ -312,11 +312,11 @@
   $: colors = moduleColorMap($appState.modules || []);
   function entriesFor(day) {
     return [
-      ...day.exams.map((e) => ({ kind: 'exam', id: `e-${e.id}`, title: e.title, time: e.time || '', color: colorOf(colors, e.moduleId, 'var(--ev-exam)') })),
+      ...day.exams.map((e) => ({ kind: 'exam', id: `e-${e.id}`, title: e.title, time: e.time || '', color: 'var(--ev-exam)' })),
       ...[...day.sessions]
         .sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')))
-        .map((s) => ({ kind: 'session', id: `s-${s.id}`, title: sessionName(s), time: s.start || '', color: colorOf(colors, s.moduleId, sessionColor(s)) })),
-      ...day.homework.map((h) => ({ kind: 'hw', id: `h-${h.id}`, title: h.title, time: '', color: colorOf(colors, h.moduleId, 'var(--ev-homework)') })),
+        .map((s) => ({ kind: 'session', id: `s-${s.id}`, title: sessionName(s), time: s.start || '', color: sessionColor(s) })),
+      ...day.homework.map((h) => ({ kind: 'hw', id: `h-${h.id}`, title: h.title, time: '', color: 'var(--ev-homework)' })),
     ];
   }
 
@@ -601,134 +601,118 @@
   <CalendarWorkspace />
 {:else if $mobileMode}
   <div class="page phone-cal">
-    <header class="phone-cal-head">
-      <div class="phone-cal-title-wrap">
-        <h1>{phoneHeading}</h1>
-      </div>
-      <div class="phone-cal-actions">
-        <button
-          class="phone-today-btn"
-          class:away={isAwayFromToday}
-          type="button"
-          on:click={goToday}
-        >
-          Heute
-        </button>
-        <div class="add-menu">
+    <div class="phone-top-chrome">
+      <header class="phone-cal-head">
+        <h1 class="phone-cal-title">{phoneHeading}</h1>
+        <div class="phone-cal-actions">
           <button
-            class="phone-add-btn"
+            class="phone-today-btn"
+            class:away={isAwayFromToday}
             type="button"
-            aria-label="Eintrag erfassen"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            on:click={() => (menuOpen = !menuOpen)}
+            on:click={goToday}
           >
-            <Icon name="plus" size={19} stroke={2.2} />
+            Heute
           </button>
-          {#if menuOpen}
-            <div class="menu" role="menu">
-              <button role="menuitem" type="button" on:click={() => openAdd('event')}><Icon name="calendar" size={16} /> Termin</button>
-              <button role="menuitem" type="button" on:click={() => openAdd('session')}><Icon name="plan" size={16} /> Lernzeit planen</button>
-              <button role="menuitem" type="button" on:click={() => openAdd('homework')}><Icon name="homework" size={16} /> Hausaufgabe</button>
-              <button role="menuitem" type="button" on:click={() => openAdd('exam')}><Icon name="exams" size={16} /> Prüfung</button>
+          {#if view === 'day'}
+            <div class="day-layout-switch" role="group" aria-label="Tagesdarstellung">
+              <button
+                type="button"
+                class:active={phoneDayLayout === 'timeline'}
+                aria-pressed={phoneDayLayout === 'timeline'}
+                aria-label="Als Ablauf anzeigen"
+                title="Ablauf"
+                on:click={() => (phoneDayLayout = 'timeline')}
+              >
+                <Icon name="menu" size={14} />
+              </button>
+              <button
+                type="button"
+                class:active={phoneDayLayout === 'grid'}
+                aria-pressed={phoneDayLayout === 'grid'}
+                aria-label="Als Zeitraster anzeigen"
+                title="Zeitraster"
+                on:click={() => (phoneDayLayout = 'grid')}
+              >
+                <Icon name="calendar" size={14} />
+              </button>
+            </div>
+          {:else if view === 'week'}
+            <div class="day-layout-switch" role="group" aria-label="Wochendarstellung">
+              <button type="button" class:active={phoneWeekLayout === 'grid'} aria-pressed={phoneWeekLayout === 'grid'} aria-label="Als Zeitraster anzeigen" title="Zeitraster" on:click={() => setPhoneWeek('grid')}>
+                <Icon name="calendar" size={14} />
+              </button>
+              <button type="button" class:active={phoneWeekLayout === 'list'} aria-pressed={phoneWeekLayout === 'list'} aria-label="Als Liste anzeigen" title="Liste" on:click={() => setPhoneWeek('list')}>
+                <Icon name="menu" size={14} />
+              </button>
             </div>
           {/if}
         </div>
+      </header>
+
+      <div class="phone-views" role="group" aria-label="Ansicht">
+        {#each VIEWS as v (v.id)}
+          <button
+            class="phone-view-seg"
+            class:active={view === v.id}
+            type="button"
+            aria-pressed={view === v.id}
+            on:click={() => setView(v.id)}
+          >
+            {v.label}
+          </button>
+        {/each}
       </div>
-    </header>
 
-    <div class="phone-views" role="group" aria-label="Ansicht">
-      {#each VIEWS as v (v.id)}
-        <button
-          class="phone-view-seg"
-          class:active={view === v.id}
-          type="button"
-          aria-pressed={view === v.id}
-          on:click={() => setView(v.id)}
-        >
-          {v.label}
-        </button>
-      {/each}
-    </div>
-
-    {#if view === 'day'}
-      <div class="phone-strip-card">
-        <div class="phone-strip-bar">
-          <button class="phone-nav-btn" type="button" aria-label="Vorherige Woche" on:click={() => shiftWeek(-1)}>
-            <Icon name="chevronLeft" size={18} />
+      {#if view === 'day'}
+        <div class="phone-strip-row">
+          <button class="phone-strip-nav" type="button" aria-label="Vorherige Woche" on:click={() => shiftWeek(-1)}>
+            <Icon name="chevronLeft" size={15} />
           </button>
-          <div class="phone-day-label" aria-live="polite">
-            <span class="phone-day-text">{dayShortTitle}</span>
-            {#if ['heute', 'morgen', 'gestern'].includes(dayRelative)}
-              <span class="phone-day-badge" class:is-today={weekAnchor === today}>{dayRelative}</span>
-            {/if}
+          <div class="strip phone-strip" role="group" aria-label="Tag der Woche wählen">
+            {#each strip as d (d.key)}
+              <button
+                class="strip-day"
+                class:today={d.isToday}
+                class:active={d.key === weekAnchor}
+                type="button"
+                aria-pressed={d.key === weekAnchor}
+                on:click={() => jumpTo(d.key)}
+              >
+                <span class="sr-only">
+                  {`${formatDate(d.key, 'long')}${d.isToday ? ', heute' : ''}${d.exam ? ', Prüfung' : ''}${d.due ? ', Hausaufgabe fällig' : ''}${d.session ? ', Lernzeit' : ''}`}
+                </span>
+                <span class="s-wd" aria-hidden="true">{d.wd}</span>
+                <span class="s-num mono" aria-hidden="true">{d.num}</span>
+                <span class="s-marks" aria-hidden="true">
+                  {#if d.exam}<i class="exam"></i>{/if}
+                  {#if d.due}<i class="due"></i>{/if}
+                  {#if d.session}<i class="session"></i>{/if}
+                </span>
+              </button>
+            {/each}
           </div>
-          <button class="phone-nav-btn" type="button" aria-label="Nächste Woche" on:click={() => shiftWeek(1)}>
-            <Icon name="chevronRight" size={18} />
+          <button class="phone-strip-nav" type="button" aria-label="Nächste Woche" on:click={() => shiftWeek(1)}>
+            <Icon name="chevronRight" size={15} />
           </button>
         </div>
 
-        <div class="strip phone-strip" role="group" aria-label="Tag der Woche wählen">
-          {#each strip as d (d.key)}
-            <button
-              class="strip-day"
-              class:today={d.isToday}
-              class:active={d.key === weekAnchor}
-              type="button"
-              aria-pressed={d.key === weekAnchor}
-              on:click={() => jumpTo(d.key)}
-            >
-              <span class="sr-only">
-                {`${formatDate(d.key, 'long')}${d.isToday ? ', heute' : ''}${d.exam ? ', Prüfung' : ''}${d.due ? ', Hausaufgabe fällig' : ''}${d.session ? ', Lernzeit' : ''}`}
-              </span>
-              <span class="s-wd" aria-hidden="true">{d.wd}</span>
-              <span class="s-num mono" aria-hidden="true">{d.num}</span>
-              <span class="s-marks" aria-hidden="true">
-                {#if d.exam}<i class="exam"></i>{/if}
-                {#if d.due}<i class="due"></i>{/if}
-                {#if d.session}<i class="session"></i>{/if}
-              </span>
-            </button>
-          {/each}
-        </div>
-
-        <div class="phone-day-meta">
+        <div class="phone-day-caption" aria-live="polite">
+          <span class="phone-day-text">{dayShortTitle}</span>
+          {#if ['heute', 'morgen', 'gestern'].includes(dayRelative)}
+            <span class="phone-day-badge" class:is-today={weekAnchor === today}>{dayRelative}</span>
+          {/if}
           <span class="phone-cap">
             {#if activeDayFree}
               <span class="cap-ok">{activeDayFree.label || 'Freier Tag'}</span>
-            {:else}
-              {#if activeDayLoad.plannedMinutes}
-                <span>{formatMinutes(activeDayLoad.plannedMinutes)} geplant</span>
-                <span class="cap-sep" aria-hidden="true">·</span>
-              {/if}
-              <span>{activeDayLoad.freeMinutes ? `${formatMinutes(activeDayLoad.freeMinutes)} frei` : 'Keine freie Zeit'}</span>
+            {:else if activeDayLoad.freeMinutes}
+              {formatMinutes(activeDayLoad.freeMinutes)} frei
             {/if}
           </span>
-          <div class="day-layout-switch" role="group" aria-label="Tagesdarstellung">
-            <button
-              type="button"
-              class:active={phoneDayLayout === 'timeline'}
-              aria-pressed={phoneDayLayout === 'timeline'}
-              aria-label="Als Ablauf anzeigen"
-              title="Ablauf"
-              on:click={() => (phoneDayLayout = 'timeline')}
-            >
-              <Icon name="menu" size={14} />
-            </button>
-            <button
-              type="button"
-              class:active={phoneDayLayout === 'grid'}
-              aria-pressed={phoneDayLayout === 'grid'}
-              aria-label="Als Zeitraster anzeigen"
-              title="Zeitraster"
-              on:click={() => (phoneDayLayout = 'grid')}
-            >
-              <Icon name="calendar" size={14} />
-            </button>
-          </div>
         </div>
-      </div>
+      {/if}
+    </div>
 
+    {#if view === 'day'}
       <div class="day-body" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
         {#if phoneDayLayout === 'timeline'}
           <PhoneDaySchedule
@@ -747,19 +731,11 @@
       <div class="phone-cal-card">
         <div class="phone-sub-bar">
           <button class="phone-nav-btn" type="button" aria-label="Vorherige Woche" on:click={() => shift(-1)}>
-            <Icon name="chevronLeft" size={18} />
+            <Icon name="chevronLeft" size={16} />
           </button>
           <span class="phone-sub-title" aria-live="polite">{weekTitle.replace(/ \d{4}$/, '')}</span>
-          <div class="day-layout-switch" role="group" aria-label="Wochendarstellung">
-            <button type="button" class:active={phoneWeekLayout === 'grid'} aria-pressed={phoneWeekLayout === 'grid'} aria-label="Als Zeitraster anzeigen" title="Zeitraster" on:click={() => setPhoneWeek('grid')}>
-              <Icon name="calendar" size={14} />
-            </button>
-            <button type="button" class:active={phoneWeekLayout === 'list'} aria-pressed={phoneWeekLayout === 'list'} aria-label="Als Liste anzeigen" title="Liste" on:click={() => setPhoneWeek('list')}>
-              <Icon name="menu" size={14} />
-            </button>
-          </div>
           <button class="phone-nav-btn" type="button" aria-label="Nächste Woche" on:click={() => shift(1)}>
-            <Icon name="chevronRight" size={18} />
+            <Icon name="chevronRight" size={16} />
           </button>
         </div>
         <div class="phone-week" on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} role="presentation">
@@ -916,7 +892,7 @@
                     <button class="item as-btn" class:done={se.status !== 'planned'} type="button" on:click={() => openSession(se)}>
                       <span class="kind session" class:appointment={isAppointment(se)}><Icon name={sessionIcon(se)} size={16} /></span>
                       <span class="item-title">{sessionName(se)}</span>
-                      <span class="when small">{#if isAppointment(se) && !se.start}<span>ganztägig</span>{:else}<span class="mono">{se.start || 'ohne Zeit'}</span><span>{formatMinutes(se.minutes)}</span>{/if}</span>
+                      <span class="when small">{#if isAppointment(se) && !se.start}<span>ganztägig</span>{:else}<span class="mono">{se.start || 'ohne Zeit'}</span> · {formatMinutes(se.minutes)}{/if}</span>
                     </button>
                   </li>
                 {/each}
@@ -1056,7 +1032,7 @@
                   <button class="item as-btn" class:done={se.status !== 'planned'} type="button" on:click={(e) => openSessionPeek(se, e)}>
                     <span class="kind session" class:appointment={isAppointment(se)}><Icon name={sessionIcon(se)} size={15} /></span>
                     <span class="item-title">{sessionName(se)}</span>
-                    <span class="when small">{#if isAppointment(se) && !se.start}<span>ganztägig</span>{:else}<span class="mono">{se.start || 'ohne Zeit'}</span><span>{formatMinutes(se.minutes)}</span>{/if}</span>
+                    <span class="when small">{#if isAppointment(se) && !se.start}<span>ganztägig</span>{:else}<span class="mono">{se.start || 'ohne Zeit'}</span> · {formatMinutes(se.minutes)}{/if}</span>
                   </button>
                 </li>
               {/each}
@@ -1181,23 +1157,30 @@
     gap: clamp(14px, 2vw, 20px);
   }
 
-  /* ==================== PHONE CALENDAR REDESIGN ==================== */
+  /* ==================== PHONE CALENDAR (COMPACT APPLE-CALENDAR STYLE) ==================== */
   .phone-cal {
-    gap: 12px;
+    gap: 8px;
+  }
+  .phone-top-chrome {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .phone-cal-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
+    min-height: 32px;
   }
-  .phone-cal-title-wrap {
+  .phone-cal-title {
+    flex: 1 1 auto;
     min-width: 0;
-  }
-  .phone-cal-head h1 {
+    margin: 0;
     font-family: var(--font-display);
-    font-size: 1.5rem;
-    line-height: 1.18;
+    font-size: 1.1875rem;
+    font-weight: 650;
+    line-height: 1.2;
     letter-spacing: -0.02em;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1206,63 +1189,46 @@
   .phone-cal-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex: none;
   }
   .phone-today-btn {
-    min-height: 38px;
-    padding: 0 13px;
+    height: 30px;
+    padding: 0 11px;
     border: 1px solid var(--rule);
-    border-radius: 11px;
+    border-radius: 8px;
     background: var(--surface);
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-xs);
     font-weight: 600;
-    box-shadow: var(--card-shadow);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .phone-today-btn.away {
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--rule));
     background: var(--accent-soft);
     color: var(--accent-strong);
   }
   .phone-today-btn:active {
-    transform: scale(0.96);
-  }
-  .phone-add-btn {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border: 0;
-    border-radius: 12px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 28%, transparent);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .phone-add-btn:active {
-    transform: scale(0.94);
+    transform: scale(0.97);
   }
 
   .phone-views {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 3px;
-    padding: 3px;
-    border: 1px solid var(--rule);
-    border-radius: 13px;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--rule-soft);
+    border-radius: 10px;
     background: var(--surface-2);
   }
   .phone-view-seg {
-    min-height: 36px;
-    padding: 0 6px;
+    height: 28px;
+    padding: 0 4px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ink-2);
     font: inherit;
@@ -1270,6 +1236,10 @@
     font-weight: 600;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-view-seg:active {
+    transform: scale(0.97);
   }
   .phone-view-seg.active {
     background: var(--seg-thumb);
@@ -1277,61 +1247,82 @@
     box-shadow: var(--card-shadow);
   }
 
-  .phone-strip-card,
+  .phone-strip-row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) 24px;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 0;
+  }
+  .phone-strip-nav {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-3);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-strip-nav:active {
+    transform: scale(0.94);
+    background: var(--surface-2);
+  }
+
   .phone-cal-card {
     border: 1px solid var(--rule);
-    border-radius: 18px;
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
+    border-radius: 14px;
+    background: var(--frame);
     overflow: hidden;
   }
-  .phone-strip-bar,
   .phone-sub-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 8px 4px;
-  }
-  .phone-sub-bar {
-    padding: 8px;
+    padding: 4px 6px;
     border-bottom: 1px solid var(--rule);
   }
   .phone-nav-btn {
     display: grid;
     place-items: center;
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .phone-nav-btn:active {
+    transform: scale(0.97);
     background: var(--surface-2);
   }
-  .phone-day-label {
+  .phone-day-caption {
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 6px;
+    padding: 0 2px 2px;
     min-width: 0;
-    flex: 1;
   }
   .phone-day-text {
-    font-size: var(--text-sm);
-    font-weight: 650;
-    color: var(--ink);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .phone-day-badge {
-    padding: 2px 7px;
-    border-radius: 7px;
+    padding: 1px 6px;
+    border-radius: 6px;
     background: var(--surface-2);
     color: var(--ink-2);
     font-size: 0.6875rem;
@@ -1343,7 +1334,7 @@
     color: var(--accent-strong);
   }
   .phone-sub-title {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-weight: 650;
     color: var(--ink);
     text-align: center;
@@ -1356,64 +1347,61 @@
   }
 
   .phone-strip {
-    padding: 4px 6px 6px;
-    border-bottom: 1px solid var(--rule);
+    padding: 0;
+    border-bottom: 0;
+  }
+  .phone-strip .strip-day {
+    min-height: 46px;
+    padding: 3px 0 2px;
+    gap: 1px;
   }
   .phone-strip .s-wd {
     text-transform: none;
     letter-spacing: 0;
-    font-size: 0.72rem;
-    color: var(--ink-2);
+    font-size: 0.6875rem;
+    color: var(--ink-3);
   }
   .phone-strip .s-num {
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
+    font-size: 0.8125rem;
   }
 
-  .phone-day-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 12px;
-    background: var(--surface-soft);
-  }
   .phone-cap {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 5px;
-    color: var(--ink-2);
-    font-size: var(--text-xs);
-    font-weight: 550;
-    font-variant-numeric: tabular-nums;
-  }
-  .cap-sep {
+    margin-left: auto;
+    flex: none;
     color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
   .cap-ok {
     color: var(--ok);
-    font-weight: 650;
+    font-weight: 600;
   }
   .day-layout-switch {
     display: inline-flex;
     gap: 2px;
     padding: 2px;
-    border: 1px solid var(--rule);
-    border-radius: 9px;
+    border: 1px solid var(--rule-soft);
+    border-radius: 8px;
     background: var(--surface-2);
   }
   .day-layout-switch button {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 28px;
+    width: 28px;
+    height: 24px;
     border: 0;
-    border-radius: 7px;
+    border-radius: 6px;
     background: transparent;
     color: var(--ink-3);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .day-layout-switch button:active {
+    transform: scale(0.95);
   }
   .day-layout-switch button.active {
     background: var(--seg-thumb);
@@ -1577,9 +1565,9 @@
   .ag-check::before {
     content: '';
     position: absolute;
-    width: 22px;
-    height: 22px;
-    border: 2px solid var(--ev-homework);
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--rule-strong);
     border-radius: 50%;
   }
   .ag-check {
@@ -1615,41 +1603,6 @@
   }
 
   /* ==================== SHARED & DESKTOP STYLES ==================== */
-  .add-menu {
-    position: relative;
-  }
-  .menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    min-width: 200px;
-    padding: 4px;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: var(--shadow-2);
-  }
-  .menu button {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 42px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--text-sm);
-    text-align: left;
-  }
-  .menu button:hover,
-  .menu button:focus-visible {
-    background: var(--surface-2);
-  }
   .as-btn {
     width: 100%;
     border: 0;

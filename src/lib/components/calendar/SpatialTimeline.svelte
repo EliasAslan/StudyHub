@@ -365,22 +365,37 @@
 
   function blockColor(b) {
     if (b.kind === 'lesson') return colorOf(colors, b.item.moduleId, 'var(--ink-3)');
-    if (b.kind === 'exam') return colorOf(colors, b.item.moduleId, 'var(--ev-exam)');
-    if (b.kind === 'external') return 'var(--sys-blue)';
-    return colorOf(colors, b.item.moduleId, sessionColor(b.item));
+    if (b.kind === 'exam') return 'var(--ev-exam)';
+    if (b.kind === 'external') return b.item.color || 'var(--sys-blue)';
+    return sessionColor(b.item);
   }
 
-  function blockStyle(b, px, range) {
+  function hasOverlay(blocks, lessonBlock) {
+    return blocks.some((other) => other.kind !== 'lesson' && other.start < lessonBlock.end && other.end > lessonBlock.start);
+  }
+
+  function blockStyle(b, px, range, overlaid = false) {
     const top = (Math.max(b.start, range.start) - range.start) * px + PAD;
     const h = Math.max(22, (Math.min(b.end, range.end) - Math.max(b.start, range.start)) * px - 2);
     const c = blockColor(b);
     if (b.kind === 'lesson') {
+      if (overlaid) {
+        const w = single ? 'calc(46% - 4px)' : '34px';
+        return `top:${top}px;height:${h}px;left:2px;right:auto;width:${w};--c:${c};`;
+      }
       return `top:${top}px;height:${h}px;--c:${c};`;
     }
-    // On top of a lesson its edge stays visible, so both can be seen and clicked.
-    const from = b.onLesson ? 14 : 0;
-    const w = (100 - from) / b.lanes;
-    return `top:${top}px;height:${h}px;left:calc(${from + b.lane * w}% + 3px);width:calc(${w}% - 6px);--c:${c};`;
+    if (b.onLesson) {
+      if (single) {
+        const from = 48;
+        const w = (100 - from) / b.lanes;
+        return `top:${top}px;height:${h}px;left:calc(${from + b.lane * w}% + 2px);width:calc(${w}% - 4px);--c:${c};`;
+      }
+      const w = 100 / b.lanes;
+      return `top:${top}px;height:${h}px;left:calc(38px + (100% - 40px) * ${b.lane * w / 100});width:calc((100% - 40px) * ${w / 100} - 2px);--c:${c};`;
+    }
+    const w = 100 / b.lanes;
+    return `top:${top}px;height:${h}px;left:calc(${b.lane * w}% + 3px);width:calc(${w}% - 6px);--c:${c};`;
   }
 
   function untimedSessions(dayKey, cats, state) {
@@ -1176,7 +1191,7 @@
                       on:pointerdown={(e) => startPillDrag(e, it.kind, it.item, d.key)}
                       on:click={(e) => onPillClick(e, it.kind, it.item)}
                     >
-                      {#if it.kind !== 'session'}<i class="ad-dot" style={`background:${colorOf(colors, it.item.moduleId, it.kind === 'exam' ? 'var(--ev-exam)' : 'var(--ev-homework)')}`} aria-hidden="true"></i>{/if}
+                      {#if it.kind !== 'session'}<i class="ad-dot" style={`background:${it.kind === 'exam' ? 'var(--ev-exam)' : 'var(--ev-homework)'}`} aria-hidden="true"></i>{/if}
                       <span>{it.title}</span>
                     </button>
                   {/if}
@@ -1265,6 +1280,7 @@
                   {@const isDone = b.kind === 'session' && b.item.status === 'done'}
                   {@const hasConflict = b.kind === 'session' && (conflictsBySession.get(b.rawId) || []).length > 0}
                   {@const canResize = canMove(b)}
+                  {@const overlaid = b.kind === 'lesson' && hasOverlay(blocks, b)}
                   <div
                     class="ev-block {b.kind}"
                     class:done={isDone}
@@ -1272,7 +1288,8 @@
                     class:dimmed={draggingId === b.id}
                     class:detailed={single}
                     class:editable={canResize}
-                    style={blockStyle(b, PX, range)}
+                    class:overlaid
+                    style={blockStyle(b, PX, range, overlaid)}
                     title={b.kind === 'lesson' ? `${b.title}${b.sub ? ` · ${b.sub}` : ''}` : undefined}
                     role="button"
                     tabindex="0"
@@ -1296,25 +1313,32 @@
                     {/if}
 
                     <div class="ev-content">
-                      <div class="ev-top">
-                        {#if b.kind === 'lesson' && b.item.moduleId}
-                          <i class="ev-mod-dot" style={`background:${colorOf(colors, b.item.moduleId, 'var(--ink-3)')}`} aria-hidden="true"></i>
-                        {/if}
-                        <span class="ev-title">{b.title}</span>
-                        {#if single && moduleCode(b.item.moduleId)}
-                          <span class="ev-mod mono">{moduleCode(b.item.moduleId)}</span>
-                        {/if}
-                      </div>
-                      {#if (b.end - b.start) * PX >= 40}
-                        <div class="ev-sub mono">
-                          {fromMinutes(b.start)}–{fromMinutes(b.end)}{b.sub && b.kind !== 'session' ? ` · ${b.sub}` : ''}
+                      {#if overlaid && !single}
+                        <span class="ev-mod-chip mono">{moduleCode(b.item.moduleId) || b.title.slice(0, 2)}</span>
+                      {:else}
+                        <div class="ev-top">
+                          {#if b.kind === 'lesson' && b.item.moduleId}
+                            <i class="ev-mod-dot" style={`background:${colorOf(colors, b.item.moduleId, 'var(--ink-3)')}`} aria-hidden="true"></i>
+                          {:else if b.kind === 'session' && !isAppointment(b.item) && b.item.moduleId}
+                            <i class="ev-mod-dot" style={`background:${colorOf(colors, b.item.moduleId, 'var(--accent)')}`} aria-hidden="true"></i>
+                          {/if}
+                          <span class="ev-title">{b.title}</span>
+                          {#if moduleCode(b.item.moduleId) && (single || (b.kind !== 'lesson' && (b.end - b.start) * PX >= 34))}
+                            <span class="ev-mod mono">{moduleCode(b.item.moduleId)}</span>
+                          {/if}
                         </div>
-                      {/if}
-                      {#if isAppointment(b.item) && b.item.external.location && (b.end - b.start) * PX >= 58}
-                        <div class="ev-sub">{b.item.external.location}</div>
-                      {/if}
-                      {#if single && (b.item.notes || b.item.topic)}
-                        <p class="ev-notes">{b.item.notes || b.item.topic}</p>
+                        {#if (b.end - b.start) * PX >= (single ? 44 : 54)}
+                          <div class="ev-sub mono">{fromMinutes(b.start)}–{fromMinutes(b.end)}</div>
+                        {/if}
+                        {#if b.sub && b.kind !== 'session' && (b.end - b.start) * PX >= (single ? 56 : 66)}
+                          <div class="ev-sub ev-sub-meta">{b.sub}</div>
+                        {/if}
+                        {#if isAppointment(b.item) && b.item.external.location && (b.end - b.start) * PX >= (single ? 56 : 66)}
+                          <div class="ev-sub ev-sub-meta">{b.item.external.location}</div>
+                        {/if}
+                        {#if single && (b.item.notes || b.item.topic)}
+                          <p class="ev-notes">{b.item.notes || b.item.topic}</p>
+                        {/if}
                       {/if}
                     </div>
 
@@ -1585,7 +1609,7 @@
     align-items: flex-start;
     justify-content: flex-end;
     padding: 7px 8px 6px 4px;
-    font-size: 0.62rem;
+    font-size: 0.6875rem;
     color: var(--ink-3);
     border-right: 1px solid var(--rule-soft);
   }
@@ -1684,7 +1708,7 @@
     position: absolute;
     right: 8px;
     transform: translateY(-50%);
-    font-size: 0.67rem;
+    font-size: 0.6875rem;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
   }
@@ -1761,14 +1785,20 @@
     border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
     background: color-mix(in srgb, var(--c) 11%, var(--surface));
     color: var(--ink);
-    animation: ev-pop 170ms var(--ease-out);
-    transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), transform 100ms var(--ease-out), opacity 120ms var(--ease-out);
+    animation: ev-pop 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .ev-block:active {
-    transform: scale(0.985);
+    transform: scale(0.97);
   }
   @keyframes ev-pop {
-    from { opacity: 0.2; transform: scale(0.96); }
+    from { opacity: 0.2; transform: scale(0.97); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ev-block {
+      animation: none;
+      transition: none;
+    }
   }
   .ev-block.lesson {
     left: 2px;
@@ -1807,6 +1837,21 @@
   .ev-block.detailed { padding: 7px 11px; }
 
   .ev-content { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ev-block.lesson.overlaid:not(.detailed) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 5px 2px;
+  }
+  .ev-mod-chip {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
   .ev-top { display: flex; align-items: baseline; gap: 5px; }
   .ev-mod-dot {
     width: 6px;
@@ -1815,10 +1860,11 @@
     flex: none;
     align-self: center;
   }
-  .ev-title { flex: 1 1 auto; min-width: 0; font-size: 0.74rem; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ev-block.detailed .ev-title { font-size: 0.82rem; }
-  .ev-mod { flex: none; font-size: 0.66rem; color: var(--ink-2); }
-  .ev-sub { font-size: 0.66rem; color: var(--ink-2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev-title { flex: 1 1 auto; min-width: 0; font-size: 0.75rem; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev-block.detailed .ev-title { font-size: 0.85rem; }
+  .ev-mod { flex: none; font-size: 0.6875rem; color: var(--ink-2); }
+  .ev-sub { font-size: 0.6875rem; color: var(--ink-2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev-sub-meta { font-family: var(--font-ui); color: var(--ink-3); }
   .ev-notes { margin: 3px 0 0; font-size: 0.72rem; color: var(--ink-2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
   .ev-actions {
@@ -1988,9 +2034,9 @@
   @media (max-width: 1120px) { .day-companion { width: 232px; } }
   .dc-section { display: flex; flex-direction: column; gap: 8px; }
   .dc-section + .dc-section { padding-top: 14px; border-top: 1px solid var(--rule-soft); }
-  .dc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .dc-section h3 { margin: 0; font-size: 0.78rem; font-weight: 600; color: var(--ink); }
-  .dc-meta { font-size: 0.68rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .dc-head { display: flex; flex-direction: column; gap: 2px; }
+  .dc-section h3 { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+  .dc-meta { font-size: 0.75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .dc-badge.free { padding: 2px 7px; border-radius: 5px; background: var(--ok-soft); color: var(--ok); font-size: 0.7rem; font-weight: 500; }
   .dc-quick-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .dc-btn {
@@ -2008,10 +2054,8 @@
     font-weight: 500;
     cursor: pointer;
   }
-  .dc-btn:hover { background: var(--surface-2); }
   .dc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .dc-hw-row { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 6px; }
-  .dc-hw-row:hover { background: var(--surface-2); }
   .dc-check {
     display: grid;
     place-items: center;
@@ -2059,8 +2103,29 @@
     text-align: left;
     cursor: pointer;
   }
-  .dc-exam-row:hover { background: var(--surface-2); }
   .dc-dot.exam { width: 6px; height: 6px; border-radius: 50%; background: var(--ev-exam); flex: none; }
   .dc-exam-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dc-empty { margin: 0; font-size: 0.75rem; color: var(--ink-3); }
+  @media (hover: hover) and (pointer: fine) {
+    .allday-toggle:hover,
+    .ad-more:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+    .ev-act:hover {
+      color: var(--ink);
+      background: var(--surface-2);
+    }
+    .dc-btn:hover,
+    .dc-hw-row:hover,
+    .dc-exam-row:hover {
+      background: var(--surface-2);
+    }
+  }
+  .dc-btn:active,
+  .ev-act:active,
+  .allday-toggle:active,
+  .ad-more:active {
+    transform: scale(0.97);
+  }
 </style>

@@ -81,8 +81,8 @@
     justify-content: space-between;
     gap: 2px;
     width: 100%;
-    min-width: 128px;
-    height: 40px;
+    min-width: 152px;
+    height: 44px;
     padding: 3px;
     border: 0;
     border-radius: 10px;
@@ -98,8 +98,8 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
     padding: 0;
     border: 0;
     border-radius: 7px;
@@ -128,19 +128,19 @@
     padding: 0 2px;
   }
   .value input {
-    width: 3.2ch;
-    min-width: 26px;
-    min-height: 32px;
+    width: 6.2ch;
+    min-width: 52px;
+    min-height: 34px;
     padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
     font-family: var(--font-ui);
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: center;
     appearance: textfield;
   }
   .value input::-webkit-inner-spin-button {

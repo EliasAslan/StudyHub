@@ -364,7 +364,7 @@
           use:hint={{ text: place.preview, placement: 'bottom' }}
         >
           <span class="tile-icon" aria-hidden="true"><Icon name={place.icon} size={15} stroke={1.6} /></span>
-          <span class="tile-count">{place.count}</span>
+          {#if place.count > 0}<span class="tile-count">{place.count}</span>{/if}
           <span class="tile-label">{place.label}</span>
         </a>
       {/each}
@@ -637,7 +637,7 @@
     border-radius: var(--radius-medium);
     background: transparent;
     color: var(--ink-2);
-    transition: background-color var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
   }
   .collapse:hover {
     background: var(--chrome-hover);
@@ -645,6 +645,7 @@
   }
   .collapse:active {
     background: var(--chrome-active);
+    transform: scale(0.94);
   }
 
   /* ---------- search (address bar) ---------- */
@@ -668,11 +669,14 @@
     background: color-mix(in srgb, var(--frame) 72%, transparent);
     box-shadow: inset 0 0 0 1px var(--frame-edge);
     color: var(--ink-2);
-    transition: background-color var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
   }
   .capture:hover {
     background: var(--frame);
     color: var(--ink);
+  }
+  .capture:active {
+    transform: scale(0.94);
   }
   .sidebar.collapsed .capture {
     width: 40px;
@@ -780,7 +784,10 @@
     font-weight: 500;
     line-height: 1.2;
     text-decoration: none;
-    transition: background var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+  }
+  .nav-link:active {
+    transform: scale(0.985);
   }
   .nav-link :global(svg) {
     flex: none;
@@ -832,7 +839,10 @@
   }
   .tile.active {
     background: var(--chrome-raised);
-    box-shadow: 0 0 0 1px var(--frame-edge), 0 1px 2px rgb(25 24 22 / 0.04);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 42%, var(--frame-edge)), 0 1px 3px rgb(25 24 22 / 0.08);
+  }
+  .tile.active .tile-label {
+    font-weight: 600;
   }
   .sidebar-body {
     display: flex;
@@ -842,10 +852,10 @@
     min-height: 0;
   }
   .sidebar-body.ws-slide-in {
-    animation: sb-from-left 440ms cubic-bezier(0.19, 1, 0.22, 1);
+    animation: sb-from-left 220ms var(--ease-out);
   }
   @keyframes sb-from-left {
-    from { opacity: 0; transform: translate3d(-34px, 0, 0); }
+    from { opacity: 0.4; transform: translate3d(-14px, 0, 0); }
   }
   .section-head-row {
     display: flex;
@@ -1119,7 +1129,10 @@
     border-radius: 8px;
     background: transparent;
     color: var(--ink-2);
-    transition: background var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+  }
+  .dock-btn:active {
+    transform: scale(0.94);
   }
   .dock-btn:hover {
     background: var(--chrome-hover);

@@ -92,8 +92,6 @@
     <EmptyState
       title="Noch keine Module"
       text="Ein Modul bündelt Notizen, Hausaufgaben, Prüfungen, Links und Dateien."
-      actionLabel="Modul erstellen"
-      action={openCreate}
     />
   {:else}
     {#each programs as program (program.id)}

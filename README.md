@@ -37,18 +37,17 @@ Sie läuft im Browser, auf dem Handy und als kleine App am Bildschirmrand unter 
 
 <img src="docs/images/desktop-today.jpg" alt="Die Seite Heute mit Vorschlag, Tagesablauf und Demnächst">
 
-**Als Nächstes** schlägt genau eine Aufgabe vor und begründet sie – «Seit gestern überfällig · Passt in die 96 Min bis Mathematik». Mit einem Klick startest du eine Fokusrunde, hakst sie ab oder wählst etwas anderes.<br>
-**Tagesablauf** zeigt Lektionen, Prüfungen, geplante Lernzeit, Termine aus deinem Google-Kalender und die freien Lücken dazwischen. Eine Lücke anklicken plant dort Lernzeit.<br>
-**Demnächst** zeigt die nächsten sieben Tage mit freier Zeit und nur das, was eine Entscheidung braucht: Prüfungen ohne Lernzeit, grosse Aufgaben ohne Plan, volle Tage.
+**Als Nächstes** schlägt genau eine Aufgabe vor und begründet sie – «Seit 2 Tagen überfällig · 45 Min». Mit einem Klick startest du eine Fokusrunde, hakst sie ab oder wählst etwas anderes, ohne dass dieselbe Aufgabe darunter doppelt erscheint.<br>
+**Tagesablauf** zeigt Lektionen, Prüfungen, geplante Lernzeit, Termine aus deinem Google-Kalender und feine Trennlinien für freie Lücken dazwischen. Ein Klick auf eine Lücke plant dort direkt Lernzeit.<br>
+**Demnächst** zeigt die nächsten sieben Tage mit freier Zeit und nur das, was eine Entscheidung braucht: Prüfungen ohne Lernzeit, grosse Aufgaben ohne Plan, volle Tage. Beim ersten Start führt dich `Heute` direkt zur ersten Aufgabe – mit einer klar markierten Beispiel-Vorschau daneben.
 
 <br>
 
 ## Kalender
 
-<img src="docs/images/desktop-week.jpg" alt="Wochenansicht mit Lektionen, Lernzeiten und Seitenleiste mit Mini-Monat und nächsten Fristen">
+<img src="docs/images/desktop-week.jpg" alt="Wochenansicht mit Lektionen, Lernzeiten und Seitenleiste mit Mini-Monat">
 
-Der Kalender steht jetzt in der Hauptnavigation und füllt das ganze Fenster: der Stundenplan im Hintergrund, darüber Prüfungen, fällige Hausaufgaben und deine Lernzeiten. Alles trägt die **Farbe seines Fachs**, in Woche, Tag, Monat und Seitenleiste gleich; Prüfungen sind kräftiger eingefärbt. Statt «X h verplant» zeigt jeder Tag einen schmalen Balken und wie viel Zeit noch frei ist.
-Rechts liegt eine **Seitenleiste** mit Mini-Monat, dem gewählten Tag und den nächsten Fristen. Sie lässt sich breiter ziehen oder ganz ausblenden.
+Der Kalender hat seinen eigenen Arbeitsbereich im Dock und füllt das ganze Fenster: der Stundenplan im Hintergrund, darüber Prüfungen, fällige Hausaufgaben, Termine und deine Lernzeiten in klaren semantischen Typfarben. Fällige Hausaufgaben liegen kompakt in der Ganztages-Zeile, und in Woche und Tag zeigt die **Seitenleiste** Mini-Monat und Kalender-Filter (in Monat und Jahr automatisch ausgeblendet). Sie lässt sich breiter ziehen oder ganz ausblenden.
 
 <table>
   <tr>
@@ -97,9 +96,9 @@ Einrichten für eine eigene Installation: [docs/CALENDAR_SETUP.md](docs/CALENDAR
 
 <img src="docs/images/desktop-homework-menu.jpg" alt="Hausaufgaben nach Fälligkeit gruppiert, mit geöffnetem Menü">
 
-Gruppiert nach **Überfällig, Heute, Morgen, Diese Woche, Später** – jeweils mit der Zeit, die alles zusammen braucht. Was noch kein Datum hat, wartet im **Eingang**. Pro Zeile bleibt nur das Wichtigste sichtbar: abhaken und **Fokus** starten. Alles andere liegt im ⋯-Menü oder per Rechtsklick: Lernzeit einplanen, auf morgen legen, verschieben, wichtig markieren.
+Gruppiert nach **Überfällig, Heute, Morgen, Diese Woche, Später** – jeweils mit der gesamten Zeit pro Gruppe. Jede Zeile zeigt nur kontextrelevante Infos (kein doppeltes Datum unter Heute/Morgen, kompakte Fachkürzel und Dauer rechts). Was noch kein Datum hat, wartet im **Eingang**. Abhaken und **Fokus** bleiben direkt erreichbar; alles Weitere liegt im ⋯-Menü oder per Rechtsklick.
 
-- Schnell erfassen mit normalen Worten: *«FR Übungen bis Freitag ca. 30 min»* setzt Modul, Datum und Aufwand.
+- Schnell erfassen mit normalen Worten: *«FR Übungen bis Freitag ca. 30 min»* setzt Modul, Datum und Aufwand; erweiterte Felder wie Wiederholung, Teilaufgaben und Priorität liegen aufgeräumt unter **Weitere Optionen**.
 - Datum aus dem Stundenplan: Study Hub schlägt «Nächste FR-Lektion» oder «Nächster Schultag» vor.
 - Schritte direkt in der Liste hinzufügen, ohne Dialog. Ist der letzte erledigt, bietet Study Hub an, die Aufgabe abzuhaken.
 - Wiederkehrende Aufgaben und Aufwandschätzung.
@@ -115,8 +114,8 @@ Gruppiert nach **Überfällig, Heute, Morgen, Diese Woche, Später** – jeweils
     <td width="50%"><img src="docs/images/desktop-note.jpg" alt="Eine Notiz mit Verknüpfungen"></td>
   </tr>
   <tr>
-    <td><b>Prüfungen</b> mit Countdown, Lernzeit-Plan und Note (Schweizer Skala). Ein Hinweis warnt, wenn am selben Tag schon eine Prüfung ist, und unter «Vorbei» steht dein Schnitt pro Modul.</td>
-    <td><b>Notizen</b> mit Live-Vorschau: Markdown wird beim Schreiben formatiert. Dazu <code>[[Verknüpfungen]]</code>, Rückverweise, Fotos, PDFs, Favoriten und die Ansichten Schreiben, Lesen und Quelltext.</td>
+    <td><b>Prüfungen</b> mit kompakter Vorschau der nächsten Prüfung (Countdown, visueller Lernfortschrittsbalken und aufklappbare Details für Stoffnotiz, Aufgaben und Notizen) sowie Note nach Schweizer Skala und Schnitt pro Modul. Beim Erfassen bleiben Uhrzeit und Stoffnotiz optional einklappbar.</td>
+    <td><b>Notizen</b> in einer ruhigen chronologischen Liste mit angehefteten Favoriten, Fachkürzeln und dezenter Zusammenfassung am Fussende. Im Editor mit Live-Vorschau, <code>[[Verknüpfungen]]</code>, Rückverweisen, Fotos, PDFs sowie Schreiben, Lesen und Quelltext.</td>
   </tr>
 </table>
 
@@ -143,7 +142,7 @@ Gruppiert nach **Überfällig, Heute, Morgen, Diese Woche, Später** – jeweils
 
 <img src="docs/images/phone-row.jpg" alt="Study Hub auf dem Handy: Heute, Kalender, Hausaufgaben und Schnellaktionen">
 
-Ein eigener Handy-Modus mit Dock, Schnellaktionen in der Mitte und Ansichten, die für den Daumen gebaut sind. **Heute** zeigt oben freie Zeit, offene Aufgaben und die nächste Prüfung. Der **Kalender** startet mit der Agenda: Überfälliges steht oben und lässt sich mit einem Tipp abhaken. Hausaufgaben wischst du nach rechts zum Abhaken und nach links auf morgen. Die Zurück-Taste schliesst Dialoge, statt die Seite zu verlassen. Als App installierbar (PWA).
+Ein eigener Handy-Modus mit transluzentem Dock, einer zentralen `+`-Schnellerfassung und ruhigen Ansichten für den Daumen. **Heute** zeigt oben freie Zeit, offene Aufgaben und die nächste Prüfung, gefolgt von *Als Nächstes* und den Bereichen Aufgaben, Ablauf und Demnächst. Der **Kalender** bietet einen kompakten Kopf mit Tag-, Wochen-, Monats- und Agenda-Ansicht sowie feinen Linien für freie Zeit. Hausaufgaben wischst du nach rechts zum Abhaken und nach links auf morgen. Die Zurück-Taste schliesst Dialoge, statt die Seite zu verlassen. Als App installierbar (PWA).
 
 <br>
 
@@ -173,7 +172,7 @@ Hell, dunkel oder wie das System, mit mehreren Akzentfarben und zwei Layouts (*Z
 
 - **Lokal zuerst.** Alles wird zuerst auf deinem Gerät gespeichert und funktioniert ohne Internet.
 - **Sync, wenn du willst.** Mit einem Konto werden Geräte abgeglichen – Website, Handy und Desktop-App.
-- **Backups.** Als `.json` oder als `.zip` mit allen Dateien; dazu automatische Wiederherstellungspunkte.
+- **Backups.** Als `.json` für Textdaten oder als `.zip` inklusive aller angehängten PDFs und Fotos (Dateien bleiben lokal und werden nicht über die Cloud synchronisiert); dazu automatische Wiederherstellungspunkte.
 - **Sicher gespeichert.** Ungültige Daten oder Uhrzeiten werden beim Speichern abgefangen, egal ob sie aus einem Dialog, vom Ziehen, vom Assistenten oder von der Desktop-App kommen.
 - **Kalender anderer Dienste.** Google Kalender gleicht in beide Richtungen ab; Outlook folgt. Was übertragen wird, stellst du selbst ein.
 - **KI-Assistent (optional).** Liest und ändert deine Einträge, Google-Termine und Einstellungen auf Zuruf („Trag meine Mathe-Prüfung nächsten Freitag ein“), mit Bestätigung vor grösseren Änderungen und Rückgängig. Läuft mit FreeLLMAPI (freie Modelle), Ollama, OpenRouter, Gemini, ChatGPT (OpenAI), Claude, Groq, NVIDIA oder jeder OpenAI-kompatiblen Schnittstelle, auch mit mehreren Zugängen gleichzeitig; das Modell wählst du im Chat. Die API-Schlüssel liegen verschlüsselt auf dem Gerät. Standardmässig aus.

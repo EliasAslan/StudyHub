@@ -43,6 +43,7 @@
   let timeTouched = false;
   let moduleTouched = false;
   let smartOverrides = {};
+  let detailsOpen = false;
 
   $: modules = $appState.modules || [];
   $: dayNow = new Date($clockNow);
@@ -78,12 +79,14 @@
       dateTouched = true;
       timeTouched = true;
       moduleTouched = true;
+      detailsOpen = Boolean(exam.time || exam.durationMinutes || exam.notes?.trim() || focusOn === 'notes');
     } else {
       form = blankForm();
       // A date from the context (calendar day) is a default: a date typed in the title still wins.
       dateTouched = false;
       timeTouched = false;
       moduleTouched = Boolean(initialModuleId || lockModule);
+      detailsOpen = Boolean(initialTime || focusOn === 'notes');
     }
     if (focusOn) {
       await tick();
@@ -110,6 +113,7 @@
   $: effectiveDate = (!exam && !dateTouched && parsed?.dueDate) ? parsed.dueDate : form.date;
   $: shownTime = (!timeTouched && parsed?.time) || form.time || '';
   $: shownModule = (!moduleTouched && parsed?.moduleId) || form.moduleId || '';
+  $: detailsCount = (shownTime ? 1 : 0) + (form.durationMinutes ? 1 : 0) + (form.notes?.trim() ? 1 : 0);
   $: dateWarning = effectiveDate ? examConflictText(examConflicts($appState, { id: exam?.id || '', date: effectiveDate })) : '';
   $: showResult = Boolean(exam) || Boolean(effectiveDate && effectiveDate <= today);
 
@@ -270,19 +274,9 @@
       </div>
     {/if}
 
-    <div class="when">
-      <div class="field">
-        <span id="{uid}-date-label">Datum</span>
-        <DatePicker ariaLabelledby="{uid}-date-label" value={effectiveDate} on:change={(e) => { form.date = e.detail; dateTouched = true; }} />
-      </div>
-      <label class="field time">
-        <span>Uhrzeit <em>optional</em></span>
-        <TimeField value={shownTime} optional on:change={(e) => { form.time = e.detail; timeTouched = true; }} />
-      </label>
-      <label class="field dur">
-        <span>Dauer <em>Min</em></span>
-        <input class="input mono" type="number" min="15" max="360" step="15" bind:value={form.durationMinutes} placeholder="60" />
-      </label>
+    <div class="field">
+      <span id="{uid}-date-label">Datum</span>
+      <DatePicker ariaLabelledby="{uid}-date-label" value={effectiveDate} on:change={(e) => { form.date = e.detail; dateTouched = true; }} />
     </div>
     <DueSuggestions
       moduleId={(!exam && !moduleTouched && parsed?.moduleId) || form.moduleId}
@@ -291,16 +285,49 @@
     />
     {#if dateWarning}<p class="date-warning" role="status"><Icon name="help" size={14} /> {dateWarning}</p>{/if}
 
-    <label class="field">
-      <span>Vorbereitung <em>optional</em></span>
-      <textarea
-        class="textarea"
-        bind:value={form.notes}
-        bind:this={notesInput}
-        rows="3"
-        placeholder="Was kommt dran? Kapitel, Themen, Hilfsmittel…"
-      ></textarea>
-    </label>
+    <div class="more-block">
+      <button
+        class="more-toggle"
+        type="button"
+        aria-expanded={detailsOpen}
+        aria-controls="{uid}-details"
+        on:click={() => (detailsOpen = !detailsOpen)}
+      >
+        <span>Uhrzeit & Vorbereitung</span>
+        {#if detailsCount && !detailsOpen}
+          <span class="more-badge mono">{detailsCount}</span>
+        {/if}
+        <span class="more-chev" class:open={detailsOpen} aria-hidden="true">
+          <Icon name="chevronDown" size={14} />
+        </span>
+      </button>
+
+      {#if detailsOpen}
+        <div class="more-body" id="{uid}-details">
+          <div class="when-time">
+            <label class="field time">
+              <span>Uhrzeit <em>optional</em></span>
+              <TimeField value={shownTime} optional on:change={(e) => { form.time = e.detail; timeTouched = true; }} />
+            </label>
+            <label class="field dur">
+              <span>Dauer <em>Min</em></span>
+              <input class="input mono" type="number" min="15" max="360" step="15" bind:value={form.durationMinutes} placeholder="60" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Vorbereitung <em>optional</em></span>
+            <textarea
+              class="textarea"
+              bind:value={form.notes}
+              bind:this={notesInput}
+              rows="3"
+              placeholder="Was kommt dran? Kapitel, Themen, Hilfsmittel…"
+            ></textarea>
+          </label>
+        </div>
+      {/if}
+    </div>
 
     {#if exam}<ItemNotes kind="exam" id={exam.id} on:open={(e) => openNote(e.detail)} />{/if}
 
@@ -371,10 +398,58 @@
     color: var(--ink-3);
     font-size: var(--text-xs);
   }
-  .when {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 110px 84px;
+  .more-block {
+    border-top: 1px solid var(--rule);
+    padding-top: var(--space-2);
+  }
+  .more-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .more-toggle:hover {
+      color: var(--ink);
+    }
+  }
+  .more-badge {
+    font-size: 0.6875rem;
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .more-chev {
+    display: inline-flex;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .more-chev.open {
+    transform: rotate(180deg);
+  }
+  .more-body {
+    display: flex;
+    flex-direction: column;
     gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+  .when-time {
+    display: grid;
+    grid-template-columns: 1fr 110px;
+    gap: var(--space-3);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .more-toggle,
+    .more-chev {
+      transition: none;
+    }
   }
   .result {
     margin: var(--space-2) 0 0;
@@ -406,12 +481,6 @@
     color: var(--danger);
   }
   @media (max-width: 540px) {
-    .when {
-      grid-template-columns: 1fr 1fr;
-    }
-    .when > :first-child {
-      grid-column: 1 / -1;
-    }
     .result-grid {
       grid-template-columns: 1fr;
     }

@@ -100,6 +100,13 @@
     margin: 0;
     padding: 0;
     list-style: none;
+    animation: more-in 200ms var(--ease-out) backwards;
+  }
+  @keyframes more-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
   .place {
     display: flex;
@@ -112,12 +119,20 @@
     color: var(--ink);
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--motion-quick), border-color var(--motion-quick), transform 100ms var(--ease-out);
   }
   li:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
   .place:active {
     background: var(--surface-2);
+    transform: scale(0.96);
+  }
+  @media (hover: hover) {
+    .place:hover {
+      background: var(--surface-soft);
+      border-color: var(--rule-strong);
+    }
   }
   .icon {
     display: grid;
@@ -172,6 +187,11 @@
     font: inherit;
     font-size: var(--text-sm);
     font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--motion-quick), background-color var(--motion-quick), transform 100ms var(--ease-out);
+  }
+  .programs button:active {
+    transform: scale(0.96);
   }
   .programs button.active {
     background: var(--seg-thumb);
@@ -195,11 +215,20 @@
     font-size: var(--text-sm);
     font-weight: 600;
     text-decoration: none;
+    transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
+  }
+  .sync:active {
+    transform: scale(0.98);
   }
   .dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: var(--warn);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .places {
+      animation: none;
+    }
   }
 </style>

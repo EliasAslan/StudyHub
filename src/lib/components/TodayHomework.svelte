@@ -17,6 +17,8 @@
   /** Plan study time: ({ homeworkId }). */
   export let onPlan = () => {};
   export let limit = 5;
+  /** Homework ID currently spotlighted in NowCard — omitted here when other items exist. */
+  export let excludeId = null;
 
   let editing = null;
   let showAll = false;
@@ -25,11 +27,17 @@
   $: view = homeworkOverview($appState, nowDate);
   $: modules = $appState.modules || [];
   $: colors = moduleColorMap(modules);
-  $: upcoming = view.next ? [view.next] : showAll ? view.upcoming : view.upcoming.slice(0, limit);
-  $: hidden = view.upcoming.length - upcoming.length;
+  $: rawUpcoming = view.next ? [view.next] : view.upcoming;
+  $: openVisibleCount = view.overdue.length + view.today.length + rawUpcoming.length;
+  $: shouldExclude = !!excludeId && openVisibleCount > 1;
+  $: overdueItems = shouldExclude ? view.overdue.filter((h) => h.id !== excludeId) : view.overdue;
+  $: todayItems = shouldExclude ? view.today.filter((h) => h.id !== excludeId) : view.today;
+  $: upcomingSource = shouldExclude ? rawUpcoming.filter((h) => h.id !== excludeId) : rawUpcoming;
+  $: upcoming = view.next ? upcomingSource : showAll ? upcomingSource : upcomingSource.slice(0, limit);
+  $: hidden = upcomingSource.length - upcoming.length;
   $: groups = [
-    { key: 'overdue', label: 'Überfällig', items: view.overdue },
-    { key: 'today', label: 'Heute fällig', items: view.today },
+    { key: 'overdue', label: 'Überfällig', items: overdueItems },
+    { key: 'today', label: 'Heute fällig', items: todayItems },
     { key: 'upcoming', label: view.next ? 'Als Nächstes' : 'Nächste Tage', items: upcoming },
     { key: 'done', label: 'Heute erledigt', items: view.done },
   ].filter((g) => g.items.length);
@@ -85,8 +93,8 @@
               <span class="title">{#if hw.important}<span class="imp" aria-label="Wichtig"><Icon name="star" size={12} /></span>{/if}{hw.title}</span>
               {#if mod || (hw.estimateMinutes && !hw.done)}
                 <span class="meta">
-                  {#if mod}<i style:background={moduleColor(colors, mod.id)} aria-hidden="true"></i>{mod.title}{/if}
-                  {#if hw.estimateMinutes && !hw.done}<span class="est">≈ {formatMinutes(hw.estimateMinutes)}{hw.planned ? ', eingeplant' : ''}</span>{/if}
+                  {#if mod}<i style:background={moduleColor(colors, mod.id)} aria-hidden="true"></i><span class="mod-name">{mod.code || mod.title}</span>{/if}
+                  {#if hw.estimateMinutes && !hw.done}<span class="est">{formatMinutes(hw.estimateMinutes)}{hw.planned ? ' · eingeplant' : ''}</span>{/if}
                 </span>
               {/if}
             </button>
@@ -97,7 +105,7 @@
           </li>
         {/each}
       </ul>
-      {#if group.key === 'upcoming' && (hidden > 0 || (showAll && view.upcoming.length > limit))}
+      {#if group.key === 'upcoming' && (hidden > 0 || (showAll && upcomingSource.length > limit))}
         <button class="more" type="button" on:click={() => (showAll = !showAll)}>
           {showAll ? 'Weniger zeigen' : `${hidden} weitere zeigen`}
         </button>
@@ -124,22 +132,33 @@
 <style>
   .group-top {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
   }
   .group-act {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    margin-block: -4px;
     border: 0;
     background: none;
-    padding: 0;
+    padding: 0 4px;
+    border-radius: 6px;
     color: var(--ink-3);
     font-size: var(--text-xs);
     font-weight: 500;
     cursor: pointer;
-    transition: color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .group-act:hover {
-    color: var(--ink);
+  .group-act:active {
+    transform: scale(0.97);
+  }
+  :global(:root[data-phone]) .group-act {
+    min-height: 36px;
+    margin-block: -6px;
+    padding: 0 8px;
+    color: var(--accent-strong);
   }
   .today-clear {
     margin: 0;
@@ -154,14 +173,11 @@
     margin: 0;
     font-size: var(--text-xs);
     color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
   }
   .undated-hint a {
     color: var(--ink-2);
     text-decoration: none;
-  }
-  .undated-hint a:hover {
-    color: var(--ink);
-    text-decoration: underline;
   }
   .today-hw {
     display: flex;
@@ -183,6 +199,9 @@
   }
   .overdue h3 {
     color: var(--warn);
+  }
+  .done {
+    opacity: 0.72;
   }
   ul {
     margin: 0;
@@ -207,9 +226,6 @@
     right: 8px;
     border-top: 1px solid var(--rule-soft);
   }
-  li:hover {
-    background: var(--surface-soft);
-  }
   .tick {
     display: grid;
     place-items: center;
@@ -221,6 +237,10 @@
     background: none;
     color: var(--accent-ink);
     cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tick:active {
+    transform: scale(0.92);
   }
   .box {
     display: grid;
@@ -229,10 +249,6 @@
     height: 20px;
     border: 1.5px solid var(--rule-strong);
     border-radius: 6px;
-    transition: border-color var(--motion), background var(--motion);
-  }
-  .tick:hover .box {
-    border-color: var(--accent);
   }
   .overdue .box {
     border-color: color-mix(in srgb, var(--warn) 60%, transparent);
@@ -253,13 +269,14 @@
     cursor: pointer;
   }
   .title {
-    display: block;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
     font-size: 0.875rem;
     font-weight: 550;
     line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .imp {
     display: inline-flex;
@@ -271,11 +288,17 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
     color: var(--ink-2);
     font-size: var(--text-xs);
     line-height: 1.5;
     white-space: nowrap;
     overflow: hidden;
+  }
+  .mod-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .meta i {
     flex: none;
@@ -284,10 +307,11 @@
     border-radius: 50%;
   }
   .est {
+    flex: none;
     font-variant-numeric: tabular-nums;
   }
   .meta i ~ .est {
-    margin-left: 6px;
+    margin-left: 4px;
   }
   li.done .title {
     color: var(--ink-2);
@@ -297,9 +321,11 @@
   }
   .due {
     flex: none;
+    margin-left: 8px;
     color: var(--ink-2);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .overdue .due {
     color: var(--warn);
@@ -319,9 +345,11 @@
     cursor: pointer;
     opacity: 0;
     margin-right: 8px;
-    transition: opacity var(--motion);
+    transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  li:hover .plan,
+  .plan:active {
+    transform: scale(0.97);
+  }
   li:focus-within .plan {
     opacity: 1;
   }
@@ -335,10 +363,11 @@
     font-size: var(--text-sm);
     font-weight: 550;
     cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .more:hover,
-  .calm button:hover {
-    text-decoration: underline;
+  .more:active,
+  .calm button:active {
+    transform: scale(0.97);
   }
   .calm {
     margin: 0;
@@ -348,9 +377,48 @@
   .calm button {
     margin-left: 6px;
   }
+  @media (hover: hover) and (pointer: fine) {
+    .group-act:hover {
+      color: var(--ink);
+      background: var(--surface-2);
+    }
+    .undated-hint a:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
+    li:hover {
+      background: var(--surface-soft);
+    }
+    .tick:hover .box {
+      border-color: var(--accent);
+    }
+    li:hover .plan {
+      opacity: 1;
+    }
+    .more:hover,
+    .calm button:hover {
+      text-decoration: underline;
+    }
+  }
   @media (hover: none) {
     .plan {
       display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .group-act,
+    .tick,
+    .plan,
+    .more,
+    .calm button {
+      transition: none;
+    }
+    .group-act:active,
+    .tick:active,
+    .plan:active,
+    .more:active,
+    .calm button:active {
+      transform: none;
     }
   }
 </style>

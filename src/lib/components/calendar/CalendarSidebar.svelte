@@ -104,54 +104,56 @@
   aria-label="Kalender-Seitenleiste"
   style={`width:${displayWidth}px;`}
 >
-  <section class="mini" aria-labelledby="mini-title">
-    <div class="mini-head">
-      <h2 id="mini-title">{formatMonth(miniYear, miniMonth)}</h2>
-      <div class="mini-nav">
-        <button
-          class="mini-nav-btn"
-          type="button"
-          aria-label="Vorheriger Monat in der Übersicht"
-          on:click={() => dispatch('miniShift', -1)}
-        >
-          <Icon name="chevronLeft" size={14} />
-        </button>
-        <button
-          class="mini-nav-btn"
-          type="button"
-          aria-label="Nächster Monat in der Übersicht"
-          on:click={() => dispatch('miniShift', 1)}
-        >
-          <Icon name="chevronRight" size={14} />
-        </button>
-      </div>
-    </div>
-    <div class="mini-grid" role="group" aria-label="Datum wählen">
-      {#each weekdayLabels as label}
-        <span class="mini-wd" aria-hidden="true">{label.slice(0, 2)}</span>
-      {/each}
-      {#each miniWeeks as wk, wi (wi)}
-        {#each wk as day (day.key)}
+  {#if view !== 'month'}
+    <section class="mini" aria-labelledby="mini-title">
+      <div class="mini-head">
+        <h2 id="mini-title">{formatMonth(miniYear, miniMonth)}</h2>
+        <div class="mini-nav">
           <button
-            class="mini-day"
-            class:out={day.key.slice(0, 7) !== miniPrefix}
-            class:today={day.isToday}
-            class:focus={day.key === sideKey}
-            class:in-range={view === 'week' && weekDays.includes(day.key)}
+            class="mini-nav-btn"
             type="button"
-            aria-label={`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}`}
-            aria-current={day.key === sideKey ? 'date' : undefined}
-            on:click={() => dispatch('pickDate', day.key)}
+            aria-label="Vorheriger Monat in der Übersicht"
+            on:click={() => dispatch('miniShift', -1)}
           >
-            {Number(day.key.slice(8))}
-            {#if day.exams.length || day.homework.length || day.sessions.length}
-              <i class="mini-dot" class:exam={day.exams.length > 0} aria-hidden="true"></i>
-            {/if}
+            <Icon name="chevronLeft" size={14} />
           </button>
+          <button
+            class="mini-nav-btn"
+            type="button"
+            aria-label="Nächster Monat in der Übersicht"
+            on:click={() => dispatch('miniShift', 1)}
+          >
+            <Icon name="chevronRight" size={14} />
+          </button>
+        </div>
+      </div>
+      <div class="mini-grid" role="group" aria-label="Datum wählen">
+        {#each weekdayLabels as label}
+          <span class="mini-wd" aria-hidden="true">{label.slice(0, 2)}</span>
         {/each}
-      {/each}
-    </div>
-  </section>
+        {#each miniWeeks as wk, wi (wi)}
+          {#each wk as day (day.key)}
+            <button
+              class="mini-day"
+              class:out={day.key.slice(0, 7) !== miniPrefix}
+              class:today={day.isToday}
+              class:focus={day.key === sideKey}
+              class:in-range={view === 'week' && weekDays.includes(day.key)}
+              type="button"
+              aria-label={`${formatDate(day.key, 'long')}${day.isToday ? ', heute' : ''}`}
+              aria-current={day.key === sideKey ? 'date' : undefined}
+              on:click={() => dispatch('pickDate', day.key)}
+            >
+              {Number(day.key.slice(8))}
+              {#if day.exams.length || day.homework.length || day.sessions.length}
+                <i class="mini-dot" class:exam={day.exams.length > 0} aria-hidden="true"></i>
+              {/if}
+            </button>
+          {/each}
+        {/each}
+      </div>
+    </section>
+  {/if}
 
   {#if view !== 'day'}
     <section class="side-sec day-panel" aria-labelledby="day-title">
@@ -390,8 +392,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    height: 28px;
-    padding: 0;
+    height: 30px;
+    padding: 0 0 4px;
     border: 0;
     border-radius: 6px;
     background: transparent;
@@ -448,6 +450,10 @@
     flex-direction: column;
     padding-top: 16px;
     border-top: 1px solid var(--rule-soft);
+  }
+  .side-sec:first-child {
+    padding-top: 0;
+    border-top: 0;
   }
   .side-list {
     display: flex;
@@ -585,6 +591,11 @@
     color: var(--accent-strong);
   }
 
+  .mini-nav-btn:active,
+  .mini-day:active,
+  .side-btn:active {
+    transform: scale(0.97);
+  }
   .mini-nav-btn:focus-visible,
   .mini-day:focus-visible,
   .item:focus-visible,
@@ -594,5 +605,13 @@
   }
   .side-cals:not(:has(*)) {
     display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mini-nav-btn,
+    .mini-day,
+    .item,
+    .side-btn {
+      transition: none;
+    }
   }
 </style>

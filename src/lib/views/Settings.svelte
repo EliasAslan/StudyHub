@@ -592,7 +592,7 @@
           <span>{ownColor ? 'Ändern' : 'Eigene'}</span>
         </label>
       </div>
-      <p class="setting-sub">Jede Farbe geht: Study Hub passt die Helligkeit an, damit Text lesbar bleibt.</p>
+      <p class="setting-sub">Kontrast wird automatisch angepasst.</p>
     </div>
     </div>
 
@@ -624,8 +624,8 @@
       <span class="accent-label" id="layout-label">Layout</span>
       <div class="layout-row" role="group" aria-labelledby="layout-label">
         {#each [
-          { value: 'zen', label: 'Zen', text: 'Ruhig: Seite im Rahmen, Seitenleiste verschwindet beim Einklappen ganz' },
-          { value: 'classic', label: 'Klassisch', text: 'Kompakt: volle Fläche, dichte Listen, Seitenleiste bleibt immer sichtbar' },
+          { value: 'zen', label: 'Zen', text: 'Seite im Rahmen, Seitenleiste ausblendbar' },
+          { value: 'classic', label: 'Klassisch', text: 'Volle Breite, kompakte Listen, feste Seitenleiste' },
         ] as option (option.value)}
           <button
             class="layout-opt"
@@ -685,8 +685,7 @@
       <span class="hint">gilt für dieses Gerät</span>
     </div>
     <p class="phone-text">
-      Eigene Navigation fürs Handy: ein Dock unten, ein Knopf für Schnellaktionen in der Mitte, Wischen auf Listen.
-      «Automatisch» schaltet ihn auf Handys ein (schmaler Bildschirm mit Touch), nicht in schmalen Desktop-Fenstern.
+      Dock und Schnellaktionen fürs Handy. «Automatisch» erkennt Touch-Geräte.
     </p>
     <div class="segmented phone-seg" role="group" aria-labelledby="phone-label" style:--seg-cols={3} style:--seg-index={Math.max(0, ['auto', 'on', 'off'].indexOf($mobilePref.mode || 'auto'))}>
       {#each [{ value: 'auto', label: 'Automatisch' }, { value: 'on', label: 'Immer' }, { value: 'off', label: 'Aus' }] as option (option.value)}
@@ -714,7 +713,7 @@
       <div class="setting-row-inline">
         <div>
           <span class="accent-label" id="cal-mode-label">Kalender-Modus</span>
-          <span class="setting-sub">Workspace mit eigener Seitenleiste & Zoom oder klassische Ansicht mit Agenda</span>
+          <span class="setting-sub">Workspace mit Zoom oder klassische Ansicht</span>
         </div>
         <div
           class="segmented inline cols-2"
@@ -744,7 +743,7 @@
         <div class="setting-row-inline">
           <div>
             <span class="accent-label" id="month-flow-label">Monate blättern</span>
-            <span class="setting-sub">Seitlich Monat für Monat oder senkrecht Woche für Woche</span>
+            <span class="setting-sub">Seitlich pro Monat oder senkrecht pro Woche</span>
           </div>
           <div
             class="segmented inline cols-2"
@@ -774,7 +773,7 @@
       <div class="setting-row-inline">
         <div>
           <span class="accent-label" id="cal-24h-label">Zeitachse (24 h)</span>
-          <span class="setting-sub">Immer den ganzen Tag (00–24 Uhr) statt nur deine Schulzeiten zeigen</span>
+          <span class="setting-sub">Ganzen Tag (00–24 Uhr) statt nur Schulzeiten</span>
         </div>
         <div
           class="segmented inline cols-2"
@@ -803,7 +802,7 @@
       <div class="setting-row-inline">
         <div>
           <span class="accent-label" id="cal-wknd-label">Wochenende</span>
-          <span class="setting-sub">Samstag & Sonntag nur bei Terminen oder immer in der Woche einblenden</span>
+          <span class="setting-sub">Sa & So nur bei Terminen oder immer anzeigen</span>
         </div>
         <div
           class="segmented inline cols-2"
@@ -885,12 +884,13 @@
     <div id="settings-reminders-body" class="section-body">
     <div class="setup-notice" role="status">
       <span class="notice-mark" aria-hidden="true">i</span>
-      <div><strong>E-Mail-Versand noch nicht verfügbar.</strong><p>Deine Voreinstellungen bleiben gespeichert, es werden aktuell jedoch keine E-Mails versendet.</p></div>
+      <div>
+        <strong>E-Mail-Erinnerungen sind in dieser Version noch nicht verfügbar.</strong>
+        <p>Aktuell werden für kein Konto E-Mails versendet. Für Fokus-Runden kannst du <a href="#/settings/learning">Browser-Benachrichtigungen unter Lernen</a> aktivieren.</p>
+      </div>
     </div>
 
-    {#if !signedIn}
-      <p class="muted small">Bitte melde dich zuerst bei Study Hub an.</p>
-    {:else}
+    {#if signedIn}
       <div>
         <label class="field">
           <span>E-Mail</span>
@@ -1035,6 +1035,9 @@
 
     {#if authMessage}<p class="auth-feedback success" role="status">{authMessage}</p>{/if}
     {#if authError}<p class="auth-feedback error" role="alert">{authError}</p>{/if}
+    <p class="muted small">
+      <strong>Hinweis:</strong> Angehängte PDFs und Fotos werden nicht über die Cloud synchronisiert — sichere sie über <strong>Backup (.zip)</strong> (Zuletzt: {lastExport}).
+    </p>
   </section>
 
   <section class="card section" id="settings-data" aria-labelledby="backup-title">
@@ -1043,7 +1046,7 @@
       <span class="hint">Zuletzt: {lastExport}</span>
     </div>
     <p class="muted small">
-      «Mit Dateien» sichert alles in einer ZIP-Datei, auch PDFs und Fotos. «Nur Daten» ist eine kleine JSON-Datei ohne Dateien; die Cloud speichert ebenfalls keine Dateien.
+      ZIP sichert Daten inkl. PDFs und Fotos. JSON sichert nur Textdaten.
     </p>
     <div class="button-row">
       <button class="btn btn-primary" type="button" on:click={doFullExport} disabled={busy}>
@@ -1158,13 +1161,12 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    padding: clamp(17px, 2.8vw, 26px);
-    border-color: color-mix(in srgb, var(--rule) 78%, var(--accent-soft));
+    padding: clamp(16px, 2.5vw, 24px);
+    border-color: var(--rule);
     border-radius: var(--radius-soft);
     background: var(--surface);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--card-shadow);
     scroll-margin-top: 110px;
-    transition: border-color var(--motion), box-shadow var(--motion);
   }
   .section.compact-section {
     gap: 8px;
@@ -1177,10 +1179,6 @@
   }
   .section.compact-section .section-title h2 {
     font-size: 0.9375rem;
-  }
-  .section:hover {
-    border-color: color-mix(in srgb, var(--rule-strong) 72%, var(--accent));
-    box-shadow: var(--shadow-2);
   }
   .section.danger {
     border-color: color-mix(in srgb, var(--danger) 28%, var(--rule));
@@ -2156,11 +2154,19 @@
     grid-template-columns: 32px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 12px;
-    padding: 10px 0;
+    padding: 10px 8px;
+    margin-inline: -8px;
+    border-radius: 10px;
     border-top: 1px solid var(--rule);
+    transition: background-color var(--motion-quick);
   }
   .status-row:first-child {
     border-top: 0;
+  }
+  @media (hover: hover) {
+    .status-row:hover {
+      background: var(--surface-soft);
+    }
   }
   .status-icon {
     display: grid;
@@ -2221,6 +2227,11 @@
 
   /* Rows: title and description left, control right (Lernen). */
   @media (max-width: 600px) {
+    .setting-row-inline {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
     .status-row {
       grid-template-columns: 32px minmax(0, 1fr) auto;
       row-gap: 8px;
@@ -2231,8 +2242,8 @@
     }
     .status-row .btn {
       grid-row: 2;
-      grid-column: 2 / -1;
-      justify-self: start;
+      grid-column: 1 / -1;
+      width: 100%;
     }
   }
   .legal-links {

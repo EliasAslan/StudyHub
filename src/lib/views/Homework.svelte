@@ -320,7 +320,7 @@
           bind:overrides={smartOverrides}
           tokens={parsed.tokens}
           {modules}
-          placeholder="Neue Hausaufgabe… (z. B. Mathe morgen 30min !)"
+          placeholder="Neue Hausaufgabe…"
           ariaLabel="Neue Hausaufgabe"
         />
       </div>
@@ -348,7 +348,7 @@
         Optionen
         <Icon name={addOpen ? 'chevronDown' : 'chevronRight'} size={13} />
       </button>
-      <button class="btn btn-primary btn-sm" type="submit" disabled={!title.trim()}>
+      <button class="btn btn-primary btn-sm quick-submit" class:is-idle={!title.trim()} type="submit" disabled={!title.trim()}>
         Erfassen
       </button>
     </div>
@@ -409,9 +409,11 @@
     {/if}
   </form>
 
-  <div class="filters">
+  {#if $openHomework.length > 0 || $doneHomework.length > 0 || activeFilterCount > 0}
+  <div class="filters" role="region" aria-label="Filter">
     <select
-      class="select"
+      class="filter-select"
+      class:active={$filters.programId !== 'all'}
       value={$filters.programId}
       aria-label="Programm filtern"
       on:change={(e) => setFilter({ programId: e.target.value, moduleId: 'all' })}
@@ -422,7 +424,8 @@
       {/each}
     </select>
     <select
-      class="select"
+      class="filter-select"
+      class:active={$filters.moduleId !== 'all'}
       value={$filters.moduleId}
       aria-label="Modul filtern"
       on:change={(e) => setFilter({ moduleId: e.target.value })}
@@ -432,21 +435,24 @@
         <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
       {/each}
     </select>
-    <button class="chip" type="button" aria-pressed={$filters.showDone} on:click={() => setFilter({ showDone: !$filters.showDone })}>
-      Erledigte anzeigen
-      {#if done.length}<span class="chip-count">{done.length}</span>{/if}
-    </button>
     {#if activeFilterCount}
-      <button class="chip reset" type="button" on:click={resetFilters}>
-        Filter zurücksetzen ({activeFilterCount})
+      <button class="filter-pill reset" type="button" on:click={resetFilters}>
+        Zurücksetzen ({activeFilterCount})
       </button>
     {/if}
-    {#if open.length > 1}
-      <button class="chip select-toggle" type="button" aria-pressed={selecting} on:click={() => (selecting ? stopSelecting() : startSelecting())}>
-        {selecting ? 'Fertig' : 'Auswählen'}
+    <div class="filters-end">
+      <button class="filter-pill" class:active={$filters.showDone} type="button" aria-pressed={$filters.showDone} on:click={() => setFilter({ showDone: !$filters.showDone })}>
+        Erledigte
+        {#if done.length}<span class="pill-count">{done.length}</span>{/if}
       </button>
-    {/if}
+      {#if open.length > 1}
+        <button class="filter-pill select-toggle" class:active={selecting} type="button" aria-pressed={selecting} on:click={() => (selecting ? stopSelecting() : startSelecting())}>
+          {selecting ? 'Fertig' : 'Auswählen'}
+        </button>
+      {/if}
+    </div>
   </div>
+  {/if}
 
   {#if open.length}
     <div class="groups">
@@ -461,7 +467,7 @@
               {group.label}
             </h2>
             <span class="group-count mono">
-              {group.items.length}{#if group.minutes}<span class="group-time">{` · ≈ ${formatMinutes(group.minutes)}`}</span>{/if}
+              {group.items.length}{#if group.minutes}<span class="group-time">{` · ${formatMinutes(group.minutes)}`}</span>{/if}
             </span>
             {#if selecting}
               <button class="group-act" type="button" on:click={() => selectGroup(group)}>
@@ -471,11 +477,12 @@
               <button class="group-act" type="button" on:click={() => overdueToToday(group)}>Auf heute legen</button>
             {/if}
           </div>
-          <div class="list card">
+          <div class="list" class:urgent-list={group.key === 'overdue'} class:card={group.key === 'overdue'}>
             {#each group.items as hw (hw.id)}
               <HomeworkRow
                 {hw}
                 now={dayNow}
+                group={group.key}
                 {selecting}
                 selected={selectedIds.has(hw.id)}
                 on:select={(e) => toggleSelected(e.detail)}
@@ -523,7 +530,7 @@
       {#if done.length}
         <div class="list card muted-list">
           {#each done as hw (hw.id)}
-            <HomeworkRow {hw} now={dayNow} on:toggle={(e) => toggle(e.detail)} on:edit={(e) => startEdit(e.detail)} on:delete={(e) => remove(e.detail)} />
+            <HomeworkRow {hw} now={dayNow} group="done" on:toggle={(e) => toggle(e.detail)} on:edit={(e) => startEdit(e.detail)} on:delete={(e) => remove(e.detail)} />
           {/each}
         </div>
       {:else}
@@ -563,14 +570,25 @@
     min-width: 0;
   }
   @media (max-width: 560px) {
+    .quick-bar {
+      padding: 6px 8px;
+    }
     .quick-row {
       flex-wrap: wrap;
+      gap: 4px 8px;
     }
     .quick-row .btn-xs {
       margin-left: auto;
+      min-height: 36px;
+    }
+    .quick-row .btn-sm {
+      min-height: 36px;
     }
     .quick-input {
       flex: 1 1 calc(100% - 28px);
+    }
+    .quick-input :global(.input) {
+      min-height: 38px;
     }
   }
   .quick-input :global(.input) {
@@ -601,16 +619,21 @@
     font-size: var(--text-xs);
     font-weight: 500;
     cursor: pointer;
-    transition: border-color var(--motion-quick), color var(--motion-quick);
+    transition: transform 150ms var(--ease-out);
   }
-  .sticky-mod:hover {
-    border-color: var(--rule-strong);
-    color: var(--ink);
+  .sticky-mod:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .sticky-mod:hover {
+      border-color: var(--rule-strong);
+      color: var(--ink);
+    }
   }
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-4);
     width: 100%;
     max-width: var(--page-width);
     margin-inline: auto;
@@ -621,9 +644,16 @@
     justify-content: space-between;
     gap: var(--space-4);
   }
+  :global(:root[data-phone]) .page-head {
+    align-items: center;
+  }
+  :global(:root[data-phone]) .page-head h1 {
+    display: none;
+  }
   .count {
     font-size: var(--text-sm);
     color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
   }
   .head-actions {
     display: flex;
@@ -649,55 +679,125 @@
     align-items: center;
     gap: var(--space-3);
   }
-  .chip-count {
-    margin-left: 6px;
-    padding: 1px 6px;
-    border-radius: var(--radius-1);
-    background: var(--surface-2);
-    font-family: var(--font-mono);
-    font-size: 11px;
-  }
-  .chip[aria-pressed='true'] .chip-count {
-    background: var(--accent);
-    color: var(--accent-ink);
-  }
-  .chip.reset {
-    color: var(--accent-strong);
-  }
   .filters {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    align-items: center;
+    gap: 6px;
   }
-  /* One height and one shape for the selects and the chips beside them. */
-  .filters .select,
-  .filters .chip {
-    min-height: 36px;
+  .filters-end {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .quick-submit.is-idle {
+    background: var(--surface-2);
+    color: var(--ink-3);
+    border-color: transparent;
+    opacity: 0.65;
+  }
+  .filter-select {
+    height: 30px;
+    max-width: 190px;
+    padding: 0 24px 0 8px;
+    border: 1px solid transparent;
     border-radius: 8px;
+    background: transparent
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23807d76' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      no-repeat right 6px center;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    appearance: none;
+    cursor: pointer;
+    text-overflow: ellipsis;
   }
-  .filters .select {
-    width: auto;
-    min-width: 150px;
-    font-size: var(--text-sm);
+  .filter-select.active {
+    border-color: var(--accent);
+    background-color: var(--surface);
+    color: var(--ink);
   }
-  /* Phones: two even rows, everything visible (no hidden sideways scroll). */
+  .filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 150ms var(--ease-out);
+  }
+  .filter-pill:active {
+    transform: scale(0.97);
+  }
+  .filter-pill.active {
+    border-color: var(--rule-strong);
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .filter-pill.reset {
+    color: var(--accent-strong);
+    background: var(--surface-2);
+  }
+  .pill-count {
+    padding: 1px 5px;
+    border-radius: var(--radius-1);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .filter-pill.active .pill-count {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .filter-select:hover {
+      color: var(--ink);
+    }
+    .filter-pill:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+  }
+  /* Compact layout on phones: selects share row cleanly, all controls stay in viewport. */
   @media (max-width: 560px) {
-    .filters .select {
-      flex: 1 1 40%;
+    .filters {
+      gap: 6px;
+    }
+    .filter-select {
+      flex: 1 1 0;
       min-width: 0;
+      max-width: none;
     }
-    .filters .chip {
-      flex: 1 1 auto;
-      justify-content: center;
-    }
-    .filters .select-toggle {
-      flex: 0 0 auto;
+    .filters-end {
+      flex: 1 1 100%;
+      margin-left: 0;
+      justify-content: space-between;
     }
   }
   .groups {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-5);
+  }
+  .list:not(.card) {
+    border-top: 1px solid var(--rule);
+    padding-top: 4px;
+  }
+  .list.urgent-list {
+    border-color: color-mix(in srgb, var(--danger) 24%, var(--rule));
+    background: color-mix(in srgb, var(--danger-soft) 32%, var(--surface));
   }
   .group-head {
     display: flex;
@@ -709,19 +809,23 @@
   }
   .group-label {
     font-size: var(--text-sm);
-    font-weight: 650;
+    font-weight: 600;
     color: var(--ink);
   }
   .group-label.urgent {
-    color: var(--warn);
+    color: var(--danger);
   }
   .group-count {
     color: var(--ink-3);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
   .group-act {
     margin-left: auto;
-    padding: 4px 8px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 8px;
     border: 0;
     border-radius: 8px;
     background: none;
@@ -729,12 +833,19 @@
     font: inherit;
     font-size: var(--text-xs);
     font-weight: 600;
+    cursor: pointer;
+    transition: transform 150ms var(--ease-out);
   }
-  .group-act:hover {
-    background: var(--surface-2);
+  .group-act:active {
+    transform: scale(0.97);
   }
-  .select-toggle {
-    margin-left: auto;
+  :global(:root[data-phone]) .group-act {
+    min-height: 36px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .group-act:hover {
+      background: var(--surface-2);
+    }
   }
   /* Bulk actions: a bar that stays at the bottom while selecting. */
   .bulk-bar {
@@ -811,6 +922,11 @@
   @media (prefers-reduced-motion: reduce) {
     .bulk-bar {
       animation: none;
+    }
+    .sticky-mod,
+    .filter-pill,
+    .group-act {
+      transition: none;
     }
   }
   .list {

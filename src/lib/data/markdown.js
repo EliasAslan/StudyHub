@@ -205,10 +205,18 @@ export function setTaskChecked(body, lineIndex, checked) {
 export function plainExcerpt(body, max = 160) {
   return String(body || '')
     .replace(/```[^\n]*\n?/g, '')
+    .replace(/^\s*\[\[(?:exam|homework):[^\]]+\]\]\s*$/gm, '')
     .replace(/!?\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]/g, (_, target, alias) => alias || target)
     .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
     .split('\n')
-    .map((line) => line.replace(/^\s*(?:#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)/, '').replace(/\*\*|~~|`/g, '').replace(/(^|\W)[*_]([^\s*_](?:[^*_\n]*[^\s*_])?)[*_](?=\W|$)/g, '$1$2').trim())
+    .map((line) =>
+      line
+        .replace(/^\s*(?:#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)/, '')
+        .replace(/\*\*|~~|`/g, '')
+        .replace(/(^|\W)[*_]([^\s*_](?:[^*_\n]*[^\s*_])?)[*_](?=\W|$)/g, '$1$2')
+        .replace(/^\s*(?:#[\p{L}0-9_][\p{L}0-9_\-]*\s*)+$/gu, '')
+        .trim(),
+    )
     .filter((line) => line && !/^[-*_]{3,}$/.test(line))
     .join(' · ')
     .slice(0, max);

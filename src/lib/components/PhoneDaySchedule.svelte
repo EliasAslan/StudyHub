@@ -242,29 +242,31 @@
             </li>
           {/if}
 
+          {#if item.kind === 'free'}
+            <li class="slot-gap" class:current={item.now}>
+              <button
+                class="gap-divider"
+                type="button"
+                aria-label={`${item.now ? `Noch ${item.detail} frei` : `${item.detail} frei`} (${item.from} bis ${item.to}), Lernzeit planen`}
+                on:click={() => planInGap(item.start)}
+              >
+                <span class="gap-line" aria-hidden="true"></span>
+                <span class="gap-label">
+                  {#if item.now}<span class="live-tag">Jetzt</span>{/if}
+                  {item.now ? `Noch ${item.detail} frei` : `${item.detail} frei`}
+                </span>
+                <span class="gap-plus" aria-hidden="true"><Icon name="plus" size={11} stroke={2.2} /></span>
+                <span class="gap-line" aria-hidden="true"></span>
+              </button>
+            </li>
+          {:else}
           <li class="slot {item.kind}" class:past={item.past} class:current={item.now} class:done={item.done}>
             <div class="time-col">
               <span class="t-from">{item.from}</span>
-              {#if item.kind !== 'free'}
-                <span class="t-to">{item.to}</span>
-              {/if}
+              <span class="t-to">{item.to}</span>
             </div>
 
-            {#if item.kind === 'free'}
-              <div class="block free-block">
-                <div class="block-copy">
-                  <span class="block-title">
-                    {#if item.now}<span class="live-tag">Jetzt</span>{/if}
-                    {item.now ? `Noch ${item.detail} frei` : `${item.detail} frei`}
-                  </span>
-                  <span class="block-sub">{item.from} – {item.to}</span>
-                </div>
-                <button class="gap-plan-btn" type="button" on:click={() => planInGap(item.start)}>
-                  <Icon name="plus" size={14} stroke={2.1} />
-                  <span>Planen</span>
-                </button>
-              </div>
-            {:else if item.kind === 'session'}
+            {#if item.kind === 'session'}
               <div class="session-wrap">
                 <button
                   class="block session-block"
@@ -319,6 +321,7 @@
               </div>
             {/if}
           </li>
+          {/if}
         {/each}
 
         {#if isToday && nowIndex === -1 && !hasNowItem && schedule.length}
@@ -380,11 +383,9 @@
   /* ---- All-day / due card ---- */
   .allday-card,
   .sched-card {
-    border: 1px solid var(--rule);
-    border-radius: 18px;
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
-    padding: 12px 14px;
+    border-top: 1px solid var(--rule-soft);
+    background: transparent;
+    padding: 8px 0 4px;
   }
   .eyebrow {
     margin-bottom: 8px;
@@ -518,8 +519,8 @@
     justify-content: center;
     gap: 2px;
     min-width: 0;
-    min-height: 52px;
-    padding: 9px 12px 9px 15px;
+    min-height: 50px;
+    padding: 8px 12px 8px 15px;
     border: 0;
     border-radius: 13px;
     color: var(--ink);
@@ -527,6 +528,10 @@
     text-align: left;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .block:active {
+    transform: scale(0.97);
   }
   .block:not(.free-block)::before {
     content: '';
@@ -607,47 +612,59 @@
     font-weight: 700;
   }
 
-  .free-block {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 8px 8px 12px;
-    border: 1px dashed var(--rule-strong);
-    background: transparent;
-  }
-  .slot.current .free-block {
-    border-color: color-mix(in srgb, var(--accent) 55%, var(--rule-strong));
-    background: color-mix(in srgb, var(--accent-soft) 35%, transparent);
-  }
-  .block-copy {
+  /* Quiet 1-line inline gap divider */
+  .slot-gap {
     display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .free-block .block-title {
-    color: var(--ink-2);
-    font-weight: 550;
-  }
-  .gap-plan-btn {
-    display: inline-flex;
-    flex: none;
     align-items: center;
-    gap: 4px;
-    min-height: 36px;
-    padding: 0 11px;
+    padding-left: 56px;
+  }
+  .gap-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 24px;
+    padding: 0 2px;
     border: 0;
-    border-radius: 10px;
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-3);
     font: inherit;
-    font-size: var(--text-xs);
-    font-weight: 650;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .gap-plan-btn:active {
-    transform: scale(0.95);
+  .gap-divider:active {
+    transform: scale(0.97);
+    opacity: 0.75;
+  }
+  .gap-line {
+    flex: 1;
+    height: 1px;
+    background: var(--rule-soft);
+  }
+  .slot-gap.current .gap-line {
+    background: color-mix(in srgb, var(--accent) 32%, var(--rule-soft));
+  }
+  .gap-label {
+    flex: none;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .slot-gap.current .gap-label {
+    color: var(--ink-2);
+  }
+  .gap-plus {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--ink-2);
+    flex: none;
   }
 
   .play-btn {
@@ -663,9 +680,17 @@
     color: var(--accent-ink);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .play-btn:active {
-    transform: scale(0.93);
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .block,
+    .gap-divider,
+    .play-btn {
+      transition: none;
+    }
   }
 
   .now-bar {

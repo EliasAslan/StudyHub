@@ -43,6 +43,7 @@
   let done = false;
   let steps = [];
   let newStep = '';
+  let moreOpen = false;
 
   let dateTouched = false;
   let moduleTouched = false;
@@ -66,6 +67,7 @@
       important = Boolean(homework.important);
       done = Boolean(homework.done);
       steps = (homework.subtasks || []).map((s) => ({ ...s }));
+      moreOpen = Boolean(recurrence !== 'none' || steps.length || important);
       dateTouched = true;
       moduleTouched = true;
       estimateTouched = true;
@@ -80,6 +82,7 @@
       important = false;
       done = false;
       steps = [];
+      moreOpen = false;
       // A date from the context (calendar day) is a default: a date typed in the title still wins.
       dateTouched = false;
       moduleTouched = Boolean(initialModuleId || lockModule);
@@ -113,6 +116,11 @@
   $: shownDue = (!dateTouched && parsed?.dueDate) || dueDate;
   $: shownModule = (!moduleTouched && parsed?.moduleId) || moduleId || '';
   $: shownEstimate = estimate !== '' ? Number(estimate) : (!estimateTouched && parsed?.estimateMinutes) || 0;
+  $: effectiveImportant = (!homework && !importantTouched && parsed?.important) ? true : important;
+  $: moreCount =
+    (recurrence !== 'none' ? 1 : 0) +
+    (steps.length ? 1 : 0) +
+    (effectiveImportant ? 1 : 0);
 
   function defaultDueDate() {
     const d = new Date();
@@ -295,34 +303,24 @@
       </div>
     {/if}
 
-    <div class="two">
-      {#if !lockModule}
-        <label class="field">
-          <span>Modul</span>
-          <select
-            class="select"
-            value={shownModule}
-            on:change={(e) => {
-              moduleId = e.currentTarget.value;
-              moduleTouched = true;
-            }}
-          >
-            <option value="">Kein Modul</option>
-            {#each modules as m (m.id)}
-              <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
-            {/each}
-          </select>
-        </label>
-      {/if}
+    {#if !lockModule}
       <label class="field">
-        <span>Wiederholen</span>
-        <select class="select" bind:value={recurrence}>
-          {#each RECURRENCE_OPTIONS as option (option.value)}
-            <option value={option.value}>{option.label}</option>
+        <span>Modul</span>
+        <select
+          class="select"
+          value={shownModule}
+          on:change={(e) => {
+            moduleId = e.currentTarget.value;
+            moduleTouched = true;
+          }}
+        >
+          <option value="">Kein Modul</option>
+          {#each modules as m (m.id)}
+            <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
           {/each}
         </select>
       </label>
-    </div>
+    {/if}
 
     <fieldset class="field plain">
       <legend>Aufwand</legend>
@@ -354,47 +352,78 @@
       </div>
     </fieldset>
 
-    <fieldset class="field plain">
-      <legend>Teilaufgaben</legend>
-      {#if steps.length}
-        <ul class="step-edit">
-          {#each steps as step (step.id)}
-            <li>
-              <input type="checkbox" bind:checked={step.done} aria-label={`${step.text} erledigt`} />
-              <input class="input" bind:value={step.text} aria-label="Teilaufgabe" />
-              <button class="icon-btn icon-btn-sm icon-btn-danger" type="button" aria-label={`${step.text} entfernen`} on:click={() => removeStep(step.id)}>
-                <Icon name="x" size={14} />
-              </button>
-            </li>
-          {/each}
-        </ul>
+    <div class="more-block">
+      <button
+        class="more-toggle"
+        type="button"
+        aria-expanded={moreOpen}
+        aria-controls="{uid}-more"
+        on:click={() => (moreOpen = !moreOpen)}
+      >
+        <span>Weitere Optionen</span>
+        {#if moreCount && !moreOpen}
+          <span class="more-badge mono">{moreCount}</span>
+        {/if}
+        <span class="more-chev" class:open={moreOpen} aria-hidden="true">
+          <Icon name="chevronDown" size={14} />
+        </span>
+      </button>
+
+      {#if moreOpen}
+        <div class="more-body" id="{uid}-more">
+          <label class="field">
+            <span>Wiederholen</span>
+            <select class="select" bind:value={recurrence}>
+              {#each RECURRENCE_OPTIONS as option (option.value)}
+                <option value={option.value}>{option.label}</option>
+              {/each}
+            </select>
+          </label>
+
+          <fieldset class="field plain">
+            <legend>Teilaufgaben</legend>
+            {#if steps.length}
+              <ul class="step-edit">
+                {#each steps as step (step.id)}
+                  <li>
+                    <input type="checkbox" bind:checked={step.done} aria-label={`${step.text} erledigt`} />
+                    <input class="input" bind:value={step.text} aria-label="Teilaufgabe" />
+                    <button class="icon-btn icon-btn-sm icon-btn-danger" type="button" aria-label={`${step.text} entfernen`} on:click={() => removeStep(step.id)}>
+                      <Icon name="x" size={14} />
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <div class="step-add">
+              <input
+                class="input"
+                bind:value={newStep}
+                placeholder="Nächster Schritt"
+                aria-label="Neue Teilaufgabe"
+                on:keydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStep(); } }}
+              />
+              <button class="btn btn-sm" type="button" disabled={!newStep.trim()} on:click={addStep}>Hinzufügen</button>
+            </div>
+          </fieldset>
+
+          <label class="check-row">
+            <input type="checkbox" bind:checked={important} on:change={() => (importantTouched = true)} />
+            <span>Wichtig</span>
+          </label>
+        </div>
       {/if}
-      <div class="step-add">
-        <input
-          class="input"
-          bind:value={newStep}
-          placeholder="Nächster Schritt"
-          aria-label="Neue Teilaufgabe"
-          on:keydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStep(); } }}
-        />
-        <button class="btn btn-sm" type="button" disabled={!newStep.trim()} on:click={addStep}>Hinzufügen</button>
-      </div>
-    </fieldset>
+    </div>
 
-    {#if homework}<ItemNotes kind="homework" id={homework.id} on:open={(e) => openNote(e.detail)} />{/if}
-
-    <div class="checks">
-      <label class="check-row">
-        <input type="checkbox" bind:checked={important} on:change={() => (importantTouched = true)} />
-        <span>Wichtig</span>
-      </label>
-      {#if homework}
+    {#if homework}
+      <ItemNotes kind="homework" id={homework.id} on:open={(e) => openNote(e.detail)} />
+      <div class="checks">
         <label class="check-row">
           <input type="checkbox" bind:checked={done} />
           <span>Erledigt</span>
         </label>
-      {/if}
-    </div>
+      </div>
+    {/if}
   </form>
 
   <svelte:fragment slot="footer">
@@ -436,11 +465,6 @@
   .stack {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-  }
-  .two {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
     gap: var(--space-3);
   }
   .due-row {
@@ -504,8 +528,55 @@
     font-size: var(--text-sm);
     cursor: pointer;
   }
+  .more-block {
+    border-top: 1px solid var(--rule);
+    padding-top: var(--space-2);
+  }
+  .more-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .more-toggle:hover {
+      color: var(--ink);
+    }
+  }
+  .more-badge {
+    font-size: 0.6875rem;
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .more-chev {
+    display: inline-flex;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .more-chev.open {
+    transform: rotate(180deg);
+  }
+  .more-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .more-toggle,
+    .more-chev {
+      transition: none;
+    }
+  }
   @media (max-width: 520px) {
-    .two,
     .due-row {
       grid-template-columns: 1fr;
     }

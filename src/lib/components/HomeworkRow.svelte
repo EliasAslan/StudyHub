@@ -1,6 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte';
-  import { appState, moduleTitle, updateHomework, toggleSubtask, addSubtask } from '../stores/app.js';
+  import { appState, moduleTitle, moduleColors, updateHomework, toggleSubtask, addSubtask } from '../stores/app.js';
   import { tick } from 'svelte';
   import { MAX_SUBTASKS } from '../data/entities.js';
   import { formatDate, relativeDayLabel, daysUntil, addDays, todayKey } from '../data/dates.js';
@@ -23,6 +23,8 @@
   export let hw;
   /** Shared clock value so due labels roll over at midnight. */
   export let now = new Date();
+  /** Section context from Homework.svelte: 'overdue' | 'today' | 'tomorrow' | 'week' | 'later' | 'none' | 'done' | ''. */
+  export let group = '';
   /** Selection mode (bulk actions): the box and the row select instead. */
   export let selecting = false;
   export let selected = false;
@@ -30,11 +32,21 @@
 
   $: days = hw.dueDate ? daysUntil(hw.dueDate, now) : null;
   $: overdue = !hw.done && days !== null && days < 0;
-  $: module = hw.moduleId ? moduleTitle($appState, hw.moduleId) : '';
+  $: mod = hw.moduleId ? ($appState.modules || []).find((m) => m.id === hw.moduleId) : null;
+  $: modLabel = mod ? mod.code || mod.title : hw.moduleId ? moduleTitle($appState, hw.moduleId) : '';
+  $: modColor = mod ? $moduleColors.get(mod.id) : '';
   $: recurrenceLabel = describeRecurrence(hw.recurrence);
   $: steps = subtaskCount(hw);
   $: noteCount = notesForItem($appState, 'homework', hw.id, $noteLinkIndex).length;
   $: nextSession = hw.done ? null : nextSessionFor($appState, 'homework', hw.id, now);
+  $: overdueLabel = overdue ? (Math.abs(days) === 1 ? '1 Tag' : `${Math.abs(days)} Tage`) : '';
+  $: showDueTrail =
+    group === 'overdue'
+      ? Boolean(overdueLabel)
+      : group === 'today' || group === 'tomorrow' || group === 'none'
+        ? false
+        : Boolean(hw.dueDate);
+  $: hasSubMeta = Boolean(modLabel || recurrenceLabel || noteCount || nextSession || (!group && !hw.dueDate));
   let stepsOpen = false;
   let newStep = '';
   let stepInput;
@@ -165,21 +177,40 @@
     use:hint={{ text: selecting ? '' : 'Bearbeiten' }}
   >
     <span class="title">{#if hw.important}<span class="imp" aria-label="Wichtig"><Icon name="star" size={12} /></span>{/if}{hw.title}</span>
-    <span class="meta">
-      {#if module}<span class="module">{module}</span>{/if}
-      {#if hw.dueDate}
-        <span class="due mono">{formatDate(hw.dueDate, 'short')}</span>
-        {#if !hw.done && relativeDayLabel(hw.dueDate, now)}
-          <span class="rel" class:overdue-text={overdue}>{relativeDayLabel(hw.dueDate, now)}</span>
+    {#if hasSubMeta}
+      <span class="meta">
+        {#if modLabel}
+          <span class="module">
+            {#if modColor}<i class="mod-dot" style:background={modColor} aria-hidden="true"></i>{/if}
+            {modLabel}
+          </span>
         {/if}
-      {:else}
-        <span class="rel">ohne Datum</span>
-      {/if}
-      {#if recurrenceLabel}<span class="recur">{recurrenceLabel}</span>{/if}
-      {#if hw.estimateMinutes}<span class="est">≈ {formatMinutes(hw.estimateMinutes)}</span>{/if}
-      {#if noteCount}<span class="noted"><Icon name="notes" size={12} /> {noteCount === 1 ? 'Notiz' : `${noteCount} Notizen`}</span>{/if}
-      {#if nextSession}<span class="planned">geplant {sessionLabel(nextSession)}</span>{/if}
-    </span>
+        {#if !group && !hw.dueDate}
+          <span class="rel">ohne Datum</span>
+        {/if}
+        {#if recurrenceLabel}<span class="recur">{recurrenceLabel}</span>{/if}
+        {#if noteCount}<span class="noted"><Icon name="notes" size={12} /> {noteCount === 1 ? 'Notiz' : `${noteCount} Notizen`}</span>{/if}
+        {#if nextSession}<span class="planned">geplant {sessionLabel(nextSession)}</span>{/if}
+      </span>
+    {/if}
+    {#if showDueTrail || hw.estimateMinutes}
+      <span class="body-trail">
+        {#if showDueTrail}
+          {#if group === 'overdue'}
+            <span class="overdue-pill">{overdueLabel}</span>
+          {:else if group === 'week' || group === 'later' || group === 'done'}
+            <span class="due">{formatDate(hw.dueDate, 'short')}</span>
+          {:else}
+            <span class="due" class:overdue-text={overdue}>
+              {!hw.done && relativeDayLabel(hw.dueDate, now) ? relativeDayLabel(hw.dueDate, now) : formatDate(hw.dueDate, 'short')}
+            </span>
+          {/if}
+        {/if}
+        {#if hw.estimateMinutes}
+          <span class="est">{formatMinutes(hw.estimateMinutes)}</span>
+        {/if}
+      </span>
+    {/if}
   </button>
 
   {#if steps.total}
@@ -283,9 +314,9 @@
     display: inline-flex;
     flex: none;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     height: 30px;
-    padding: 0 10px;
+    padding: 0 9px;
     border: 1px solid var(--rule);
     border-radius: var(--radius-medium);
     background: var(--surface);
@@ -293,18 +324,30 @@
     font-size: var(--text-xs);
     font-weight: 500;
     text-decoration: none;
-    opacity: 0.78;
+    opacity: 0;
     pointer-events: auto;
-    transition: opacity 140ms var(--ease-out), border-color var(--motion-quick), color var(--motion-quick);
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
   }
-  .hw-row:hover .focus-btn,
+  .focus-btn:active {
+    transform: scale(0.97);
+  }
+  @media (hover: none) {
+    .focus-btn {
+      opacity: 1;
+    }
+  }
   .hw-row:focus-within .focus-btn,
   .hw-row.menu-open .focus-btn {
     opacity: 1;
   }
-  .hw-row .focus-btn:hover {
-    border-color: var(--accent);
-    color: var(--accent-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .hw-row:hover .focus-btn {
+      opacity: 1;
+    }
+    .hw-row .focus-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent-strong);
+    }
   }
   .more-btn {
     display: grid;
@@ -317,18 +360,26 @@
     border-radius: var(--radius-medium);
     background: none;
     color: var(--ink-3);
-    transition: background-color var(--motion-quick), color var(--motion-quick);
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
   }
-  .more-btn:hover,
+  .more-btn:active {
+    transform: scale(0.97);
+  }
   .more-btn[aria-expanded='true'] {
     background: var(--surface);
     color: var(--ink);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .more-btn:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
   }
 
   /* Phone mode: icon-only focus button, a sheet for ⋯; rows can be swiped. */
   :global(:root[data-phone]) .focus-btn {
     justify-content: center;
-    width: 44px;
+    width: 40px;
     height: 44px;
     padding: 0;
     border: 0;
@@ -341,7 +392,7 @@
     display: none;
   }
   :global(:root[data-phone]) .more-btn {
-    width: 44px;
+    width: 40px;
     height: 44px;
   }
   /* Quick actions: shown while the pointer is on the row (never in phone mode). */
@@ -351,10 +402,14 @@
     align-items: center;
     gap: 2px;
   }
-  .hw-row:hover .quick,
   .hw-row:focus-within .quick,
   .hw-row.menu-open .quick {
     display: flex;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hw-row:hover .quick {
+      display: flex;
+    }
   }
   :global(:root[data-phone]) .quick {
     display: none;
@@ -369,11 +424,16 @@
     border-radius: 8px;
     background: none;
     color: var(--ink-3);
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
   }
-  .quick-btn:hover {
-    background: var(--surface);
-    color: var(--ink);
+  .quick-btn:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .quick-btn:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
   }
   .quick-btn.on {
     color: var(--warn);
@@ -404,6 +464,9 @@
     background: var(--frame);
     transform: translateX(var(--swipe-x, 0));
     transition: transform 220ms var(--ease-out);
+  }
+  :global(:root[data-phone] .urgent-list) .hw-row {
+    background: color-mix(in srgb, var(--warn-soft) 45%, var(--surface));
   }
   :global(.hw-wrap.swiping) .hw-row {
     transition: none;
@@ -450,12 +513,14 @@
     font: inherit;
     font-size: var(--text-base);
     text-align: left;
+    transition: transform 150ms var(--ease-out);
   }
   .sheet-actions button :global(svg) {
     color: var(--ink-2);
   }
   .sheet-actions button:active {
     background: var(--surface-2);
+    transform: scale(0.98);
   }
   .sheet-actions .danger,
   .sheet-actions .danger :global(svg) {
@@ -465,12 +530,14 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    min-height: 56px;
+    min-height: 50px;
     padding: 2px var(--space-1);
     border-radius: var(--radius-2);
   }
-  .hw-row:hover {
-    background: var(--surface-2);
+  @media (hover: hover) and (pointer: fine) {
+    .hw-row:hover {
+      background: var(--surface-2);
+    }
   }
   .check {
     display: grid;
@@ -486,15 +553,20 @@
   .box {
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: 21px;
+    height: 21px;
     border: 1.5px solid var(--rule-strong);
     border-radius: 7px;
     background: var(--surface);
-    transition: background var(--motion), border-color var(--motion);
+    transition: transform 150ms var(--ease-out);
   }
-  .check:hover .box {
-    border-color: var(--accent);
+  .check:active .box {
+    transform: scale(0.92);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .check:hover .box {
+      border-color: var(--accent);
+    }
   }
   .done .box {
     background: var(--accent);
@@ -506,19 +578,21 @@
     gap: 4px;
   }
   .body {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
+    row-gap: 2px;
     flex: 1;
     min-width: 0;
     min-height: 44px;
     border: 0;
     background: transparent;
-    padding: var(--space-1) var(--space-1);
+    padding: 6px var(--space-1);
     text-align: left;
   }
   .title {
+    grid-column: 1;
     font-size: var(--text-sm);
     font-weight: 550;
     line-height: 1.3;
@@ -529,24 +603,79 @@
     text-decoration: line-through;
   }
   .meta {
+    grid-column: 1;
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 8px;
+    align-items: center;
+    gap: 2px 10px;
     font-size: var(--text-xs);
     color: var(--ink-3);
   }
-  .meta > span + span::before {
-    content: '·';
-    margin-right: 8px;
-    color: var(--ink-3);
-    font-weight: 400;
+  .body-trail {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  :global(:root[data-phone]) .body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 10px;
+  }
+  :global(:root[data-phone]) .title {
+    flex: 1 0 100%;
+  }
+  :global(:root[data-phone]) .body-trail {
+    justify-content: flex-start;
+  }
+  @media (max-width: 560px) {
+    .body {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 3px 10px;
+    }
+    .title {
+      flex: 1 0 100%;
+    }
+    .body-trail {
+      justify-content: flex-start;
+    }
   }
   .module {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     color: var(--ink-2);
+    font-weight: 500;
+  }
+  .mod-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .due {
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .overdue-pill {
+    padding: 2px 7px;
+    border-radius: var(--radius-1);
+    background: color-mix(in srgb, var(--danger-soft) 75%, transparent);
+    color: var(--danger);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   .overdue-text {
-    color: var(--warn);
+    color: var(--danger);
     font-weight: 600;
   }
   .imp {
@@ -558,24 +687,30 @@
   .imp :global(svg) {
     fill: currentColor;
   }
-  .est,
-  .planned {
-    color: var(--ink-2);
+  .est {
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
   .planned {
     color: var(--accent);
   }
   .steps {
     flex: none;
-    min-width: 40px;
-    height: 28px;
-    padding: 0 8px;
+    min-width: 38px;
+    height: 26px;
+    padding: 0 7px;
     border: 1px solid var(--rule);
     border-radius: var(--radius-1);
     background: var(--surface);
     color: var(--ink-2);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
+    transition: transform 150ms var(--ease-out);
+  }
+  .steps:active {
+    transform: scale(0.97);
   }
   .steps[aria-expanded='true'] {
     border-color: var(--accent);
@@ -621,5 +756,16 @@
   .step.done span {
     color: var(--ink-3);
     text-decoration: line-through;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .focus-btn,
+    .more-btn,
+    .quick-btn,
+    .box,
+    .steps,
+    .sheet-actions button,
+    :global(:root[data-phone]) .hw-row {
+      transition: none;
+    }
   }
 </style>

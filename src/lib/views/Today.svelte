@@ -20,8 +20,9 @@
     cloudUpdateReminder,
   } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
+  import { todayChoice, choiceFor } from '../stores/viewPrefs.js';
   import { checklistForDay } from '../data/checklist.js';
-  import { dayContext, lookAhead } from '../data/today.js';
+  import { dayContext, lookAhead, recommendNext } from '../data/today.js';
   import { formatMinutes } from '../data/planning.js';
   import { now as clockNow } from '../stores/clock.js';
   import { todayKey, daysBetween } from '../data/dates.js';
@@ -49,6 +50,8 @@
   $: today = todayKey(dayNow);
   $: focusOnly = !!$appState.settings.focusOnly;
   $: context = dayContext($planningState, dayNow);
+  $: spotlight = recommendNext($planningState, dayNow, choiceFor($todayChoice, today)).primary;
+  $: spotlightHomeworkId = spotlight?.kind === 'homework' ? spotlight.id : null;
   $: ownItems = checklistForDay($appState, dayNow).items.filter((item) => item.kind !== 'homework');
   $: pendingChanges = Number($appState.settings.changeCount) || 0;
   $: isFresh = !($appState.modules || []).length && !($appState.homework || []).length && !($appState.exams || []).length && !($appState.lessons || []).length;
@@ -68,13 +71,6 @@
   $: nextExamModule = nextExam?.moduleId ? ($appState.modules || []).find((m) => m.id === nextExam.moduleId) : null;
   $: aheadSummary = $mobileMode ? lookAhead($planningState, dayNow) : null;
   $: aheadAlertCount = aheadSummary ? aheadSummary.attention.filter((r) => r.needsAction).length : 0;
-
-  function formatExamCountdown(days) {
-    if (days === null) return 'Keine';
-    if (days === 0) return 'Heute';
-    if (days === 1) return 'Morgen';
-    return `in ${days} T.`;
-  }
 
   function openCapture(mode) {
     requestCapture(mode);
@@ -103,13 +99,10 @@
     <header class="phone-head">
       <div class="phone-head-top">
         <div class="phone-head-copy">
-          <p class="phone-date">{dayMonth.format(dayNow)}</p>
-          <div class="phone-title-row">
-            <h1>Heute</h1>
-            <span class="phone-status" class:warn={context.overloaded}>
-              {context.overloaded ? 'Voller Tag' : context.title}
-            </span>
-          </div>
+          <h1>Heute</h1>
+          <p class="phone-date">
+            <span>{dayMonth.format(dayNow)}</span>{#if context.overloaded}<span class="sep" aria-hidden="true">·</span><span class="phone-warn">Voller Tag</span>{/if}
+          </p>
         </div>
         <button
           class="focus-pill phone-focus-btn"
@@ -123,7 +116,9 @@
           <Icon name="essentials" size={17} />
         </button>
       </div>
-      <p class="phone-context">{context.line}</p>
+      {#if focusOnly}
+        <p class="phone-context">{context.line}</p>
+      {/if}
     </header>
   {:else}
     <header class="page-head">
@@ -162,55 +157,54 @@
 
   {#if isFresh}
     <section class="start" class:phone-card={$mobileMode} aria-labelledby="start-title">
-      <h2 id="start-title">Los geht’s</h2>
-      <p>Drei Schritte, dann sagt dir Heute jeden Tag, was als Nächstes dran ist.</p>
-      <ol>
-        <li><button class="text-btn" type="button" on:click={() => openCapture('module')}>Modul anlegen</button><span>Fächer oder Module, denen du alles zuordnest.</span></li>
-        <li><a class="text-btn" href="#/settings/schedule">Stundenplan eintragen</a><span>Dann kennt Heute deine Lektionen und deine freie Zeit.</span></li>
-        <li><button class="text-btn" type="button" on:click={() => openCapture('homework')}>Erste Hausaufgabe erfassen</button><span>Mit Datum und geschätzter Zeit, damit sie rechtzeitig vorgeschlagen wird.</span></li>
-      </ol>
+      <div class="start-lead">
+        <h2 id="start-title">Los geht’s</h2>
+        <p>Erfasse zuerst eine anstehende Aufgabe — Heute zeigt dir dann direkt, was als Nächstes dran ist.</p>
+        <div class="start-cta">
+          <button class="btn btn-primary" type="button" on:click={() => openCapture('homework')}>
+            <Icon name="plus" size={16} /> Erste Hausaufgabe erfassen
+          </button>
+        </div>
+        <div class="start-optional">
+          <span class="start-opt-label">Optional danach:</span>
+          <button class="text-btn" type="button" on:click={() => openCapture('module')}>Modul anlegen</button>
+          <span class="start-sep" aria-hidden="true">·</span>
+          <a class="text-btn" href="#/settings/schedule">Stundenplan eintragen</a>
+        </div>
+      </div>
+      {#if !$mobileMode}
+        <aside class="start-preview" aria-label="Beispiel einer Empfehlung">
+          <div class="preview-head">
+            <span class="preview-tag">Beispiel</span>
+            <span class="preview-eyebrow">Als Nächstes · MAT</span>
+          </div>
+          <p class="preview-title">Übungsblatt 4 fertig rechnen</p>
+          <p class="preview-meta">Morgen fällig · 30 Min · passt in deine freie Zeit</p>
+          <div class="preview-actions" aria-hidden="true">
+            <span class="preview-btn primary">Fokus starten</span>
+            <span class="preview-btn">Erledigt</span>
+          </div>
+        </aside>
+      {/if}
     </section>
   {:else if $mobileMode}
     {#if !focusOnly}
-      <div class="glance-grid" aria-label="Überblick heute">
-        <a class="glance-tile" href="#/calendar?view=day">
-          <span class="glance-k">Frei heute</span>
-          <strong class="glance-v">{context.freeMinutes ? formatMinutes(context.freeMinutes) : '0 Min'}</strong>
-          <span class="glance-s">
-            {#if context.plannedMinutes}
-              {formatMinutes(context.plannedMinutes)} geplant
-            {:else if context.lessonsLeft}
-              noch {context.lessonsLeft} {context.lessonsLeft === 1 ? 'Lektion' : 'Lektionen'}
-            {:else}
-              Tagesplan
-            {/if}
-          </span>
+      <nav class="glance-strip" aria-label="Überblick heute">
+        <a class="g-item" href="#/calendar?view=day">
+          <span class="g-v">{context.freeMinutes ? formatMinutes(context.freeMinutes) : '0 Min'}</span>
+          <span class="g-k">frei</span>
         </a>
-        <a class="glance-tile" class:warn={overdueCount > 0} href="#/homework">
-          <span class="glance-k">Aufgaben</span>
-          <strong class="glance-v">{openHomework.length}</strong>
-          <span class="glance-s">
-            {#if overdueCount}
-              {overdueCount} überfällig
-            {:else if dueTodayCount}
-              {dueTodayCount} heute fällig
-            {:else}
-              offen
-            {/if}
-          </span>
+        <span class="g-sep" aria-hidden="true"></span>
+        <a class="g-item" class:warn={overdueCount > 0} href="#/homework">
+          <span class="g-v">{overdueCount + dueTodayCount}</span>
+          <span class="g-k">{overdueCount ? `fällig (${overdueCount} spät)` : 'fällig'}</span>
         </a>
-        <a class="glance-tile" class:exam-soon={nextExamDays !== null && nextExamDays <= 2} href="#/exams">
-          <span class="glance-k">Prüfung</span>
-          <strong class="glance-v">{formatExamCountdown(nextExamDays)}</strong>
-          <span class="glance-s">
-            {#if nextExam}
-              {nextExamModule?.code || nextExam.title}
-            {:else}
-              alles ruhig
-            {/if}
-          </span>
+        <span class="g-sep" aria-hidden="true"></span>
+        <a class="g-item" class:exam-soon={nextExamDays !== null && nextExamDays <= 2} href="#/exams">
+          <span class="g-v">{nextExam ? (nextExamDays === 0 ? 'Heute' : nextExamDays === 1 ? 'Morgen' : `${nextExamDays} T.`) : '–'}</span>
+          <span class="g-k">{nextExam ? (nextExamModule?.code || 'Prüfung') : 'Prüfungen'}</span>
         </a>
-      </div>
+      </nav>
     {/if}
 
     <NowCard onPlan={planFromNow} />
@@ -265,11 +259,8 @@
 
       {#if phoneTab === 'homework'}
         <div class="phone-card" role="tabpanel" aria-labelledby="homework-title">
-          <div class="phone-card-head">
-            <h2 id="homework-title">Hausaufgaben</h2>
-            <a href="#/homework" class="aside link">Alle</a>
-          </div>
-          <TodayHomework onPlan={planFromAhead} />
+          <h2 id="homework-title" class="sr-only">Hausaufgaben</h2>
+          <TodayHomework onPlan={planFromAhead} excludeId={spotlightHomeworkId} />
           <div class="own-points">
             <h3 id="checklist-title">Checkliste</h3>
             <Checklist
@@ -279,22 +270,19 @@
               on:remove={(e) => deleteChecklistItem(e.detail.id)}
             />
           </div>
+          <a href="#/homework" class="phone-more-link">Alle Hausaufgaben</a>
         </div>
       {:else if phoneTab === 'day'}
         <div class="phone-card" role="tabpanel" aria-labelledby="day-title">
-          <div class="phone-card-head">
-            <h2 id="day-title">Tagesablauf</h2>
-            <a href="#/calendar?view=day" class="aside link">Kalender</a>
-          </div>
+          <h2 id="day-title" class="sr-only">Tagesablauf</h2>
           <DayTimeline onPlan={planFromTimeline} />
+          <a href="#/calendar?view=day" class="phone-more-link">Im Kalender öffnen</a>
         </div>
       {:else}
         <div class="phone-card" role="tabpanel" aria-labelledby="ahead-title">
-          <div class="phone-card-head">
-            <h2 id="ahead-title">Demnächst</h2>
-            <a href="#/calendar?view=agenda" class="aside link">Agenda</a>
-          </div>
+          <h2 id="ahead-title" class="sr-only">Demnächst</h2>
           <LookAhead onPlan={planFromAhead} />
+          <a href="#/calendar?view=agenda" class="phone-more-link">Agenda öffnen</a>
         </div>
       {/if}
 
@@ -319,7 +307,7 @@
             <h2 id="homework-title">Hausaufgaben</h2>
             <a href="#/homework" class="aside link">{openHomework.length > 0 ? `Alle ${openHomework.length}` : 'Alle'}</a>
           </div>
-          <TodayHomework onPlan={planFromAhead} />
+          <TodayHomework onPlan={planFromAhead} excludeId={spotlightHomeworkId} />
           <div class="own-points">
             <h3 id="checklist-title">Checkliste</h3>
             <Checklist
@@ -392,7 +380,7 @@
     margin: 0 auto;
   }
   .today.phone {
-    gap: 16px;
+    gap: 12px;
     margin-top: 0;
   }
 
@@ -404,7 +392,7 @@
   }
   .phone-head-top {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
   }
@@ -412,41 +400,26 @@
     min-width: 0;
     flex: 1;
   }
-  .phone-date {
-    color: var(--ink-2);
-    font-size: var(--text-xs);
-    font-weight: 550;
-  }
-  .phone-title-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    margin-top: 1px;
-  }
-  .phone-title-row h1 {
+  .phone-head-copy h1 {
     font-family: var(--font-display);
     font-size: 1.75rem;
     line-height: 1.15;
     letter-spacing: -0.02em;
   }
-  .phone-status {
+  .phone-date {
+    margin-top: 2px;
     color: var(--ink-2);
     font-size: var(--text-xs);
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 7px;
-    background: var(--surface-2);
+    font-weight: 500;
   }
-  .phone-status.warn {
+  .phone-warn {
     color: var(--warn);
-    background: var(--warn-soft);
+    font-weight: 600;
   }
   .phone-focus-btn {
     width: 40px;
     min-height: 40px;
     border-radius: 12px;
-    margin-top: 2px;
   }
   .phone-context {
     color: var(--ink-2);
@@ -454,78 +427,69 @@
     line-height: 1.4;
   }
 
-  /* 3-tile glance strip */
-  .glance-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .glance-tile {
+  /* Compact hairline metric strip (replaces 3 heavy boxed mono cards) */
+  .glance-strip {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     justify-content: space-between;
-    gap: 2px;
-    min-height: 68px;
-    padding: 10px 12px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
+    gap: 4px;
+    padding: 6px 2px;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+  .g-item {
+    display: inline-flex;
+    flex: 1;
+    min-width: 0;
+    align-items: baseline;
+    justify-content: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0 4px;
+    border-radius: 8px;
     color: var(--ink);
+    font-size: var(--text-xs);
     text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .glance-tile:active {
+  .g-item:active {
+    transform: scale(0.97);
     background: var(--surface-2);
-    transform: scale(0.98);
   }
-  .glance-k {
-    color: var(--ink-2);
-    font-size: 0.75rem;
-    font-weight: 500;
-  }
-  .glance-v {
-    font-family: var(--font-mono);
-    font-size: 1rem;
-    font-weight: 500;
+  .g-v {
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
     color: var(--ink);
+  }
+  .g-k {
+    color: var(--ink-2);
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .glance-s {
-    color: var(--ink-3);
-    font-size: 0.6875rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .g-sep {
+    flex: none;
+    width: 1px;
+    height: 16px;
+    background: var(--rule);
   }
-  .glance-tile.warn {
-    border-color: color-mix(in srgb, var(--warn) 36%, var(--rule));
-  }
-  .glance-tile.warn .glance-v,
-  .glance-tile.warn .glance-s {
+  .g-item.warn .g-v,
+  .g-item.warn .g-k {
     color: var(--warn);
   }
-  .glance-tile.exam-soon {
-    border-color: color-mix(in srgb, var(--ev-exam) 34%, var(--rule));
-  }
-  .glance-tile.exam-soon .glance-v {
+  .g-item.exam-soon .g-v {
     color: var(--ev-exam);
   }
 
-  /* Segmented tab switcher for Tagesablauf / Demnächst / Checkliste */
+  /* Segmented tab switcher for Aufgaben / Ablauf / Demnächst */
   .phone-switcher {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
+    gap: 2px;
+    padding: 3px;
+    border-radius: 10px;
     background: var(--surface-2);
   }
   .phone-tab {
@@ -536,7 +500,7 @@
     min-height: 36px;
     padding: 0 8px;
     border: 0;
-    border-radius: var(--radius-medium);
+    border-radius: 8px;
     background: transparent;
     color: var(--ink-2);
     font: inherit;
@@ -544,11 +508,15 @@
     font-weight: 500;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color var(--motion-quick), color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-tab:active {
+    transform: scale(0.97);
   }
   .phone-tab.active {
     background: var(--seg-thumb);
     color: var(--ink);
+    font-weight: 600;
     box-shadow: var(--card-shadow);
   }
   .tab-count {
@@ -574,27 +542,46 @@
     color: var(--warn);
   }
 
-  /* Cohesive mobile card surface */
+  /* Flat calm mobile section (no nested card-in-card soup) */
   .phone-card {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 16px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
+    gap: 10px;
+    padding: 4px 0 0;
   }
   .phone-card-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
   }
   .phone-card-head h2 {
     font-size: 1rem;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.01em;
+  }
+  .phone-card-head .aside.link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 6px;
+    margin: -6px -6px -6px 0;
+    border-radius: 8px;
+  }
+  .phone-more-link {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 2px;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 550;
+    text-decoration: none;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-more-link:active {
+    transform: scale(0.97);
   }
 
   /* Horizontal quick links rail */
@@ -625,8 +612,10 @@
     text-decoration: none;
     white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .phone-link-chip:active {
+    transform: scale(0.97);
     background: var(--surface-2);
   }
   .phone-link-chip :global(svg) {
@@ -696,11 +685,11 @@
     font-size: var(--text-sm);
     font-weight: 550;
     box-shadow: var(--card-shadow);
-    transition: background var(--motion-quick), border-color var(--motion-quick);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .quick-add:hover,
-  .focus-pill:hover {
-    background: var(--surface-2);
+  .quick-add:active,
+  .focus-pill:active {
+    transform: scale(0.97);
   }
   .focus-pill {
     width: 34px;
@@ -800,43 +789,54 @@
     font-weight: 550;
     text-decoration: none;
   }
-  .link:hover {
-    color: var(--accent-strong);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
 
   /* ---------- first start ---------- */
   .start {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(260px, 0.9fr);
+    gap: var(--space-6);
+    align-items: start;
+    padding: var(--space-5);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-large);
+    background: var(--surface);
+  }
+  .start.phone-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .start-lead {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
-  .start h2 {
+  .start-lead h2 {
     font-size: 1.25rem;
+    letter-spacing: -0.02em;
   }
-  .start > p {
+  .start-lead > p {
     color: var(--ink-2);
     font-size: var(--text-sm);
+    line-height: 1.5;
+    max-width: 44ch;
   }
-  .start ol {
+  .start-cta {
+    margin-top: 4px;
+  }
+  .start-optional {
     display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin: 8px 0 0;
-    padding-left: 1.4em;
-  }
-  .start li {
-    padding-left: 4px;
-  }
-  .start li::marker {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-top: 4px;
+    font-size: var(--text-xs);
     color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
   }
-  .start li span {
-    display: block;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
+  .start-opt-label {
+    color: var(--ink-3);
+  }
+  .start-sep {
+    color: var(--rule-strong);
   }
   .text-btn {
     padding: 0;
@@ -844,13 +844,79 @@
     background: none;
     color: var(--accent-strong);
     font: inherit;
-    font-weight: 600;
+    font-weight: 500;
     text-decoration: none;
     cursor: pointer;
   }
-  .text-btn:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  @media (hover: hover) and (pointer: fine) {
+    .text-btn:hover {
+      text-decoration: underline;
+    }
+  }
+  .start-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 18px;
+    border: 1px dashed var(--rule-strong);
+    border-radius: var(--radius-medium);
+    background: var(--surface-2);
+    opacity: 0.86;
+  }
+  .preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .preview-tag {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink-3);
+    border: 1px solid var(--rule);
+  }
+  .preview-eyebrow {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--accent-strong);
+  }
+  .preview-title {
+    margin: 2px 0 0;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .preview-meta {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--ink-2);
+  }
+  .preview-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .preview-btn {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--rule-strong);
+    background: var(--surface);
+    color: var(--ink-2);
+  }
+  .preview-btn.primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  @media (max-width: 780px) {
+    .start {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   /* ---------- links ---------- */
@@ -873,8 +939,21 @@
   .link-item :global(svg) {
     color: var(--link-color, var(--ink-2));
   }
-  .link-item:hover {
-    color: var(--accent-strong);
+
+  @media (hover: hover) and (pointer: fine) {
+    .quick-add:hover,
+    .focus-pill:hover {
+      background: var(--surface-2);
+    }
+    .link:hover,
+    .text-btn:hover {
+      color: var(--accent-strong);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .link-item:hover {
+      color: var(--accent-strong);
+    }
   }
 
   /* ---------- small screens ---------- */
@@ -895,6 +974,24 @@
     }
     .head-actions {
       padding-top: 2px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .g-item,
+    .phone-tab,
+    .phone-more-link,
+    .phone-link-chip,
+    .quick-add,
+    .focus-pill {
+      transition: none;
+    }
+    .g-item:active,
+    .phone-tab:active,
+    .phone-more-link:active,
+    .phone-link-chip:active,
+    .quick-add:active,
+    .focus-pill:active {
+      transform: none;
     }
   }
 </style>
