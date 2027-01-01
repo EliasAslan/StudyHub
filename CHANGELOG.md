@@ -6,6 +6,17 @@ automatisch eine GitHub-Release `vX.Y.Z` mit diesem Abschnitt an. Die Versionsnu
 `package.json`.
 Die Desktop-App hat ihren eigenen Changelog: [desktop/companion/CHANGELOG.md](desktop/companion/CHANGELOG.md).
 
+## 2.26.0
+
+_01.01.2027_
+
+- **Neues Handy-Layout:** Ruhigere Seiten ohne überladene Kartenränder, abgestimmte Oberflächenfarben in Hell und Dunkel und grössere Tippflächen (mindestens 44 px) in Navigation, Filtern, Kalender und Checklisten.
+- **Überarbeitete Navigationsleiste & Schnellaktionen:** Die untere Leiste unterstützt jetzt ein schwebendes Dock oder eine angedockte Leiste über die volle Breite. Der mittlere +-Knopf öffnet ein aufgeräumtes Erfassen-Menü ohne doppelte Suche.
+- **Heute auf dem Handy:** «Als Nächstes» steht wieder klar im Mittelpunkt, begleitet von einer dezenten Tagesbilanz («erledigt / fokussiert»), einem Zeitfilter («≤ 15′ / 30′ / 60′») unter «Andere wählen» und feinen Tabs statt schwerer Kästchen.
+- **Wischgesten & flüssigere Physik:** Auf dem Handy wischst du direkt zwischen den Bereichen auf Heute sowie zwischen Hausaufgaben und Prüfungen. Untere Menüs und Wischzeilen folgen dem Finger mit weichem Widerstand, reagieren auf schnelle Wischbewegungen und geben dezentes haptisches Feedback.
+- **Prüfungen:** Die Vorbereitung der nächsten Prüfung zeigt neu einzelne Lernblöcke (erledigt vs. geplant) statt nur einer dünnen Linie.
+- **Gerätespezifische Handy-Einstellungen:** Unter Einstellungen → Darstellung → Handy-Layout wählst du für jedes Gerät getrennt Navigationsleiste (Schwebend / Angedockt), Listen-Dichte (Normal / Kompakt), Kalender-Startansicht und «Ruhiges Heute».
+
 ## 2.25.0
 
 _31.12.2026_
