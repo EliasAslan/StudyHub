@@ -20,7 +20,7 @@
   import { lessonsInForce } from '../data/timetables.js';
   import { now as clockNow } from '../stores/clock.js';
   import { toast } from '../stores/toast.js';
-  import { calendarPrefs, calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref, textSizePref, TEXT_SIZES } from '../stores/viewPrefs.js';
+  import { calendarPrefs, calendarExperiencePref, resolveCalendarExperience, layoutPref, mobilePref, normalizeMobilePref, textSizePref, TEXT_SIZES } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
   import { cloud, signIn, signUp, signOut, resetPassword, runSync, loadCloud } from '../stores/cloud.js';
   import { explainAuthError } from '../services/account.js';
@@ -52,6 +52,10 @@
   let busy = false;
 
   $: chromeTone = $layoutPref.tone || 'neutral';
+  $: mp = normalizeMobilePref($mobilePref);
+  function patchMobilePref(patch) {
+    mobilePref.update((prev) => ({ ...normalizeMobilePref(prev), ...patch }));
+  }
 
   // Design back to how a new install looks; data stays untouched.
   $: calendarExpMode = resolveCalendarExperience($calendarExperiencePref);
@@ -681,26 +685,93 @@
 
   <section class="card section compact-section" id="settings-phone" aria-labelledby="phone-label">
     <div class="section-title">
-      <h2 id="phone-label">Handy-Modus</h2>
-      <span class="hint">gilt für dieses Gerät</span>
+      <h2 id="phone-label">Handy-Layout</h2>
+      <span class="hint">gilt nur für dieses Gerät</span>
     </div>
     <p class="phone-text">
-      Dock und Schnellaktionen fürs Handy. «Automatisch» erkennt Touch-Geräte.
+      Eigene Navigation und ruhige Listen fürs Handy — unabhängig von deinem Laptop.
     </p>
-    <div class="segmented phone-seg" role="group" aria-labelledby="phone-label" style:--seg-cols={3} style:--seg-index={Math.max(0, ['auto', 'on', 'off'].indexOf($mobilePref.mode || 'auto'))}>
+    <div class="segmented phone-seg" role="group" aria-labelledby="phone-label" style:--seg-cols={3} style:--seg-index={Math.max(0, ['auto', 'on', 'off'].indexOf(mp.mode))}>
       {#each [{ value: 'auto', label: 'Automatisch' }, { value: 'on', label: 'Immer' }, { value: 'off', label: 'Aus' }] as option (option.value)}
         <button
           class="seg"
-          class:active={($mobilePref.mode || 'auto') === option.value}
+          class:active={mp.mode === option.value}
           type="button"
-          aria-pressed={($mobilePref.mode || 'auto') === option.value}
-          on:click={() => mobilePref.set({ mode: option.value })}
+          aria-pressed={mp.mode === option.value}
+          on:click={() => patchMobilePref({ mode: option.value })}
         >
           {option.label}
         </button>
       {/each}
     </div>
-    <p class="phone-state" aria-live="polite">{$mobileMode ? 'Auf diesem Gerät gerade an.' : 'Auf diesem Gerät gerade aus.'}</p>
+    <p class="phone-state" aria-live="polite">{$mobileMode ? 'Handy-Layout ist auf diesem Gerät aktiv.' : 'Desktop-Layout ist auf diesem Gerät aktiv.'}</p>
+
+    {#if $mobileMode || mp.mode === 'on'}
+      <div class="phone-opts">
+        <div class="layout-block">
+          <div class="setting-row-inline">
+            <div>
+              <span class="accent-label" id="phone-dock-label">Navigationsleiste</span>
+              <span class="setting-sub">Schwebendes Dock oder volle Breite unten</span>
+            </div>
+            <div class="segmented inline cols-2" role="group" aria-labelledby="phone-dock-label" style:--seg-cols={2} style:--seg-index={mp.dock === 'docked' ? 1 : 0}>
+              {#each [{ value: 'floating', label: 'Schwebend' }, { value: 'docked', label: 'Angedockt' }] as opt (opt.value)}
+                <button class="seg" class:active={mp.dock === opt.value} type="button" aria-pressed={mp.dock === opt.value} on:click={() => patchMobilePref({ dock: opt.value })}>
+                  {opt.label}
+                </button>
+              {/each}
+            </div>
+          </div>
+        </div>
+
+        <div class="layout-block">
+          <div class="setting-row-inline">
+            <div>
+              <span class="accent-label" id="phone-density-label">Listen-Dichte</span>
+              <span class="setting-sub">Abstände in Aufgaben und Listen</span>
+            </div>
+            <div class="segmented inline cols-2" role="group" aria-labelledby="phone-density-label" style:--seg-cols={2} style:--seg-index={mp.density === 'compact' ? 1 : 0}>
+              {#each [{ value: 'comfortable', label: 'Normal' }, { value: 'compact', label: 'Kompakt' }] as opt (opt.value)}
+                <button class="seg" class:active={mp.density === opt.value} type="button" aria-pressed={mp.density === opt.value} on:click={() => patchMobilePref({ density: opt.value })}>
+                  {opt.label}
+                </button>
+              {/each}
+            </div>
+          </div>
+        </div>
+
+        <div class="layout-block">
+          <div class="setting-row-inline">
+            <div>
+              <span class="accent-label" id="phone-cal-label">Kalender-Start</span>
+              <span class="setting-sub">Standard-Ansicht in Plan auf diesem Gerät</span>
+            </div>
+            <div class="segmented inline" role="group" aria-labelledby="phone-cal-label" style:--seg-cols={4} style:--seg-index={Math.max(0, ['day', 'week', 'month', 'agenda'].indexOf(mp.calendarStart))}>
+              {#each [{ value: 'day', label: 'Tag' }, { value: 'week', label: 'Woche' }, { value: 'month', label: 'Monat' }, { value: 'agenda', label: 'Agenda' }] as opt (opt.value)}
+                <button class="seg" class:active={mp.calendarStart === opt.value} type="button" aria-pressed={mp.calendarStart === opt.value} on:click={() => { patchMobilePref({ calendarStart: opt.value }); calendarPrefs.update((p) => ({ ...p, view: opt.value })); }}>
+                  {opt.label}
+                </button>
+              {/each}
+            </div>
+          </div>
+        </div>
+
+        <div class="layout-block">
+          <label class="setting-row-inline phone-toggle-row">
+            <div>
+              <span class="accent-label">Ruhiges Heute</span>
+              <span class="setting-sub">Schnell-Links auf Heute ausblenden</span>
+            </div>
+            <input
+              class="phone-switch"
+              type="checkbox"
+              checked={mp.calmToday}
+              on:change={(e) => patchMobilePref({ calmToday: e.currentTarget.checked })}
+            />
+          </label>
+        </div>
+      </div>
+    {/if}
   </section>
 
   {:else if category === 'calendar'}
@@ -1489,6 +1560,51 @@
   }
   .phone-seg {
     max-width: 420px;
+  }
+  .phone-opts {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule-soft);
+  }
+  .phone-toggle-row {
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .phone-switch {
+    position: relative;
+    flex: none;
+    width: 42px;
+    height: 24px;
+    margin: 0;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    appearance: none;
+    cursor: pointer;
+    transition: background var(--motion), border-color var(--motion);
+  }
+  .phone-switch::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--ink-3);
+    transition: transform var(--motion), background var(--motion);
+  }
+  .phone-switch:checked {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .phone-switch:checked::before {
+    background: var(--accent);
+    transform: translateX(18px);
+  }
+  .phone-switch:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .layout-row {
     display: grid;

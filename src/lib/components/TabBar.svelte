@@ -25,7 +25,7 @@
   </a>
   <a class="tab" class:active={!expanded && $route.name === 'homework'} href="#/homework" aria-current={$route.name === 'homework' ? 'page' : undefined}>
     <Icon name="homework" size={20} />
-    <span>Hausaufgaben</span>
+    <span>Aufgaben</span>
   </a>
   <a class="tab" class:active={!expanded && $route.name === 'exams'} href="#/exams" aria-current={$route.name === 'exams' ? 'page' : undefined}>
     <Icon name="exams" size={20} />
@@ -88,8 +88,8 @@
     border-radius: 12px;
     background: transparent;
     color: var(--ink-2);
-    font-size: 10.5px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 550;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
     transition: color var(--motion-quick);

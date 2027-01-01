@@ -1,25 +1,28 @@
 /**
- * Horizontal swipe on a list row (touch only). The row follows the finger;
- * past the threshold, letting go runs the action for that side. Every swipe
- * action also exists as a visible button, so nothing depends on it.
- *
- * - Touches that start near the screen edges are ignored: Android and iOS use
- *   them for "back".
- * - The direction is decided after a few pixels; vertical movement scrolls
- *   the page as usual and cancels the swipe.
- *
- * Usage: use:swipe={{ enabled, right: { label, run }, left: { label, run } }}
- * Sets data-swipe ('right' | 'left'), data-swipe-ready and --swipe-x on the node.
+ * Horizontal swipe on a list row (touch only). The row follows the finger 1:1
+ * via direct GPU transform on the moving child (never an inherited CSS variable
+ * on the wrapper, which would recalculate styles for every descendant per frame).
+ * Includes rubber-band resistance on sides without an action and velocity-aware
+ * commit on quick flicks.
  */
 
 const EDGE = 28; // px kept free for the system back gesture
 const DECIDE = 10; // px before the direction is known
 const RATIO = 0.32; // share of the row width that commits
+const FLICK_VEL = 0.45; // px/ms for a deliberate flick
 
-export function swipeOutcome(dx, width, opts) {
+function rubberband(overshoot, dim = 160, constant = 0.24) {
+  return (overshoot * dim * constant) / (dim + constant * Math.abs(overshoot));
+}
+
+export function swipeOutcome(dx, width, opts, velocity = 0) {
   const side = dx > 0 ? 'right' : 'left';
   if (!opts?.[side]) return null;
-  return Math.abs(dx) >= Math.max(72, width * RATIO) ? side : null;
+  const dist = Math.abs(dx);
+  if (dist >= Math.max(72, width * RATIO)) return side;
+  // A brisk flick past 40px also commits (Apple momentum feel).
+  if (dist >= 40 && Math.abs(velocity) >= FLICK_VEL && Math.sign(velocity) === Math.sign(dx)) return side;
+  return null;
 }
 
 export function swipe(node, options = {}) {
@@ -27,22 +30,35 @@ export function swipe(node, options = {}) {
   let start = null;
   let mode = null; // 'x' | 'y'
   let dx = 0;
+  let lastX = 0;
+  let lastT = 0;
+  let vel = 0;
+
+  function targetRow() {
+    return node.querySelector('.hw-row') || node.firstElementChild || node;
+  }
 
   function reset() {
-    node.style.removeProperty('--swipe-x');
+    const row = targetRow();
+    row.style.transform = '';
     delete node.dataset.swipe;
     delete node.dataset.swipeReady;
     node.classList.remove('swiping');
     start = null;
     mode = null;
     dx = 0;
+    vel = 0;
   }
 
   function down(event) {
     if (!opts.enabled || event.pointerType !== 'touch' || !event.isPrimary) return;
     const w = window.innerWidth;
     if (event.clientX < EDGE || event.clientX > w - EDGE) return;
+    const now = performance.now();
     start = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    lastX = event.clientX;
+    lastT = now;
+    vel = 0;
     mode = null;
   }
 
@@ -62,23 +78,31 @@ export function swipe(node, options = {}) {
         node.setPointerCapture(event.pointerId);
       } catch {}
     }
+
+    const now = performance.now();
+    const dt = now - lastT;
+    if (dt > 0) {
+      const inst = (event.clientX - lastX) / dt;
+      vel = vel * 0.4 + inst * 0.6;
+      lastX = event.clientX;
+      lastT = now;
+    }
+
     const side = mx > 0 ? 'right' : 'left';
-    // No action on that side: resist instead of following.
-    dx = opts[side] ? mx : mx / 6;
-    node.style.setProperty('--swipe-x', `${dx}px`);
+    dx = opts[side] ? mx : rubberband(mx, node.offsetWidth || 320);
+    targetRow().style.transform = `translate3d(${dx.toFixed(1)}px, 0, 0)`;
     node.dataset.swipe = side;
     node.dataset.swipeLabel = opts[side]?.label || '';
-    const ready = swipeOutcome(dx, node.offsetWidth, opts);
+    const ready = swipeOutcome(dx, node.offsetWidth, opts, vel);
     if (ready) node.dataset.swipeReady = '';
     else delete node.dataset.swipeReady;
   }
 
   function up(event) {
     if (!start || event.pointerId !== start.id) return;
-    const outcome = mode === 'x' ? swipeOutcome(dx, node.offsetWidth, opts) : null;
+    const outcome = mode === 'x' ? swipeOutcome(dx, node.offsetWidth, opts, vel) : null;
     reset();
     if (outcome) {
-      // Swallow the click the browser sends after a drag.
       const stop = (e) => {
         e.stopPropagation();
         e.preventDefault();
@@ -89,10 +113,10 @@ export function swipe(node, options = {}) {
     }
   }
 
-  node.addEventListener('pointerdown', down);
-  node.addEventListener('pointermove', move);
-  node.addEventListener('pointerup', up);
-  node.addEventListener('pointercancel', reset);
+  node.addEventListener('pointerdown', down, { passive: true });
+  node.addEventListener('pointermove', move, { passive: true });
+  node.addEventListener('pointerup', up, { passive: true });
+  node.addEventListener('pointercancel', reset, { passive: true });
 
   return {
     update(next) {

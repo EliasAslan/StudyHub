@@ -579,16 +579,16 @@
     }
     .quick-row .btn-xs {
       margin-left: auto;
-      min-height: 36px;
+      min-height: 44px;
     }
     .quick-row .btn-sm {
-      min-height: 36px;
+      min-height: 44px;
     }
     .quick-input {
       flex: 1 1 calc(100% - 28px);
     }
     .quick-input :global(.input) {
-      min-height: 38px;
+      min-height: 44px;
     }
   }
   .quick-input :global(.input) {
@@ -779,12 +779,35 @@
       flex: 1 1 0;
       min-width: 0;
       max-width: none;
+      min-height: 44px;
+      background-color: var(--surface-sunken);
+      color: var(--ink-2);
+    }
+    .filter-pill {
+      min-height: 44px;
     }
     .filters-end {
       flex: 1 1 100%;
       margin-left: 0;
       justify-content: space-between;
     }
+  }
+  :global(:root[data-phone]) .quick-bar {
+    border: 0;
+    background: var(--surface-sunken);
+    box-shadow: none;
+  }
+  :global(:root[data-phone]) .list.card {
+    border: 0;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  :global(:root[data-phone]) .group-act {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+  :global(:root[data-phone][data-phone-density='compact']) .groups {
+    gap: var(--space-3);
   }
   .groups {
     display: flex;

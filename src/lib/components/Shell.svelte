@@ -47,8 +47,9 @@
   import { toast } from '../stores/toast.js';
   import { paletteOpen, openPalette, togglePalette, closePalette, rememberRoute, captureMenuRequest, captureRequest, syncProblem } from '../stores/ui.js';
   import { downloadBackup } from '../services/backup.js';
-  import { layoutPref, applyLayout, textSizePref, applyTextSize } from '../stores/viewPrefs.js';
+  import { layoutPref, applyLayout, textSizePref, applyTextSize, mobilePref, applyMobilePrefs } from '../stores/viewPrefs.js';
   import { mobileMode } from '../stores/mobile.js';
+  import { tabSwipe } from '../actions/tabSwipe.js';
   import MobileDock from './MobileDock.svelte';
   import CommandCenter from './CommandCenter.svelte';
   import MoreSheet from './MoreSheet.svelte';
@@ -81,7 +82,7 @@
 
   $: applyTextSize($textSizePref);
   $: applyLayout($layoutPref.mode, $layoutPref.tone);
-  $: if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-phone', $mobileMode);
+  $: applyMobilePrefs($mobilePref, $mobileMode);
   $: if (!$mobileMode) {
     commandOpen = false;
     moreOpen = false;
@@ -637,7 +638,21 @@
       {/if}
     {/if}
 
-    <main id="main" tabindex="-1">
+    <main
+      id="main"
+      tabindex="-1"
+      use:tabSwipe={{
+        enabled: $mobileMode && ($route.name === 'homework' || $route.name === 'exams'),
+        onNext: () => {
+          if ($route.name === 'homework') { navigate('/exams'); return true; }
+          return false;
+        },
+        onPrev: () => {
+          if ($route.name === 'exams') { navigate('/homework'); return true; }
+          return false;
+        },
+      }}
+    >
       {#key wsAnimKey}
         <div
           class="ws-canvas"
@@ -714,7 +729,6 @@
     onClose={() => (commandOpen = false)}
     onCapture={(mode) => openCapture(mode)}
     onPlan={() => (planOpen = true)}
-    onSearch={openPalette}
   />
   <MoreSheet open={moreOpen} onClose={() => (moreOpen = false)} />
 {/if}
@@ -884,7 +898,10 @@
     background: var(--frame);
   }
   :global(:root[data-phone]) .main-wrap {
-    padding-bottom: calc(60px + 44px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(60px + 36px + env(safe-area-inset-bottom, 0px));
+  }
+  :global(:root[data-phone][data-phone-dock='docked']) .main-wrap {
+    padding-bottom: calc(60px + 20px + env(safe-area-inset-bottom, 0px));
   }
   :global(:root[data-phone]) main {
     padding: 4px var(--space-4) var(--space-4);
@@ -896,14 +913,14 @@
     gap: 8px;
     width: min(640px, 100%);
     margin: 0 auto;
-    padding: calc(8px + env(safe-area-inset-top, 0px)) var(--space-4) 4px;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) var(--space-4) 2px;
   }
   .phone-brand {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     min-width: 44px;
-    min-height: 40px;
+    min-height: 44px;
     margin-left: -4px;
     padding: 0 6px 0 4px;
     border-radius: 10px;
@@ -916,7 +933,7 @@
     font-size: var(--text-sm);
     font-weight: 600;
     letter-spacing: -0.01em;
-    max-width: 150px;
+    max-width: 160px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -925,17 +942,18 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 36px;
+    min-height: 44px;
     min-width: 44px;
     margin-left: auto;
-    padding: 0 12px 0 10px;
-    border: 1px solid var(--rule);
-    border-radius: 10px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 11px;
     background: var(--surface-sunken);
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-xs);
-    font-weight: 500;
+    font-weight: 550;
+    cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
@@ -952,30 +970,30 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 10px;
+    min-height: 36px;
+    padding: 4px 10px;
     border-radius: 999px;
     background: var(--warn-soft);
     color: var(--ink);
     font-size: var(--text-xs);
     font-weight: 600;
     text-decoration: none;
-    box-shadow: 0 0 0 1px var(--rule);
   }
   .task-switch {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 2px;
+    gap: 3px;
     width: min(640px, calc(100% - 2 * var(--space-4)));
-    margin: 8px auto 0;
+    margin: 6px auto 0;
     padding: 3px;
-    border-radius: 10px;
-    background: var(--surface-2);
+    border-radius: 12px;
+    background: var(--surface-sunken);
   }
   .task-switch a {
     display: grid;
     place-items: center;
-    min-height: 36px;
-    border-radius: 8px;
+    min-height: 40px;
+    border-radius: 9px;
     color: var(--ink-2);
     font-size: var(--text-sm);
     font-weight: 500;
@@ -990,7 +1008,7 @@
     background: var(--seg-thumb);
     color: var(--ink);
     font-weight: 600;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
   }
   :global(:root[data-phone]) .task-switch + main {
     padding-top: var(--space-4);

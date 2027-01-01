@@ -100,38 +100,31 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    animation: more-in 200ms var(--ease-out) backwards;
-  }
-  @keyframes more-in {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
   }
   .place {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 60px;
-    padding: 0 10px;
-    border: 1px solid var(--rule);
-    border-radius: 14px;
+    min-height: 56px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 13px;
+    background: var(--surface-sunken);
     color: var(--ink);
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color var(--motion-quick), border-color var(--motion-quick), transform 100ms var(--ease-out);
+    transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
   li:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
   .place:active {
     background: var(--surface-2);
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .place:hover {
-      background: var(--surface-soft);
-      border-color: var(--rule-strong);
+      background: var(--surface-2);
     }
   }
   .icon {
@@ -140,8 +133,8 @@
     flex: none;
     width: 34px;
     height: 34px;
-    border-radius: 10px;
-    background: var(--surface-2);
+    border-radius: 9px;
+    background: var(--surface);
     color: var(--ink-2);
   }
   .label {
@@ -225,10 +218,5 @@
     height: 8px;
     border-radius: 50%;
     background: var(--warn);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .places {
-      animation: none;
-    }
   }
 </style>

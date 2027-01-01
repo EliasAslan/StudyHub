@@ -591,7 +591,7 @@
     gap: 6px;
   }
   :global([data-phone]) .scope-row .chip {
-    min-height: 36px;
+    min-height: 44px;
   }
   @media (prefers-reduced-motion: reduce) {
     .filter-toggle,

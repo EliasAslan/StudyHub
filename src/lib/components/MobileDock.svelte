@@ -1,12 +1,14 @@
 <script>
   /**
-   * Phone mode navigation: a floating dock with four places and, in the
-   * middle, the command button that opens the quick-action centre.
-   * It steps aside while the on-screen keyboard is open.
+   * Phone mode navigation: four calm destinations around a central quick-capture
+   * button. Supports both floating pill and edge-to-edge docked styles via
+   * per-device mobilePref, and steps aside while the on-screen keyboard is open.
    */
   import { onMount } from 'svelte';
   import { route } from '../router.js';
+  import { mobilePref, normalizeMobilePref } from '../stores/viewPrefs.js';
   import { subscribePomodoro, STATUS } from '../services/pomodoroEngine.js';
+  import { hapticTap } from '../services/vfx.js';
   import Icon from './Icon.svelte';
 
   export let onCommand = () => {};
@@ -18,11 +20,12 @@
   let timerRunning = false;
 
   const PLACES = [
-    { id: 'today', href: '#/', label: 'Heute', icon: 'today', routes: ['today'] },
-    { id: 'plan', href: '#/calendar', label: 'Plan', icon: 'calendar', routes: ['calendar'] },
-    { id: 'tasks', href: '#/homework', label: 'Aufgaben', icon: 'homework', routes: ['homework', 'exams'] },
+    { id: 'today', href: '#/', label: 'Heute', icon: 'today', routes: ['today'], slot: 0 },
+    { id: 'plan', href: '#/calendar', label: 'Plan', icon: 'calendar', routes: ['calendar'], slot: 1 },
+    { id: 'tasks', href: '#/homework', label: 'Aufgaben', icon: 'homework', routes: ['homework', 'exams'], slot: 3 },
   ];
 
+  $: dockStyle = normalizeMobilePref($mobilePref).dock;
   $: active = moreOpen ? 'more' : PLACES.find((p) => p.routes.includes($route.name))?.id || 'more';
 
   /** Text fields bring up the on-screen keyboard; checkboxes and buttons do not. */
@@ -37,8 +40,6 @@
     let typing = false;
     let squeezed = false;
     const update = () => (keyboard = typing || squeezed);
-    // iOS shrinks only the visual viewport; Android shrinks the window too,
-    // so a focused text field is the reliable sign on both.
     const check = () => {
       squeezed = !!vv && window.innerHeight - vv.height > 150;
       update();
@@ -69,34 +70,64 @@
   });
 </script>
 
-<div class="dock-scrim" class:hidden={keyboard} aria-hidden="true"></div>
-<nav class="dock" class:hidden={keyboard} aria-label="Hauptnavigation">
+{#if dockStyle === 'floating'}
+  <div class="dock-scrim" class:hidden={keyboard} aria-hidden="true"></div>
+{/if}
+
+<nav
+  class="dock"
+  class:docked={dockStyle === 'docked'}
+  class:hidden={keyboard}
+  aria-label="Hauptnavigation"
+>
   {#each PLACES.slice(0, 2) as place (place.id)}
-    <a class="place" class:active={active === place.id} href={place.href} aria-current={active === place.id ? 'page' : undefined}>
-      <span class="pill"><Icon name={place.icon} size={21} /></span>
+    <a
+      class="place"
+      class:active={active === place.id}
+      href={place.href}
+      aria-current={active === place.id ? 'page' : undefined}
+      on:click={() => hapticTap(6)}
+    >
+      <span class="pill"><Icon name={place.icon} size={20} stroke={active === place.id ? 2 : 1.75} /></span>
       <span class="label">{place.label}</span>
     </a>
   {/each}
+
   <button
     class="command"
     class:open={commandOpen}
     type="button"
-    on:click={onCommand}
-    aria-label="Schnellaktionen"
+    on:click={() => { hapticTap(10); onCommand(); }}
+    aria-label={commandOpen ? 'Schnellaktionen schliessen' : 'Neu erfassen'}
     aria-haspopup="dialog"
     aria-expanded={commandOpen}
   >
-    <Icon name="plus" size={22} stroke={1.75} />
+    <span class="command-icon"><Icon name="plus" size={21} stroke={2} /></span>
     {#if timerRunning}<span class="live" aria-hidden="true"></span>{/if}
   </button>
+
   {#each PLACES.slice(2) as place (place.id)}
-    <a class="place" class:active={active === place.id} href={place.href} aria-current={active === place.id ? 'page' : undefined}>
-      <span class="pill"><Icon name={place.icon} size={21} /></span>
+    <a
+      class="place"
+      class:active={active === place.id}
+      href={place.href}
+      aria-current={active === place.id ? 'page' : undefined}
+      on:click={() => hapticTap(6)}
+    >
+      <span class="pill"><Icon name={place.icon} size={20} stroke={active === place.id ? 2 : 1.75} /></span>
       <span class="label">{place.label}</span>
     </a>
   {/each}
-  <button class="place" class:active={active === 'more'} type="button" on:click={onMore} aria-haspopup="dialog" aria-expanded={moreOpen}>
-    <span class="pill"><Icon name="more" size={21} /></span>
+
+  <button
+    class="place"
+    class:active={active === 'more'}
+    type="button"
+    on:click={() => { hapticTap(6); onMore(); }}
+    aria-haspopup="dialog"
+    aria-expanded={moreOpen}
+  >
+    <span class="pill"><Icon name="more" size={20} stroke={active === 'more' ? 2 : 1.75} /></span>
     <span class="label">Mehr</span>
   </button>
 </nav>
@@ -108,86 +139,118 @@
     bottom: 0;
     left: 0;
     z-index: 55;
-    height: calc(92px + env(safe-area-inset-bottom, 0px));
+    height: calc(88px + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(
       to top,
-      var(--frame) 24%,
-      color-mix(in srgb, var(--frame) 72%, transparent) 58%,
+      var(--frame) 22%,
+      color-mix(in srgb, var(--frame) 68%, transparent) 58%,
       transparent 100%
     );
     pointer-events: none;
-    transition: opacity 160ms var(--ease-out);
+    transition: opacity 180ms var(--ease-out);
   }
   .dock-scrim.hidden {
     opacity: 0;
   }
+
   .dock {
     position: fixed;
     left: 50%;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     z-index: 60;
     display: grid;
-    grid-template-columns: 1fr 1fr 60px 1fr 1fr;
+    grid-template-columns: 1fr 1fr 56px 1fr 1fr;
     align-items: center;
-    width: min(440px, calc(100vw - 24px));
+    width: min(420px, calc(100vw - 24px));
     height: 60px;
     padding: 0 6px;
-    border-radius: 18px;
-    background: color-mix(in srgb, var(--surface) 88%, transparent);
-    backdrop-filter: blur(20px) saturate(1.6);
-    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    backdrop-filter: blur(16px) saturate(1.5);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
     box-shadow:
-      inset 0 0.5px 0 rgb(255 255 255 / 0.5),
+      inset 0 0.5px 0 rgb(255 255 255 / 0.55),
       0 0 0 1px var(--rule),
-      0 8px 24px rgb(20 19 17 / 0.09);
+      0 10px 28px rgb(20 19 17 / 0.08);
     transform: translateX(-50%);
     transition:
-      transform 220ms var(--ease-out),
-      opacity 160ms var(--ease-out);
+      transform 240ms var(--ease-out),
+      opacity 180ms var(--ease-out);
   }
-  :global([data-theme='dark']) .dock {
+
+  .dock.docked {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding: 0 8px env(safe-area-inset-bottom, 0px);
+    border-radius: 0;
+    border-top: 1px solid var(--rule);
+    background: color-mix(in srgb, var(--frame) 94%, transparent);
+    box-shadow: none;
+    transform: none;
+  }
+
+  :global([data-theme='dark']) .dock:not(.docked) {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
     box-shadow:
-      inset 0 0.5px 0 rgb(255 255 255 / 0.12),
+      inset 0 0.5px 0 rgb(255 255 255 / 0.10),
       0 0 0 1px var(--rule-strong),
-      0 10px 28px rgb(0 0 0 / 0.42);
+      0 12px 32px rgb(0 0 0 / 0.45);
   }
+
   @media (prefers-reduced-transparency: reduce) {
     .dock {
       background: var(--surface);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
     }
+    .dock.docked {
+      background: var(--frame);
+    }
   }
+
   .dock.hidden {
     opacity: 0;
     pointer-events: none;
     transform: translate(-50%, 140%);
   }
+  .dock.docked.hidden {
+    transform: translateY(110%);
+  }
+
   .place {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
-    min-width: 0;
-    height: 56px;
+    min-width: 44px;
+    height: 52px;
     padding: 0;
     border: 0;
     border-radius: 14px;
     background: none;
-    color: var(--ink-2);
+    color: var(--ink-3);
     font: inherit;
     text-decoration: none;
+    cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: color var(--motion-quick), transform 100ms var(--ease-out);
+    transition:
+      color 160ms var(--ease-out),
+      transform 120ms var(--ease-out);
   }
   .pill {
     display: grid;
     place-items: center;
-    width: 50px;
-    height: 29px;
+    width: 46px;
+    height: 28px;
     border-radius: 14px;
-    transition: background-color var(--motion-quick);
+    transition:
+      background-color 180ms var(--ease-out),
+      transform 180ms var(--ease-out);
   }
   .label {
     max-width: 100%;
@@ -201,60 +264,82 @@
   .place.active {
     color: var(--accent-strong);
   }
+  .place.active .label {
+    font-weight: 600;
+  }
   .place.active .pill {
     background: var(--accent-soft);
   }
   .place:active {
-    transform: scale(0.96);
+    transform: scale(0.95);
   }
   .place:focus-visible,
   .command:focus-visible {
     outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
     outline-offset: -2px;
   }
+
   .command {
     position: relative;
     display: grid;
     place-items: center;
     justify-self: center;
-    width: 48px;
-    height: 48px;
+    width: 46px;
+    height: 46px;
     padding: 0;
     border: 0;
-    border-radius: 13px;
+    border-radius: 14px;
     background: var(--accent);
     color: var(--accent-ink);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), var(--shadow-1);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      0 2px 8px rgb(20 19 17 / 0.14);
+    cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition:
       transform 140ms var(--ease-out),
-      background-color var(--motion-quick);
+      background-color 160ms var(--ease-out),
+      color 160ms var(--ease-out);
   }
   .command:active {
-    transform: scale(0.96);
+    transform: scale(0.95);
   }
-  .command.open :global(svg) {
-    transform: rotate(45deg);
+  .command.open {
+    background: var(--surface-2);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--rule-strong);
   }
-  .command :global(svg) {
+  .command-icon {
+    display: grid;
+    place-items: center;
     transition: transform 200ms var(--ease-out);
   }
+  .command.open .command-icon {
+    transform: rotate(45deg);
+  }
+
   .live {
     position: absolute;
-    top: 6px;
-    right: 6px;
+    top: 5px;
+    right: 5px;
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--accent-ink);
+    background: var(--ok);
     box-shadow: 0 0 0 2px var(--accent);
   }
+  .command.open .live {
+    box-shadow: 0 0 0 2px var(--surface-2);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .dock,
     .dock-scrim,
     .place,
-    .command :global(svg) {
-      transition: none;
+    .pill,
+    .command,
+    .command-icon {
+      transition: opacity 160ms ease-out;
     }
   }
 </style>

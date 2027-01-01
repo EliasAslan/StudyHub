@@ -379,7 +379,7 @@
   /* Phone mode: icon-only focus button, a sheet for ⋯; rows can be swiped. */
   :global(:root[data-phone]) .focus-btn {
     justify-content: center;
-    width: 40px;
+    width: 44px;
     height: 44px;
     padding: 0;
     border: 0;
@@ -392,8 +392,21 @@
     display: none;
   }
   :global(:root[data-phone]) .more-btn {
-    width: 40px;
+    width: 44px;
     height: 44px;
+  }
+  :global(:root[data-phone]) .check {
+    width: 44px;
+    height: 44px;
+  }
+  :global(:root[data-phone]) .steps {
+    min-width: 44px;
+    min-height: 36px;
+    padding: 0 10px;
+  }
+  :global(:root[data-phone][data-phone-density='compact']) .hw-row {
+    min-height: 44px;
+    padding-block: 0;
   }
   /* Quick actions: shown while the pointer is on the row (never in phone mode). */
   .quick {
@@ -462,7 +475,6 @@
     position: relative;
     z-index: 1;
     background: var(--frame);
-    transform: translateX(var(--swipe-x, 0));
     transition: transform 220ms var(--ease-out);
   }
   :global(:root[data-phone] .urgent-list) .hw-row {

@@ -92,10 +92,47 @@ export function choiceFor(value, date) {
 }
 
 /**
- * Phone mode per device: 'auto' (phones: narrow screen and a touch pointer),
- * 'on' or 'off'. Never synced: a phone and a laptop want different answers.
+ * Phone mode & mobile layout preferences per device: never synced, because a
+ * phone and a laptop want different answers.
  */
-export const mobilePref = persistedStore('studyhub_mobile_mode', { mode: 'auto' });
+export const MOBILE_DOCK_STYLES = ['floating', 'docked'];
+export const MOBILE_DENSITIES = ['comfortable', 'compact'];
+export const MOBILE_CALENDAR_STARTS = ['day', 'week', 'month', 'agenda'];
+
+export const MOBILE_PREF_DEFAULTS = {
+  mode: 'auto',
+  dock: 'floating',
+  density: 'comfortable',
+  calendarStart: 'day',
+  calmToday: false,
+};
+
+export function normalizeMobilePref(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    mode: ['auto', 'on', 'off'].includes(src.mode) ? src.mode : MOBILE_PREF_DEFAULTS.mode,
+    dock: MOBILE_DOCK_STYLES.includes(src.dock) ? src.dock : MOBILE_PREF_DEFAULTS.dock,
+    density: MOBILE_DENSITIES.includes(src.density) ? src.density : MOBILE_PREF_DEFAULTS.density,
+    calendarStart: MOBILE_CALENDAR_STARTS.includes(src.calendarStart) ? src.calendarStart : MOBILE_PREF_DEFAULTS.calendarStart,
+    calmToday: Boolean(src.calmToday),
+  };
+}
+
+export const mobilePref = persistedStore('studyhub_mobile_mode', { ...MOBILE_PREF_DEFAULTS });
+
+export function applyMobilePrefs(raw, isPhone) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.toggleAttribute('data-phone', Boolean(isPhone));
+  if (isPhone) {
+    const p = normalizeMobilePref(raw);
+    root.dataset.phoneDock = p.dock;
+    root.dataset.phoneDensity = p.density;
+  } else {
+    delete root.dataset.phoneDock;
+    delete root.dataset.phoneDensity;
+  }
+}
 
 /** Whether phone mode applies, from the preference and the device. Pure. */
 export function resolveMobileMode(mode, { width = 1024, coarse = false } = {}) {

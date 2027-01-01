@@ -128,9 +128,10 @@
   --shadow-2: 0 8px 24px rgb(20 19 17 / 0.08);
   --shadow-3: 0 16px 40px rgb(20 19 17 / 0.12);
 
-  /* One easing curve everywhere: crisp feedback, unhurried settle. */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Strong ease-out for UI feedback, iOS drawer curve for sheets. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-spring: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --motion: 160ms var(--ease-out);
   --motion-quick: 140ms var(--ease-out);
   --motion-smooth: 220ms var(--ease-out);
@@ -1106,6 +1107,51 @@ ol {
   }
 }
 
+/* Phone mode: calmer, Linear/Notion-inspired surface steps, cleaner contrast,
+   and a strict 44px touch-target floor even when forced on desktop. */
+:root[data-phone] {
+  --rule: rgb(20 19 17 / 0.08);
+  --rule-soft: rgb(20 19 17 / 0.05);
+  --surface-sunken: #f4f3ee;
+  --surface-soft: #f8f7f3;
+  --phone-hero-bg: #ffffff;
+  --phone-hero-shadow: 0 1px 2px rgb(20 19 17 / 0.04), 0 6px 20px rgb(20 19 17 / 0.055);
+  --ev-lesson-bg: #f3f2ed;
+  --ev-session-bg: color-mix(in srgb, var(--accent) 8%, var(--frame));
+  --ev-homework-bg: color-mix(in srgb, var(--warn) 8%, var(--frame));
+  --ev-exam-bg: color-mix(in srgb, var(--danger) 8%, var(--frame));
+}
+
+:root[data-phone][data-theme="dark"] {
+  --rule: rgb(244 243 239 / 0.09);
+  --rule-soft: rgb(244 243 239 / 0.055);
+  --surface-sunken: #191916;
+  --surface-soft: #1c1c19;
+  --phone-hero-bg: #1f1f1c;
+  --phone-hero-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px rgb(0 0 0 / 0.34);
+  --ev-lesson-bg: #1f1f1c;
+  --ev-session-bg: color-mix(in srgb, var(--accent) 13%, var(--frame));
+  --ev-homework-bg: color-mix(in srgb, var(--warn) 13%, var(--frame));
+  --ev-exam-bg: color-mix(in srgb, var(--danger) 13%, var(--frame));
+}
+
+:root[data-phone] .btn-sm,
+:root[data-phone] .btn-xs,
+:root[data-phone] .chip,
+:root[data-phone] .icon-btn {
+  min-height: 44px;
+}
+
+:root[data-phone] .icon-btn {
+  min-width: 44px;
+}
+
+/* Strip heavy card borders on mobile lists in favor of crisp hairline rhythm. */
+:root[data-phone] .card {
+  border-color: var(--rule);
+  box-shadow: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1127,6 +1173,17 @@ ol {
   .look-panel {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-phone] {
+    --rule: rgb(20 19 17 / 0.24);
+    --rule-soft: rgb(20 19 17 / 0.16);
+  }
+  :root[data-phone][data-theme="dark"] {
+    --rule: rgb(244 243 239 / 0.28);
+    --rule-soft: rgb(244 243 239 / 0.18);
   }
 }
 

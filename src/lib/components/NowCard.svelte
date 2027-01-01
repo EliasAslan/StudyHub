@@ -29,6 +29,7 @@
     remainingMs,
   } from '../services/pomodoroEngine.js';
   import { formatClock, focusedMinutes, normalizeCycle } from '../services/pomodoro.js';
+  import { hapticSuccess, spawnCompletionBurst } from '../services/vfx.js';
   import Icon from './Icon.svelte';
 
   /** Compact: smaller type, no alternatives panel (command centre). */
@@ -46,6 +47,14 @@
   let timer = null;
   let tick = Date.now();
   let choosing = false;
+  let maxMinutes = 0; // 0 = all, or 15 / 30 / 60 time-available filter
+
+  const TIME_FILTERS = [
+    { value: 0, label: 'Alle' },
+    { value: 15, label: '≤ 15′' },
+    { value: 30, label: '≤ 30′' },
+    { value: 60, label: '≤ 60′' },
+  ];
 
   onMount(() =>
     subscribePomodoro(({ state }) => {
@@ -59,6 +68,9 @@
   $: choice = choiceFor($todayChoice, today);
   $: rec = recommendNext($planningState, nowDate, choice);
   $: primary = rec.primary;
+  $: filteredAlternatives = maxMinutes
+    ? rec.alternatives.filter((a) => !a.minutes || a.minutes <= maxMinutes)
+    : rec.alternatives;
   $: module = primary?.moduleId ? ($appState.modules || []).find((m) => m.id === primary.moduleId) : null;
   $: timerActive = !!timer;
   $: timerTitle = timer ? linkTitle(timer.link, $appState) : '';
@@ -98,8 +110,11 @@
     onOpenFocus();
   }
 
-  function complete() {
+  function complete(event) {
     if (!primary) return;
+    hapticSuccess();
+    const rect = event?.currentTarget?.getBoundingClientRect?.();
+    if (rect) spawnCompletionBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 'var(--ok)');
     if (primary.kind === 'homework') {
       const id = primary.id;
       toggleHomework(id);
@@ -276,21 +291,41 @@
       </div>
     </div>
     {#if choosing && !compact}
-      <ul class="alternatives" aria-label="Andere Aufgaben">
-        {#each rec.alternatives as alt (alt.key)}
-          {@const am = altModule(alt)}
-          <li>
-            <button type="button" class="alt" on:click={() => pick(alt)}>
-              <span class="alt-title">
-                <Icon name={alt.kind === 'exam' ? 'exams' : alt.kind === 'session' ? 'plan' : 'homework'} size={13} />
-                {#if am}<i class="alt-dot" style:background={$moduleColors.get(am.id)} aria-hidden="true"></i>{/if}
-                <span>{alt.title}</span>
-              </span>
-              <span class="alt-why">{alt.reasons[0] || ''}</span>
+      <div class="alt-panel">
+        <div class="time-filter" role="group" aria-label="Verfügbare Zeit">
+          <span class="tf-label">Zeit:</span>
+          {#each TIME_FILTERS as tf (tf.value)}
+            <button
+              class="tf-chip"
+              class:active={maxMinutes === tf.value}
+              type="button"
+              aria-pressed={maxMinutes === tf.value}
+              on:click={() => (maxMinutes = tf.value)}
+            >
+              {tf.label}
             </button>
-          </li>
-        {/each}
-      </ul>
+          {/each}
+        </div>
+        {#if filteredAlternatives.length}
+          <ul class="alternatives" aria-label="Andere Aufgaben">
+            {#each filteredAlternatives as alt (alt.key)}
+              {@const am = altModule(alt)}
+              <li>
+                <button type="button" class="alt" on:click={() => pick(alt)}>
+                  <span class="alt-title">
+                    <Icon name={alt.kind === 'exam' ? 'exams' : alt.kind === 'session' ? 'plan' : 'homework'} size={13} />
+                    {#if am}<i class="alt-dot" style:background={$moduleColors.get(am.id)} aria-hidden="true"></i>{/if}
+                    <span>{alt.title}</span>
+                  </span>
+                  <span class="alt-why">{alt.minutes ? `${formatMinutes(alt.minutes)} · ` : ''}{alt.reasons[0] || ''}</span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="alt-empty">Keine Aufgabe passt in ≤ {maxMinutes} Min.</p>
+        {/if}
+      </div>
     {/if}
   {:else}
     <p class="eyebrow" id="now-title">Als Nächstes</p>
@@ -521,12 +556,60 @@
   .text-btn[aria-expanded='true'] {
     color: var(--accent-strong);
   }
+  .alt-panel {
+    margin: 10px -12px -6px;
+    padding: 8px 12px 0;
+    border-top: 1px solid var(--rule);
+  }
+  .time-filter {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .tf-label {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    margin-right: 2px;
+  }
+  .tf-chip {
+    min-height: 30px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .tf-chip:active {
+    transform: scale(0.96);
+  }
+  .tf-chip.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  :global(:root[data-phone]) .tf-chip {
+    min-height: 36px;
+    padding: 0 11px;
+  }
+  .alt-empty {
+    padding: 10px 4px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
   .alternatives {
     display: flex;
     flex-direction: column;
-    margin: 10px -12px -6px;
-    padding: 6px 0 0;
-    border-top: 1px solid var(--rule);
+    margin: 0 -12px;
+    padding: 2px 0 0;
+    list-style: none;
   }
   .alt {
     display: flex;
@@ -639,18 +722,26 @@
     }
   }
   :global(:root[data-phone]) .now {
-    padding: 14px 16px 10px;
-    border-radius: 14px;
+    padding: 18px 18px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    background: var(--phone-hero-bg, var(--surface));
+    box-shadow: var(--phone-hero-shadow, var(--card-elevated));
+    gap: 6px;
+  }
+  :global(:root[data-phone]) .now.quiet {
     background: var(--surface-sunken);
+    border-color: transparent;
     box-shadow: none;
-    gap: 4px;
   }
   :global(:root[data-phone]) .title {
-    font-size: 1.125rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.25;
   }
   :global(:root[data-phone]) .actions {
-    gap: 6px;
-    margin-top: 8px;
+    gap: 8px;
+    margin-top: 12px;
   }
   :global(:root[data-phone]) .primary-actions {
     width: 100%;
@@ -658,23 +749,26 @@
   }
   :global(:root[data-phone]) .primary-actions .btn {
     flex: 1 1 0;
-    min-height: 42px;
-    border-radius: 10px;
+    min-height: 46px;
+    border-radius: 12px;
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: 550;
   }
   :global(:root[data-phone]) .quiet-actions {
     width: 100%;
     justify-content: flex-end;
-    gap: 4px 14px;
+    gap: 4px 8px;
+    margin-top: 2px;
+    padding-top: 4px;
+    border-top: 1px solid var(--rule-soft);
   }
   :global(:root[data-phone]) .text-btn {
-    min-height: 32px;
-    padding: 0 4px;
+    min-height: 44px;
+    padding: 0 10px;
     font-size: var(--text-xs);
   }
   :global(:root[data-phone]) .alt {
-    min-height: 44px;
+    min-height: 48px;
     padding: 10px 12px;
     border-radius: 10px;
   }

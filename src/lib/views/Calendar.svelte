@@ -8,7 +8,7 @@
   import { weekKeys, agendaModel, formatMinutes, dayLoad, freeDayFor, lessonsOnDate, shouldShowWeekend } from '../data/planning.js';
   import { lessonLabel } from '../data/schedule.js';
   import { toast } from '../stores/toast.js';
-  import { calendarPrefs } from '../stores/viewPrefs.js';
+  import { calendarPrefs, mobilePref, normalizeMobilePref } from '../stores/viewPrefs.js';
   import { calendarPlace } from '../stores/ui.js';
   import { route, replacePath } from '../router.js';
   import { downloadIcs } from '../services/calendarExport.js';
@@ -122,7 +122,8 @@
   $: todayNow = new Date($clockNow);
   $: today = todayKey(todayNow);
   $: todayDate = parseDateKey(today);
-  $: view = routeView || (VIEWS.some((v) => v.id === $calendarPrefs.view) ? $calendarPrefs.view : $mobileMode ? 'agenda' : 'week');
+  $: phoneDefaultView = normalizeMobilePref($mobilePref).calendarStart;
+  $: view = routeView || (VIEWS.some((v) => v.id === $calendarPrefs.view) ? $calendarPrefs.view : $mobileMode ? phoneDefaultView : 'week');
   $: weeks = view === 'month' ? monthModel(year, month, $appState, todayDate) : [];
   $: selectedHomework = ($appState.homework || []).filter((h) => h.dueDate === selected);
   $: selectedExams = ($appState.exams || []).filter((e) => e.date === selected);
@@ -912,33 +913,11 @@
       </div>
     {/if}
 
-    <section class="phone-deadlines" aria-labelledby="deadlines-title">
-      <div class="section-title">
-        <h2 id="deadlines-title">Nächste Fristen</h2>
-        <button class="btn btn-sm btn-ghost" type="button" on:click={exportWeek} title="Diese Woche als .ics-Datei für andere Kalender">
-          <Icon name="download" size={14} /> Export (.ics)
-        </button>
-      </div>
-      {#if deadlines.length}
-        <div class="phone-cal-card list">
-          {#each deadlines as d (d.kind + d.item.id)}
-            <a class="item" href={`#/${d.kind === 'exam' ? 'exams' : 'homework'}?id=${d.item.id}`}>
-              <span class="kind" class:exam={d.kind === 'exam'} class:hw={d.kind !== 'exam'} title={d.kind === 'exam' ? 'Prüfung' : 'Hausaufgabe'}>
-                <Icon name={d.kind === 'exam' ? 'exams' : 'homework'} size={16} />
-                <span class="sr-only">{d.kind === 'exam' ? 'Prüfung:' : 'Hausaufgabe:'}</span>
-              </span>
-              <span class="item-title">{d.item.title}</span>
-              <span class="when small">
-                <span class="mono">{formatDate(d.date, 'short')}</span>
-                <span class="rel" class:overdue={d.days < 0}>{relativeDayLabel(d.date)}</span>
-              </span>
-            </a>
-          {/each}
+        <div class="phone-cal-foot">
+          <button class="btn btn-sm btn-ghost" type="button" on:click={exportWeek} title="Diese Woche als .ics-Datei für andere Kalender">
+            <Icon name="download" size={14} /> Woche exportieren (.ics)
+          </button>
         </div>
-      {:else}
-        <p class="muted small">Keine offenen Fristen.</p>
-      {/if}
-    </section>
   </div>
 {:else}
 <div class="page cal-page" bind:this={pageEl}>
@@ -1171,14 +1150,14 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 32px;
+    min-height: 44px;
   }
   .phone-cal-title {
     flex: 1 1 auto;
     min-width: 0;
     margin: 0;
     font-family: var(--font-display);
-    font-size: 1.1875rem;
+    font-size: 1.375rem;
     font-weight: 650;
     line-height: 1.2;
     letter-spacing: -0.02em;
@@ -1193,21 +1172,20 @@
     flex: none;
   }
   .phone-today-btn {
-    height: 30px;
-    padding: 0 11px;
-    border: 1px solid var(--rule);
-    border-radius: 8px;
-    background: var(--surface);
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--surface-sunken);
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-xs);
     font-weight: 600;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms var(--ease-out);
   }
   .phone-today-btn.away {
-    border-color: color-mix(in srgb, var(--accent) 42%, var(--rule));
     background: var(--accent-soft);
     color: var(--accent-strong);
   }
@@ -1219,16 +1197,16 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--rule-soft);
-    border-radius: 10px;
-    background: var(--surface-2);
+    padding: 3px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--surface-sunken);
   }
   .phone-view-seg {
-    height: 28px;
+    min-height: 40px;
     padding: 0 4px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 9px;
     background: transparent;
     color: var(--ink-2);
     font: inherit;
@@ -1236,7 +1214,7 @@
     font-weight: 600;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms var(--ease-out);
   }
   .phone-view-seg:active {
     transform: scale(0.97);
@@ -1249,7 +1227,7 @@
 
   .phone-strip-row {
     display: grid;
-    grid-template-columns: 24px minmax(0, 1fr) 24px;
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
     align-items: center;
     gap: 2px;
     padding: 2px 0;
@@ -1257,11 +1235,11 @@
   .phone-strip-nav {
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 36px;
+    width: 36px;
+    height: 44px;
     padding: 0;
     border: 0;
-    border-radius: 7px;
+    border-radius: 10px;
     background: transparent;
     color: var(--ink-3);
     cursor: pointer;
@@ -1274,27 +1252,32 @@
   }
 
   .phone-cal-card {
-    border: 1px solid var(--rule);
-    border-radius: 14px;
-    background: var(--frame);
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
     overflow: hidden;
+  }
+  .phone-cal-foot {
+    display: flex;
+    justify-content: flex-start;
+    padding-top: 4px;
   }
   .phone-sub-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 4px 6px;
-    border-bottom: 1px solid var(--rule);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--rule-soft);
   }
   .phone-nav-btn {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: 10px;
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
@@ -1383,17 +1366,17 @@
     display: inline-flex;
     gap: 2px;
     padding: 2px;
-    border: 1px solid var(--rule-soft);
-    border-radius: 8px;
-    background: var(--surface-2);
+    border: 0;
+    border-radius: 10px;
+    background: var(--surface-sunken);
   }
   .day-layout-switch button {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 24px;
+    width: 36px;
+    height: 36px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ink-3);
     cursor: pointer;
@@ -1586,20 +1569,6 @@
   }
   .late {
     color: var(--warn);
-  }
-
-  .phone-deadlines {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 4px;
-  }
-  .phone-deadlines .section-title h2 {
-    font-size: 1rem;
-    font-weight: 650;
-  }
-  .phone-deadlines .item {
-    min-height: 48px;
   }
 
   /* ==================== SHARED & DESKTOP STYLES ==================== */
@@ -1807,9 +1776,6 @@
     font-size: var(--text-sm);
     font-weight: 600;
   }
-  .list {
-    padding: var(--space-1);
-  }
   .item {
     display: flex;
     align-items: center;
@@ -1853,13 +1819,6 @@
       align-items: flex-end;
       gap: 0;
     }
-  }
-  .rel {
-    color: var(--ink-3);
-  }
-  .rel.overdue {
-    color: var(--warn);
-    font-weight: 600;
   }
   .small {
     font-size: var(--text-xs);

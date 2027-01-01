@@ -20,7 +20,7 @@
     cloudUpdateReminder,
   } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
-  import { todayChoice, choiceFor } from '../stores/viewPrefs.js';
+  import { todayChoice, choiceFor, mobilePref, normalizeMobilePref } from '../stores/viewPrefs.js';
   import { checklistForDay } from '../data/checklist.js';
   import { dayContext, lookAhead, recommendNext } from '../data/today.js';
   import { formatMinutes } from '../data/planning.js';
@@ -37,9 +37,27 @@
   import Icon from '../components/Icon.svelte';
   import { requestCapture } from '../stores/ui.js';
   import { hint } from '../actions/hint.js';
+  import { tabSwipe } from '../actions/tabSwipe.js';
+  import { hapticTap } from '../services/vfx.js';
 
   let plan = null; // { session, homeworkId, examId, date, start }
+  const PHONE_TABS = ['homework', 'day', 'ahead'];
   let phoneTab = 'homework'; // 'homework' | 'day' | 'ahead'
+  let tabDir = 0; // -1 | 0 | 1 for directional panel glide
+
+  function selectPhoneTab(next, dir = 0) {
+    if (next === phoneTab) return false;
+    tabDir = dir || (PHONE_TABS.indexOf(next) > PHONE_TABS.indexOf(phoneTab) ? 1 : -1);
+    phoneTab = next;
+    return true;
+  }
+
+  function stepPhoneTab(delta) {
+    const idx = PHONE_TABS.indexOf(phoneTab);
+    const next = PHONE_TABS[idx + delta];
+    if (!next) return false;
+    return selectPhoneTab(next, delta);
+  }
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
   const focusShortcutLabel = isMac ? '⌘⇧H' : 'Ctrl Shift H';
@@ -49,6 +67,7 @@
   $: dayNow = new Date($clockNow);
   $: today = todayKey(dayNow);
   $: focusOnly = !!$appState.settings.focusOnly;
+  $: calmToday = normalizeMobilePref($mobilePref).calmToday;
   $: context = dayContext($planningState, dayNow);
   $: spotlight = recommendNext($planningState, dayNow, choiceFor($todayChoice, today)).primary;
   $: spotlightHomeworkId = spotlight?.kind === 'homework' ? spotlight.id : null;
@@ -71,6 +90,15 @@
   $: nextExamModule = nextExam?.moduleId ? ($appState.modules || []).find((m) => m.id === nextExam.moduleId) : null;
   $: aheadSummary = $mobileMode ? lookAhead($planningState, dayNow) : null;
   $: aheadAlertCount = aheadSummary ? aheadSummary.attention.filter((r) => r.needsAction).length : 0;
+
+  // Calm daily momentum: only shown once the user has actually completed something today.
+  $: todayStartMs = new Date(dayNow.getFullYear(), dayNow.getMonth(), dayNow.getDate()).getTime();
+  $: doneHomeworkToday = ($appState.homework || []).filter((h) => h.done && (h.doneAt || 0) >= todayStartMs).length;
+  $: doneSessionsToday = ($appState.sessions || []).filter((s) => s.date === today && s.status === 'done').length;
+  $: doneChecklistToday = ownItems.filter((i) => i.checked).length;
+  $: doneTodayTotal = doneHomeworkToday + doneSessionsToday + doneChecklistToday;
+  $: focusedTodayMin = Number($appState.focusLog?.[today]) || 0;
+  $: allDueCleared = overdueCount === 0 && dueTodayCount === 0 && doneTodayTotal > 0;
 
   function openCapture(mode) {
     requestCapture(mode);
@@ -97,27 +125,17 @@
 <div class="today" class:focus-only={focusOnly} class:phone={$mobileMode}>
   {#if $mobileMode}
     <header class="phone-head">
-      <div class="phone-head-top">
-        <div class="phone-head-copy">
-          <h1>Heute</h1>
-          <p class="phone-date">
-            <span>{dayMonth.format(dayNow)}</span>{#if context.overloaded}<span class="sep" aria-hidden="true">·</span><span class="phone-warn">Voller Tag</span>{/if}
-          </p>
-        </div>
-        <button
-          class="focus-pill phone-focus-btn"
-          class:active={focusOnly}
-          type="button"
-          aria-pressed={focusOnly}
-          aria-label={focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste zeigen'}
-          use:hint={{ text: focusOnly ? 'Alle Bereiche zeigen' : 'Nur das Wichtigste' }}
-          on:click={() => updateSettings({ focusOnly: !focusOnly })}
-        >
-          <Icon name="essentials" size={17} />
-        </button>
-      </div>
-      {#if focusOnly}
-        <p class="phone-context">{context.line}</p>
+      <h1>Heute</h1>
+      <p class="phone-date">
+        <span>{dayMonth.format(dayNow)}</span><span class="sep" aria-hidden="true">·</span>{#if context.overloaded}<span class="phone-warn">Voller Tag</span>{:else if context.freeMinutes}<span>{formatMinutes(context.freeMinutes)} frei</span>{:else}<span>{context.title}</span>{/if}
+      </p>
+      {#if doneTodayTotal > 0 || focusedTodayMin > 0}
+        <p class="momentum-line" class:cleared={allDueCleared} aria-live="polite">
+          <Icon name="check" size={13} stroke={2.4} />
+          <span>
+            {#if allDueCleared}Heute alles erledigt{:else}{doneTodayTotal > 0 ? `${doneTodayTotal} erledigt` : ''}{/if}{#if focusedTodayMin > 0}{doneTodayTotal > 0 || allDueCleared ? ' · ' : ''}{formatMinutes(focusedTodayMin)} fokussiert{/if}
+          </span>
+        </p>
       {/if}
     </header>
   {:else}
@@ -188,25 +206,6 @@
       {/if}
     </section>
   {:else if $mobileMode}
-    {#if !focusOnly}
-      <nav class="glance-strip" aria-label="Überblick heute">
-        <a class="g-item" href="#/calendar?view=day">
-          <span class="g-v">{context.freeMinutes ? formatMinutes(context.freeMinutes) : '0 Min'}</span>
-          <span class="g-k">frei</span>
-        </a>
-        <span class="g-sep" aria-hidden="true"></span>
-        <a class="g-item" class:warn={overdueCount > 0} href="#/homework">
-          <span class="g-v">{overdueCount + dueTodayCount}</span>
-          <span class="g-k">{overdueCount ? `fällig (${overdueCount} spät)` : 'fällig'}</span>
-        </a>
-        <span class="g-sep" aria-hidden="true"></span>
-        <a class="g-item" class:exam-soon={nextExamDays !== null && nextExamDays <= 2} href="#/exams">
-          <span class="g-v">{nextExam ? (nextExamDays === 0 ? 'Heute' : nextExamDays === 1 ? 'Morgen' : `${nextExamDays} T.`) : '–'}</span>
-          <span class="g-k">{nextExam ? (nextExamModule?.code || 'Prüfung') : 'Prüfungen'}</span>
-        </a>
-      </nav>
-    {/if}
-
     <NowCard onPlan={planFromNow} />
 
     {#if focusOnly}
@@ -225,7 +224,7 @@
           type="button"
           role="tab"
           aria-selected={phoneTab === 'homework'}
-          on:click={() => (phoneTab = 'homework')}
+          on:click={() => { if (selectPhoneTab('homework')) hapticTap(6); }}
         >
           <span>Aufgaben</span>
           {#if overdueCount + dueTodayCount > 0}
@@ -238,7 +237,7 @@
           type="button"
           role="tab"
           aria-selected={phoneTab === 'day'}
-          on:click={() => (phoneTab = 'day')}
+          on:click={() => { if (selectPhoneTab('day')) hapticTap(6); }}
         >
           <span>Ablauf</span>
         </button>
@@ -248,7 +247,7 @@
           type="button"
           role="tab"
           aria-selected={phoneTab === 'ahead'}
-          on:click={() => (phoneTab = 'ahead')}
+          on:click={() => { if (selectPhoneTab('ahead')) hapticTap(6); }}
         >
           <span>Demnächst</span>
           {#if aheadAlertCount > 0}
@@ -257,8 +256,17 @@
         </button>
       </div>
 
+      <div
+        class="phone-panel-stage"
+        use:tabSwipe={{
+          enabled: $mobileMode,
+          onNext: () => stepPhoneTab(1),
+          onPrev: () => stepPhoneTab(-1),
+        }}
+      >
+      {#key phoneTab}
       {#if phoneTab === 'homework'}
-        <div class="phone-card" role="tabpanel" aria-labelledby="homework-title">
+        <div class="phone-card" class:slide-r={tabDir > 0} class:slide-l={tabDir < 0} role="tabpanel" aria-labelledby="homework-title">
           <h2 id="homework-title" class="sr-only">Hausaufgaben</h2>
           <TodayHomework onPlan={planFromAhead} excludeId={spotlightHomeworkId} />
           <div class="own-points">
@@ -273,20 +281,22 @@
           <a href="#/homework" class="phone-more-link">Alle Hausaufgaben</a>
         </div>
       {:else if phoneTab === 'day'}
-        <div class="phone-card" role="tabpanel" aria-labelledby="day-title">
+        <div class="phone-card" class:slide-r={tabDir > 0} class:slide-l={tabDir < 0} role="tabpanel" aria-labelledby="day-title">
           <h2 id="day-title" class="sr-only">Tagesablauf</h2>
           <DayTimeline onPlan={planFromTimeline} />
           <a href="#/calendar?view=day" class="phone-more-link">Im Kalender öffnen</a>
         </div>
       {:else}
-        <div class="phone-card" role="tabpanel" aria-labelledby="ahead-title">
+        <div class="phone-card" class:slide-r={tabDir > 0} class:slide-l={tabDir < 0} role="tabpanel" aria-labelledby="ahead-title">
           <h2 id="ahead-title" class="sr-only">Demnächst</h2>
           <LookAhead onPlan={planFromAhead} />
           <a href="#/calendar?view=agenda" class="phone-more-link">Agenda öffnen</a>
         </div>
       {/if}
+      {/key}
+      </div>
 
-      {#if shortcuts.length}
+      {#if shortcuts.length && !calmToday}
         <nav class="phone-links" aria-label="Links">
           {#each shortcuts as link (link.id)}
             <a class="phone-link-chip" href={safeExternalUrl(link.url)} target="_blank" rel="noopener noreferrer" style={`--link-color: ${link.color || defaultLinkColor(link.kind)}`}>
@@ -380,152 +390,128 @@
     margin: 0 auto;
   }
   .today.phone {
-    gap: 12px;
+    gap: 16px;
     margin-top: 0;
   }
 
-  /* ---------- phone mode redesign ---------- */
+  /* ---------- phone mode: calm editorial hierarchy ---------- */
   .phone-head {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
+    padding-top: 2px;
   }
-  .phone-head-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .phone-head-copy {
-    min-width: 0;
-    flex: 1;
-  }
-  .phone-head-copy h1 {
+  .phone-head h1 {
     font-family: var(--font-display);
-    font-size: 1.75rem;
+    font-size: 1.625rem;
+    font-weight: 650;
     line-height: 1.15;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
   .phone-date {
-    margin-top: 2px;
     color: var(--ink-2);
-    font-size: var(--text-xs);
-    font-weight: 500;
+    font-size: var(--text-sm);
+    font-weight: 450;
+    font-variant-numeric: tabular-nums;
   }
   .phone-warn {
     color: var(--warn);
     font-weight: 600;
   }
-  .phone-focus-btn {
-    width: 40px;
-    min-height: 40px;
-    border-radius: 12px;
-  }
-  .phone-context {
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    line-height: 1.4;
-  }
-
-  /* Compact hairline metric strip (replaces 3 heavy boxed mono cards) */
-  .glance-strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
-    padding: 6px 2px;
-    border-top: 1px solid var(--rule);
-    border-bottom: 1px solid var(--rule);
-  }
-  .g-item {
+  .momentum-line {
     display: inline-flex;
-    flex: 1;
-    min-width: 0;
-    align-items: baseline;
-    justify-content: center;
-    gap: 5px;
-    min-height: 36px;
-    padding: 0 4px;
-    border-radius: 8px;
-    color: var(--ink);
-    font-size: var(--text-xs);
-    text-decoration: none;
-    white-space: nowrap;
-    overflow: hidden;
-    -webkit-tap-highlight-color: transparent;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .g-item:active {
-    transform: scale(0.97);
-    background: var(--surface-2);
-  }
-  .g-v {
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink);
-  }
-  .g-k {
+    align-items: center;
+    align-self: flex-start;
+    gap: 6px;
+    margin-top: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--surface-sunken);
     color: var(--ink-2);
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: var(--text-xs);
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
   }
-  .g-sep {
-    flex: none;
-    width: 1px;
-    height: 16px;
-    background: var(--rule);
+  .momentum-line.cleared {
+    background: var(--ok-soft);
+    color: var(--ok);
   }
-  .g-item.warn .g-v,
-  .g-item.warn .g-k {
-    color: var(--warn);
+  .phone-panel-stage {
+    touch-action: pan-y;
+    min-height: 120px;
   }
-  .g-item.exam-soon .g-v {
-    color: var(--ev-exam);
+  .phone-card.slide-r {
+    animation: panel-in-r 180ms var(--ease-out);
+  }
+  .phone-card.slide-l {
+    animation: panel-in-l 180ms var(--ease-out);
+  }
+  @keyframes panel-in-r {
+    from { opacity: 0.4; transform: translate3d(12px, 0, 0); }
+  }
+  @keyframes panel-in-l {
+    from { opacity: 0.4; transform: translate3d(-12px, 0, 0); }
+  }
+  @keyframes panel-fade {
+    from { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .phone-card.slide-r,
+    .phone-card.slide-l {
+      animation: panel-fade 140ms ease-out;
+    }
   }
 
-  /* Segmented tab switcher for Aufgaben / Ablauf / Demnächst */
+  /* Hairline underline tab switcher (Linear/Notion calm, >= 44px hit targets) */
   .phone-switcher {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2px;
-    padding: 3px;
-    border-radius: 10px;
-    background: var(--surface-2);
+    gap: 4px;
+    border-bottom: 1px solid var(--rule);
   }
   .phone-tab {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 36px;
-    padding: 0 8px;
+    min-height: 44px;
+    padding: 0 6px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 8px 8px 0 0;
     background: transparent;
-    color: var(--ink-2);
+    color: var(--ink-3);
     font: inherit;
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     font-weight: 500;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: color 160ms var(--ease-out), transform 120ms var(--ease-out);
   }
   .phone-tab:active {
     transform: scale(0.97);
   }
   .phone-tab.active {
-    background: var(--seg-thumb);
     color: var(--ink);
     font-weight: 600;
-    box-shadow: var(--card-shadow);
+  }
+  .phone-tab.active::after {
+    content: '';
+    position: absolute;
+    right: 8px;
+    bottom: -1px;
+    left: 8px;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
   }
   .tab-count {
     display: inline-grid;
     place-items: center;
-    min-width: 18px;
-    height: 18px;
+    min-width: 19px;
+    height: 19px;
     padding: 0 5px;
-    border-radius: 5px;
+    border-radius: 6px;
     background: var(--surface-2);
     color: var(--ink-2);
     font-family: var(--font-mono);
@@ -546,8 +532,8 @@
   .phone-card {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 4px 0 0;
+    gap: 12px;
+    padding: 2px 0 0;
   }
   .phone-card-head {
     display: flex;
@@ -563,33 +549,35 @@
   .phone-card-head .aside.link {
     display: inline-flex;
     align-items: center;
-    min-height: 36px;
-    padding: 0 6px;
-    margin: -6px -6px -6px 0;
+    min-height: 44px;
+    padding: 0 8px;
+    margin: -6px -8px -6px 0;
     border-radius: 8px;
   }
   .phone-more-link {
     align-self: flex-start;
     display: inline-flex;
     align-items: center;
-    min-height: 34px;
-    padding: 0 2px;
+    min-height: 44px;
+    padding: 0 4px;
+    margin-left: -4px;
     color: var(--ink-2);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     font-weight: 550;
     text-decoration: none;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: color 140ms var(--ease-out), transform 140ms var(--ease-out);
   }
   .phone-more-link:active {
     transform: scale(0.97);
+    color: var(--ink);
   }
 
-  /* Horizontal quick links rail */
+  /* Quiet borderless quick links rail */
   .phone-links {
     display: flex;
     gap: 8px;
     overflow-x: auto;
-    padding: 2px 0 4px;
+    padding: 4px 0 2px;
     scrollbar-width: none;
   }
   .phone-links::-webkit-scrollbar {
@@ -600,19 +588,18 @@
     flex: none;
     align-items: center;
     gap: 7px;
-    min-height: 40px;
-    padding: 0 13px;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 11px;
+    background: var(--surface-sunken);
     color: var(--ink);
     font-size: var(--text-sm);
-    font-weight: 550;
+    font-weight: 500;
     text-decoration: none;
     white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .phone-link-chip:active {
     transform: scale(0.97);
@@ -977,7 +964,6 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .g-item,
     .phone-tab,
     .phone-more-link,
     .phone-link-chip,
@@ -985,7 +971,6 @@
     .focus-pill {
       transition: none;
     }
-    .g-item:active,
     .phone-tab:active,
     .phone-more-link:active,
     .phone-link-chip:active,

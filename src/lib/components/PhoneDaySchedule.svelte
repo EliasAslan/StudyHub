@@ -623,14 +623,14 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    height: 24px;
+    min-height: 40px;
     padding: 0 2px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ink-3);
     font: inherit;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -671,8 +671,8 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 0;
     border-radius: 12px;

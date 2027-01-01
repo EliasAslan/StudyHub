@@ -145,11 +145,15 @@
     return `${doneMin} / ${totalMin} Min. gelernt`;
   }
 
-  function prepProgressRatio(p) {
+  function prepRunway(p) {
     const doneMin = p?.done || 0;
-    const totalMin = doneMin + (p?.planned || 0);
-    if (!totalMin) return 0;
-    return Math.min(1, doneMin / totalMin);
+    const plannedMin = p?.planned || 0;
+    const totalMin = doneMin + plannedMin;
+    if (!totalMin) return Array.from({ length: 4 }, () => 'empty');
+    // 1 segment per ~30 min block, clamped to 4..8 blocks for visual clarity.
+    const totalBlocks = Math.max(4, Math.min(8, Math.round(totalMin / 30)));
+    const doneBlocks = Math.min(totalBlocks, Math.round((doneMin / totalMin) * totalBlocks));
+    return Array.from({ length: totalBlocks }, (_, i) => (i < doneBlocks ? 'done' : 'planned'));
   }
 
   function detailSummary(exam, prereq, notes) {
@@ -256,7 +260,7 @@
       {@const nextNotes = nextPrep.notes}
       {@const hasRichDetail = Boolean(next.notes?.trim() || nextPrereq.length)}
       {@const summaryText = hasRichDetail ? detailSummary(next, nextPrereq, nextNotes) : ''}
-      {@const ratio = prepProgressRatio(nextPrep)}
+      {@const runway = prepRunway(nextPrep)}
       {@const nextColor = moduleColorOf(next)}
       <article class="next" class:soon={daysUntil(next.date, dayNow) <= 1} data-item-id={next.id} use:rowMenu={examMenu(next)}>
         <button class="next-open" type="button" on:click={() => openEdit(next)}>
@@ -284,8 +288,10 @@
           </span>
           <span class="next-title">{next.title}</span>
           <span class="prep-meter">
-            <span class="prep-track" aria-hidden="true">
-              <span class="prep-fill" style:transform={`scaleX(${ratio})`}></span>
+            <span class="prep-runway" aria-hidden="true">
+              {#each runway as seg, i (i)}
+                <span class="runway-seg {seg}"></span>
+              {/each}
             </span>
             <span class="prep-label" class:muted={nextPrep.done + nextPrep.planned === 0}>
               {prepProgressLabel(nextPrep)}
@@ -676,22 +682,24 @@
     width: 100%;
     margin-top: 2px;
   }
-  .prep-track {
-    position: relative;
+  .prep-runway {
+    display: flex;
     flex: 1;
     max-width: 240px;
-    height: 5px;
-    border-radius: var(--radius-pill);
-    background: var(--surface-2);
-    overflow: hidden;
+    gap: 4px;
   }
-  .prep-fill {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius-pill);
-    background: var(--accent);
-    transform-origin: left center;
-    transition: transform 220ms var(--ease-out);
+  .runway-seg {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-2);
+    transition: background-color 220ms var(--ease-out);
+  }
+  .runway-seg.planned {
+    background: color-mix(in srgb, var(--accent) 26%, var(--surface-2));
+  }
+  .runway-seg.done {
+    background: var(--ok);
   }
   .prep-label {
     font-size: var(--text-xs);
@@ -1196,16 +1204,36 @@
     .next {
       padding: var(--space-3);
     }
-    .prep-track {
+    .prep-runway {
       max-width: none;
     }
     .rel-pill,
     .hw-badge {
       display: none;
     }
+    .ledger-item {
+      min-height: 40px;
+    }
+    .add-grade {
+      min-height: 44px;
+      padding: 0 12px;
+    }
+  }
+  :global(:root[data-phone]) .page-head h1 {
+    display: none;
+  }
+  :global(:root[data-phone]) .page-head {
+    justify-content: flex-end;
+  }
+  :global(:root[data-phone]) .list.card {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    padding: 4px 0 0;
   }
   @media (prefers-reduced-motion: reduce) {
-    .prep-fill,
+    .runway-seg,
     .next-actions .btn,
     .details-toggle,
     .details-chev,

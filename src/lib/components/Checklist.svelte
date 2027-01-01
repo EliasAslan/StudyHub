@@ -252,6 +252,7 @@
       flex-wrap: wrap;
       column-gap: var(--space-2);
       row-gap: 3px;
+      min-height: 44px;
     }
     .item-toggle .text {
       min-width: calc(100% - 28px);
@@ -259,6 +260,13 @@
     .homework-due {
       margin-left: 30px;
       white-space: normal;
+    }
+    .remove {
+      width: 44px;
+      height: 44px;
+    }
+    .add-btn {
+      min-height: 44px;
     }
   }
 </style>

@@ -1,8 +1,9 @@
 <script>
   /**
    * Bottom sheet for phone mode. Closes with the scrim, Esc, the system back
-   * button (one history entry while open) or by dragging the handle down.
-   * Focus stays inside while it is open and returns to the opener afterwards.
+   * button (one history entry while open), or by dragging the handle down.
+   * Drag updates panel.style.transform directly (zero per-frame re-renders),
+   * rubber-bands gently on upward overdrag, and commits via release velocity.
    */
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import { openBackLayer } from '../actions/backLayer.js';
@@ -14,9 +15,13 @@
 
   const dispatch = createEventDispatcher();
   let panel;
+  let dragging = false;
   let opener = null;
-  let dragY = 0;
   let dragStart = null;
+  let dragY = 0;
+  let lastY = 0;
+  let lastT = 0;
+  let velY = 0;
   let releaseBack = null;
   let wasOpen = false;
 
@@ -27,7 +32,6 @@
     wasOpen = isOpen;
     if (isOpen) {
       opener = document.activeElement;
-      // Back closes the sheet instead of leaving the page.
       releaseBack = openBackLayer(() => {
         releaseBack = null;
         if (open) dispatch('close');
@@ -37,23 +41,24 @@
       const first = panel?.querySelector('[data-autofocus]') || panel?.querySelector('button, a[href], input, [tabindex]:not([tabindex="-1"])');
       (first || panel)?.focus?.();
     } else {
-      cleanup(true);
+      cleanup();
     }
   }
 
   function cleanup() {
     document.body.style.overflow = '';
+    dragging = false;
     dragY = 0;
+    velY = 0;
+    if (panel) panel.style.transform = '';
     releaseBack?.();
     releaseBack = null;
-    // Back to the opener, unless an action of the sheet opened a dialog that took focus.
     const back = opener;
     opener = null;
     setTimeout(() => {
       if (!document.activeElement || document.activeElement === document.body) back?.focus?.();
     }, 0);
   }
-
 
   function close() {
     dispatch('close');
@@ -86,24 +91,56 @@
     }
   }
 
+  /** Apple-style soft resistance when dragging above the resting top edge. */
+  function rubberbandUp(dy) {
+    const dim = 220;
+    const c = 0.2;
+    return -((Math.abs(dy) * dim * c) / (dim + c * Math.abs(dy)));
+  }
+
   function dragDown(event) {
-    dragStart = { y: event.clientY, id: event.pointerId, t: Date.now() };
+    if (dragStart || !event.isPrimary) return;
+    const now = performance.now();
+    dragStart = { y: event.clientY, id: event.pointerId };
+    lastY = event.clientY;
+    lastT = now;
+    velY = 0;
+    dragY = 0;
+    dragging = true;
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
+
   function dragMove(event) {
     if (!dragStart || event.pointerId !== dragStart.id) return;
-    dragY = Math.max(0, event.clientY - dragStart.y);
+    const now = performance.now();
+    const dt = now - lastT;
+    if (dt > 0) {
+      const inst = (event.clientY - lastY) / dt; // px/ms
+      velY = velY * 0.35 + inst * 0.65;
+      lastY = event.clientY;
+      lastT = now;
+    }
+    const raw = event.clientY - dragStart.y;
+    dragY = raw >= 0 ? raw : rubberbandUp(raw);
+    if (panel) panel.style.transform = `translate3d(0, ${dragY.toFixed(1)}px, 0)`;
   }
+
   function dragEnd(event) {
     if (!dragStart || event.pointerId !== dragStart.id) return;
-    const fast = dragY > 40 && Date.now() - dragStart.t < 250;
     dragStart = null;
-    if (dragY > 110 || fast) close();
-    else dragY = 0;
+    dragging = false;
+    // Momentum projection: commit on deliberate distance OR brisk downward flick.
+    const shouldClose = dragY > 105 || (dragY > 28 && velY > 0.35);
+    if (shouldClose) {
+      close();
+    } else {
+      dragY = 0;
+      if (panel) panel.style.transform = '';
+    }
   }
 
   onDestroy(() => {
-    if (typeof window !== 'undefined' && wasOpen) cleanup(true);
+    if (typeof window !== 'undefined' && wasOpen) cleanup();
   });
 </script>
 
@@ -114,13 +151,12 @@
     <button class="scrim" type="button" tabindex="-1" aria-label="Schliessen" on:click={close}></button>
     <div
       class="sheet"
-      class:dragging={!!dragStart}
+      class:dragging
       role="dialog"
       aria-modal="true"
       aria-label={label || title}
       tabindex="-1"
       bind:this={panel}
-      style:transform={dragY ? `translateY(${dragY}px)` : null}
     >
       <div
         class="grab"
@@ -154,7 +190,7 @@
     padding: 0;
     border: 0;
     background: var(--overlay);
-    animation: fade 180ms ease-out;
+    animation: fade 180ms var(--ease-out);
   }
   .sheet {
     position: absolute;
@@ -169,8 +205,8 @@
     background: var(--surface);
     box-shadow: 0 -8px 32px rgb(0 0 0 / 0.16);
     outline: none;
-    animation: rise 260ms var(--ease-spring);
-    transition: transform 220ms var(--ease-out);
+    animation: rise 280ms var(--ease-drawer);
+    transition: transform 240ms var(--ease-drawer);
   }
   .sheet.dragging {
     transition: none;
@@ -178,21 +214,22 @@
   .grab {
     display: grid;
     place-items: center;
-    height: 28px;
+    height: 32px;
     margin: 0 -16px;
     touch-action: none;
     cursor: grab;
   }
   .grab span {
     width: 36px;
-    height: 5px;
-    border-radius: 3px;
+    height: 4px;
+    border-radius: 2px;
     background: var(--rule-strong);
   }
   .sheet-title {
     padding: 0 4px 10px;
     font-size: var(--text-lg);
-    font-weight: 650;
+    font-weight: 600;
+    letter-spacing: -0.015em;
   }
   .sheet-body {
     min-height: 0;
@@ -201,7 +238,7 @@
   }
   @keyframes rise {
     from {
-      transform: translateY(100%);
+      transform: translate3d(0, 100%, 0);
     }
   }
   @keyframes fade {
@@ -210,9 +247,12 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .sheet,
+    .sheet {
+      animation: fade 160ms ease-out;
+      transition: opacity 160ms ease-out;
+    }
     .scrim {
-      animation: none;
+      animation: fade 160ms ease-out;
     }
   }
 </style>
