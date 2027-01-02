@@ -1,15 +1,17 @@
 <script>
   /**
-   * Calendar quick add: a small card beside the pointer, like Google Calendar.
+   * Calendar quick add: origin-aware Paper Index Card popover beside the pointer.
    * Type a title, pick what it is, Enter saves. Day, time, length and subject
-   * typed with the title ("Mathe üben FR 14-16 Uhr") fill the fields below. "Mehr Optionen" hands the
-   * draft to the full dialog.
+   * typed with the title ("Mathe üben FR 14-16 Uhr") fill the fields below.
+   * "Mehr Optionen" hands the draft to the full dialog.
    */
-  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
   import { appState, createSession, createHomework, createExam } from '../stores/app.js';
   import { formatDate, addDays } from '../data/dates.js';
   import { toMinutes, fromMinutes, formatMinutes } from '../data/planning.js';
   import { toast } from '../stores/toast.js';
+  import { hapticTap } from '../services/vfx.js';
+  import { morphSwap, trayReveal, stampPop } from '../services/motion.js';
   import Icon from './Icon.svelte';
   import Picker from './Picker.svelte';
   import SmartInput from './SmartInput.svelte';
@@ -36,11 +38,9 @@
   const KINDS = [
     { id: 'event', label: 'Termin', icon: 'calendar' },
     { id: 'session', label: 'Lernzeit', icon: 'plan' },
-    { id: 'homework', label: 'Hausaufgabe', icon: 'homework' },
+    { id: 'homework', label: 'Aufgabe', icon: 'homework' },
     { id: 'exam', label: 'Prüfung', icon: 'exams' },
   ];
-  // A plain event. With Google connected it goes straight into one of its
-  // calendars, unless Study Hub itself is picked; without, it stays here.
   const LOCAL = 'studyhub';
   $: googleOn = !!$calendarLinks.google?.connected;
   $: cals = googleOn ? writableCalendars($calendarBusy, 'google') : [];
@@ -58,7 +58,6 @@
   $: if (reminder !== 'default' && reminder !== 'none' && !reminderOptions.some((o) => String(o.value) === String(reminder))) reminder = 'default';
   let saving = false;
 
-  /* Details: each one is a small button until it is wanted, then a field. */
   const DETAILS = {
     event: [
       { id: 'location', label: 'Ort', icon: 'pin' },
@@ -77,11 +76,11 @@
   let eventRepeat = '';
   let homeworkRepeat = 'none';
   let detailError = '';
-  // Guests and repeats are Google's.
   $: details = (DETAILS[kind] || []).filter((d) => !local || d.id === 'location' || d.id === 'description');
   $: guestList = [...new Set(guestText.split(/[,;\s]+/).filter(Boolean))];
 
   async function showDetail(id) {
+    hapticTap(5);
     shown = { ...shown, [id]: true };
     await tick();
     place();
@@ -92,13 +91,44 @@
   let title = '';
   let moduleId = '';
   let card;
+  let bodyEl;
+  let saveBtn;
   let titleInput;
   let left = x;
   let top = y;
   let originX = 'left';
+  let originY = 'top';
+  let stopReveal = null;
+  let stopMorph = null;
+  let stopPop = null;
+
+  function selectKind(next) {
+    if (kind === next) return;
+    hapticTap(5);
+    const prevIdx = KINDS.findIndex((k) => k.id === kind);
+    const nextIdx = KINDS.findIndex((k) => k.id === next);
+    const dir = nextIdx >= prevIdx ? 1 : -1;
+    kind = next;
+    tick().then(() => {
+      stopMorph?.();
+      stopMorph = morphSwap(bodyEl, dir, { distance: 8, blur: 2, duration: 0.2 });
+      place();
+    });
+  }
 
   $: modules = $appState.modules || [];
   $: colorMap = moduleColorMap(modules);
+  $: kindIndex = Math.max(0, KINDS.findIndex((k) => k.id === kind));
+  $: activeAccent =
+    kind === 'event'
+      ? cals.find((c) => c.id === calendarId)?.color || 'var(--ev-event)'
+      : moduleId
+        ? colorMap.get(moduleId) || 'var(--accent)'
+        : kind === 'exam'
+          ? 'var(--danger)'
+          : kind === 'homework'
+            ? 'var(--warn)'
+            : 'var(--accent)';
 
   /* ---------- words typed with the title ---------- */
 
@@ -108,12 +138,10 @@
     allow: { date: true, time: kind !== 'homework', range: true, module: kind !== 'event', estimate: true, important: false },
     overrides,
   });
-  // What each field held before a word filled it, and what the word said.
   const before = {};
   const said = {};
   $: fill(words);
 
-  /** A new word sets its field; a pick in the field afterwards stays. */
   function fill(w) {
     const value = (key, now, next) => {
       if (next === (said[key] ?? null)) return now;
@@ -126,17 +154,11 @@
     start = value('start', start, w.time);
     moduleId = value('moduleId', moduleId, w.moduleId);
     let length = w.rangeMinutes || w.estimateMinutes;
-    // A late start: end at midnight, not on the next day.
-    const left = w.time ? 24 * 60 - toMinutes(w.time) : Infinity;
-    if ((length || Number(minutes)) > left) length = left;
+    const leftMin = w.time ? 24 * 60 - toMinutes(w.time) : Infinity;
+    if ((length || Number(minutes)) > leftMin) length = leftMin;
     minutes = value('minutes', minutes, length || null);
   }
 
-  /**
-   * The title without the words that became a field. A study block in the
-   * calendar shows its subject only as a colour, so "Mathe lernen" keeps the
-   * written subject; codes such as "MA" or "#M294" go.
-   */
   function titleOf(w, forKind) {
     if (forKind !== 'session') return w.title;
     const gone = w.tokens.filter((t) => t.kind !== 'literal' && !(t.kind === 'module' && /^[^#]*[a-zäöü]/.test(t.raw)));
@@ -146,12 +168,10 @@
       .replace(/\s+/g, ' ')
       .trim();
   }
-  // "MA FR 14:00" says everything: the subject is the title then.
   $: cleanTitle = (titleOf(words, kind) || modules.find((m) => m.id === words.moduleId)?.title || title).trim().slice(0, 200);
   $: startMin = toMinutes(start);
   $: times = !start || TIMES.includes(start) ? TIMES : [...TIMES, start].sort();
   $: startOptions = [{ value: '', label: kind === 'exam' || kind === 'event' ? 'Ganztags' : 'Ohne Uhrzeit' }, ...times.map((t) => ({ value: t, label: t }))];
-  // End times like Google: every 15 minutes after the start, with the length.
   $: endOptions =
     startMin == null
       ? []
@@ -164,20 +184,24 @@
     ...modules.map((m) => ({ value: m.id, label: m.title || m.code || 'Fach', color: colorMap.get(m.id) })),
   ];
   $: canSave = !!title.trim() && !!date;
-  // Tell the calendar what to draw as a placeholder.
   $: dispatch('draft', { kind, title: cleanTitle, date, start, minutes: Number(minutes) || 60 });
 
   onMount(async () => {
     await tick();
     place();
+    stopReveal = trayReveal(card, { y: originY === 'bottom' ? -5 : 5, scale: 0.96, duration: 0.2 });
     titleInput?.focus();
   });
 
-  // The card grows with "Termin" (calendar and reminder rows) and with a long
-  // title: keep it on screen.
+  onDestroy(() => {
+    stopReveal?.();
+    stopMorph?.();
+    stopPop?.();
+  });
+
   $: if (kind && words && card) tick().then(place);
 
-  /** Beside the pointer, flipped and clamped so the card stays on screen. */
+  /** Beside the pointer, flipped and clamped so the card stays on screen with accurate transform-origin. */
   function place() {
     if (!card) return;
     const w = card.offsetWidth;
@@ -191,8 +215,15 @@
     } else {
       originX = 'left';
     }
+    let t = y - 24;
+    if (t + h > vh - 12) {
+      t = vh - h - 12;
+      originY = y > t + h / 2 ? 'bottom' : 'top';
+    } else {
+      originY = 'top';
+    }
     left = Math.max(12, Math.min(l, vw - w - 12));
-    top = Math.max(12, Math.min(y - 24, vh - h - 12));
+    top = Math.max(12, t);
   }
 
   $: x, y, card && place();
@@ -256,8 +287,9 @@
 
   function save() {
     if (!canSave) return;
+    stopPop?.();
+    stopPop = stampPop(saveBtn, { from: 0.92, peak: 1.05 });
     const t = cleanTitle;
-    // Saved on another day than the one clicked: say where it went.
     const where = date !== clicked ? ` · ${formatDate(date, 'short')}` : '';
     if (kind === 'event' && !local) {
       saveEvent();
@@ -302,7 +334,6 @@
   }
 
   function outside(event) {
-    // The date popover lives on <body>; dragging/resizing the timeline ghost also belongs to this draft.
     if (event.target.closest?.('.popover[aria-label="Datum wählen"]')) return;
     if (event.target.closest?.('.ghost-block')) return;
     if (card && !card.contains(event.target)) {
@@ -312,7 +343,6 @@
         !!target?.closest?.('.sp-month-grid .day') &&
         !target?.closest?.('.entry, .num-btn, .cell-add, .more');
       if (isEmptyTimelineCol || isEmptyMonthCell) {
-        // Clicking empty calendar space dismisses QuickAdd cleanly instead of immediately spawning a new one
         event.stopPropagation();
         const swallow = (e) => {
           e.stopPropagation();
@@ -335,98 +365,115 @@
   role="dialog"
   tabindex="-1"
   aria-label="Schnell erfassen"
-  style={`left:${left}px;top:${top}px;transform-origin:top ${originX};`}
+  style={`left:${left}px;top:${top}px;transform-origin:${originY} ${originX};--q-accent:${activeAccent};`}
   on:keydown={onKey}
 >
-  <div class="q-top">
-    <button class="icon-btn q-close" type="button" aria-label="Schliessen" on:click={close}><Icon name="x" size={16} /></button>
-  </div>
-  <div class="q-title">
-    <SmartInput
-      bind:this={titleInput}
-      bind:value={title}
-      bind:overrides
-      tokens={words.tokens}
-      {modules}
-      placeholder={kind === 'homework' ? 'Titel, z. B. Mathe Blatt 4 FR' : kind === 'event' ? 'Titel, z. B. Zahnarzt FR 14 Uhr' : 'Titel, z. B. Mathe FR 14–16 Uhr'}
-      ariaLabel="Titel"
-      on:submit={save}
-    />
-  </div>
-  <div class="q-kinds" role="group" aria-label="Art">
-    {#each KINDS as k (k.id)}
-      <button class="q-kind" class:active={kind === k.id} type="button" aria-pressed={kind === k.id} on:click={() => (kind = k.id)}>
-        <Icon name={k.icon} size={14} /> {k.label}
-      </button>
-    {/each}
-  </div>
-
-  <div class="q-row">
-    <Icon name="clock" size={16} />
-    <div class="q-when">
-      <div class="q-date"><DatePicker bind:value={date} required ariaLabel="Datum" /></div>
-      {#if kind === 'homework'}
-        <span class="muted">fällig</span>
-      {:else}
-        <Picker bind:value={start} options={startOptions} ariaLabel="Beginn" />
-        {#if start}
-          <span class="muted" aria-hidden="true">–</span>
-          <Picker bind:value={minutes} options={endOptions} ariaLabel="Ende" />
-        {/if}
-      {/if}
-    </div>
-  </div>
-
-  {#if kind === 'event'}
-    {#if googleOn}
-      <div class="q-row">
-        <Icon name="calendar" size={16} />
-        <Picker bind:value={calendarId} options={calOptions} ariaLabel="Kalender" dots wide />
+  <div class="q-head">
+    <div class="q-canvas">
+      <span class="q-ink" aria-hidden="true"></span>
+      <div class="q-title">
+        <SmartInput
+          bind:this={titleInput}
+          bind:value={title}
+          bind:overrides
+          tokens={words.tokens}
+          {modules}
+          placeholder={kind === 'homework' ? 'Titel, z. B. Mathe Blatt 4 FR' : kind === 'event' ? 'Titel, z. B. Zahnarzt FR 14 Uhr' : 'Titel, z. B. Mathe FR 14–16 Uhr'}
+          ariaLabel="Titel"
+          on:submit={save}
+        />
       </div>
-    {/if}
-    {#if !local}
-      <div class="q-row">
-        <Icon name="bell" size={16} />
-        <Picker bind:value={reminder} options={reminderOptions} ariaLabel="Erinnerung" wide />
-      </div>
-    {/if}
-  {:else if modules.length}
-    <div class="q-row">
-      <Icon name="modules" size={16} />
-      <Picker bind:value={moduleId} options={moduleOptions} ariaLabel="Fach" dots wide />
     </div>
-  {/if}
+    <button class="icon-btn q-close" type="button" aria-label="Schliessen" on:click={close}><Icon name="x" size={15} /></button>
+  </div>
 
-  {#each details.filter((d) => shown[d.id]) as d (kind + d.id)}
-    <div class="q-row q-detail" data-detail={d.id}>
-      <Icon name={d.icon} size={16} />
-      {#if d.id === 'location'}
-        <input class="input" bind:value={location} placeholder="Ort" aria-label="Ort" />
-      {:else if d.id === 'description'}
-        <textarea class="textarea" rows="2" bind:value={description} placeholder={kind === 'exam' ? 'Was kommt dran?' : 'Beschreibung'} aria-label={d.label}></textarea>
-      {:else if d.id === 'guests'}
-        <div class="q-guests">
-          <input class="input" type="text" inputmode="email" autocomplete="off" bind:value={guestText} placeholder="E-Mail, mit Komma getrennt" aria-label="Gäste (E-Mail)" on:input={() => (detailError = '')} />
-          {#if detailError}<p class="q-error" role="alert">{detailError}</p>{:else if guestList.length}<p>Google schickt beim Speichern eine Einladung.</p>{/if}
-        </div>
-      {:else if kind === 'event'}
-        <Picker bind:value={eventRepeat} options={REPEATS} ariaLabel="Wiederholen" wide />
-      {:else}
-        <Picker bind:value={homeworkRepeat} options={RECURRENCE_OPTIONS} ariaLabel="Wiederholen" wide />
-      {/if}
-    </div>
-  {/each}
-  {#if details.some((d) => !shown[d.id])}
-    <div class="q-more" role="group" aria-label="Details hinzufügen">
-      {#each details.filter((d) => !shown[d.id]) as d (d.id)}
-        <button type="button" on:click={() => showDetail(d.id)}><Icon name="plus" size={12} /> {d.label}</button>
+  <div class="q-seg" role="tablist" aria-label="Art">
+    <div class="q-seg-track" style:--kind-index={kindIndex}>
+      <span class="q-seg-thumb" aria-hidden="true"></span>
+      {#each KINDS as k (k.id)}
+        <button
+          class="q-kind"
+          class:active={kind === k.id}
+          type="button"
+          role="tab"
+          aria-selected={kind === k.id}
+          on:click={() => selectKind(k.id)}
+        >
+          {k.label}
+        </button>
       {/each}
     </div>
-  {/if}
+  </div>
+
+  <div class="q-body" bind:this={bodyEl}>
+    <div class="q-row">
+      <Icon name="clock" size={15} />
+      <div class="q-when">
+        <div class="q-date"><DatePicker bind:value={date} {moduleId} required ariaLabel="Datum" /></div>
+        {#if kind === 'homework'}
+          <span class="muted">fällig</span>
+        {:else}
+          <Picker bind:value={start} options={startOptions} ariaLabel="Beginn" />
+          {#if start}
+            <span class="muted" aria-hidden="true">–</span>
+            <Picker bind:value={minutes} options={endOptions} ariaLabel="Ende" />
+          {/if}
+        {/if}
+      </div>
+    </div>
+
+    {#if kind === 'event'}
+      {#if googleOn}
+        <div class="q-row">
+          <Icon name="calendar" size={15} />
+          <Picker bind:value={calendarId} options={calOptions} ariaLabel="Kalender" dots wide />
+        </div>
+      {/if}
+      {#if !local}
+        <div class="q-row">
+          <Icon name="bell" size={15} />
+          <Picker bind:value={reminder} options={reminderOptions} ariaLabel="Erinnerung" wide />
+        </div>
+      {/if}
+    {:else if modules.length}
+      <div class="q-row">
+        <Icon name="modules" size={15} />
+        <Picker bind:value={moduleId} options={moduleOptions} ariaLabel="Fach" dots wide />
+      </div>
+    {/if}
+
+    {#each details.filter((d) => shown[d.id]) as d (kind + d.id)}
+      <div class="q-row q-detail" data-detail={d.id}>
+        <Icon name={d.icon} size={15} />
+        {#if d.id === 'location'}
+          <input class="input" bind:value={location} placeholder="Ort" aria-label="Ort" />
+        {:else if d.id === 'description'}
+          <textarea class="textarea" rows="2" bind:value={description} placeholder={kind === 'exam' ? 'Was kommt dran?' : 'Beschreibung'} aria-label={d.label}></textarea>
+        {:else if d.id === 'guests'}
+          <div class="q-guests">
+            <input class="input" type="text" inputmode="email" autocomplete="off" bind:value={guestText} placeholder="E-Mail, mit Komma getrennt" aria-label="Gäste (E-Mail)" on:input={() => (detailError = '')} />
+            {#if detailError}<p class="q-error" role="alert">{detailError}</p>{:else if guestList.length}<p>Google schickt beim Speichern eine Einladung.</p>{/if}
+          </div>
+        {:else if kind === 'event'}
+          <Picker bind:value={eventRepeat} options={REPEATS} ariaLabel="Wiederholen" wide />
+        {:else}
+          <Picker bind:value={homeworkRepeat} options={RECURRENCE_OPTIONS} ariaLabel="Wiederholen" wide />
+        {/if}
+      </div>
+    {/each}
+
+    {#if details.some((d) => !shown[d.id])}
+      <div class="q-more" role="group" aria-label="Details hinzufügen">
+        {#each details.filter((d) => !shown[d.id]) as d (d.id)}
+          <button type="button" on:click={() => showDetail(d.id)}><Icon name="plus" size={12} /> {d.label}</button>
+        {/each}
+      </div>
+    {/if}
+  </div>
 
   <div class="q-actions">
     <button class="btn btn-sm btn-ghost" type="button" on:click={more}>Mehr Optionen</button>
-    <button class="btn btn-sm btn-primary" type="button" disabled={!canSave || saving} on:click={save}>Speichern</button>
+    <button class="btn btn-sm btn-primary" type="button" bind:this={saveBtn} disabled={!canSave || saving} on:click={save}>Speichern</button>
   </div>
 </div>
 
@@ -436,80 +483,128 @@
     z-index: 120;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    width: 384px;
+    gap: 11px;
+    width: 388px;
     max-width: calc(100vw - 24px);
-    padding: 8px 14px 14px;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: var(--shadow-3, 0 12px 32px rgb(0 0 0 / 0.18));
-    animation: q-in 140ms var(--ease-out, ease-out);
+    padding: 14px 14px 12px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-card);
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    outline: none;
   }
-  @keyframes q-in {
-    from {
-      opacity: 0;
-      transform: translateY(3px) scale(0.97);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
+  @media (prefers-reduced-transparency: reduce) {
     .quick {
-      animation: none;
+      background: var(--surface);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
   }
-  .q-top {
+
+  .q-head {
     display: flex;
-    justify-content: flex-end;
-    margin: 0 -8px -6px 0;
+    align-items: flex-start;
+    gap: 8px;
   }
-  .q-close {
-    width: 28px;
-    height: 28px;
-    color: var(--ink-3);
+  .q-canvas {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    padding-left: 12px;
+  }
+  .q-ink {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--q-accent, var(--accent));
+    transition: background-color 180ms var(--ease-out);
+  }
+  .q-title {
+    flex: 1;
+    min-width: 0;
   }
   .q-title :global(.smart-field) {
     width: 100%;
-    padding: 4px 0 6px;
+    min-height: 32px;
+    padding: 2px 0;
     border: 0;
-    border-bottom: 2px solid var(--rule);
     border-radius: 0;
     background: transparent;
     box-shadow: none;
     color: var(--ink);
-    font-size: 1.15rem;
-    font-weight: 500;
-    line-height: 28px;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
     outline: none;
   }
-  .q-title :global(.smart-field:focus) {
-    border-bottom-color: var(--accent);
+  .q-close {
+    width: 28px;
+    height: 28px;
+    margin: -2px -4px 0 0;
+    color: var(--ink-3);
   }
-  .q-kinds {
-    display: flex;
-    gap: 2px;
-    flex-wrap: wrap;
-    margin: 0 -4px;
+
+  /* Sliding segmented kind switcher (concentric radii) */
+  .q-seg {
+    padding: 3px;
+    border-radius: var(--radius-control);
+    background: var(--glass-bg);
+    box-shadow: var(--glass-highlight), 0 0 0 1px var(--glass-border);
+  }
+  .q-seg-track {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .q-seg-thumb {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 25%;
+    border-radius: var(--radius-inner);
+    background: var(--surface);
+    box-shadow: var(--glass-highlight), 0 1px 3px rgb(20 19 17 / 0.08), 0 0 0 0.5px var(--glass-border);
+    transform: translate3d(calc(var(--kind-index, 0) * 100%), 0, 0);
+    transition: transform 220ms var(--ease-out);
+    pointer-events: none;
+  }
+  :global([data-theme='dark']) .q-seg-thumb {
+    background: var(--seg-thumb);
   }
   .q-kind {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 8px;
+    position: relative;
+    z-index: 1;
+    min-height: 30px;
+    padding: 0 4px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-inner);
     background: transparent;
-    color: var(--ink-2);
+    color: var(--ink-3);
     font: inherit;
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 550;
     cursor: pointer;
-  }
-  .q-kind:hover {
-    background: var(--surface-2);
+    -webkit-tap-highlight-color: transparent;
+    transition: color 140ms var(--ease-out);
   }
   .q-kind.active {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .q-body {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
   }
   .q-row {
     display: flex;
@@ -519,22 +614,22 @@
   }
   .q-when {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
+    flex: 1;
+    min-width: 0;
     color: var(--ink);
     font-size: var(--text-sm);
   }
   .q-date {
     width: 132px;
+    flex: none;
   }
   .q-date :global(input),
   .q-date :global(button) {
     min-height: 30px;
     font-size: var(--text-sm);
-  }
-  .q-when {
-    flex-wrap: nowrap;
   }
   .q-detail {
     align-items: flex-start;
@@ -547,12 +642,13 @@
   .q-detail .textarea {
     flex: 1;
     width: 100%;
-    min-height: 32px;
-    padding: 5px 9px;
+    min-height: 34px;
+    padding: 6px 10px;
     font-size: var(--text-sm);
   }
   .q-guests {
     flex: 1;
+    min-width: 0;
   }
   .q-guests p {
     margin: 4px 0 0;
@@ -565,32 +661,56 @@
   .q-more {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 4px;
-    margin-left: 20px;
+    gap: 4px;
+    margin-left: 24px;
   }
   .q-more button {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    height: 28px;
-    padding: 0 8px;
+    min-height: 28px;
+    padding: 0 9px;
     border: 0;
-    border-radius: 7px;
-    background: transparent;
+    border-radius: 8px;
+    background: var(--surface-sunken);
     color: var(--ink-2);
     font: inherit;
     font-size: var(--text-xs);
-    font-weight: 500;
+    font-weight: 550;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 130ms var(--ease-out), color 130ms var(--ease-out), transform 90ms var(--ease-out);
   }
-  .q-more button:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  .q-more button:active {
+    transform: scale(0.96);
   }
   .q-actions {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    margin-top: 2px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .q-kind:not(.active):hover {
+      color: var(--ink-2);
+    }
+    .q-more button:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .quick {
+      animation: none;
+    }
+    .q-ink,
+    .q-seg-thumb,
+    .q-kind,
+    .q-more button {
+      transition: opacity 140ms ease-out;
+    }
   }
 </style>

@@ -1,23 +1,25 @@
 <script>
   /**
-   * Unified Homework create/edit dialog — single source of truth across
-   * Homework, Calendar, ModuleDetail, Home/Shell quick capture, and Phone CommandCenter.
+   * Unified Homework create/edit dialog — Paper Index Card language across
+   * mobile and desktop (borderless title + live subject ink bar, direct-tap
+   * inline mini-calendar, subject-dot pills, hairline disclosure, crisp footer).
    */
-  import { createEventDispatcher, tick } from 'svelte';
-  import { appState, createHomework, updateHomework, deleteHomework, restoreEntity } from '../stores/app.js';
+  import { createEventDispatcher, onDestroy, tick } from 'svelte';
+  import { appState, moduleColors, createHomework, updateHomework, deleteHomework, restoreEntity } from '../stores/app.js';
   import { now as clockNow } from '../stores/clock.js';
-  import { todayKey, addDays } from '../data/dates.js';
+  import { todayKey, addDays, formatDate } from '../data/dates.js';
   import { parseCapture } from '../data/naturalDate.js';
   import { RECURRENCE_OPTIONS, recurrenceFromValue, recurrenceValue } from '../data/recurrence.js';
-  import { formatMinutes, lessonsOnDate } from '../data/planning.js';
+  import { formatMinutes, nextLessonDateForModule } from '../data/planning.js';
   import { toast } from '../stores/toast.js';
+  import { hapticTap } from '../services/vfx.js';
+  import { trayReveal, stampPop } from '../services/motion.js';
   import Modal from './Modal.svelte';
   import DatePicker from './DatePicker.svelte';
   import SmartInput from './SmartInput.svelte';
   import Icon from './Icon.svelte';
   import ItemNotes from './ItemNotes.svelte';
   import { navigate } from '../router.js';
-  import DueSuggestions from './DueSuggestions.svelte';
 
   export let open = false;
   export let homework = null;
@@ -43,6 +45,7 @@
   let done = false;
   let steps = [];
   let newStep = '';
+  let calOpen = false;
   let moreOpen = false;
 
   let dateTouched = false;
@@ -50,13 +53,31 @@
   let estimateTouched = false;
   let importantTouched = false;
   let smartOverrides = {};
+  let stopPop = null;
+
+  function revealTray(node) {
+    const stop = trayReveal(node, { y: 6, scale: 0.97, duration: 0.22 });
+    return { destroy: () => stop() };
+  }
+
+  function popEl(el) {
+    stopPop?.();
+    stopPop = stampPop(el, { from: 0.9, peak: 1.06 });
+  }
+
+  onDestroy(() => {
+    stopPop?.();
+  });
 
   $: modules = $appState.modules || [];
   $: dayNow = new Date($clockNow);
+  $: today = todayKey(dayNow);
+  $: tomorrow = addDays(today, 1);
 
   function init() {
     smartOverrides = {};
     newStep = '';
+    calOpen = false;
     if (homework) {
       title = homework.title || '';
       dueDate = homework.dueDate || '';
@@ -67,7 +88,7 @@
       important = Boolean(homework.important);
       done = Boolean(homework.done);
       steps = (homework.subtasks || []).map((s) => ({ ...s }));
-      moreOpen = Boolean(recurrence !== 'none' || steps.length || important);
+      moreOpen = Boolean(recurrence !== 'none' || steps.length);
       dateTouched = true;
       moduleTouched = true;
       estimateTouched = true;
@@ -83,7 +104,6 @@
       done = false;
       steps = [];
       moreOpen = false;
-      // A date from the context (calendar day) is a default: a date typed in the title still wins.
       dateTouched = false;
       moduleTouched = Boolean(initialModuleId || lockModule);
       estimateTouched = false;
@@ -112,21 +132,46 @@
       })
     : null;
 
-  // The fields show what will be saved: picked by hand, else read from the title.
-  $: shownDue = (!dateTouched && parsed?.dueDate) || dueDate;
+  $: shownDue = noDueDate ? '' : (!dateTouched && parsed?.dueDate) || dueDate;
   $: shownModule = (!moduleTouched && parsed?.moduleId) || moduleId || '';
+  $: activeModule = shownModule ? modules.find((m) => m.id === shownModule) : null;
+  $: activeAccent = activeModule ? $moduleColors.get(activeModule.id) || 'var(--accent)' : 'var(--accent)';
+  $: nextLesson = shownModule ? nextLessonDateForModule($appState, shownModule, today) : null;
   $: shownEstimate = estimate !== '' ? Number(estimate) : (!estimateTouched && parsed?.estimateMinutes) || 0;
   $: effectiveImportant = (!homework && !importantTouched && parsed?.important) ? true : important;
-  $: moreCount =
-    (recurrence !== 'none' ? 1 : 0) +
-    (steps.length ? 1 : 0) +
-    (effectiveImportant ? 1 : 0);
+  $: moreCount = (recurrence !== 'none' ? 1 : 0) + (steps.length ? 1 : 0);
+
+  function shortDateLabel(key) {
+    if (!key) return 'Ohne Datum';
+    if (key === today) return 'Heute';
+    if (key === tomorrow) return 'Morgen';
+    return formatDate(key, 'short');
+  }
 
   function defaultDueDate() {
     const d = new Date();
     const day = d.getDay();
     const skip = day === 5 ? 3 : day === 6 ? 2 : 1;
     return addDays(todayKey(d), skip);
+  }
+
+  function pickDate(key) {
+    hapticTap(6);
+    if (!key) {
+      noDueDate = true;
+      dueDate = '';
+    } else {
+      noDueDate = false;
+      dueDate = key;
+    }
+    dateTouched = true;
+    calOpen = false;
+  }
+
+  function toggleModule(id) {
+    hapticTap(6);
+    moduleId = shownModule === id ? '' : id;
+    moduleTouched = true;
   }
 
   function addStep() {
@@ -144,31 +189,6 @@
     open = false;
     dispatch('close');
   }
-
-  $: recentSubjects = (() => {
-    if (homework || lockModule) return [];
-    const seen = new Set();
-    const out = [];
-    const today = todayKey(dayNow);
-    const offsets = [0, -1, -2, -3];
-    for (const off of offsets) {
-      const k = addDays(today, off);
-      const dayLabel = off === 0 ? 'Heute' : off === -1 ? 'Gestern' : '';
-      if (!dayLabel) {
-        const d = new Date(`${k}T12:00:00`);
-        if (d.getDay() === 0 || d.getDay() === 6) continue;
-      }
-      for (const l of lessonsOnDate($appState, k)) {
-        if (!l.moduleId || seen.has(l.moduleId)) continue;
-        const m = modules.find((x) => x.id === l.moduleId);
-        if (!m) continue;
-        seen.add(l.moduleId);
-        out.push({ id: m.id, label: m.code || m.title, dayLabel: dayLabel || 'Kürzlich' });
-      }
-      if (out.length >= 6) break;
-    }
-    return out.slice(0, 6);
-  })();
 
   function save(keepOpen = false) {
     const finalTitle = (!homework && parsed ? parsed.title : title.trim()) || title.trim();
@@ -205,6 +225,7 @@
       dateTouched = false;
       dueDate = defaultDueDate();
       noDueDate = false;
+      calOpen = false;
       estimate = '';
       estimateTouched = false;
       important = false;
@@ -212,7 +233,6 @@
       steps = [];
       newStep = '';
       recurrence = 'none';
-      // Keep picked module for rapid logging of the same subject
       moduleTouched = Boolean(finalModuleId);
       moduleId = finalModuleId || '';
       tick().then(() => titleInput?.focus?.());
@@ -234,7 +254,6 @@
     });
   }
 
-  /** Leaving for a note keeps what was changed here. */
   function openNote(path) {
     if (!title.trim()) return;
     save();
@@ -242,95 +261,146 @@
   }
 </script>
 
-<Modal {open} title={homework ? 'Hausaufgabe bearbeiten' : 'Neue Hausaufgabe'} on:close={close}>
-  <form class="stack" id={uid} on:submit|preventDefault={() => save(false)}>
-    <div class="field">
-      <span id="{uid}-title-label">Titel</span>
-      <SmartInput
-        bind:this={titleInput}
-        ariaLabelledby="{uid}-title-label"
-        autofocus
-        bind:value={title}
-        bind:overrides={smartOverrides}
-        tokens={parsed?.tokens || []}
-        {modules}
-        placeholder="z. B. FR Mathe Blatt 4 30min !"
-      />
+<Modal {open} title={homework ? 'Hausaufgabe' : 'Neue Hausaufgabe'} on:close={close}>
+  <form class="paper-form" style:--comp-accent={activeAccent} id={uid} on:submit|preventDefault={() => save(false)}>
+    <!-- Paper Index Card Header -->
+    <div class="card-canvas">
+      <span class="ink-bar" aria-hidden="true"></span>
+      <div class="canvas-fields">
+        <div class="title-wrap">
+          <SmartInput
+            bind:this={titleInput}
+            ariaLabel="Titel der Hausaufgabe"
+            autofocus
+            bind:value={title}
+            bind:overrides={smartOverrides}
+            tokens={parsed?.tokens || []}
+            {modules}
+            placeholder="Was steht an? (z. B. FR Mathe Blatt 4 30m)"
+          />
+        </div>
+        <div class="meta-bar">
+          <p class="live-meta">
+            {#if activeModule}
+              <span class="meta-mod">
+                <i style:background={$moduleColors.get(activeModule.id)} aria-hidden="true"></i>
+                {activeModule.code || activeModule.title}
+              </span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+            {/if}
+            <span>{shortDateLabel(shownDue)}</span>
+            {#if shownEstimate}
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span class="mono">{formatMinutes(shownEstimate)}</span>
+            {/if}
+            {#if effectiveImportant}
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span class="meta-imp">Wichtig</span>
+            {/if}
+          </p>
+          <div class="meta-toggles">
+            <button
+              type="button"
+              class="star-toggle"
+              class:on={effectiveImportant}
+              aria-label="Als wichtig markieren"
+              aria-pressed={effectiveImportant}
+              on:click={(e) => { hapticTap(8); popEl(e.currentTarget); important = !effectiveImportant; importantTouched = true; }}
+            >
+              <Icon name="star" size={16} />
+            </button>
+            {#if homework}
+              <button
+                type="button"
+                class="done-toggle"
+                class:on={done}
+                aria-pressed={done}
+                on:click={(e) => { hapticTap(8); popEl(e.currentTarget); done = !done; }}
+              >
+                <Icon name="check" size={14} stroke={2.4} />
+                <span>{done ? 'Erledigt' : 'Offen'}</span>
+              </button>
+            {/if}
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div class="due-row">
-      <div class="field">
-        <span id="{uid}-due-label">Fällig</span>
-        <DatePicker
-          ariaLabelledby="{uid}-due-label"
-          value={shownDue}
-          disabled={noDueDate}
-          on:change={(e) => {
-            dueDate = e.detail;
-            dateTouched = true;
-          }}
-        />
-      </div>
-      <label class="check-row no-date" title="Landet im Eingang und lässt sich später einplanen">
-        <input type="checkbox" bind:checked={noDueDate} on:change={() => (dateTouched = true)} />
-        <span>Ohne Datum</span>
-      </label>
-    </div>
-    <DueSuggestions
-      moduleId={shownModule}
-      current={noDueDate ? '' : shownDue}
-      on:pick={(e) => {
-        dueDate = e.detail;
-        noDueDate = false;
-        dateTouched = true;
-      }}
-    />
-
-    {#if recentSubjects.length}
-      <div class="recent-subjects" role="group" aria-label="Kürzlich im Unterricht">
-        <span class="recent-label">Kürzlich:</span>
-        {#each recentSubjects as sub (sub.id)}
-          <button
-            class="chip"
-            type="button"
-            aria-pressed={shownModule === sub.id}
-            on:click={() => {
-              moduleId = sub.id;
-              moduleTouched = true;
-            }}
-          >{sub.label}</button>
-        {/each}
-      </div>
-    {/if}
-
-    {#if !lockModule}
-      <label class="field">
-        <span>Modul</span>
-        <select
-          class="select"
-          value={shownModule}
-          on:change={(e) => {
-            moduleId = e.currentTarget.value;
-            moduleTouched = true;
-          }}
+    <!-- Direct-tap Date Section -->
+    <section class="section">
+      <div class="section-head">
+        <span class="section-label" id="{uid}-due-label">Fällig</span>
+        <button
+          type="button"
+          class="cal-toggle"
+          class:open={calOpen}
+          aria-expanded={calOpen}
+          on:click={() => { hapticTap(6); calOpen = !calOpen; }}
         >
-          <option value="">Kein Modul</option>
+          <Icon name="calendar" size={14} />
+          <span>{shortDateLabel(shownDue)}</span>
+          <Icon name={calOpen ? 'chevronUp' : 'chevronDown'} size={13} />
+        </button>
+      </div>
+
+      <div class="pill-row" role="group" aria-labelledby="{uid}-due-label">
+        <button type="button" class="pill" class:active={!noDueDate && shownDue === today} on:click={() => pickDate(today)}>Heute</button>
+        <button type="button" class="pill" class:active={!noDueDate && shownDue === tomorrow} on:click={() => pickDate(tomorrow)}>Morgen</button>
+        {#if nextLesson && nextLesson !== today && nextLesson !== tomorrow}
+          <button type="button" class="pill" class:active={!noDueDate && shownDue === nextLesson} on:click={() => pickDate(nextLesson)}>
+            {activeModule?.code ? `Nächste ${activeModule.code}` : 'Nächste Lektion'}
+          </button>
+        {/if}
+        <button type="button" class="pill subtle" class:active={noDueDate} on:click={() => pickDate('')}>Ohne Datum</button>
+      </div>
+
+      {#if calOpen}
+        <div class="cal-tray" use:revealTray>
+          <DatePicker
+            inline
+            value={shownDue}
+            moduleId={shownModule}
+            showQuick={false}
+            ariaLabel="Fälligkeitsdatum wählen"
+            on:pick={(e) => pickDate(e.detail)}
+          />
+        </div>
+      {/if}
+    </section>
+
+    <!-- Subject-dot Pills -->
+    {#if !lockModule && modules.length}
+      <section class="section">
+        <span class="section-label">Fach</span>
+        <div class="subject-wrap" role="group" aria-label="Fach wählen">
           {#each modules as m (m.id)}
-            <option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>
+            <button
+              type="button"
+              class="subject-pill"
+              class:active={shownModule === m.id}
+              aria-pressed={shownModule === m.id}
+              on:click={() => toggleModule(m.id)}
+            >
+              <i style:background={$moduleColors.get(m.id)} aria-hidden="true"></i>
+              <span>{m.code || m.title}</span>
+            </button>
           {/each}
-        </select>
-      </label>
+        </div>
+      </section>
     {/if}
 
-    <fieldset class="field plain">
-      <legend>Aufwand</legend>
-      <div class="chip-row">
+    <!-- Duration / Estimate -->
+    <section class="section">
+      <span class="section-label">Aufwand</span>
+      <div class="pill-row">
         {#each ESTIMATES as min}
           <button
-            class="chip"
+            class="pill mono"
+            class:active={shownEstimate === min}
             type="button"
             aria-pressed={shownEstimate === min}
             on:click={() => {
+              hapticTap(6);
               estimate = shownEstimate === min ? '' : String(min);
               estimateTouched = true;
             }}
@@ -339,7 +409,7 @@
           </button>
         {/each}
         <input
-          class="input mono est-input"
+          class="est-input mono"
           type="number"
           min="5"
           max="1200"
@@ -350,17 +420,18 @@
           aria-label="Aufwand in Minuten"
         />
       </div>
-    </fieldset>
+    </section>
 
+    <!-- Hairline Disclosure: Recurrence & Subtasks -->
     <div class="more-block">
       <button
         class="more-toggle"
         type="button"
         aria-expanded={moreOpen}
         aria-controls="{uid}-more"
-        on:click={() => (moreOpen = !moreOpen)}
+        on:click={() => { hapticTap(6); moreOpen = !moreOpen; }}
       >
-        <span>Weitere Optionen</span>
+        <span>Teilaufgaben & Wiederholung</span>
         {#if moreCount && !moreOpen}
           <span class="more-badge mono">{moreCount}</span>
         {/if}
@@ -370,7 +441,7 @@
       </button>
 
       {#if moreOpen}
-        <div class="more-body" id="{uid}-more">
+        <div class="more-body" id="{uid}-more" use:revealTray>
           <label class="field">
             <span>Wiederholen</span>
             <select class="select" bind:value={recurrence}>
@@ -380,8 +451,8 @@
             </select>
           </label>
 
-          <fieldset class="field plain">
-            <legend>Teilaufgaben</legend>
+          <div class="field">
+            <span>Teilaufgaben</span>
             {#if steps.length}
               <ul class="step-edit">
                 {#each steps as step (step.id)}
@@ -399,30 +470,19 @@
               <input
                 class="input"
                 bind:value={newStep}
-                placeholder="Nächster Schritt"
+                placeholder="Nächster Schritt…"
                 aria-label="Neue Teilaufgabe"
                 on:keydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStep(); } }}
               />
               <button class="btn btn-sm" type="button" disabled={!newStep.trim()} on:click={addStep}>Hinzufügen</button>
             </div>
-          </fieldset>
-
-          <label class="check-row">
-            <input type="checkbox" bind:checked={important} on:change={() => (importantTouched = true)} />
-            <span>Wichtig</span>
-          </label>
+          </div>
         </div>
       {/if}
     </div>
 
     {#if homework}
       <ItemNotes kind="homework" id={homework.id} on:open={(e) => openNote(e.detail)} />
-      <div class="checks">
-        <label class="check-row">
-          <input type="checkbox" bind:checked={done} />
-          <span>Erledigt</span>
-        </label>
-      </div>
     {/if}
   </form>
 
@@ -435,8 +495,8 @@
     <span class="spacer"></span>
     <button class="btn btn-ghost" type="button" on:click={close}>Abbrechen</button>
     {#if !homework}
-      <button class="btn" type="button" disabled={!title.trim()} on:click={() => save(true)}>
-        Speichern & nächste
+      <button class="btn next-btn" type="button" disabled={!title.trim()} on:click={() => save(true)}>
+        Weitere
       </button>
     {/if}
     <button class="btn btn-primary" type="submit" form={uid} disabled={!title.trim()}>
@@ -446,58 +506,303 @@
 </Modal>
 
 <style>
-  .spacer {
-    flex: 1;
-  }
-  .danger {
-    color: var(--danger);
-  }
-  .recent-subjects {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-  .recent-label {
-    font-size: var(--text-xs);
-    color: var(--ink-3);
-  }
-  .stack {
+  .paper-form {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 16px;
   }
-  .due-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-3);
-    align-items: end;
+
+  /* Paper Index Card writing canvas */
+  .card-canvas {
+    position: relative;
+    display: flex;
+    padding: 2px 0 2px 14px;
   }
-  .no-date {
-    padding-bottom: 10px;
+  .ink-bar {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--comp-accent, var(--accent));
+    transition: background-color 200ms var(--ease-out);
   }
-  .plain {
+  .canvas-fields {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .title-wrap :global(.smart-field) {
+    min-height: 36px;
+    padding: 2px 0;
     border: 0;
-    margin: 0;
-    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.28;
   }
-  .plain legend {
-    font-size: var(--text-xs);
-    font-weight: 500;
-    color: var(--ink-2);
-    margin-bottom: 6px;
+  .title-wrap :global(.smart-field:focus) {
+    outline: none;
+    box-shadow: none;
   }
-  .chip-row {
+
+  .meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .live-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
     align-items: center;
+    gap: 5px;
+    margin: 0;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    min-width: 0;
   }
-  .est-input {
-    width: 78px;
+  .meta-mod {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .meta-mod i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .meta-sep {
+    color: var(--ink-3);
+  }
+  .meta-imp {
+    color: var(--warn);
+    font-weight: 600;
+  }
+  .meta-toggles {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .star-toggle {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: var(--surface-sunken);
+    color: var(--ink-3);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .star-toggle:active {
+    transform: scale(0.92);
+  }
+  .star-toggle.on {
+    background: var(--warn-soft);
+    color: var(--warn);
+  }
+  .star-toggle.on :global(svg) {
+    fill: currentColor;
+  }
+  .done-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--rule);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .done-toggle:active {
+    transform: scale(0.96);
+  }
+  .done-toggle.on {
+    border-color: transparent;
+    background: var(--ok-soft);
+    color: var(--ok);
+  }
+
+  /* Hairline sections */
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .section-label {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-3);
+    letter-spacing: 0.01em;
+  }
+  .cal-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     min-height: 32px;
-    padding: 4px 8px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-chip);
+    background: var(--surface-sunken);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
   }
+  .cal-toggle:active {
+    transform: scale(0.96);
+  }
+  .cal-toggle.open {
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .cal-tray {
+    padding: 10px;
+    border-radius: var(--radius-card);
+    background: var(--glass-bg);
+    box-shadow: var(--glass-highlight), 0 0 0 1px var(--glass-border);
+  }
+
+  /* Tactile pills */
+  .pill-row,
+  .subject-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .pill,
+  .subject-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-chip);
+    background: var(--surface);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 130ms var(--ease-out), border-color 130ms var(--ease-out), color 130ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .pill:active,
+  .subject-pill:active {
+    transform: scale(0.96);
+  }
+  .pill.subtle {
+    border-color: transparent;
+    background: var(--surface-sunken);
+    color: var(--ink-3);
+  }
+  .pill.active,
+  .subject-pill.active {
+    border-color: var(--comp-accent, var(--accent));
+    background: color-mix(in srgb, var(--comp-accent, var(--accent)) 12%, var(--surface));
+    color: var(--ink);
+  }
+  .subject-pill i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+  }
+
+  .est-input {
+    width: 72px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--surface-sunken);
+    color: var(--ink);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    outline: none;
+  }
+  .est-input:focus {
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+
+  /* Disclosure block */
+  .more-block {
+    border-top: 1px solid var(--rule-soft);
+    padding-top: 10px;
+  }
+  .more-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 140ms var(--ease-out);
+  }
+  .more-badge {
+    font-size: 0.6875rem;
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .more-chev {
+    display: inline-flex;
+    transition: transform 160ms var(--ease-out);
+  }
+  .more-chev.open {
+    transform: rotate(180deg);
+  }
+  .more-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 10px;
+  }
+
   .step-edit {
     list-style: none;
     margin: 0 0 8px;
@@ -516,72 +821,79 @@
     display: flex;
     gap: 8px;
   }
-  .checks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
+
+  .spacer {
+    flex: 1;
   }
-  .check-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: var(--text-sm);
-    cursor: pointer;
+  .danger {
+    color: var(--danger);
   }
-  .more-block {
-    border-top: 1px solid var(--rule);
-    padding-top: var(--space-2);
-  }
-  .more-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 0;
-    border: 0;
-    background: none;
-    color: var(--ink-2);
-    font-size: var(--text-xs);
-    font-weight: 500;
-    cursor: pointer;
-    transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
+
   @media (hover: hover) and (pointer: fine) {
+    .pill:not(.active):hover,
+    .subject-pill:not(.active):hover {
+      border-color: var(--rule-strong);
+      color: var(--ink);
+    }
+    .cal-toggle:not(.open):hover {
+      background: var(--surface-2);
+    }
     .more-toggle:hover {
       color: var(--ink);
     }
+    .star-toggle:not(.on):hover {
+      color: var(--ink);
+    }
   }
-  .more-badge {
-    font-size: 0.6875rem;
-    padding: 1px 6px;
-    border-radius: var(--radius-pill);
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+
+  @media (pointer: coarse) {
+    .pill,
+    .subject-pill,
+    .est-input {
+      min-height: 44px;
+    }
+    .cal-toggle,
+    .star-toggle,
+    .done-toggle,
+    .more-toggle {
+      min-height: 44px;
+    }
+    .star-toggle {
+      width: 44px;
+      height: 44px;
+    }
+    .est-input {
+      font-size: 16px;
+    }
   }
-  .more-chev {
-    display: inline-flex;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  :global(:root[data-phone]) .pill,
+  :global(:root[data-phone]) .subject-pill,
+  :global(:root[data-phone]) .est-input,
+  :global(:root[data-phone]) .cal-toggle,
+  :global(:root[data-phone]) .done-toggle,
+  :global(:root[data-phone]) .more-toggle {
+    min-height: 44px;
   }
-  .more-chev.open {
-    transform: rotate(180deg);
+  :global(:root[data-phone]) .star-toggle {
+    width: 44px;
+    height: 44px;
   }
-  .more-body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    margin-top: var(--space-2);
+
+  @media (max-width: 440px) {
+    .next-btn {
+      display: none;
+    }
   }
+
   @media (prefers-reduced-motion: reduce) {
-    .more-toggle,
+    .ink-bar,
+    .cal-tray,
+    .pill,
+    .subject-pill,
+    .cal-toggle,
     .more-chev {
-      transition: none;
-    }
-  }
-  @media (max-width: 520px) {
-    .due-row {
-      grid-template-columns: 1fr;
-    }
-    .no-date {
-      padding-bottom: 0;
+      animation: none;
+      transition: opacity 140ms ease-out;
     }
   }
 </style>

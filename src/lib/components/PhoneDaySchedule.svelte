@@ -7,7 +7,8 @@
    */
   import { isAppointment, sessionColor, sessionIcon, sessionName } from '../data/appointments.js';
   import { openExternalEvent } from '../stores/externalEvent.js';
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
+  import { animateEntrance } from '../services/motion.js';
   import { appState, moduleColors } from '../stores/app.js';
   import { planningState } from '../stores/planning.js';
   import { now as clockNow } from '../stores/clock.js';
@@ -30,6 +31,36 @@
   export let dateKey = todayKey();
 
   const dispatch = createEventDispatcher();
+  let schedListEl;
+  let entranceCleanup = null;
+  let lastAnimatedDate = null;
+
+  function runEntrance() {
+    if (!schedListEl) return;
+    entranceCleanup?.();
+    entranceCleanup = animateEntrance(schedListEl, '.slot, .slot-gap', {
+      leadY: 8,
+      supportY: 5,
+      maxAnimated: 6,
+    });
+  }
+
+  onMount(() => {
+    lastAnimatedDate = dateKey;
+    runEntrance();
+  });
+
+  onDestroy(() => {
+    entranceCleanup?.();
+  });
+
+  function syncDateEntrance(key) {
+    if (!key || lastAnimatedDate === null || key === lastAnimatedDate) return;
+    lastAnimatedDate = key;
+    tick().then(runEntrance);
+  }
+
+  $: syncDateEntrance(dateKey);
 
   $: nowDate = new Date($clockNow);
   $: today = todayKey(nowDate);
@@ -233,7 +264,7 @@
 
   <section class="sched-card" aria-label="Tagesplan">
     {#if schedule.length}
-      <ol class="sched-list">
+      <ol class="sched-list" bind:this={schedListEl}>
         {#each schedule as item, i (item.id)}
           {#if i === nowIndex && !hasNowItem}
             <li class="now-bar" aria-label={`Jetzt, ${fromMinutes(minute)}`}>
@@ -310,7 +341,12 @@
                 </span>
               </button>
             {:else}
-              <div class="block {item.kind}-block" style:--bar={item.bar}>
+              <button
+                class="block {item.kind}-block clickable"
+                type="button"
+                style:--bar={item.bar}
+                on:click={(e) => item.kind === 'lesson' && dispatch('lesson', { lesson: item.ref, date: dateKey, x: e.clientX, y: e.clientY })}
+              >
                 <span class="block-title">{item.title}</span>
                 {#if item.detail || item.now}
                   <span class="block-sub">
@@ -318,7 +354,7 @@
                     {item.detail || 'Unterricht'}
                   </span>
                 {/if}
-              </div>
+              </button>
             {/if}
           </li>
           {/if}
@@ -340,14 +376,16 @@
         <p class="empty-title">{isPast ? 'Kein Eintrag an diesem Tag.' : 'Dieser Tag ist noch ganz frei.'}</p>
         <div class="empty-actions">
           <button class="btn btn-sm btn-primary" type="button" on:click={() => dispatch('new', { date: dateKey, start: '' })}>
-            <Icon name="plan" size={14} /> Lernzeit
+            <Icon name="plan" size={14} /> Lernzeit planen
           </button>
-          <button class="btn btn-sm" type="button" on:click={() => dispatch('add', { kind: 'homework', date: dateKey })}>
-            Hausaufgabe
-          </button>
-          <button class="btn btn-sm" type="button" on:click={() => dispatch('add', { kind: 'exam', date: dateKey })}>
-            Prüfung
-          </button>
+          <div class="empty-secondary">
+            <button class="empty-text-btn" type="button" on:click={() => dispatch('add', { kind: 'homework', date: dateKey })}>
+              + Hausaufgabe
+            </button>
+            <button class="empty-text-btn" type="button" on:click={() => dispatch('add', { kind: 'exam', date: dateKey })}>
+              + Prüfung
+            </button>
+          </div>
         </div>
       </div>
     {/if}
@@ -367,8 +405,9 @@
     gap: 8px;
     padding: 10px 14px;
     border: 1px solid color-mix(in srgb, var(--ok) 28%, var(--rule));
-    border-radius: 14px;
+    border-radius: var(--radius-card);
     background: color-mix(in srgb, var(--ok) 9%, var(--surface));
+    box-shadow: var(--glass-highlight);
     color: var(--ink);
     font-size: var(--text-sm);
   }
@@ -381,11 +420,16 @@
   }
 
   /* ---- All-day / due card ---- */
-  .allday-card,
+  .allday-card {
+    padding: 10px 12px;
+    border: 1px solid var(--rule-soft);
+    border-radius: var(--radius-card);
+    background: var(--surface-soft);
+    box-shadow: var(--glass-highlight);
+  }
   .sched-card {
-    border-top: 1px solid var(--rule-soft);
     background: transparent;
-    padding: 8px 0 4px;
+    padding: 4px 0;
   }
   .eyebrow {
     margin-bottom: 8px;
@@ -414,7 +458,7 @@
     min-height: 48px;
     padding: 7px 10px;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--radius-control);
     color: var(--ink);
     font: inherit;
     text-align: left;
@@ -522,16 +566,21 @@
     min-height: 50px;
     padding: 8px 12px 8px 15px;
     border: 0;
-    border-radius: 13px;
+    border-radius: var(--radius-control);
+    box-shadow: var(--glass-highlight);
     color: var(--ink);
     font: inherit;
     text-align: left;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out);
   }
   .block:active {
     transform: scale(0.97);
+  }
+  .block.clickable {
+    width: 100%;
+    cursor: pointer;
   }
   .block:not(.free-block)::before {
     content: '';
@@ -623,7 +672,7 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 2px;
     border: 0;
     border-radius: 8px;
@@ -634,7 +683,7 @@
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
   }
   .gap-divider:active {
     transform: scale(0.97);
@@ -675,12 +724,13 @@
     height: 44px;
     padding: 0;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--radius-control);
     background: var(--accent);
+    box-shadow: var(--glass-highlight);
     color: var(--accent-ink);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out);
   }
   .play-btn:active {
     transform: scale(0.97);
@@ -690,6 +740,11 @@
     .gap-divider,
     .play-btn {
       transition: none;
+    }
+    .block:active,
+    .gap-divider:active,
+    .play-btn:active {
+      transform: none;
     }
   }
 
@@ -744,8 +799,32 @@
   }
   .empty-actions {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
     gap: 8px;
+  }
+  .empty-actions :global(.btn) {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 12px;
+  }
+  .empty-secondary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .empty-text-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 550;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 </style>

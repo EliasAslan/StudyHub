@@ -1,20 +1,24 @@
 <script>
   /**
-   * Date field in a macOS / Fantastical spirit.
+   * Direct-tap DatePicker in an Apple / Fantastical spirit.
    *
-   * - Type a date ("30.11.2026", "30.11.", "2026-11-30", "heute", "morgen")
-   *   or pick one from the calendar popover.
-   * - value is a local 'YYYY-MM-DD' key, '' when empty (same as <input type=date>).
-   * - The popover lives on <body>, so dialogs and scrolling cards never clip it.
-   * - Keyboard: ↓ / Alt+↓ opens; arrows move by day/week, PageUp/PageDown by
-   *   month, Home/End to week start/end, Enter picks, Esc closes.
+   * Two modes:
+   * - Popover mode (default, `inline={false}`): type a date ("30.11.2026",
+   *   "heute", "morgen") or tap to open a crisp origin-aware calendar popover.
+   * - Inline mode (`inline={true}`): renders a tactile 7-column mini-calendar
+   *   grid directly inline with 44px touch cells and quick Heute / Morgen /
+   *   Nächste Lektion shortcuts — zero native OS date-wheel friction.
+   *
+   * `value` is a local 'YYYY-MM-DD' key, or '' when empty.
    */
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
-  import { fly } from 'svelte/transition';
-  import { cubicOut } from 'svelte/easing';
   import { addDays, dateKey, daysUntil, isValidDateKey, pad2, parseDateKey, todayKey } from '../data/dates.js';
   import { parseDatePhrase } from '../data/naturalDate.js';
+  import { nextLessonDateForModule } from '../data/planning.js';
+  import { appState } from '../stores/app.js';
   import { now as clockNow } from '../stores/clock.js';
+  import { hapticTap } from '../services/vfx.js';
+  import { morphSwap, trayReveal, stampPop } from '../services/motion.js';
   import Icon from './Icon.svelte';
 
   export let value = '';
@@ -25,6 +29,12 @@
   /** Hide "Entfernen" when a date is mandatory. */
   export let required = false;
   export let disabled = false;
+  /** Render the 7-column mini-calendar directly inline instead of a text field + popover. */
+  export let inline = false;
+  /** Optional module id to offer a 1-tap "Nächste Lektion" shortcut. */
+  export let moduleId = '';
+  /** Show the quick shortcut bar (Heute / Morgen / Nächste Lektion). */
+  export let showQuick = true;
 
   const dispatch = createEventDispatcher();
   const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -45,11 +55,37 @@
   let active = isValidDateKey(value) ? value : todayKey();
   let dir = 1;
   let pos = { top: 0, left: 0, above: false };
+  let lastSyncedValue = value;
+  let monthChanged = false;
+  let stopPop = null;
+
+  function revealPopover(node) {
+    const stop = trayReveal(node, { y: pos.above ? -6 : 6, scale: 0.96, duration: 0.18 });
+    return { destroy: () => stop() };
+  }
+
+  function morphMonth(node) {
+    if (!monthChanged) return { destroy() {} };
+    const stop = morphSwap(node, dir, { distance: 12, blur: 2, duration: 0.2 });
+    return { destroy: () => stop() };
+  }
 
   // Keep the text in sync with outside changes while the user is not typing.
   $: if (!focused) text = format(value);
+  // In inline mode, keep the visible month synced when value changes externally.
+  $: if (inline && value !== lastSyncedValue) {
+    lastSyncedValue = value;
+    const parsedVal = parseDateKey(value);
+    if (parsedVal) {
+      view = startOfMonth(parsedVal);
+      active = value;
+    }
+  }
   $: nowDate = new Date($clockNow);
   $: today = todayKey(nowDate);
+  $: tomorrow = addDays(today, 1);
+  $: nextLesson = moduleId ? nextLessonDateForModule($appState, moduleId, today) : null;
+  $: lessonMod = moduleId ? ($appState.modules || []).find((m) => m.id === moduleId) : null;
   $: hint = hintFor(value, nowDate);
   $: days = monthGrid(view);
   $: title = monthName.format(view);
@@ -81,9 +117,12 @@
   }
 
   function commit(key) {
-    if (key === value) return;
-    value = key;
-    dispatch('change', key);
+    lastSyncedValue = key;
+    if (key !== value) {
+      value = key;
+      dispatch('change', key);
+    }
+    dispatch('pick', key);
   }
 
   function onInput(event) {
@@ -91,7 +130,11 @@
     const key = parse(text);
     invalid = key === null;
     if (key !== null) {
-      commit(key);
+      if (key !== value) {
+        value = key;
+        lastSyncedValue = key;
+        dispatch('change', key);
+      }
       if (key) {
         active = key;
         view = startOfMonth(parseDateKey(key));
@@ -111,8 +154,10 @@
 
   function monthGrid(first) {
     const offset = (first.getDay() + 6) % 7; // Monday first
+    const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const totalCells = offset + daysInMonth > 35 ? 42 : 35;
     const start = new Date(first.getFullYear(), first.getMonth(), 1 - offset);
-    return Array.from({ length: 42 }, (_, i) => {
+    return Array.from({ length: totalCells }, (_, i) => {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       return {
         key: dateKey(d),
@@ -125,19 +170,24 @@
   }
 
   function shiftMonth(delta) {
+    hapticTap(5);
+    monthChanged = true;
     dir = delta > 0 ? 1 : -1;
     view = new Date(view.getFullYear(), view.getMonth() + delta, 1);
   }
 
   function goToday() {
+    hapticTap(6);
     const now = new Date();
+    monthChanged = true;
     dir = now < view ? -1 : 1;
     view = startOfMonth(now);
     active = todayKey();
   }
 
   async function openPicker({ focusGrid = false } = {}) {
-    if (disabled) return;
+    if (disabled || inline) return;
+    monthChanged = false;
     const base = parseDateKey(value) || new Date();
     view = startOfMonth(base);
     active = isValidDateKey(value) ? value : todayKey();
@@ -173,15 +223,27 @@
     pos = { left, top: above ? r.top - gap - h : below, above };
   }
 
-  function pick(key) {
+  function pick(key, el = null) {
+    hapticTap(6);
+    if (el) {
+      stopPop?.();
+      stopPop = stampPop(el, { from: 0.9, peak: 1.06 });
+    }
     commit(key);
-    active = key;
-    closePicker();
+    if (key) {
+      active = key;
+      const d = parseDateKey(key);
+      if (d && (d.getMonth() !== view.getMonth() || d.getFullYear() !== view.getFullYear())) {
+        monthChanged = true;
+        view = startOfMonth(d);
+      }
+    }
+    if (!inline) closePicker();
   }
 
   async function focusActive() {
     await tick();
-    popover?.querySelector(`[data-key="${active}"]`)?.focus();
+    (inline ? field : popover)?.querySelector(`[data-key="${active}"]`)?.focus();
   }
 
   function moveActive(delta) {
@@ -246,14 +308,14 @@
   }
 
   function onOutside(event) {
-    if (!open) return;
+    if (!open || inline) return;
     const t = event.target;
     if (field?.contains(t) || popover?.contains(t)) return;
     closePicker({ restore: false });
   }
 
   function onViewportChange() {
-    if (open) place();
+    if (open && !inline) place();
   }
 
   /** Move the popover to <body> so no ancestor can clip or transform it. */
@@ -266,6 +328,7 @@
     const t = todayKey();
     if (kind === 'today') pick(t);
     else if (kind === 'tomorrow') pick(addDays(t, 1));
+    else if (kind === 'lesson' && nextLesson) pick(nextLesson);
     else if (kind === 'nextWeek') {
       const d = parseDateKey(t);
       pick(addDays(t, 7 - ((d.getDay() + 6) % 7)));
@@ -274,6 +337,7 @@
 
   onDestroy(() => {
     open = false;
+    stopPop?.();
   });
 </script>
 
@@ -283,69 +347,45 @@
   on:scroll|capture={onViewportChange}
 />
 
-<div class="date-field" class:open class:invalid class:disabled bind:this={field}>
-  <input
-    class="date-text"
-    type="text"
-    autocomplete="off"
-    spellcheck="false"
-    {id}
-    {placeholder}
-    {disabled}
-    aria-label={ariaLabel}
-    aria-labelledby={ariaLabelledby}
-    aria-invalid={invalid ? 'true' : undefined}
-    aria-describedby={hint ? `${uid}-hint` : undefined}
-    value={text}
-    bind:this={input}
-    on:focus={() => (focused = true)}
-    on:blur={onBlur}
-    on:input={onInput}
-    on:keydown={onInputKey}
-    on:click={() => !open && openPicker()}
-  />
-  <button
-    class="cal-btn"
-    type="button"
-    tabindex="-1"
-    aria-label="Kalender öffnen"
-    aria-haspopup="dialog"
-    aria-expanded={open}
-    aria-controls={open ? `${uid}-pop` : undefined}
-    {disabled}
-    bind:this={toggleBtn}
-    on:click={() => (open ? closePicker() : openPicker({ focusGrid: true }))}
-  >
-    <Icon name="calendar" size={15} />
-  </button>
-  {#if hint}<span class="hint" id={`${uid}-hint`}>{hint}</span>{/if}
-</div>
-
-{#if open}
+{#if inline}
   <div
-    class="popover"
-    class:above={pos.above}
-    id={`${uid}-pop`}
-    role="dialog"
-    aria-label="Datum wählen"
-    tabindex="-1"
-    style:top={`${pos.top}px`}
-    style:left={`${pos.left}px`}
-    bind:this={popover}
-    use:portal
-    on:keydown={onPopoverKey}
+    class="inline-cal"
+    class:disabled
+    bind:this={field}
+    role="group"
+    aria-label={ariaLabel || 'Datum wählen'}
+    aria-labelledby={ariaLabelledby}
   >
+    {#if showQuick}
+      <div class="quick-bar" role="group" aria-label="Schnellwahl">
+        <button class="chip-btn" class:active={value === today} type="button" on:click={() => quick('today')}>Heute</button>
+        <button class="chip-btn" class:active={value === tomorrow} type="button" on:click={() => quick('tomorrow')}>Morgen</button>
+        {#if nextLesson && nextLesson !== today && nextLesson !== tomorrow}
+          <button class="chip-btn" class:active={value === nextLesson} type="button" on:click={() => quick('lesson')}>
+            {lessonMod?.code ? `Nächste ${lessonMod.code}` : 'Nächste Lektion'}
+          </button>
+        {:else}
+          <button class="chip-btn" type="button" on:click={() => quick('nextWeek')}>Nächste Woche</button>
+        {/if}
+        {#if value && !required}
+          <button class="chip-btn clear" type="button" aria-label="Datum entfernen" title="Datum entfernen" on:click={() => pick('')}>
+            <Icon name="x" size={14} />
+          </button>
+        {/if}
+      </div>
+    {/if}
+
     <div class="head">
       <p class="title" aria-live="polite"><strong>{title}</strong> <span>{year}</span></p>
       <div class="nav">
         <button class="nav-btn" type="button" aria-label="Vorheriger Monat" on:click={() => shiftMonth(-1)}>
-          <Icon name="chevronLeft" size={15} stroke={2} />
+          <Icon name="chevronLeft" size={16} stroke={2} />
         </button>
         <button class="nav-btn today-dot" type="button" aria-label="Zu heute" title="Heute" on:click={goToday}>
           <span aria-hidden="true"></span>
         </button>
         <button class="nav-btn" type="button" aria-label="Nächster Monat" on:click={() => shiftMonth(1)}>
-          <Icon name="chevronRight" size={15} stroke={2} />
+          <Icon name="chevronRight" size={16} stroke={2} />
         </button>
       </div>
     </div>
@@ -356,7 +396,7 @@
 
     <div class="grid-wrap">
       {#key monthKey}
-        <div class="grid" in:fly={{ x: dir * 18, duration: typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 220, easing: cubicOut }}>
+        <div class="grid" use:morphMonth>
           {#each days as cell (cell.key)}
             <button
               class="day"
@@ -370,7 +410,7 @@
               aria-label={cell.label}
               aria-pressed={cell.key === value}
               aria-current={cell.key === today ? 'date' : undefined}
-              on:click={() => pick(cell.key)}
+              on:click={(e) => pick(cell.key, e.currentTarget)}
               on:keydown={onGridKey}
               on:focus={() => (active = cell.key)}
             >
@@ -380,22 +420,149 @@
         </div>
       {/key}
     </div>
-
-    <div class="foot">
-      <button class="chip-btn" type="button" on:click={() => quick('today')}>Heute</button>
-      <button class="chip-btn" type="button" on:click={() => quick('tomorrow')}>Morgen</button>
-      <button class="chip-btn" type="button" on:click={() => quick('nextWeek')}>Nächste Woche</button>
-      {#if value && !required}
-        <button class="chip-btn clear" type="button" aria-label="Datum entfernen" title="Datum entfernen" on:click={() => pick('')}>
-          <Icon name="trash" size={14} />
-        </button>
-      {/if}
-    </div>
   </div>
+{:else}
+  <div class="date-field" class:open class:invalid class:disabled bind:this={field}>
+    <input
+      class="date-text"
+      type="text"
+      autocomplete="off"
+      spellcheck="false"
+      {id}
+      {placeholder}
+      {disabled}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledby}
+      aria-invalid={invalid ? 'true' : undefined}
+      aria-describedby={hint ? `${uid}-hint` : undefined}
+      value={text}
+      bind:this={input}
+      on:focus={() => (focused = true)}
+      on:blur={onBlur}
+      on:input={onInput}
+      on:keydown={onInputKey}
+      on:click={() => !open && openPicker()}
+    />
+    <button
+      class="cal-btn"
+      type="button"
+      tabindex="-1"
+      aria-label="Kalender öffnen"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls={open ? `${uid}-pop` : undefined}
+      {disabled}
+      bind:this={toggleBtn}
+      on:click={() => (open ? closePicker() : openPicker({ focusGrid: true }))}
+    >
+      <Icon name="calendar" size={15} />
+    </button>
+    {#if hint}<span class="hint" id={`${uid}-hint`}>{hint}</span>{/if}
+  </div>
+
+  {#if open}
+    <div
+      class="popover"
+      class:above={pos.above}
+      id={`${uid}-pop`}
+      role="dialog"
+      aria-label="Datum wählen"
+      tabindex="-1"
+      style:top={`${pos.top}px`}
+      style:left={`${pos.left}px`}
+      bind:this={popover}
+      use:portal
+      use:revealPopover
+      on:keydown={onPopoverKey}
+    >
+      <div class="head">
+        <p class="title" aria-live="polite"><strong>{title}</strong> <span>{year}</span></p>
+        <div class="nav">
+          <button class="nav-btn" type="button" aria-label="Vorheriger Monat" on:click={() => shiftMonth(-1)}>
+            <Icon name="chevronLeft" size={15} stroke={2} />
+          </button>
+          <button class="nav-btn today-dot" type="button" aria-label="Zu heute" title="Heute" on:click={goToday}>
+            <span aria-hidden="true"></span>
+          </button>
+          <button class="nav-btn" type="button" aria-label="Nächster Monat" on:click={() => shiftMonth(1)}>
+            <Icon name="chevronRight" size={15} stroke={2} />
+          </button>
+        </div>
+      </div>
+
+      <div class="weekdays" aria-hidden="true">
+        {#each WEEKDAYS as wd, i}<span class:weekend={i >= 5}>{wd}</span>{/each}
+      </div>
+
+      <div class="grid-wrap">
+        {#key monthKey}
+          <div class="grid" use:morphMonth>
+            {#each days as cell (cell.key)}
+              <button
+                class="day"
+                class:outside={cell.outside}
+                class:weekend={cell.weekend}
+                class:today={cell.key === today}
+                class:selected={cell.key === value}
+                type="button"
+                tabindex={cell.key === active ? 0 : -1}
+                data-key={cell.key}
+                aria-label={cell.label}
+                aria-pressed={cell.key === value}
+                aria-current={cell.key === today ? 'date' : undefined}
+                on:click={(e) => pick(cell.key, e.currentTarget)}
+                on:keydown={onGridKey}
+                on:focus={() => (active = cell.key)}
+              >
+                {cell.day}
+              </button>
+            {/each}
+          </div>
+        {/key}
+      </div>
+
+      <div class="foot">
+        <button class="chip-btn" class:active={value === today} type="button" on:click={() => quick('today')}>Heute</button>
+        <button class="chip-btn" class:active={value === tomorrow} type="button" on:click={() => quick('tomorrow')}>Morgen</button>
+        {#if nextLesson && nextLesson !== today && nextLesson !== tomorrow}
+          <button class="chip-btn" class:active={value === nextLesson} type="button" on:click={() => quick('lesson')}>
+            {lessonMod?.code ? `Nächste ${lessonMod.code}` : 'Nächste Lektion'}
+          </button>
+        {:else}
+          <button class="chip-btn" type="button" on:click={() => quick('nextWeek')}>Nächste Woche</button>
+        {/if}
+        {#if value && !required}
+          <button class="chip-btn clear" type="button" aria-label="Datum entfernen" title="Datum entfernen" on:click={() => pick('')}>
+            <Icon name="trash" size={14} />
+          </button>
+        {/if}
+      </div>
+    </div>
+  {/if}
 {/if}
 
 <style>
-  /* ---------- field ---------- */
+  /* ---------- inline mini-calendar ---------- */
+  .inline-cal {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  .inline-cal.disabled {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .quick-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  /* ---------- text field (popover mode) ---------- */
   .date-field {
     container-type: inline-size;
     position: relative;
@@ -410,9 +577,6 @@
     color: var(--ink);
     transition: border-color var(--motion-quick), box-shadow var(--motion-quick);
   }
-  .date-field:hover {
-    border-color: color-mix(in srgb, var(--ink) 30%, var(--rule-strong));
-  }
   .date-field:focus-within,
   .date-field.open {
     border-color: var(--accent);
@@ -425,8 +589,6 @@
   .date-field.disabled {
     opacity: 0.6;
   }
-  /* Rendered after the input (so a wrapping <label> targets the input),
-     shown first. */
   .cal-btn {
     order: -1;
     display: grid;
@@ -441,9 +603,8 @@
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
-    transition: background var(--motion-quick), color var(--motion-quick);
+    transition: background-color var(--motion-quick), color var(--motion-quick);
   }
-  .cal-btn:hover,
   .date-field.open .cal-btn {
     background: var(--accent-soft);
     color: var(--accent-strong);
@@ -479,45 +640,51 @@
     }
   }
 
-  /* ---------- popover (macOS) ---------- */
+  /* ---------- popover (Apple specular glass) ---------- */
   .popover {
     position: fixed;
     z-index: 1300;
-    width: 292px;
+    width: 296px;
+    max-width: calc(100vw - 16px);
     padding: 12px;
-    border: 0.5px solid var(--glass-edge);
-    border-radius: 14px;
-    background: var(--surface);
-    box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.04), 0 12px 40px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.08);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-card);
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
     color: var(--ink);
     transform-origin: top left;
-    animation: pop-in 120ms ease-out backwards;
     outline: none;
   }
   .popover.above {
     transform-origin: bottom left;
   }
-  @keyframes pop-in {
-    from {
-      opacity: 0;
+  @media (prefers-reduced-transparency: reduce) {
+    .popover {
+      background: var(--surface);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
   }
+
+  /* ---------- shared calendar chrome ---------- */
   .head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 0 2px 8px 6px;
+    margin: 0 2px 4px 4px;
   }
   .title {
     margin: 0;
     font-size: 0.9375rem;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
   }
   .title strong {
-    font-weight: 700;
+    font-weight: 650;
   }
   .title span {
-    color: var(--ink-2);
+    color: var(--ink-3);
     font-weight: 500;
   }
   .nav {
@@ -528,22 +695,25 @@
   .nav-btn {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 7px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
-    transition: background var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 90ms var(--ease-out);
   }
-  .nav-btn:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  .inline-cal .nav-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
   }
   .nav-btn:active {
-    transform: scale(0.9);
+    background: var(--surface-2);
+    transform: scale(0.92);
   }
   .today-dot span {
     width: 7px;
@@ -554,20 +724,21 @@
   .weekdays,
   .grid {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
   }
   .weekdays {
-    margin-bottom: 4px;
+    margin-bottom: 2px;
   }
   .weekdays span {
-    color: var(--ink-2);
-    font-size: 0.75rem;
+    color: var(--ink-3);
+    font-size: 0.6875rem;
     font-weight: 600;
     text-align: center;
+    padding: 2px 0;
   }
   .weekdays span.weekend {
-    color: var(--ink-3);
+    opacity: 0.72;
   }
   .grid-wrap {
     overflow: hidden;
@@ -576,37 +747,44 @@
     position: relative;
     display: grid;
     place-items: center;
-    aspect-ratio: 1;
     width: 100%;
-    max-width: 36px;
+    max-width: 38px;
+    height: 36px;
     margin: 0 auto;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: transparent;
     color: var(--ink);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
-    transition: background var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 90ms var(--ease-out);
+  }
+  .inline-cal .day {
+    max-width: 44px;
+    height: 44px;
+    border-radius: var(--radius-control);
+    font-size: 0.9375rem;
   }
   .day.weekend {
     color: var(--ink-2);
   }
   .day.outside {
     color: var(--ink-3);
-    opacity: 0.55;
-  }
-  .day:hover {
-    background: var(--surface-2);
+    opacity: 0.45;
   }
   .day:active {
-    transform: scale(0.9);
+    transform: scale(0.91);
   }
   .day.today {
     color: var(--accent-strong);
     font-weight: 700;
+  }
+  .day.today:not(.selected) {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
   .day.today::after {
     content: '';
@@ -637,8 +815,8 @@
     border-top: 0.5px solid var(--rule);
   }
   .chip-btn {
-    min-height: 28px;
-    padding: 0 9px;
+    min-height: 30px;
+    padding: 0 11px;
     border: 0;
     border-radius: 999px;
     background: var(--surface-2);
@@ -646,11 +824,20 @@
     font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
-    transition: background var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 90ms var(--ease-out);
   }
-  .chip-btn:hover {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+  .inline-cal .chip-btn {
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius-chip);
+    background: var(--surface);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 0 0 1px var(--rule);
+  }
+  .chip-btn.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: none;
   }
   .chip-btn:active {
     transform: scale(0.95);
@@ -658,16 +845,43 @@
   .chip-btn.clear {
     display: grid;
     place-items: center;
-    width: 28px;
+    width: 32px;
     padding: 0;
     margin-left: auto;
     background: transparent;
-    color: var(--danger);
+    box-shadow: none;
+    color: var(--ink-3);
   }
-  .chip-btn.clear:hover {
-    background: var(--danger-soft);
-    color: var(--danger);
+  .inline-cal .chip-btn.clear {
+    width: 36px;
+    height: 36px;
   }
+
+  @media (hover: hover) and (pointer: fine) {
+    .date-field:hover {
+      border-color: color-mix(in srgb, var(--ink) 30%, var(--rule-strong));
+    }
+    .cal-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+    }
+    .nav-btn:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+    .day:not(.selected):hover {
+      background: var(--surface-2);
+    }
+    .chip-btn:not(.active):not(.clear):hover {
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+    }
+    .chip-btn.clear:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+  }
+
   @media (pointer: coarse) {
     .date-field {
       min-height: 48px;
@@ -675,13 +889,50 @@
     .date-text {
       height: 46px;
     }
+    .popover {
+      width: min(336px, calc(100vw - 24px));
+    }
+    .popover .day {
+      max-width: 44px;
+      height: 44px;
+      border-radius: 12px;
+    }
+    .popover .nav-btn {
+      width: 44px;
+      height: 44px;
+    }
     .chip-btn {
-      min-height: 36px;
+      min-height: 44px;
+    }
+    .inline-cal .chip-btn {
+      min-height: 44px;
+    }
+    .inline-cal .chip-btn.clear {
+      width: 44px;
+      height: 44px;
+    }
+    .inline-cal .nav-btn {
+      width: 44px;
+      height: 44px;
     }
   }
+  :global(:root[data-phone]) .inline-cal .chip-btn {
+    min-height: 44px;
+  }
+  :global(:root[data-phone]) .inline-cal .chip-btn.clear,
+  :global(:root[data-phone]) .inline-cal .nav-btn {
+    width: 44px;
+    height: 44px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .popover {
       animation: none;
+    }
+    .day,
+    .nav-btn,
+    .chip-btn {
+      transition: opacity 140ms ease-out;
     }
   }
 </style>

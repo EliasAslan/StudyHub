@@ -144,43 +144,57 @@
     color: var(--ink);
   }
   .clear {
+    padding: 4px 0;
     border: 0;
     background: transparent;
     color: var(--ink-3);
     font-size: var(--text-xs);
+    transition: color var(--motion-quick), transform 100ms var(--ease-out);
   }
-  .clear:hover {
-    color: var(--danger);
+  .clear:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .clear:hover {
+      color: var(--danger);
+    }
   }
   .today-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
   }
   .stat {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: var(--space-3);
-    border-radius: var(--radius-2);
-    background: var(--surface-2);
+    gap: 4px;
+    padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  }
+  .stat + .stat {
+    padding-left: var(--space-3);
+    border-left: 1px solid var(--rule);
   }
   .value {
-    font-size: 1.5rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-family: var(--font-mono);
+    font-size: 1.375rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
+    color: var(--ink);
   }
   .unit {
     margin-left: 3px;
+    font-family: var(--font-ui);
     font-size: 0.75rem;
     font-weight: 500;
+    letter-spacing: 0;
     color: var(--ink-3);
   }
   .label {
     font-size: 0.75rem;
-    color: var(--ink-2);
+    color: var(--ink-3);
   }
   .week-line {
     font-size: var(--text-sm);
@@ -238,14 +252,27 @@
   }
   .more {
     align-self: flex-start;
-    padding: 0;
+    padding: 4px 0;
     border: 0;
     background: transparent;
     color: var(--ink-2);
     font-size: var(--text-sm);
+    font-weight: 500;
+    transition: color var(--motion-quick), transform 100ms var(--ease-out);
   }
-  .more:hover {
-    color: var(--ink);
+  .more:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .more:hover {
+      color: var(--ink);
+    }
+  }
+  :global([data-phone]) .clear,
+  :global([data-phone]) .more {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
   .empty {
     color: var(--ink-3);

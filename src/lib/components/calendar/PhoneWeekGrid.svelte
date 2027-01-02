@@ -226,12 +226,12 @@
     min-height: 54px;
     padding: 3px 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-chip);
     background: none;
     color: var(--ink);
     font: inherit;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .head:active {
     background: var(--surface-2);
@@ -321,20 +321,21 @@
     margin: 1px 0 0 1px;
     padding: 3px 3px 2px;
     border: 0;
-    border-radius: 5px;
+    border-radius: var(--radius-inner);
     background: color-mix(in srgb, var(--c) 20%, var(--surface));
     color: var(--ink);
     font: inherit;
     text-align: left;
     overflow: hidden;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 140ms var(--ease-out);
   }
   /* Lessons are the quiet base of the week, own entries stand out with an edge. */
   .block:not(.lesson) {
     z-index: 2;
     border: 1px solid var(--c);
     background: color-mix(in srgb, var(--c) 14%, var(--surface));
-    box-shadow: 0 0 0 1px var(--surface);
+    box-shadow: var(--glass-highlight), 0 0 0 1px var(--surface);
   }
   .block span {
     max-width: 100%;
@@ -372,10 +373,20 @@
     position: absolute;
     right: 0;
     left: 0;
-    z-index: 2;
+    z-index: 3;
     height: 2px;
-    background: var(--danger);
+    background: var(--accent);
     pointer-events: none;
+  }
+  .now::before {
+    content: '';
+    position: absolute;
+    top: -3px;
+    left: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
   }
   .block:active {
     transform: scale(0.97);
@@ -389,6 +400,10 @@
     .head,
     .block {
       transition: none;
+    }
+    .head:active,
+    .block:active {
+      transform: none;
     }
   }
 </style>

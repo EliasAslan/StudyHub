@@ -73,10 +73,13 @@
     gap: var(--space-2);
     min-height: 52px;
     padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-2);
+    border-radius: var(--radius-control);
+    transition: background-color 140ms var(--ease-out);
   }
-  .link-row:hover {
-    background: var(--surface-2);
+  @media (hover: hover) and (pointer: fine) {
+    .link-row:hover {
+      background: var(--surface-2);
+    }
   }
   .main {
     display: flex;
@@ -84,8 +87,14 @@
     gap: var(--space-3);
     flex: 1;
     min-width: 0;
+    min-height: 44px;
     color: var(--ink);
     text-decoration: none;
+    transition: transform 120ms var(--ease-out), opacity 120ms var(--ease-out);
+  }
+  a.main:active {
+    transform: scale(0.99);
+    opacity: 0.78;
   }
   .icon {
     display: grid;
@@ -93,7 +102,7 @@
     width: 34px;
     height: 34px;
     flex: none;
-    border-radius: var(--radius-1);
+    border-radius: var(--radius-inner);
     background: color-mix(in srgb, var(--link-color, var(--accent-strong)) 14%, transparent);
     color: var(--link-color, var(--accent-strong));
   }
@@ -110,7 +119,7 @@
     white-space: nowrap;
   }
   .host {
-    font-size: 10px;
+    font-size: var(--text-xs);
     color: var(--ink-3);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -119,5 +128,29 @@
   .actions {
     display: flex;
     gap: 2px;
+    transition: opacity 150ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .actions {
+      opacity: 0;
+    }
+    .link-row:hover .actions,
+    .link-row:focus-within .actions {
+      opacity: 1;
+    }
+  }
+  :global(:root[data-phone]) .link-row {
+    padding: 6px 0;
+    border-radius: 0;
+  }
+  :global(:root[data-phone]) .actions {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .link-row,
+    .main,
+    .actions {
+      transition: none;
+    }
   }
 </style>

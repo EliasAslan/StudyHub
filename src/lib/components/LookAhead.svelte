@@ -153,10 +153,10 @@
     gap: 4px;
     min-width: 0;
     padding: 8px 0;
-    border-radius: var(--radius-medium);
+    border-radius: var(--radius-control);
     color: var(--ink);
     text-decoration: none;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .day:active {
     transform: scale(0.97);
@@ -274,7 +274,7 @@
     font-size: var(--text-xs);
     font-weight: 600;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .row-btn:active {
     transform: scale(0.97);
@@ -291,7 +291,7 @@
     font: inherit;
     font-size: var(--text-sm);
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .more:active {
     transform: scale(0.97);
@@ -299,6 +299,15 @@
   .calm {
     color: var(--ink-2);
     font-size: var(--text-sm);
+  }
+  :global(:root[data-phone]) .row-open {
+    min-height: 44px;
+    justify-content: center;
+  }
+  :global(:root[data-phone]) .row-btn,
+  :global(:root[data-phone]) .more {
+    min-height: 44px;
+    padding: 0 12px;
   }
   @media (hover: hover) and (pointer: fine) {
     .row-open:hover .title-text {

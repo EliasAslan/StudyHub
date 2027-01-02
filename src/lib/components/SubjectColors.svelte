@@ -44,15 +44,14 @@
     {/if}
     {#each groups as group (group.id)}
       {#if groups.length > 1}<p class="group">{group.name}</p>{/if}
-      <ul>
+      <ul class="subject-list">
         {#each group.modules as mod (mod.id)}
           <li class:open={openId === mod.id}>
             <button class="subject" type="button" aria-expanded={openId === mod.id} on:click={() => (openId = openId === mod.id ? null : mod.id)}>
-              <span class="sample" style:--c={$moduleColors.get(mod.id)}>
-                <span class="name">{mod.title || mod.code}</span>
-                {#if mod.code && mod.title}<span class="code mono">{mod.code}</span>{/if}
-              </span>
-              <Icon name="chevronDown" size={15} />
+              <span class="dot-swatch" style:background={$moduleColors.get(mod.id)} aria-hidden="true"></span>
+              <span class="name">{mod.title || mod.code}</span>
+              {#if mod.code && mod.title}<span class="code mono">{mod.code}</span>{/if}
+              <span class="chev" aria-hidden="true"><Icon name="chevronDown" size={15} /></span>
             </button>
             {#if openId === mod.id}
               <div class="picker">
@@ -99,64 +98,91 @@
     font-size: var(--text-xs);
     font-weight: 600;
   }
-  ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 6px;
+  .subject-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  li.open {
-    grid-column: 1 / -1;
+  .subject-list li {
+    position: relative;
+  }
+  .subject-list li + li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 24px;
+    right: 0;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
   }
   .subject {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
-    padding: 4px 8px 4px 4px;
-    border: 1px solid var(--rule);
+    min-height: 44px;
+    padding: 6px 4px;
+    border: 0;
     border-radius: 10px;
-    background: var(--surface);
-    color: var(--ink-3);
+    background: transparent;
+    color: var(--ink);
     font: inherit;
     text-align: left;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--motion-quick);
   }
-  .subject:hover {
-    border-color: var(--rule-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .subject:hover {
+      background: var(--surface-soft);
+    }
   }
   .subject:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .open .subject :global(svg) {
+  .dot-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .chev {
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    transition: transform 180ms var(--ease-out);
+  }
+  .open .chev {
     transform: rotate(180deg);
   }
-  .sample {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
+  .name {
     flex: 1;
     min-width: 0;
-    padding: 7px 10px;
-    border-left: 3px solid var(--c);
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--c) 12%, var(--surface));
-    color: var(--ink);
-  }
-  .name {
     overflow: hidden;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 550;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .code {
-    margin-left: auto;
-    color: var(--ink-2);
-    font-size: 0.7rem;
+    flex: none;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
   }
   .picker {
-    padding: 12px 6px 8px;
+    padding: 8px 4px 12px 24px;
+  }
+  :global(:root[data-phone]) .section {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    padding: 16px 0 4px;
+    box-shadow: none;
   }
   @media (pointer: coarse) {
     .subject {

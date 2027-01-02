@@ -73,6 +73,14 @@
   --glass: var(--surface);
   --glass-edge: rgb(20 19 17 / 0.115);
 
+  /* Specular Apple translucent glass tokens (light warm paper). */
+  --glass-bg: rgb(252 251 248 / 0.78);
+  --glass-surface: rgb(255 255 255 / 0.94);
+  --glass-border: rgb(20 19 17 / 0.095);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.78);
+  --glass-shadow: 0 14px 36px rgb(20 19 17 / 0.11), 0 2px 6px rgb(20 19 17 / 0.05);
+  --glass-blur: blur(22px) saturate(180%);
+
   /* Toned system hues for semantic indicators. */
   --sys-blue: #1d6fd6;
   --sys-orange: #c96a00;
@@ -80,18 +88,24 @@
   --sys-green: #168a45;
   --sys-gray: #737373;
 
-  /* Nested radius scale (4px grid): inner = outer - padding. */
-  --radius-1: 6px;
-  --radius-2: 8px;
-  --radius-3: 12px;
-  --radius-small: 6px;
-  --radius-medium: 8px;
-  --radius-large: 12px;
+  /* Concentric nested radius scale (outer = inner + padding). */
+  --radius-outer: 20px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-chip: 10px;
+  --radius-inner: 8px;
+
+  --radius-1: var(--radius-inner);
+  --radius-2: var(--radius-chip);
+  --radius-3: var(--radius-card);
+  --radius-small: var(--radius-inner);
+  --radius-medium: var(--radius-control);
+  --radius-large: var(--radius-card);
   --radius-pill: 999px;
 
   /* Calm editorial surfaces. */
-  --radius-soft: 12px;
-  --radius-xl: 16px;
+  --radius-soft: var(--radius-card);
+  --radius-xl: var(--radius-outer);
   --surface-soft: #f7f6f3;
   --surface-tint: #eceae4;
   --shadow-hover: 0 4px 16px rgb(20 19 17 / 0.06);
@@ -128,8 +142,9 @@
   --shadow-2: 0 8px 24px rgb(20 19 17 / 0.08);
   --shadow-3: 0 16px 40px rgb(20 19 17 / 0.12);
 
-  /* Strong ease-out for UI feedback, iOS drawer curve for sheets. */
+  /* Strong ease-out for UI feedback, ease-in-out for on-screen movement, iOS drawer curve for sheets. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-spring: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --motion: 160ms var(--ease-out);
@@ -203,6 +218,14 @@
   --frame-shadow: 0 0 0 1px rgb(244 243 239 / 0.10), 0 4px 16px rgb(0 0 0 / 0.36);
   --glass: var(--surface);
   --glass-edge: rgb(237 237 237 / 0.09);
+
+  /* Specular Apple translucent glass tokens (dark charcoal). */
+  --glass-bg: rgb(26 26 23 / 0.78);
+  --glass-surface: rgb(34 34 30 / 0.93);
+  --glass-border: rgb(244 243 239 / 0.12);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.10);
+  --glass-shadow: 0 18px 44px rgb(0 0 0 / 0.46), 0 2px 8px rgb(0 0 0 / 0.24);
+  --glass-blur: blur(22px) saturate(180%);
 
   --sys-blue: #52a4ff;
   --sys-orange: #e89b42;
@@ -453,8 +476,8 @@ main h1 {
 [data-phone] main .page-head > .btn-primary,
 [data-phone] main .page-head .head-actions .btn-primary {
   flex: none;
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 14px;
   white-space: nowrap;
 }
 h2 { font-size: var(--text-2xl); letter-spacing: -0.02em; }
@@ -472,9 +495,11 @@ a {
   text-underline-offset: 2px;
 }
 
-a:hover {
-  color: var(--ink);
-  text-decoration-thickness: 2px;
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    color: var(--ink);
+    text-decoration-thickness: 2px;
+  }
 }
 
 button,
@@ -629,7 +654,7 @@ ol {
   min-height: 36px;
   padding: 0 var(--space-4);
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-medium);
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-sm);
@@ -637,35 +662,56 @@ ol {
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 1px 2px rgb(20 19 17 / 0.04);
   transition: background-color var(--motion), border-color var(--motion), transform var(--motion), color var(--motion);
 }
 
+[data-theme="dark"] .btn {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.24);
+}
+
 .btn:active {
-  transform: scale(0.98);
-  transition: transform 80ms var(--ease-out);
+  transform: scale(0.965);
+  transition: transform 90ms var(--ease-out);
 }
 
 .btn-primary {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 85%, #000000);
   color: var(--accent-ink);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 3px rgb(20 19 17 / 0.14);
+}
+
+[data-theme="dark"] .btn-primary {
+  border-color: color-mix(in srgb, var(--accent) 82%, #ffffff);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 2px 6px rgb(0 0 0 / 0.34);
 }
 
 .btn-ghost {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
+}
+
+[data-theme="dark"] .btn-ghost {
+  box-shadow: none;
 }
 
 .btn-danger {
   color: var(--danger);
-  border-color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 42%, transparent);
   background: transparent;
+  box-shadow: none;
+}
+
+[data-theme="dark"] .btn-danger {
+  box-shadow: none;
 }
 
 .btn-sm {
   min-height: 32px;
   padding: 0 var(--space-3);
+  border-radius: var(--radius-chip);
   font-size: var(--text-sm);
 }
 
@@ -673,7 +719,7 @@ ol {
   min-height: 28px;
   padding: 0 10px;
   font-size: var(--text-xs);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-inner);
 }
 
 /* Shared icon-only button primitive (4px grid sizing, focus, active, touch target). */
@@ -718,7 +764,7 @@ ol {
   transform: none;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .btn:hover {
     background: var(--surface-2);
     border-color: var(--rule-strong);
@@ -778,7 +824,7 @@ ol {
   background: var(--surface);
   color: var(--ink);
   font-size: 0.875rem;
-  transition: border-color var(--motion), box-shadow var(--motion);
+  transition: border-color var(--motion-quick);
 }
 
 /* Touch screens: 16px keeps iOS from zooming into a focused field. */
@@ -835,15 +881,17 @@ ol {
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
     transition: transform 200ms var(--ease-out), color var(--motion-quick);
   }
-  .select:hover::picker-icon {
-    color: var(--ink-2);
-  }
   .select:open::picker-icon {
     color: var(--accent-strong);
     transform: rotate(180deg);
   }
-  .select:hover:not(:focus):not(:open) {
-    border-color: color-mix(in srgb, var(--ink-3) 55%, var(--rule-strong));
+  @media (hover: hover) and (pointer: fine) {
+    .select:hover::picker-icon {
+      color: var(--ink-2);
+    }
+    .select:hover:not(:focus):not(:open) {
+      border-color: color-mix(in srgb, var(--ink-3) 55%, var(--rule-strong));
+    }
   }
   .select:open {
     border-color: var(--accent);
@@ -914,17 +962,23 @@ ol {
   .select option:checked {
     font-weight: 600;
   }
-  /* macOS: the hovered row fills with the accent colour. */
-  .select option:hover,
   .select option:focus-visible {
     background: var(--accent);
     color: var(--accent-ink);
     outline: none;
   }
-  /* While the pointer is in the menu, only the row under it is highlighted. */
-  .select:has(option:hover) option:focus-visible:not(:hover) {
-    background: transparent;
-    color: inherit;
+  @media (hover: hover) and (pointer: fine) {
+    /* macOS: the hovered row fills with the accent colour. */
+    .select option:hover {
+      background: var(--accent);
+      color: var(--accent-ink);
+      outline: none;
+    }
+    /* While the pointer is in the menu, only the row under it is highlighted. */
+    .select:has(option:hover) option:focus-visible:not(:hover) {
+      background: transparent;
+      color: inherit;
+    }
   }
   .select option:disabled {
     color: var(--ink-3);
@@ -972,21 +1026,26 @@ ol {
   min-height: 28px;
   padding: 0 var(--space-3);
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background: var(--surface);
   color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55);
+  transition: background-color var(--motion-quick), border-color var(--motion-quick), color var(--motion-quick), transform 90ms var(--ease-out);
+}
+
+[data-theme="dark"] .chip {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
 }
 
 .chip:active {
-  transform: scale(0.97);
+  transform: scale(0.965);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .chip:hover {
     background: var(--surface-2);
     border-color: var(--rule-strong);
@@ -1164,8 +1223,12 @@ ol {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root {
+  :root,
+  [data-theme="dark"] {
     --glass: var(--surface);
+    --glass-bg: var(--surface);
+    --glass-surface: var(--surface);
+    --glass-blur: none;
   }
   .dock,
   .fab-menu,
@@ -1193,6 +1256,6 @@ button:not(.btn):focus-visible {
   outline-offset: 3px;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .card:has(a:hover) { border-color: var(--rule-strong); }
 }

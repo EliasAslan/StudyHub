@@ -1,5 +1,7 @@
 <script>
+  import { onMount, onDestroy, tick } from 'svelte';
   import { appState, moduleColors, deleteExam, restoreEntity, toggleHomework } from '../stores/app.js';
+  import { animateEntrance, morphSwap, trayReveal } from '../services/motion.js';
   import { todayKey, daysUntil, formatDate, formatDayMonth, relativeDayLabel, weekdayShort, parseDateKey } from '../data/dates.js';
   import { toast } from '../stores/toast.js';
   import { now as clockNow } from '../stores/clock.js';
@@ -22,6 +24,47 @@
   let editFocus = null;
   let heroDetailsOpen = false;
   let lastNextId = null;
+  let pageEl = null;
+  let detailsBodyEl = null;
+  let pastGroupsEl = null;
+  let cleanupEntrance = () => {};
+  let cleanupDetails = () => {};
+  let cleanupFilter = () => {};
+  let lastFilterMod = undefined;
+
+  onMount(() => {
+    if (pageEl) {
+      cleanupEntrance = animateEntrance(pageEl, ['.page-head', 'section']);
+    }
+  });
+
+  onDestroy(() => {
+    cleanupEntrance();
+    cleanupDetails();
+    cleanupFilter();
+  });
+
+  function syncHeroDetails(isOpen) {
+    if (!isOpen) return;
+    tick().then(() => {
+      if (!heroDetailsOpen || !detailsBodyEl) return;
+      cleanupDetails();
+      cleanupDetails = trayReveal(detailsBodyEl, { y: 4 });
+    });
+  }
+
+  function syncFilterMod(next) {
+    if (next === lastFilterMod) return;
+    const prev = lastFilterMod;
+    lastFilterMod = next;
+    if (prev !== undefined && pastGroupsEl) {
+      cleanupFilter();
+      cleanupFilter = morphSwap(pastGroupsEl, 0, { blur: 2, duration: 0.2 });
+    }
+  }
+
+  $: syncHeroDetails(heroDetailsOpen);
+  $: syncFilterMod(filterMod);
 
   $: modules = $appState.modules || [];
   $: dayNow = new Date($clockNow);
@@ -137,10 +180,16 @@
     return (minutes / 60).toFixed(1).replace(/\.0$/, '');
   }
 
+  function displayTitle(text) {
+    const s = String(text || '').trim();
+    if (!s) return '';
+    return /^[a-zäöü]/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  }
+
   function prepProgressLabel(p) {
     const doneMin = p?.done || 0;
     const totalMin = doneMin + (p?.planned || 0);
-    if (!totalMin) return 'Noch keine Lernzeit geplant';
+    if (!totalMin) return '0/4 Blöcke geplant';
     if (totalMin >= 60) return `${fmtHours(doneMin)} / ${fmtHours(totalMin)} h gelernt`;
     return `${doneMin} / ${totalMin} Min. gelernt`;
   }
@@ -149,7 +198,7 @@
     const doneMin = p?.done || 0;
     const plannedMin = p?.planned || 0;
     const totalMin = doneMin + plannedMin;
-    if (!totalMin) return Array.from({ length: 4 }, () => 'empty');
+    if (!totalMin) return [];
     // 1 segment per ~30 min block, clamped to 4..8 blocks for visual clarity.
     const totalBlocks = Math.max(4, Math.min(8, Math.round(totalMin / 30)));
     const doneBlocks = Math.min(totalBlocks, Math.round((doneMin / totalMin) * totalBlocks));
@@ -238,7 +287,7 @@
   }
 </script>
 
-<div class="page task-page">
+<div class="page task-page" bind:this={pageEl}>
   <header class="page-head">
     <h1>Prüfungen</h1>
     <button class="btn btn-primary" type="button" on:click={openCreate}>
@@ -286,13 +335,15 @@
               </span>
             {/if}
           </span>
-          <span class="next-title">{next.title}</span>
+          <span class="next-title">{displayTitle(next.title)}</span>
           <span class="prep-meter">
-            <span class="prep-runway" aria-hidden="true">
-              {#each runway as seg, i (i)}
-                <span class="runway-seg {seg}"></span>
-              {/each}
-            </span>
+            {#if runway.length}
+              <span class="prep-runway" aria-hidden="true">
+                {#each runway as seg, i (i)}
+                  <span class="runway-seg {seg}"></span>
+                {/each}
+              </span>
+            {/if}
             <span class="prep-label" class:muted={nextPrep.done + nextPrep.planned === 0}>
               {prepProgressLabel(nextPrep)}
             </span>
@@ -300,18 +351,20 @@
         </button>
 
         <div class="next-actions">
-          <a class="btn btn-sm btn-primary" href={`#${focusPath('exam', next.id)}`}>
+          <a class="btn btn-sm btn-primary next-primary-cta" href={`#${focusPath('exam', next.id)}`}>
             <Icon name="focus" size={15} /> Lernen
           </a>
-          <button class="btn btn-sm" type="button" on:click={() => (planExam = next.id)}>
-            <Icon name="plan" size={14} /> Lernzeit planen
-          </button>
-          {#if !hasRichDetail}
-            {#each nextNotes.slice(0, 3) as note (note.id)}
-              <a class="btn btn-sm btn-ghost" href={`#${notePath(note.id)}`}><Icon name="notes" size={14} /> {note.title}</a>
-            {/each}
-          {/if}
-          <a class="btn btn-sm btn-ghost add-note-link" href={`#/notes/new?for=exam:${next.id}`}><Icon name="plus" size={14} /> Notiz</a>
+          <div class="next-secondary-actions">
+            <button class="next-text-btn strong" type="button" on:click={() => (planExam = next.id)}>
+              <Icon name="plan" size={14} /> Lernzeit planen
+            </button>
+            {#if !hasRichDetail}
+              {#each nextNotes.slice(0, 2) as note (note.id)}
+                <a class="next-text-btn" href={`#${notePath(note.id)}`}><Icon name="notes" size={14} /> {note.title}</a>
+              {/each}
+            {/if}
+            <a class="next-text-btn" href={`#/notes/new?for=exam:${next.id}`}><Icon name="plus" size={14} /> Notiz</a>
+          </div>
         </div>
 
         {#if hasRichDetail}
@@ -329,7 +382,7 @@
               </span>
             </button>
             {#if heroDetailsOpen}
-              <div class="details-body" id="next-exam-details">
+              <div class="details-body" id="next-exam-details" bind:this={detailsBodyEl}>
                 {#if next.notes?.trim()}
                   <p class="next-notes">{next.notes.trim()}</p>
                 {/if}
@@ -383,7 +436,7 @@
                   <span class="month">{dm.month}</span>
                 </span>
                 <span class="exam-main">
-                  <span class="title">{exam.title}</span>
+                  <span class="title">{displayTitle(exam.title)}</span>
                   <span class="meta">
                     {#if moduleLabel(exam)}
                       <span class="mod">
@@ -436,7 +489,12 @@
         </div>
       {/if}
     {:else}
-      <EmptyState title="Keine Prüfung geplant" text="Datum festhalten, Vorbereitung notieren, Note später ergänzen." />
+      <EmptyState
+        title="Keine Prüfung geplant"
+        text="Datum festhalten, Vorbereitung notieren, Note später ergänzen."
+        actionLabel="Prüfung erfassen"
+        action={openCreate}
+      />
     {/if}
   </section>
 
@@ -445,10 +503,14 @@
       <div class="section-title">
         <h2 id="past-title">Vorbei</h2>
         <span class="count">{past.length}</span>
-        {#if average !== null}
-          <span class="avg">Schnitt <strong class="mono">{average.toFixed(2).replace(/0$/, '')}</strong></span>
-        {/if}
       </div>
+      {#if average !== null}
+        <div class="grade-summary" aria-label="Notenschnitt">
+          <span class="grade-summary-label">Schnitt</span>
+          <strong class="grade-summary-value mono {gradeBand(average)}">{fmtAvg(average)}</strong>
+          <span class="grade-summary-meta">aus {graded.length} {graded.length === 1 ? 'Note' : 'Noten'}</span>
+        </div>
+      {/if}
       {#if byModule.length > 1}
         <div class="grade-ledger" role="group" aria-label="Noten nach Modul filtern">
           <button class="ledger-item" class:active={filterMod === null} type="button" aria-pressed={filterMod === null} on:click={() => (filterMod = null)}>
@@ -464,6 +526,7 @@
         </div>
       {/if}
 
+      <div class="past-groups-wrap" bind:this={pastGroupsEl}>
       {#if filteredUngraded.length}
         <div class="past-group">
           <h3 class="past-sub">Note fehlt <span class="count mono">{filteredUngraded.length}</span></h3>
@@ -478,7 +541,7 @@
                     <span class="month">{dm.month}</span>
                   </span>
                   <span class="exam-main">
-                    <span class="title">{exam.title}</span>
+                    <span class="title">{displayTitle(exam.title)}</span>
                     <span class="meta">
                       {#if moduleLabel(exam)}
                         <span class="mod">
@@ -511,7 +574,7 @@
                     <span class="month">{dm.month}</span>
                   </span>
                   <span class="exam-main">
-                    <span class="title">{exam.title}</span>
+                    <span class="title">{displayTitle(exam.title)}</span>
                     <span class="meta">
                       {#if moduleLabel(exam)}
                         <span class="mod">
@@ -531,6 +594,7 @@
           </div>
         </div>
       {/if}
+      </div>
     </section>
   {/if}
 </div>
@@ -591,9 +655,9 @@
     gap: var(--space-3);
     padding: var(--space-4);
     border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
+    border-radius: var(--radius-card);
     background: var(--surface);
-    box-shadow: var(--card-elevated);
+    box-shadow: var(--glass-highlight), var(--card-elevated);
   }
   .next.soon {
     border-color: color-mix(in srgb, var(--ev-exam) 28%, var(--rule));
@@ -716,7 +780,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    justify-content: space-between;
+    gap: 8px 14px;
   }
   .next-actions .btn {
     gap: 6px;
@@ -726,9 +791,75 @@
   .next-actions .btn:active {
     transform: scale(0.97);
   }
-  .add-note-link {
-    margin-left: auto;
+  .next-secondary-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .next-text-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: var(--radius-small);
+    background: transparent;
     color: var(--ink-3);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 140ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+  .next-text-btn.strong {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .next-text-btn:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .next-text-btn:hover {
+      color: var(--ink);
+    }
+  }
+  .grade-summary {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: var(--space-3);
+    padding: 2px 0;
+  }
+  .grade-summary-label {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+  .grade-summary-value {
+    font-size: 1.375rem;
+    font-weight: 650;
+    line-height: 1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .grade-summary-value.good {
+    color: var(--ok);
+  }
+  .grade-summary-value.ok {
+    color: var(--warn);
+  }
+  .grade-summary-value.bad {
+    color: var(--danger);
+  }
+  .grade-summary-meta {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
 
   /* Single collapsible disclosure row for exam notes, prereq homework & linked notes */
@@ -782,13 +913,6 @@
     flex-direction: column;
     gap: var(--space-3);
     padding: var(--space-2) 6px 2px;
-    animation: detail-in 180ms var(--ease-out);
-  }
-  @keyframes detail-in {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
-    }
   }
   .next-notes {
     margin: 0;
@@ -823,10 +947,6 @@
     font-weight: 500;
     text-decoration: none;
   }
-  :global(:root[data-phone]) .prereq-head a {
-    min-height: 36px;
-    color: var(--accent-strong);
-  }
   @media (hover: hover) and (pointer: fine) {
     .prereq-head a:hover {
       color: var(--ink);
@@ -860,11 +980,6 @@
     background: transparent;
     cursor: pointer;
     flex: none;
-  }
-  :global(:root[data-phone]) .prereq-tick {
-    width: 38px;
-    height: 38px;
-    margin-left: -10px;
   }
   .prereq-box {
     width: 15px;
@@ -937,7 +1052,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    border-radius: var(--radius-2);
+    border-radius: var(--radius-control);
   }
   .exam-row + .exam-row::before {
     content: '';
@@ -972,6 +1087,10 @@
     color: inherit;
     text-align: left;
     cursor: pointer;
+    transition: opacity 120ms var(--ease-out);
+  }
+  .exam-open:active {
+    opacity: 0.72;
   }
   .exam-open:focus-visible {
     outline: 2px solid var(--accent-strong);
@@ -1200,9 +1319,27 @@
       min-height: 64px;
     }
   }
-  @media (max-width: 560px) {
+  @media (max-width: 640px) {
     .next {
-      padding: var(--space-3);
+      padding: var(--space-4);
+    }
+    .next-primary-cta {
+      width: 100%;
+      min-height: 46px;
+      border-radius: 12px;
+    }
+    .next-secondary-actions {
+      width: 100%;
+      padding-top: 4px;
+      border-top: 1px solid var(--rule-soft);
+      gap: 2px 12px;
+    }
+    .next-text-btn {
+      min-height: 44px;
+      padding: 0 6px;
+    }
+    .next-text-btn.strong {
+      color: var(--accent-strong);
     }
     .prep-runway {
       max-width: none;
@@ -1211,19 +1348,85 @@
     .hw-badge {
       display: none;
     }
+    .grade-ledger {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      margin-inline: calc(-1 * var(--space-4));
+      padding-inline: var(--space-4);
+      scrollbar-width: none;
+    }
+    .grade-ledger::-webkit-scrollbar {
+      display: none;
+    }
     .ledger-item {
-      min-height: 40px;
+      flex: none;
+      height: auto;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 11px;
     }
     .add-grade {
       min-height: 44px;
       padding: 0 12px;
     }
   }
-  :global(:root[data-phone]) .page-head h1 {
+  :global(:root[data-phone]) .details-toggle,
+  :global(:root[data-phone]) .prereq-head a,
+  :global(:root[data-phone]) .note-chip,
+  :global(:root[data-phone]) .next-text-btn,
+  :global(:root[data-phone]) .add-grade {
+    min-height: 44px;
+  }
+  :global(:root[data-phone]) .prereq-head a {
+    color: var(--accent-strong);
+  }
+  :global(:root[data-phone]) .add-grade {
+    padding: 0 12px;
+  }
+  :global(:root[data-phone]) .next-primary-cta {
+    width: 100%;
+    min-height: 46px;
+    border-radius: 12px;
+  }
+  :global(:root[data-phone]) .next-secondary-actions {
+    width: 100%;
+    padding-top: 4px;
+    border-top: 1px solid var(--rule-soft);
+    gap: 2px 12px;
+  }
+  :global(:root[data-phone]) .next-text-btn {
+    padding: 0 6px;
+  }
+  :global(:root[data-phone]) .next-text-btn.strong {
+    color: var(--accent-strong);
+  }
+  :global(:root[data-phone]) .rel-pill,
+  :global(:root[data-phone]) .hw-badge {
     display: none;
   }
-  :global(:root[data-phone]) .page-head {
-    justify-content: flex-end;
+  :global(:root[data-phone]) .prereq-tick {
+    width: 44px;
+    height: 44px;
+    margin-left: -12px;
+  }
+  :global(:root[data-phone]) .grade-ledger {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    margin-inline: calc(-1 * var(--space-4));
+    padding-inline: var(--space-4);
+    scrollbar-width: none;
+  }
+  :global(:root[data-phone]) .grade-ledger::-webkit-scrollbar {
+    display: none;
+  }
+  :global(:root[data-phone]) .ledger-item {
+    flex: none;
+    height: auto;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 11px;
   }
   :global(:root[data-phone]) .list.card {
     border: 0;

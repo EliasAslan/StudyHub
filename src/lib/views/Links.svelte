@@ -1,5 +1,7 @@
 <script>
+  import { onMount, onDestroy } from 'svelte';
   import { appState, deleteLink, restoreEntity } from '../stores/app.js';
+  import { animateEntrance, morphSwap } from '../services/motion.js';
   import { persistedStore } from '../stores/viewPrefs.js';
   import { toast } from '../stores/toast.js';
   import LinkRow from '../components/LinkRow.svelte';
@@ -13,6 +15,34 @@
   let open = false;
   let editing = null;
   let initialModuleId = '';
+  let pageEl = null;
+  let listEl = null;
+  let cleanupEntrance = () => {};
+  let cleanupMorph = () => {};
+  let lastFilterMod = undefined;
+
+  onMount(() => {
+    if (pageEl) {
+      cleanupEntrance = animateEntrance(pageEl, ['.page-head', '.filters', '.list']);
+    }
+  });
+
+  onDestroy(() => {
+    cleanupEntrance();
+    cleanupMorph();
+  });
+
+  function syncFilterMod(next) {
+    if (next === lastFilterMod) return;
+    const prev = lastFilterMod;
+    lastFilterMod = next;
+    if (prev !== undefined && listEl) {
+      cleanupMorph();
+      cleanupMorph = morphSwap(listEl, 0, { blur: 2, duration: 0.2 });
+    }
+  }
+
+  $: syncFilterMod($filters.moduleId);
 
   $: modules = $appState.modules || [];
   $: links = ($appState.links || [])
@@ -47,7 +77,7 @@
   }
 </script>
 
-<div class="page">
+<div class="page" bind:this={pageEl}>
   <header class="page-head">
     <div>
       <h1>Links</h1>
@@ -71,7 +101,7 @@
   {/if}
 
   {#if links.length}
-    <div class="card list">
+    <div class="card list" bind:this={listEl}>
       {#each links as link (link.id)}
         <LinkRow {link} showModule={$filters.moduleId === 'all'} onEdit={openEdit} onRemove={remove}>
           <svelte:fragment slot="actions">
@@ -89,6 +119,8 @@
     <EmptyState
       title="Keine Links"
       text="Teams, OneNote, Schulwebsite oder YouTube an einem Ort."
+      actionLabel="Link erfassen"
+      action={openCreate}
     />
   {/if}
 </div>
@@ -119,12 +151,53 @@
   .filters .select {
     width: auto;
     min-width: 180px;
+    min-height: 34px;
+    border-color: var(--rule);
+    border-radius: var(--radius-chip);
+    font-size: var(--text-xs);
+    font-weight: 500;
   }
   .count {
+    font-family: var(--font-mono);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
   }
   .list {
     padding: var(--space-1);
+  }
+  .list :global(.link-row + .link-row) {
+    position: relative;
+  }
+  .list :global(.link-row + .link-row::before) {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 52px;
+    right: 12px;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .list :global(.link-row:hover::before),
+    .list :global(.link-row:hover + .link-row::before) {
+      opacity: 0;
+    }
+  }
+  :global(:root[data-phone]) .list.card {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    padding: 4px 0 0;
+  }
+  :global(:root[data-phone]) .list :global(.link-row + .link-row::before) {
+    left: 46px;
+    right: 0;
+  }
+  :global(:root[data-phone]) .filters .select {
+    flex: 1;
+    min-height: 44px;
   }
 </style>

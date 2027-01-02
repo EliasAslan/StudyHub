@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import {
     appState,
+    moduleColors,
     updateSettings,
     updateProgram,
     applyAccent,
@@ -30,7 +31,7 @@
   import AiSettings from '../components/AiSettings.svelte';
   import ConnectorSettings from '../components/ConnectorSettings.svelte';
   import FocusSettings from '../components/FocusSettings.svelte';
-  import { route, replacePath } from '../router.js';
+  import { route, replacePath, modulePath } from '../router.js';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
   import ColorPicker from '../components/ColorPicker.svelte';
@@ -284,7 +285,9 @@
           : 'Nicht verbunden';
   $: settings = $appState.settings;
   $: programs = $appState.programs || [];
+  $: currentProgramId = settings.currentProgramId || programs[0]?.id;
   $: modules = $appState.modules || [];
+  $: activeProgramModules = modules.filter((m) => !currentProgramId || m.programId === currentProgramId);
   $: lessons = lessonsInForce($appState, todayKey(new Date($clockNow)));
   $: lastExport = settings.lastExportAt ? formatDate(dateKey(new Date(settings.lastExportAt)), 'long') : 'nie';
   $: ai = $aiSettings;
@@ -497,6 +500,182 @@
 <div class="page settings-page">
 <SettingsLayout active={category} status={navStatus}>
   {#if category === 'overview'}
+  {#if $mobileMode}
+    <div class="phone-settings-groups" id="settings-overview">
+      <section class="phone-group" aria-labelledby="psg-workspace">
+        <h2 class="phone-group-title" id="psg-workspace">Workspace & Kontext</h2>
+        {#if programs.length > 1}
+          <div class="phone-program-switch" role="group" aria-label="Workspace wechseln">
+            {#each programs as program (program.id)}
+              <button
+                type="button"
+                class:active={program.id === currentProgramId}
+                aria-pressed={program.id === currentProgramId}
+                on:click={() => updateSettings({ currentProgramId: program.id })}
+              >
+                <i style:background={program.accent} aria-hidden="true"></i>
+                <span>{program.name}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+        <ul class="phone-nav-list">
+          <li>
+            <a class="phone-nav-row" href={categoryHref('schedule')}>
+              <span class="status-icon neutral" aria-hidden="true"><Icon name="clock" size={16} /></span>
+              <span class="status-text"><strong>Stundenplan</strong><span>{lessons.length ? `${lessons.length} ${lessons.length === 1 ? 'Lektion' : 'Lektionen'} pro Woche` : 'Noch keine Lektionen'}</span></span>
+              <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
+            </a>
+          </li>
+          <li>
+            <a class="phone-nav-row" href={categoryHref('calendar')}>
+              <span class="status-icon {calendarProblem ? 'error' : calendarNames ? 'ok' : 'neutral'}" aria-hidden="true"><Icon name="calendar" size={16} /></span>
+              <span class="status-text"><strong>Kalender</strong><span>{calendarNames ? `${calendarNames} verbunden` : 'Kein externer Kalender verbunden'}</span></span>
+              <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
+            </a>
+          </li>
+          <li>
+            <a class="phone-nav-row" href={categoryHref('study')}>
+              <span class="status-icon neutral" aria-hidden="true"><Icon name="focus" size={16} /></span>
+              <span class="status-text"><strong>Lernen & Programme</strong><span>{roundMinutes} Min pro Runde · Ton {focusPrefs.sound === false ? 'aus' : 'an'}</span></span>
+              <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="phone-group" aria-labelledby="psg-modules">
+        <div class="phone-group-head">
+          <h2 class="phone-group-title" id="psg-modules">Module & Fächer</h2>
+          <a class="phone-group-link" href="#/modules">Verwalten</a>
+        </div>
+        {#if activeProgramModules.length}
+          <ul class="phone-subject-list">
+            {#each activeProgramModules as mod (mod.id)}
+              <li>
+                <a class="phone-subject-row" href={`#${modulePath(mod.id)}`}>
+                  <span class="sub-dot" style:background={$moduleColors.get(mod.id)} aria-hidden="true"></span>
+                  <span class="sub-name">{mod.title || mod.code}</span>
+                  {#if mod.code}<span class="sub-code mono">{mod.code}</span>{/if}
+                  <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={15} /></span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="phone-group-empty">Noch keine Module in diesem Workspace.</p>
+        {/if}
+      </section>
+
+      <section class="phone-group" aria-labelledby="psg-device">
+        <h2 class="phone-group-title" id="psg-device">Dieses Gerät</h2>
+        <ul class="phone-nav-list">
+          <li>
+            <a class="phone-nav-row" href={categoryHref('appearance')}>
+              <span class="status-icon neutral" aria-hidden="true"><Icon name="palette" size={16} /></span>
+              <span class="status-text"><strong>Darstellung & Fachfarben</strong><span>{lookOf(settings.look).label} · {THEME_LABELS[settings.theme] || 'System'} · {currentAccent.label}</span></span>
+              <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
+            </a>
+          </li>
+          <li>
+            <label class="phone-nav-row phone-inline-toggle">
+              <span class="status-icon neutral" aria-hidden="true"><Icon name="essentials" size={16} /></span>
+              <span class="status-text"><strong>Ruhiges Heute</strong><span>Schnell-Links auf Heute ausblenden</span></span>
+              <input
+                class="phone-switch"
+                type="checkbox"
+                checked={mp.calmToday}
+                on:change={(e) => patchMobilePref({ calmToday: e.currentTarget.checked })}
+              />
+            </label>
+          </li>
+        </ul>
+
+        <details class="advanced-disclosure">
+          <summary class="advanced-summary">
+            <span>Erweitert</span>
+            <span class="advanced-hint">Dock, Dichte & Kalender-Start</span>
+            <span class="advanced-chev" aria-hidden="true"><Icon name="chevronDown" size={15} /></span>
+          </summary>
+          <div class="advanced-body">
+            <div class="advanced-item">
+              <span class="accent-label" id="ov-dock-label">Navigationsleiste</span>
+              <div class="segmented inline cols-2" role="group" aria-labelledby="ov-dock-label" style:--seg-cols={2} style:--seg-index={mp.dock === 'docked' ? 1 : 0}>
+                {#each [{ value: 'floating', label: 'Schwebend' }, { value: 'docked', label: 'Angedockt' }] as opt (opt.value)}
+                  <button class="seg" class:active={mp.dock === opt.value} type="button" aria-pressed={mp.dock === opt.value} on:click={() => patchMobilePref({ dock: opt.value })}>
+                    {opt.label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+            <div class="advanced-item">
+              <span class="accent-label" id="ov-density-label">Listen-Dichte</span>
+              <div class="segmented inline cols-2" role="group" aria-labelledby="ov-density-label" style:--seg-cols={2} style:--seg-index={mp.density === 'compact' ? 1 : 0}>
+                {#each [{ value: 'comfortable', label: 'Normal' }, { value: 'compact', label: 'Kompakt' }] as opt (opt.value)}
+                  <button class="seg" class:active={mp.density === opt.value} type="button" aria-pressed={mp.density === opt.value} on:click={() => patchMobilePref({ density: opt.value })}>
+                    {opt.label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+            <div class="advanced-item">
+              <span class="accent-label" id="ov-cal-label">Kalender-Start</span>
+              <div class="segmented inline" role="group" aria-labelledby="ov-cal-label" style:--seg-cols={4} style:--seg-index={Math.max(0, ['day', 'week', 'month', 'agenda'].indexOf(mp.calendarStart))}>
+                {#each [{ value: 'day', label: 'Tag' }, { value: 'week', label: 'Woche' }, { value: 'month', label: 'Monat' }, { value: 'agenda', label: 'Agenda' }] as opt (opt.value)}
+                  <button class="seg" class:active={mp.calendarStart === opt.value} type="button" aria-pressed={mp.calendarStart === opt.value} on:click={() => { patchMobilePref({ calendarStart: opt.value }); calendarPrefs.update((p) => ({ ...p, view: opt.value })); }}>
+                    {opt.label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="phone-group" aria-labelledby="psg-system">
+        <h2 class="phone-group-title" id="psg-system">Konto & System</h2>
+        <ul class="phone-nav-list">
+          <li>
+            <a class="phone-nav-row" href={categoryHref('account')}>
+              <span class="status-icon {signedIn ? 'ok' : 'neutral'}" aria-hidden="true"><Icon name="user" size={16} /></span>
+              <span class="status-text"><strong>Konto</strong><span>{signedIn ? [$cloud.name, $cloud.email].filter(Boolean).join(' · ') : 'Nicht angemeldet'}</span></span>
+              <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
+            </a>
+          </li>
+          <li>
+            <a class="phone-nav-row" href={categoryHref('data')}>
+              <span class="status-icon {$cloud.lastError ? 'error' : backupDue && !signedIn ? 'warn' : signedIn ? 'ok' : 'neutral'}" aria-hidden="true"><Icon name="database" size={16} /></span>
+              <span class="status-text"><strong>Daten, Cloud & Backup</strong><span>{signedIn ? `${syncStateLabel} · Backup ${lastExport}` : `Lokal · Backup ${lastExport}`}</span></span>
+              <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
+            </a>
+          </li>
+          <li>
+            <a class="phone-nav-row" href={categoryHref('ai')}>
+              <span class="status-icon {ai.enabled ? ($aiHealth.kind === 'error' ? 'error' : 'ok') : 'neutral'}" aria-hidden="true"><Icon name="sparkle" size={16} /></span>
+              <span class="status-text"><strong>KI-Assistent</strong><span>{ai.enabled ? `An · ${ai.model || 'kein Modell'}` : 'Aus'}</span></span>
+              <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
+            </a>
+          </li>
+          <li>
+            <a class="phone-nav-row" href={categoryHref('notifications')}>
+              <span class="status-icon neutral" aria-hidden="true"><Icon name="bell" size={16} /></span>
+              <span class="status-text"><strong>Benachrichtigungen</strong><span>E-Mail-Versand noch nicht verfügbar</span></span>
+              <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
+            </a>
+          </li>
+          <li>
+            <a class="phone-nav-row" href={categoryHref('changelog')}>
+              <span class="status-icon neutral" aria-hidden="true"><Icon name="star" size={16} /></span>
+              <span class="status-text"><strong>Was ist neu</strong><span>Version {WEB_VERSION}{WEB_CHANGELOG[0]?.date ? ` · ${WEB_CHANGELOG[0].date}` : ''}</span></span>
+              <span class="status-go" aria-hidden="true"><Icon name="chevronRight" size={16} /></span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <p class="legal-links"><a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><span aria-hidden="true">·</span><a href="/nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a></p>
+    </div>
+  {:else}
   <section class="card section" id="settings-overview" aria-label="Status">
     <ul class="status-list">
       {#each overviewRows as row (row.title)}
@@ -515,6 +694,7 @@
     </ul>
     <p class="legal-links"><a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><span aria-hidden="true">·</span><a href="/nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a></p>
   </section>
+  {/if}
   {:else if category === 'appearance'}
   <section class="card section compact-section" id="settings-theme" aria-labelledby="theme-title">
     <div class="section-title">
@@ -709,54 +889,6 @@
     {#if $mobileMode || mp.mode === 'on'}
       <div class="phone-opts">
         <div class="layout-block">
-          <div class="setting-row-inline">
-            <div>
-              <span class="accent-label" id="phone-dock-label">Navigationsleiste</span>
-              <span class="setting-sub">Schwebendes Dock oder volle Breite unten</span>
-            </div>
-            <div class="segmented inline cols-2" role="group" aria-labelledby="phone-dock-label" style:--seg-cols={2} style:--seg-index={mp.dock === 'docked' ? 1 : 0}>
-              {#each [{ value: 'floating', label: 'Schwebend' }, { value: 'docked', label: 'Angedockt' }] as opt (opt.value)}
-                <button class="seg" class:active={mp.dock === opt.value} type="button" aria-pressed={mp.dock === opt.value} on:click={() => patchMobilePref({ dock: opt.value })}>
-                  {opt.label}
-                </button>
-              {/each}
-            </div>
-          </div>
-        </div>
-
-        <div class="layout-block">
-          <div class="setting-row-inline">
-            <div>
-              <span class="accent-label" id="phone-density-label">Listen-Dichte</span>
-              <span class="setting-sub">Abstände in Aufgaben und Listen</span>
-            </div>
-            <div class="segmented inline cols-2" role="group" aria-labelledby="phone-density-label" style:--seg-cols={2} style:--seg-index={mp.density === 'compact' ? 1 : 0}>
-              {#each [{ value: 'comfortable', label: 'Normal' }, { value: 'compact', label: 'Kompakt' }] as opt (opt.value)}
-                <button class="seg" class:active={mp.density === opt.value} type="button" aria-pressed={mp.density === opt.value} on:click={() => patchMobilePref({ density: opt.value })}>
-                  {opt.label}
-                </button>
-              {/each}
-            </div>
-          </div>
-        </div>
-
-        <div class="layout-block">
-          <div class="setting-row-inline">
-            <div>
-              <span class="accent-label" id="phone-cal-label">Kalender-Start</span>
-              <span class="setting-sub">Standard-Ansicht in Plan auf diesem Gerät</span>
-            </div>
-            <div class="segmented inline" role="group" aria-labelledby="phone-cal-label" style:--seg-cols={4} style:--seg-index={Math.max(0, ['day', 'week', 'month', 'agenda'].indexOf(mp.calendarStart))}>
-              {#each [{ value: 'day', label: 'Tag' }, { value: 'week', label: 'Woche' }, { value: 'month', label: 'Monat' }, { value: 'agenda', label: 'Agenda' }] as opt (opt.value)}
-                <button class="seg" class:active={mp.calendarStart === opt.value} type="button" aria-pressed={mp.calendarStart === opt.value} on:click={() => { patchMobilePref({ calendarStart: opt.value }); calendarPrefs.update((p) => ({ ...p, view: opt.value })); }}>
-                  {opt.label}
-                </button>
-              {/each}
-            </div>
-          </div>
-        </div>
-
-        <div class="layout-block">
           <label class="setting-row-inline phone-toggle-row">
             <div>
               <span class="accent-label">Ruhiges Heute</span>
@@ -770,6 +902,63 @@
             />
           </label>
         </div>
+
+        <details class="advanced-disclosure">
+          <summary class="advanced-summary">
+            <span>Erweitert</span>
+            <span class="advanced-hint">Dock, Dichte & Kalender-Start</span>
+            <span class="advanced-chev" aria-hidden="true"><Icon name="chevronDown" size={15} /></span>
+          </summary>
+          <div class="advanced-body">
+            <div class="layout-block">
+              <div class="setting-row-inline">
+                <div>
+                  <span class="accent-label" id="phone-dock-label">Navigationsleiste</span>
+                  <span class="setting-sub">Schwebendes Dock oder volle Breite unten</span>
+                </div>
+                <div class="segmented inline cols-2" role="group" aria-labelledby="phone-dock-label" style:--seg-cols={2} style:--seg-index={mp.dock === 'docked' ? 1 : 0}>
+                  {#each [{ value: 'floating', label: 'Schwebend' }, { value: 'docked', label: 'Angedockt' }] as opt (opt.value)}
+                    <button class="seg" class:active={mp.dock === opt.value} type="button" aria-pressed={mp.dock === opt.value} on:click={() => patchMobilePref({ dock: opt.value })}>
+                      {opt.label}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            </div>
+
+            <div class="layout-block">
+              <div class="setting-row-inline">
+                <div>
+                  <span class="accent-label" id="phone-density-label">Listen-Dichte</span>
+                  <span class="setting-sub">Abstände in Aufgaben und Listen</span>
+                </div>
+                <div class="segmented inline cols-2" role="group" aria-labelledby="phone-density-label" style:--seg-cols={2} style:--seg-index={mp.density === 'compact' ? 1 : 0}>
+                  {#each [{ value: 'comfortable', label: 'Normal' }, { value: 'compact', label: 'Kompakt' }] as opt (opt.value)}
+                    <button class="seg" class:active={mp.density === opt.value} type="button" aria-pressed={mp.density === opt.value} on:click={() => patchMobilePref({ density: opt.value })}>
+                      {opt.label}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            </div>
+
+            <div class="layout-block">
+              <div class="setting-row-inline">
+                <div>
+                  <span class="accent-label" id="phone-cal-label">Kalender-Start</span>
+                  <span class="setting-sub">Standard-Ansicht in Plan auf diesem Gerät</span>
+                </div>
+                <div class="segmented inline" role="group" aria-labelledby="phone-cal-label" style:--seg-cols={4} style:--seg-index={Math.max(0, ['day', 'week', 'month', 'agenda'].indexOf(mp.calendarStart))}>
+                  {#each [{ value: 'day', label: 'Tag' }, { value: 'week', label: 'Woche' }, { value: 'month', label: 'Monat' }, { value: 'agenda', label: 'Agenda' }] as opt (opt.value)}
+                    <button class="seg" class:active={mp.calendarStart === opt.value} type="button" aria-pressed={mp.calendarStart === opt.value} on:click={() => { patchMobilePref({ calendarStart: opt.value }); calendarPrefs.update((p) => ({ ...p, view: opt.value })); }}>
+                      {opt.label}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
     {/if}
   </section>
@@ -1234,9 +1423,9 @@
     gap: 16px;
     padding: clamp(16px, 2.5vw, 24px);
     border-color: var(--rule);
-    border-radius: var(--radius-soft);
+    border-radius: var(--radius-card);
     background: var(--surface);
-    box-shadow: var(--card-shadow);
+    box-shadow: var(--glass-highlight), var(--card-shadow);
     scroll-margin-top: 110px;
   }
   .section.compact-section {
@@ -1294,8 +1483,13 @@
     cursor: pointer;
     transition: background-color var(--motion-quick), transform 80ms var(--ease-out);
   }
-  .section-title-btn:hover {
-    background: var(--surface-2);
+  @media (hover: hover) and (pointer: fine) {
+    .section-title-btn:hover {
+      background: var(--surface-2);
+    }
+    .section-title-btn:hover .section-toggle {
+      color: var(--accent-strong);
+    }
   }
   .section-title-btn:active {
     transform: scale(0.995);
@@ -1303,9 +1497,6 @@
   .section-title-btn:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-  }
-  .section-title-btn:hover .section-toggle {
-    color: var(--accent-strong);
   }
   .auth-card {
     display: flex;
@@ -1344,12 +1535,14 @@
     font-weight: 500;
     transition: background-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
   }
-  .password-toggle:hover {
-    background: var(--surface-2);
-    color: var(--ink);
-  }
   .password-toggle:active {
     transform: scale(0.96);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .password-toggle:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
   }
   .auth-submit {
     width: 100%;
@@ -1378,13 +1571,23 @@
     text-decoration: none;
     transition: background-color var(--motion-quick), color var(--motion-quick);
   }
-  .text-button:hover {
-    background: var(--accent-soft);
-    text-decoration: underline;
-    text-underline-offset: 2px;
+  .text-button:active {
+    transform: scale(0.97);
   }
-  .text-button:disabled,
-  .text-button:disabled:hover {
+  @media (hover: hover) and (pointer: fine) {
+    .text-button:hover {
+      background: var(--accent-soft);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .text-button:disabled:hover {
+      color: var(--ink-3);
+      background: transparent;
+      text-decoration: none;
+      cursor: not-allowed;
+    }
+  }
+  .text-button:disabled {
     color: var(--ink-3);
     background: transparent;
     text-decoration: none;
@@ -1412,9 +1615,11 @@
     border-radius: var(--radius-2);
     transition: background-color var(--motion), border-color var(--motion);
   }
-  .program-row:hover {
-    border-color: var(--rule);
-    background: var(--surface);
+  @media (hover: hover) and (pointer: fine) {
+    .program-row:hover {
+      border-color: var(--rule);
+      background: var(--surface);
+    }
   }
   .dot {
     width: 10px;
@@ -1446,7 +1651,7 @@
     max-width: 440px;
     padding: 3px;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-control);
     background: var(--surface-2);
   }
   .segmented.inline {
@@ -1470,9 +1675,9 @@
     bottom: 3px;
     left: 3px;
     width: calc((100% - 6px) / var(--seg-cols, 3));
-    border-radius: 7px;
+    border-radius: var(--radius-inner);
     background: var(--seg-thumb);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 0.5px var(--rule);
+    box-shadow: var(--glass-highlight), 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 0.5px var(--rule);
     transform: translateX(calc(var(--seg-index, 0) * 100%));
     transition: transform 200ms var(--ease-out);
     pointer-events: none;
@@ -1484,7 +1689,7 @@
     min-height: 32px;
     padding: 0 12px;
     border: 0;
-    border-radius: 7px;
+    border-radius: var(--radius-inner);
     background: transparent;
     color: var(--ink-2);
     font-size: var(--text-sm);
@@ -1494,8 +1699,10 @@
     text-overflow: ellipsis;
     transition: color var(--motion-quick), transform 80ms var(--ease-out);
   }
-  .seg:hover:not(.active) {
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .seg:hover:not(.active) {
+      color: var(--ink);
+    }
   }
   .seg.active {
     color: var(--ink);
@@ -1581,7 +1788,7 @@
     background: var(--surface-2);
     appearance: none;
     cursor: pointer;
-    transition: background var(--motion), border-color var(--motion);
+    transition: background-color var(--motion), border-color var(--motion);
   }
   .phone-switch::before {
     content: '';
@@ -1592,7 +1799,7 @@
     height: 18px;
     border-radius: 50%;
     background: var(--ink-3);
-    transition: transform var(--motion), background var(--motion);
+    transition: transform var(--motion), background-color var(--motion);
   }
   .phone-switch:checked {
     border-color: var(--accent);
@@ -1625,8 +1832,10 @@
     cursor: pointer;
     transition: box-shadow var(--motion-quick), background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
-  .layout-opt:hover {
-    background: var(--surface-tint);
+  @media (hover: hover) and (pointer: fine) {
+    .layout-opt:hover {
+      background: var(--surface-tint);
+    }
   }
   .layout-opt:active {
     transform: scale(0.98);
@@ -1772,8 +1981,10 @@
     transition: transform 160ms var(--ease-out);
   }
 
-  .accent-opt:hover .swatch {
-    transform: scale(1.08);
+  @media (hover: hover) and (pointer: fine) {
+    .accent-opt:hover .swatch {
+      transform: scale(1.08);
+    }
   }
   .accent-opt:active {
     transform: scale(0.94);
@@ -1829,9 +2040,14 @@
     font-weight: 500;
     cursor: pointer;
   }
-  .accent-own:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  .accent-own:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .accent-own:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
   }
   .accent-own:focus-within {
     outline: 2px solid var(--accent);
@@ -2042,10 +2258,9 @@
   }
   .sync-dashboard {
     overflow: hidden;
-    border: 1px solid var(--rule);
-    border-radius: 16px;
-    background: var(--surface);
-    box-shadow: var(--shadow-1);
+    border: 1px solid var(--rule-soft);
+    border-radius: 14px;
+    background: var(--surface-sunken);
   }
   .sync-identity {
     display: flex;
@@ -2279,7 +2494,7 @@
   .status-row:first-child {
     border-top: 0;
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .status-row:hover {
       background: var(--surface-soft);
     }
@@ -2323,8 +2538,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .status-text:hover strong {
-    color: var(--accent-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .status-text:hover strong {
+      color: var(--accent-strong);
+    }
   }
   .status-go {
     display: grid;
@@ -2334,9 +2551,11 @@
     border-radius: 8px;
     color: var(--ink-3);
   }
-  .status-go:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .status-go:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
   }
 
   /* Darstellung: the live preview */
@@ -2376,9 +2595,11 @@
     text-decoration: underline;
     text-underline-offset: 2px;
   }
-  .legal-links a:hover,
-  .legal-note a:hover {
-    color: var(--ink, inherit);
+  @media (hover: hover) and (pointer: fine) {
+    .legal-links a:hover,
+    .legal-note a:hover {
+      color: var(--ink, inherit);
+    }
   }
   .legal-note {
     margin: 0;
@@ -2414,8 +2635,10 @@
     overflow: hidden;
     transition: box-shadow var(--motion-quick), transform var(--motion-quick);
   }
-  .look:hover .look-window {
-    transform: translateY(-1px);
+  @media (hover: hover) and (pointer: fine) {
+    .look:hover .look-window {
+      transform: translateY(-1px);
+    }
   }
   .look:active .look-window {
     transform: scale(0.97);
@@ -2509,5 +2732,271 @@
     margin-top: auto;
     border-radius: 3px;
     background: var(--accent);
+  }
+
+  /* ---- Phone settings: grouped, borderless hairline lists & Erweitert disclosure ---- */
+  .phone-settings-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .phone-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .phone-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .phone-group-title {
+    margin: 0;
+    padding: 0 2px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .phone-group-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -10px -4px -10px 0;
+    padding: 0 4px;
+    color: var(--accent-strong);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .phone-group-empty {
+    margin: 0;
+    padding: 8px 2px;
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+  .phone-program-switch {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-control);
+    background: var(--surface-sunken);
+  }
+  .phone-program-switch button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-inner);
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 100ms var(--ease-out);
+  }
+  .phone-program-switch button:active {
+    transform: scale(0.97);
+  }
+  .phone-program-switch button.active {
+    background: var(--seg-thumb);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  }
+  .phone-program-switch i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .phone-nav-list,
+  .phone-subject-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+  .phone-nav-list li,
+  .phone-subject-list li {
+    position: relative;
+  }
+  .phone-nav-list li + li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 44px;
+    right: 0;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
+  }
+  .phone-subject-list li + li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 22px;
+    right: 0;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
+  }
+  .phone-nav-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 54px;
+    padding: 8px 4px;
+    border-radius: 11px;
+    color: var(--ink);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .phone-nav-row:active {
+    background: var(--surface-sunken);
+    transform: scale(0.985);
+  }
+  .phone-nav-row .status-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .phone-inline-toggle {
+    cursor: pointer;
+  }
+  .phone-subject-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 6px 4px;
+    border-radius: 10px;
+    color: var(--ink);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .phone-subject-row:active {
+    background: var(--surface-sunken);
+    transform: scale(0.985);
+  }
+  .sub-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .sub-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: 550;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sub-code {
+    flex: none;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .advanced-disclosure {
+    margin-top: 4px;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .advanced-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 4px 2px;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 550;
+    list-style: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .advanced-summary::-webkit-details-marker {
+    display: none;
+  }
+  .advanced-hint {
+    margin-left: auto;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
+  .advanced-chev {
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    transition: transform 180ms var(--ease-out);
+  }
+  .advanced-disclosure[open] .advanced-chev {
+    transform: rotate(180deg);
+  }
+  .advanced-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 8px 0 6px;
+  }
+  .advanced-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  :global(:root[data-phone]) .section {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    padding: 16px 0 4px;
+    box-shadow: none;
+  }
+  :global(:root[data-phone]) .section:first-child {
+    border-top: 0;
+    padding-top: 2px;
+  }
+  :global(:root[data-phone]) .segmented .seg,
+  :global(:root[data-phone]) .password-toggle,
+  :global(:root[data-phone]) .text-button,
+  :global(:root[data-phone]) .section-title-btn,
+  :global(:root[data-phone]) .accent-own {
+    min-height: 44px;
+  }
+  :global(:root[data-phone]) .accent-opt {
+    width: 44px;
+    height: 44px;
+  }
+  :global(:root[data-phone]) .accent-opt .swatch {
+    width: 30px;
+    height: 30px;
+  }
+  :global(:root[data-phone]) .legal-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .phone-nav-row,
+    .phone-subject-row,
+    .phone-program-switch button,
+    .phone-switch,
+    .phone-switch::before,
+    .advanced-chev {
+      transition: none;
+    }
   }
 </style>

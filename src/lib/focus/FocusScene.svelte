@@ -139,5 +139,16 @@
     width: 100%;
     height: 100%;
     pointer-events: none;
+    animation: scene-in 260ms var(--ease-out);
+  }
+  @keyframes scene-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .scene {
+      animation: none;
+    }
   }
 </style>

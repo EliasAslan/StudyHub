@@ -1,4 +1,6 @@
 <script>
+  import { onMount, onDestroy, tick } from 'svelte';
+  import { animateEntrance, morphSwap } from '../services/motion.js';
   import {
     appState, moduleColors,
     createTopic,
@@ -57,6 +59,21 @@
 
   let tab = 'overview';
   let topicName = '';
+  let pageEl = null;
+  let tabPanelEl = null;
+  let cleanupEntrance = () => {};
+  let cleanupTabMorph = () => {};
+
+  onMount(() => {
+    if (pageEl) {
+      cleanupEntrance = animateEntrance(pageEl, ['.crumbs', '.module-head', '.tabs', '.tab-panel']);
+    }
+  });
+
+  onDestroy(() => {
+    cleanupEntrance();
+    cleanupTabMorph();
+  });
 
   let noteOpen = false;
   let noteTitle = '';
@@ -133,8 +150,16 @@
   }
 
   function setTab(id) {
+    const prevIdx = tabs.findIndex((t) => t.id === tab);
+    const nextIdx = tabs.findIndex((t) => t.id === id);
+    const dir = nextIdx === prevIdx ? 0 : nextIdx > prevIdx ? 1 : -1;
     tab = id;
     if (mod) navigate(modulePath(mod.id, id));
+    tick().then(() => {
+      if (!tabPanelEl) return;
+      cleanupTabMorph();
+      cleanupTabMorph = morphSwap(tabPanelEl, dir, { blur: 2, duration: 0.2 });
+    });
   }
 
   function addTopic() {
@@ -293,7 +318,7 @@
     <EmptyState title="Modul nicht gefunden" text="Vielleicht wurde es gelöscht." actionLabel="Zu den Modulen" action={() => navigate('/modules')} />
   </div>
 {:else}
-  <div class="page">
+  <div class="page" bind:this={pageEl}>
     <nav class="crumbs" aria-label="Pfad">
       <a href="#/modules">Module</a>
       <span aria-hidden="true">/</span>
@@ -314,7 +339,7 @@
       <div class="head-actions">
         <AiButton label="KI fragen" kind="module" id={mod.id} />
         <button class="btn btn-sm" type="button" on:click={openModuleEdit}><Icon name="edit" size={14} /> Bearbeiten</button>
-        <button class="icon-btn" type="button" aria-label="Modul löschen" on:click={() => (deleteOpen = true)}><Icon name="trash" size={16} /></button>
+        <button class="icon-btn icon-btn-bordered icon-btn-danger" type="button" aria-label="Modul löschen" on:click={() => (deleteOpen = true)}><Icon name="trash" size={16} /></button>
       </div>
     </header>
 
@@ -326,6 +351,7 @@
       {/each}
     </div>
 
+    <div class="tab-panel" bind:this={tabPanelEl}>
     {#if tab === 'overview'}
       <div class="overview">
         <section class="card pad overview-card" aria-labelledby="overview-title">
@@ -494,7 +520,7 @@
                     {#if typeof exam.grade === 'number'}<span class="grade mono">{gradeLabel(exam.grade)}</span>{/if}
                   </span>
                 </button>
-                <button class="icon-btn" type="button" aria-label={`${exam.title} löschen`} on:click={() => removeExam(exam)}><Icon name="trash" size={15} /></button>
+                <button class="icon-btn icon-btn-sm icon-btn-danger" type="button" aria-label={`${exam.title} löschen`} on:click={() => removeExam(exam)}><Icon name="trash" size={15} /></button>
               </div>
             {/each}
           </div>
@@ -515,8 +541,8 @@
             {#each links as link (link.id)}
               <LinkRow {link} showModule={false} onEdit={openLinkEdit} onRemove={removeLink}>
                 <svelte:fragment slot="actions">
-                  <button class="icon-btn sm" type="button" aria-label={`${link.label} bearbeiten`} on:click={() => openLinkEdit(link)}><Icon name="edit" size={14} /></button>
-                  <button class="icon-btn sm" type="button" aria-label={`${link.label} löschen`} on:click={() => removeLink(link)}><Icon name="trash" size={14} /></button>
+                  <button class="icon-btn icon-btn-sm" type="button" aria-label={`${link.label} bearbeiten`} on:click={() => openLinkEdit(link)}><Icon name="edit" size={14} /></button>
+                  <button class="icon-btn icon-btn-sm icon-btn-danger" type="button" aria-label={`${link.label} löschen`} on:click={() => removeLink(link)}><Icon name="trash" size={14} /></button>
                 </svelte:fragment>
               </LinkRow>
             {/each}
@@ -538,6 +564,7 @@
         </div>
       </section>
     {/if}
+    </div>
   </div>
 {/if}
 
@@ -640,9 +667,11 @@
     color: var(--ink-3);
     text-decoration: none;
   }
-  .crumbs a:hover {
-    color: var(--accent-strong);
-    text-decoration: underline;
+  @media (hover: hover) and (pointer: fine) {
+    .crumbs a:hover {
+      color: var(--accent-strong);
+      text-decoration: underline;
+    }
   }
   .module-head {
     display: flex;
@@ -651,15 +680,18 @@
     gap: var(--space-4);
     padding: var(--space-5);
     border: 1px solid var(--rule);
-    border-radius: var(--radius-3);
+    border-radius: var(--radius-card);
     background: var(--surface);
+    box-shadow: var(--glass-highlight), var(--card-shadow);
   }
   .code {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    font-family: var(--font-mono);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--ink-2);
   }
   .code i {
@@ -667,8 +699,7 @@
     height: 8px;
     border-radius: 50%;
     background: var(--mod, var(--accent));
-  }
-  h1 {
+    flex: none;
   }
   .stats {
     display: flex;
@@ -676,29 +707,14 @@
     gap: var(--space-3);
     margin-top: var(--space-2);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
   }
   .head-actions {
     display: flex;
+    align-items: center;
+    flex-wrap: wrap;
     gap: var(--space-2);
-  }
-  .icon-btn {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-2);
-    background: var(--surface);
-    color: var(--ink-2);
-  }
-  .icon-btn:hover {
-    background: var(--surface-2);
-  }
-  .icon-btn.sm {
-    width: 30px;
-    height: 30px;
-    border: 0;
   }
   .tabs {
     display: flex;
@@ -716,6 +732,15 @@
     font-size: var(--text-sm);
     font-weight: 600;
     white-space: nowrap;
+    transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .tab:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tab:hover:not(.active) {
+      color: var(--ink);
+    }
   }
   .tab.active {
     color: var(--accent-strong);
@@ -791,9 +816,15 @@
     background: transparent;
     color: inherit;
     font-size: 9px;
+    transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
   }
-  .chip-x:hover {
-    background: var(--surface);
+  .chip-x:active {
+    transform: scale(0.92);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .chip-x:hover {
+      background: var(--surface);
+    }
   }
   .topic-add {
     display: flex;
@@ -828,10 +859,17 @@
     background: transparent;
     color: var(--ink);
     text-align: left;
+    transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
   }
-  .exam-mini:hover,
-  .exam-main:hover {
-    background: var(--surface-2);
+  .exam-mini:active,
+  .exam-main:active {
+    transform: scale(0.985);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .exam-mini:hover,
+    .exam-main:hover {
+      background: var(--surface-2);
+    }
   }
   .exam-title {
     font-size: var(--text-sm);
@@ -842,6 +880,7 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     font-size: 11px;
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
   }
   .grade {
@@ -853,9 +892,20 @@
     font-variant-numeric: tabular-nums;
   }
   .exam-row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-2);
+  }
+  .exam-row + .exam-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 8px;
+    right: 8px;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
   }
   .exam-row .exam-main {
     flex: 1;
@@ -873,21 +923,41 @@
     gap: var(--space-3);
   }
   .quiet {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 0 4px;
     border: 0;
+    border-radius: var(--radius-1);
     background: transparent;
     color: var(--ink-3);
     font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 140ms var(--ease-out), transform 100ms var(--ease-out);
   }
-  .quiet:hover {
-    color: var(--accent-strong);
-    text-decoration: underline;
+  .quiet:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .quiet:hover {
+      color: var(--accent-strong);
+      text-decoration: underline;
+    }
   }
   .small {
     font-size: var(--text-xs);
   }
+  @media (max-width: 560px) {
+    .module-head {
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+  }
   @media (min-width: 720px) {
     .inline-add {
       flex-direction: row;
+      align-items: center;
     }
     .inline-add :global(.date-field) {
       flex: none;
@@ -895,6 +965,63 @@
     }
     .overview {
       grid-template-columns: 1fr 1fr;
+    }
+  }
+  :global(:root[data-phone]) .crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  :global(:root[data-phone]) .module-head {
+    flex-direction: column;
+    gap: var(--space-3);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0 0 var(--space-3);
+    border-bottom: 1px solid var(--rule);
+  }
+  :global(:root[data-phone]) .tab {
+    min-height: 44px;
+  }
+  :global(:root[data-phone]) .tabs {
+    scrollbar-width: none;
+  }
+  :global(:root[data-phone]) .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  :global(:root[data-phone]) .chip-x {
+    width: 44px;
+    height: 44px;
+    margin: -8px -10px -8px -2px;
+  }
+  :global(:root[data-phone]) .quiet {
+    min-height: 44px;
+    padding: 0 6px;
+  }
+  :global(:root[data-phone]) .topic-add .input {
+    min-height: 44px;
+  }
+  :global(:root[data-phone]) .card {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+  :global(:root[data-phone]) .overview-card {
+    border-top: 0;
+    padding-top: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tab,
+    .chip-x,
+    .exam-mini,
+    .exam-main,
+    .quiet {
+      transition: none;
     }
   }
 </style>

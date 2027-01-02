@@ -11,12 +11,12 @@ export const SCENES = [
   { id: 'particles', label: 'Lichtpunkte' },
 ];
 
-/** Background and drawing colour ("r g b") per scene, for light and dark. */
+/** Background and drawing colour ("r g b") per scene, harmonized with warm paper & charcoal ink. */
 export const SCENE_COLOURS = {
-  water: { light: { bg: '#dcebec', ink: '23 98 110' }, dark: { bg: '#0b1a1f', ink: '134 209 214' } },
-  waves: { light: { bg: '#e6edf5', ink: '46 92 148' }, dark: { bg: '#0c1522', ink: '116 164 222' } },
-  leaves: { light: { bg: '#eff0e3', ink: '104 122 52' }, dark: { bg: '#14170f', ink: '176 184 112' } },
-  particles: { light: { bg: '#f2ede6', ink: '150 104 44' }, dark: { bg: '#14110f', ink: '240 206 150' } },
+  water: { light: { bg: '#eef2f1', ink: '45 96 92' }, dark: { bg: '#111818', ink: '132 184 178' } },
+  waves: { light: { bg: '#eff1f4', ink: '58 88 122' }, dark: { bg: '#12161c', ink: '132 162 198' } },
+  leaves: { light: { bg: '#f1f2ec', ink: '74 106 72' }, dark: { bg: '#141713', ink: '150 182 146' } },
+  particles: { light: { bg: '#f4f2ec', ink: '122 104 74' }, dark: { bg: '#151412', ink: '206 188 156' } },
 };
 
 const TAU = Math.PI * 2;
@@ -133,33 +133,28 @@ function leaves(size, colour, random) {
   };
 }
 
-/** Points of light that rise slowly and breathe. */
+/** Quiet, matte sunlit dust motes drifting slowly upward — no artificial glow halos. */
 function particles(size, colour, random) {
-  const count = Math.round(Math.min(90, 26 + (size.w * size.h) / 22000));
+  const count = Math.round(Math.min(54, 18 + (size.w * size.h) / 36000));
   const items = Array.from({ length: count }, () => ({
     x: random(),
     y: random(),
-    r: 0.8 + random() ** 3 * 4.2,
-    speed: 0.004 + random() * 0.009,
+    r: 0.9 + random() ** 2 * 1.9,
+    speed: 0.003 + random() * 0.006,
     phase: random() * TAU,
+    baseAlpha: 0.12 + random() * 0.18,
   }));
   return {
     draw(ctx, time, dt) {
       for (const dot of items) {
         dot.y -= dt * dot.speed;
         if (dot.y < -0.03) dot.y = 1.03;
-        const x = dot.x * size.w + Math.sin(time * 0.17 + dot.phase) * 26;
-        const glow = 0.5 + 0.5 * Math.sin(time * 0.5 + dot.phase);
+        const x = dot.x * size.w + Math.sin(time * 0.14 + dot.phase) * 18;
         const y = dot.y * size.h;
-        if (dot.r > 2) {
-          ctx.beginPath();
-          ctx.arc(x, y, dot.r * 3.2, 0, TAU);
-          ctx.fillStyle = colour(0.03 + 0.05 * glow);
-          ctx.fill();
-        }
+        const drift = 0.75 + 0.25 * Math.sin(time * 0.35 + dot.phase);
         ctx.beginPath();
         ctx.arc(x, y, dot.r, 0, TAU);
-        ctx.fillStyle = colour(0.14 + 0.4 * glow);
+        ctx.fillStyle = colour(dot.baseAlpha * drift);
         ctx.fill();
       }
     },

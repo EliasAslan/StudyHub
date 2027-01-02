@@ -3,7 +3,9 @@
    * Homework on Heute: late, due today, the next days, finished today.
    * Same entries as on the homework page, not a second list to keep up.
    */
+  import { onDestroy } from 'svelte';
   import { appState, toggleHomework, updateHomework } from '../stores/app.js';
+  import { stampPop } from '../services/motion.js';
   import { now as clockNow } from '../stores/clock.js';
   import { homeworkOverview } from '../data/today.js';
   import { formatMinutes } from '../data/planning.js';
@@ -13,6 +15,7 @@
   import { toast } from '../stores/toast.js';
   import Icon from './Icon.svelte';
   import HomeworkDialog from './HomeworkDialog.svelte';
+  import { hapticSuccess, hapticTap, playCompleteChime, spawnCompletionBurst } from '../services/vfx.js';
 
   /** Plan study time: ({ homeworkId }). */
   export let onPlan = () => {};
@@ -22,6 +25,11 @@
 
   let editing = null;
   let showAll = false;
+  let stampCleanup = null;
+
+  onDestroy(() => {
+    stampCleanup?.();
+  });
 
   $: nowDate = new Date($clockNow);
   $: view = homeworkOverview($appState, nowDate);
@@ -63,7 +71,21 @@
     });
   }
 
-  function toggle(hw) {
+  function toggle(hw, event) {
+    if (!hw.done) {
+      hapticSuccess();
+      playCompleteChime();
+      const boxEl = event?.currentTarget?.querySelector?.('.box') || event?.currentTarget;
+      if (boxEl) {
+        stampCleanup?.();
+        stampCleanup = stampPop(boxEl);
+      }
+      const rect = event?.currentTarget?.getBoundingClientRect?.();
+      const c = hw.moduleId ? moduleColor(colors, hw.moduleId) : 'var(--ok)';
+      if (rect) spawnCompletionBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, c);
+    } else {
+      hapticTap(6);
+    }
     toggleHomework(hw.id);
     if (!hw.done) toast('Hausaufgabe erledigt', { action: { label: 'Rückgängig', fn: () => toggleHomework(hw.id) } });
   }
@@ -86,7 +108,7 @@
         {#each group.items as hw (hw.id)}
           {@const mod = modules.find((m) => m.id === hw.moduleId)}
           <li class:done={hw.done}>
-            <button class="tick" type="button" aria-pressed={hw.done} aria-label={`${hw.done ? 'Erledigt' : 'Offen'}: ${hw.title}`} on:click={() => toggle(hw)}>
+            <button class="tick" type="button" aria-pressed={hw.done} aria-label={`${hw.done ? 'Erledigt' : 'Offen'}: ${hw.title}`} on:click={(e) => toggle(hw, e)}>
               <span class="box" aria-hidden="true">{#if hw.done}<Icon name="check" size={12} />{/if}</span>
             </button>
             <button class="main" type="button" on:click={() => (editing = $appState.homework.find((h) => h.id === hw.id))}>
@@ -149,16 +171,30 @@
     font-size: var(--text-xs);
     font-weight: 500;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .group-act:active {
     transform: scale(0.97);
   }
   :global(:root[data-phone]) .group-act {
-    min-height: 36px;
-    margin-block: -6px;
+    min-height: 44px;
+    margin-block: -8px;
     padding: 0 8px;
     color: var(--accent-strong);
+  }
+  :global(:root[data-phone]) .tick {
+    width: 44px;
+    height: 44px;
+  }
+  :global(:root[data-phone]) .today-clear {
+    display: none;
+  }
+  :global(:root[data-phone]) .more,
+  :global(:root[data-phone]) .calm button,
+  :global(:root[data-phone]) .undated-hint a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
   .today-clear {
     margin: 0;
@@ -237,7 +273,7 @@
     background: none;
     color: var(--accent-ink);
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out);
   }
   .tick:active {
     transform: scale(0.92);
@@ -345,7 +381,7 @@
     cursor: pointer;
     opacity: 0;
     margin-right: 8px;
-    transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
   }
   .plan:active {
     transform: scale(0.97);
@@ -363,7 +399,7 @@
     font-size: var(--text-sm);
     font-weight: 550;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
   }
   .more:active,
   .calm button:active {

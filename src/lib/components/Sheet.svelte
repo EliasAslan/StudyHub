@@ -129,8 +129,9 @@
     if (!dragStart || event.pointerId !== dragStart.id) return;
     dragStart = null;
     dragging = false;
-    // Momentum projection: commit on deliberate distance OR brisk downward flick.
-    const shouldClose = dragY > 105 || (dragY > 28 && velY > 0.35);
+    // Apple-style momentum projection: project resting position from release velocity.
+    const projected = dragY + Math.max(0, velY) * 140;
+    const shouldClose = dragY > 105 || projected > 140 || (dragY > 24 && velY > 0.35);
     if (shouldClose) {
       close();
     } else {
@@ -190,6 +191,8 @@
     padding: 0;
     border: 0;
     background: var(--overlay);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     animation: fade 180ms var(--ease-out);
   }
   .sheet {
@@ -201,15 +204,21 @@
     flex-direction: column;
     max-height: calc(100dvh - 48px);
     padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    border-radius: 20px 20px 0 0;
-    background: var(--surface);
-    box-shadow: 0 -8px 32px rgb(0 0 0 / 0.16);
+    border-top: 1px solid var(--glass-border);
+    border-radius: var(--radius-outer) var(--radius-outer) 0 0;
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), 0 -10px 36px rgb(0 0 0 / 0.16);
     outline: none;
     animation: rise 280ms var(--ease-drawer);
     transition: transform 240ms var(--ease-drawer);
   }
   .sheet.dragging {
     transition: none;
+  }
+  .sheet.dragging .grab {
+    cursor: grabbing;
   }
   .grab {
     display: grid;
@@ -234,6 +243,7 @@
   .sheet-body {
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     overscroll-behavior: contain;
   }
   @keyframes rise {
@@ -246,10 +256,21 @@
       opacity: 0;
     }
   }
+  @media (prefers-reduced-transparency: reduce) {
+    .scrim,
+    .sheet {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .sheet {
+      background: var(--surface);
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .sheet {
       animation: fade 160ms ease-out;
       transition: opacity 160ms ease-out;
+      transform: none !important;
     }
     .scrim {
       animation: fade 160ms ease-out;

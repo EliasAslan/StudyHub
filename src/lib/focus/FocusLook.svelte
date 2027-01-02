@@ -81,14 +81,16 @@
     position: relative;
     display: block;
     height: 60px;
+    border: 1.5px solid var(--rule);
     border-radius: 9px;
     background: var(--surface-2);
-    box-shadow: 0 0 0 1px var(--rule);
     overflow: hidden;
-    transition: box-shadow var(--motion-quick), transform 100ms var(--ease-out);
+    transition: border-color var(--motion-quick), transform 100ms var(--ease-out);
   }
-  .option:hover .thumb {
-    box-shadow: 0 0 0 1px var(--ink-3);
+  @media (hover: hover) and (pointer: fine) {
+    .option:hover .thumb {
+      border-color: var(--ink-3);
+    }
   }
   .option:active .thumb {
     transform: scale(0.96);
@@ -98,7 +100,8 @@
     font-weight: 600;
   }
   .option[aria-pressed='true'] .thumb {
-    box-shadow: 0 0 0 1px var(--surface), 0 0 0 3px var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
   }
   .option:focus-visible {
     outline: none;

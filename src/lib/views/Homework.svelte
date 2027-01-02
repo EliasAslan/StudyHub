@@ -1,7 +1,9 @@
 <script>
-  import { tick } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
+  import { animateEntrance, morphSwap, trayReveal } from '../services/motion.js';
   import {
     appState,
+    moduleColors,
     openHomework,
     doneHomework,
     createHomework,
@@ -30,6 +32,9 @@
   import { formatMinutes } from '../data/planning.js';
   import { revealItem } from '../actions/reveal.js';
   import DueSuggestions from '../components/DueSuggestions.svelte';
+  import Sheet from '../components/Sheet.svelte';
+  import { mobileMode } from '../stores/mobile.js';
+  import { requestCapture } from '../stores/ui.js';
 
   const filters = persistedStore('studyhub_homework_filters', {
     programId: 'all',
@@ -47,8 +52,51 @@
   let addImportant = false;
   let smartOverrides = {};
   let addOpen = false;
+  let toolsOpen = false;
   let titleInputEl = null;
   let editing = null;
+  let pageEl = null;
+  let groupsEl = null;
+  let quickOptsEl = null;
+  let cleanupEntrance = () => {};
+  let cleanupMorph = () => {};
+  let cleanupTray = () => {};
+  let lastFilterSig = '';
+
+  onMount(() => {
+    if (pageEl) {
+      cleanupEntrance = animateEntrance(pageEl, ['.page-head', '.quick-bar', '.phone-hw-top', '.phone-subject-rail', '.filters', '.groups > .group']);
+    }
+  });
+
+  onDestroy(() => {
+    cleanupEntrance();
+    cleanupMorph();
+    cleanupTray();
+  });
+
+  function syncFilterSig(sig) {
+    if (sig === lastFilterSig) return;
+    const prev = lastFilterSig;
+    lastFilterSig = sig;
+    if (prev && groupsEl) {
+      cleanupMorph();
+      cleanupMorph = morphSwap(groupsEl, 0, { blur: 2, duration: 0.2 });
+    }
+  }
+
+  function syncAddTray(isOpen) {
+    if (!isOpen) return;
+    tick().then(() => {
+      if (!addOpen || !quickOptsEl) return;
+      cleanupTray();
+      cleanupTray = trayReveal(quickOptsEl);
+    });
+  }
+
+  $: filterSig = `${$filters.programId}|${$filters.moduleId}|${$filters.showDone}`;
+  $: syncFilterSig(filterSig);
+  $: syncAddTray(addOpen);
 
   $: modules = $appState.modules || [];
   $: programs = $appState.programs || [];
@@ -208,6 +256,10 @@
   }
 
   async function openAddForm() {
+    if ($mobileMode) {
+      requestCapture('homework');
+      return;
+    }
     addOpen = true;
     await tick();
     titleInputEl?.focus();
@@ -293,7 +345,84 @@
   }
 </script>
 
-<div class="page task-page">
+<div class="page task-page" bind:this={pageEl}>
+  {#if $mobileMode}
+    <div class="phone-hw-top">
+      <button class="phone-add-trigger" type="button" on:click={() => requestCapture('homework')}>
+        <span class="phone-add-plus" aria-hidden="true"><Icon name="plus" size={16} stroke={2} /></span>
+        <span>Neue Hausaufgabe…</span>
+      </button>
+      <button
+        class="phone-tools-btn"
+        class:has-active={activeFilterCount > 0 || $filters.showDone || selecting}
+        type="button"
+        aria-label="Optionen und Filter"
+        aria-haspopup="dialog"
+        aria-expanded={toolsOpen}
+        on:click={() => (toolsOpen = true)}
+      >
+        <Icon name="more" size={18} />
+      </button>
+    </div>
+
+    {#if visibleModules.length > 0}
+      <div class="phone-subject-rail" role="group" aria-label="Nach Modul filtern">
+        <button
+          class="sub-chip"
+          class:active={$filters.moduleId === 'all'}
+          type="button"
+          aria-pressed={$filters.moduleId === 'all'}
+          on:click={() => setFilter({ moduleId: 'all' })}
+        >
+          Alle
+        </button>
+        {#each visibleModules as m (m.id)}
+          <button
+            class="sub-chip"
+            class:active={$filters.moduleId === m.id}
+            type="button"
+            aria-pressed={$filters.moduleId === m.id}
+            on:click={() => setFilter({ moduleId: $filters.moduleId === m.id ? 'all' : m.id })}
+          >
+            <i style:background={$moduleColors.get(m.id)} aria-hidden="true"></i>
+            <span>{m.code || m.title}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    <Sheet open={toolsOpen} title="Aufgaben-Optionen" on:close={() => (toolsOpen = false)}>
+      <div class="hw-sheet-list">
+        <button type="button" on:click={() => { setFilter({ showDone: !$filters.showDone }); toolsOpen = false; }}>
+          <Icon name="check" size={18} />
+          <span>{$filters.showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen (${done.length})`}</span>
+        </button>
+        {#if open.length > 1}
+          <button type="button" on:click={() => { selecting ? stopSelecting() : startSelecting(); toolsOpen = false; }}>
+            <Icon name="menu" size={18} />
+            <span>{selecting ? 'Auswahl beenden' : 'Mehrere auswählen'}</span>
+          </button>
+        {/if}
+        {#if programs.length > 1}
+          <div class="hw-sheet-programs">
+            <span class="hw-sheet-label">Programm</span>
+            <div class="hw-prog-pills" role="group" aria-label="Programm filtern">
+              <button type="button" class:active={$filters.programId === 'all'} on:click={() => setFilter({ programId: 'all', moduleId: 'all' })}>Alle</button>
+              {#each programs as p (p.id)}
+                <button type="button" class:active={$filters.programId === p.id} on:click={() => setFilter({ programId: p.id, moduleId: 'all' })}>{p.name}</button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        {#if activeFilterCount > 0}
+          <button type="button" class="reset-act" on:click={() => { resetFilters(); toolsOpen = false; }}>
+            <Icon name="x" size={18} />
+            <span>Filter zurücksetzen</span>
+          </button>
+        {/if}
+      </div>
+    </Sheet>
+  {:else}
   <header class="page-head">
     <div class="head-title">
       <h1>Hausaufgaben</h1>
@@ -339,7 +468,8 @@
         </button>
       {/if}
       <button
-        class="btn btn-ghost btn-xs"
+        class="btn btn-ghost btn-xs quick-opt-btn"
+        class:is-open={addOpen || !dueDate || addImportant || Boolean(addEstimate) || recurrence !== 'none'}
         type="button"
         aria-expanded={addOpen}
         aria-controls="homework-add-options"
@@ -353,7 +483,7 @@
       </button>
     </div>
     {#if addOpen}
-      <div class="quick-options" id="homework-add-options">
+      <div class="quick-options" id="homework-add-options" bind:this={quickOptsEl}>
         <div class="add-grid">
           <div class="field">
             <span class="field-label">Fällig</span>
@@ -412,7 +542,7 @@
   {#if $openHomework.length > 0 || $doneHomework.length > 0 || activeFilterCount > 0}
   <div class="filters" role="region" aria-label="Filter">
     <select
-      class="filter-select"
+      class="select filter-select"
       class:active={$filters.programId !== 'all'}
       value={$filters.programId}
       aria-label="Programm filtern"
@@ -424,7 +554,7 @@
       {/each}
     </select>
     <select
-      class="filter-select"
+      class="select filter-select"
       class:active={$filters.moduleId !== 'all'}
       value={$filters.moduleId}
       aria-label="Modul filtern"
@@ -453,9 +583,10 @@
     </div>
   </div>
   {/if}
+  {/if}
 
   {#if open.length}
-    <div class="groups">
+    <div class="groups" bind:this={groupsEl}>
       {#each groups as group (group.key)}
         <section class="group" aria-labelledby={`homework-group-${group.key}`}>
           <div class="group-head">
@@ -551,8 +682,21 @@
   .quick-bar {
     display: flex;
     flex-direction: column;
-    padding: 8px 10px 8px 12px;
-    border-radius: var(--radius-large);
+    padding: 8px 10px 8px 14px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--glass-highlight), var(--card-shadow);
+    transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  }
+  .quick-bar:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--rule-strong));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .quick-opt-btn {
+    color: var(--ink-3);
+  }
+  .quick-opt-btn.is-open {
+    background: var(--surface-2);
+    color: var(--ink);
   }
   .quick-row {
     display: flex;
@@ -601,9 +745,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    margin-top: var(--space-3);
+    margin-top: var(--space-2);
     padding-top: var(--space-3);
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--rule-soft);
   }
   .sticky-mod {
     display: inline-flex;
@@ -698,21 +842,17 @@
     opacity: 0.65;
   }
   .filter-select {
-    height: 30px;
+    width: auto;
+    min-height: 32px;
     max-width: 190px;
-    padding: 0 24px 0 8px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: transparent
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23807d76' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-      no-repeat right 6px center;
-    color: var(--ink-3);
-    font: inherit;
+    padding-block: 4px;
+    padding-left: 10px;
+    border-color: var(--rule);
+    border-radius: 9px;
+    background-color: var(--surface);
+    color: var(--ink-2);
     font-size: var(--text-xs);
     font-weight: 500;
-    appearance: none;
-    cursor: pointer;
-    text-overflow: ellipsis;
   }
   .filter-select.active {
     border-color: var(--accent);
@@ -770,27 +910,230 @@
       color: var(--ink);
     }
   }
-  /* Compact layout on phones: selects share row cleanly, all controls stay in viewport. */
+  /* Compact layout on phones: single-row horizontal filter scroll, all controls >= 44px. */
   @media (max-width: 560px) {
     .filters {
+      flex-wrap: nowrap;
+      overflow-x: auto;
       gap: 6px;
+      margin-inline: calc(-1 * var(--space-4));
+      padding: 0 var(--space-4) 2px;
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar {
+      display: none;
     }
     .filter-select {
-      flex: 1 1 0;
-      min-width: 0;
-      max-width: none;
+      flex: none;
+      max-width: 170px;
       min-height: 44px;
       background-color: var(--surface-sunken);
       color: var(--ink-2);
     }
     .filter-pill {
+      flex: none;
       min-height: 44px;
     }
     .filters-end {
-      flex: 1 1 100%;
+      flex: none;
       margin-left: 0;
-      justify-content: space-between;
     }
+  }
+  :global(:root[data-phone]) .sticky-mod {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  .phone-hw-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .phone-add-trigger {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-control);
+    background: var(--glass-surface);
+    box-shadow: var(--glass-highlight);
+    color: var(--ink-3);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .phone-add-trigger:active {
+    background: var(--surface-2);
+    transform: scale(0.985);
+  }
+  .phone-add-plus {
+    display: grid;
+    place-items: center;
+    color: var(--accent-strong);
+  }
+  .phone-tools-btn {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-control);
+    background: var(--glass-surface);
+    box-shadow: var(--glass-highlight);
+    color: var(--ink-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .phone-tools-btn.has-active {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .phone-tools-btn:active {
+    transform: scale(0.95);
+  }
+  .phone-subject-rail {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    margin-inline: calc(-1 * var(--space-4));
+    padding: 0 var(--space-4) 2px;
+    scrollbar-width: none;
+  }
+  .phone-subject-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .sub-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--rule);
+    border-radius: 11px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 550;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .sub-chip i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .sub-chip.active {
+    border-color: transparent;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 600;
+  }
+  .sub-chip:active {
+    transform: scale(0.96);
+  }
+  .hw-sheet-list {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 4px;
+  }
+  .hw-sheet-list > button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-base);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .hw-sheet-list > button + button::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 38px;
+    right: 6px;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
+  }
+  .hw-sheet-list > button :global(svg) {
+    color: var(--ink-2);
+    flex: none;
+  }
+  .hw-sheet-list > button:active {
+    background: var(--surface-2);
+    transform: scale(0.985);
+  }
+  .hw-sheet-list .reset-act,
+  .hw-sheet-list .reset-act :global(svg) {
+    color: var(--accent-strong);
+  }
+  .hw-sheet-programs {
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .hw-sheet-label {
+    display: block;
+    margin-bottom: 6px;
+    padding-left: 4px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .hw-prog-pills {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--surface-sunken);
+  }
+  .hw-prog-pills button {
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .hw-prog-pills button:active {
+    transform: scale(0.97);
+  }
+  .hw-prog-pills button.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgb(20 19 17 / 0.08);
   }
   :global(:root[data-phone]) .quick-bar {
     border: 0;
@@ -862,9 +1205,6 @@
   .group-act:active {
     transform: scale(0.97);
   }
-  :global(:root[data-phone]) .group-act {
-    min-height: 36px;
-  }
   @media (hover: hover) and (pointer: fine) {
     .group-act:hover {
       background: var(--surface-2);
@@ -880,11 +1220,20 @@
     align-items: center;
     gap: 8px 12px;
     padding: 8px 8px 8px 16px;
-    border: 1px solid var(--rule);
-    border-radius: 16px;
-    background: var(--surface);
-    box-shadow: var(--shadow-3);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-outer);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
     animation: bulk-in 180ms var(--ease-out);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .bulk-bar {
+      background: var(--surface);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   }
   :global(:root[data-phone]) .bulk-bar {
     bottom: calc(84px + env(safe-area-inset-bottom, 0px));
@@ -907,10 +1256,20 @@
     border-radius: 10px;
     background: none;
     color: var(--ink-3);
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
   }
-  .bulk-close:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  .bulk-close:active {
+    transform: scale(0.96);
+  }
+  :global(:root[data-phone]) .bulk-close {
+    width: 44px;
+    height: 44px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .bulk-close:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
   }
   @media (max-width: 560px) {
     .bulk-bar {
@@ -932,9 +1291,11 @@
   .bulk-actions .btn {
     gap: 6px;
   }
-  .bulk-delete:not(:disabled):hover {
-    border-color: var(--danger);
-    color: var(--danger);
+  @media (hover: hover) and (pointer: fine) {
+    .bulk-delete:not(:disabled):hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
   }
   @keyframes bulk-in {
     from {
@@ -943,12 +1304,17 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .bulk-bar {
+    .bulk-bar,
+    .quick-options {
       animation: none;
     }
+    .quick-bar,
     .sticky-mod,
     .filter-pill,
-    .group-act {
+    .group-act,
+    .bulk-close,
+    .hw-sheet-list > button,
+    .hw-prog-pills button {
       transition: none;
     }
   }
@@ -969,9 +1335,11 @@
     background: var(--rule-soft);
     pointer-events: none;
   }
-  .list :global(.hw-wrap:hover::before),
-  .list :global(.hw-wrap:hover + .hw-wrap::before) {
-    opacity: 0;
+  @media (hover: hover) and (pointer: fine) {
+    .list :global(.hw-wrap:hover::before),
+    .list :global(.hw-wrap:hover + .hw-wrap::before) {
+      opacity: 0;
+    }
   }
   .muted-list {
     color: var(--ink-2);
@@ -989,16 +1357,18 @@
     font-size: var(--text-xs);
   }
   .check-row {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
-    min-height: 36px;
-    padding: 6px 10px;
-    border: 1px solid var(--rule);
-    border-radius: 10px;
-    background: var(--surface);
+    gap: 8px;
+    min-height: 32px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
     color: var(--ink-2);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
   }
   .check-row input[type='checkbox'] {
     position: relative;
@@ -1011,7 +1381,7 @@
     background: var(--surface-2);
     appearance: none;
     cursor: pointer;
-    transition: background var(--motion), border-color var(--motion);
+    transition: background-color var(--motion), border-color var(--motion);
   }
   .check-row input[type='checkbox']::before {
     content: '';
@@ -1022,7 +1392,7 @@
     height: 14px;
     border-radius: 50%;
     background: var(--ink-3);
-    transition: transform var(--motion), background var(--motion);
+    transition: transform var(--motion), background-color var(--motion);
   }
   .check-row input[type='checkbox']:checked {
     border-color: var(--accent);

@@ -1,4 +1,5 @@
 <script>
+  import { onMount, onDestroy } from 'svelte';
   import {
     appState,
     modulesByProgram,
@@ -6,6 +7,7 @@
     snapshotModule,
     restoreModuleSnapshot,
   } from '../stores/app.js';
+  import { animateEntrance } from '../services/motion.js';
   import { navigate, modulePath } from '../router.js';
   import { moduleColorMap } from '../data/moduleColors.js';
   import { toast } from '../stores/toast.js';
@@ -20,6 +22,16 @@
   let modalOpen = false;
   let editing = null;
   let confirmDelete = null;
+  let pageEl = null;
+  let cleanupEntrance = () => {};
+
+  onMount(() => {
+    if (pageEl) {
+      cleanupEntrance = animateEntrance(pageEl, ['.page-head', '.program-block']);
+    }
+  });
+
+  onDestroy(() => cleanupEntrance());
 
   $: moduleColors = moduleColorMap($appState.modules || []);
   $: programs = $appState.programs || [];
@@ -80,7 +92,7 @@
   }
 </script>
 
-<div class="page">
+<div class="page" bind:this={pageEl}>
   <header class="page-head">
     <div>
       <h1>Module</h1>
@@ -92,6 +104,8 @@
     <EmptyState
       title="Noch keine Module"
       text="Ein Modul bündelt Notizen, Hausaufgaben, Prüfungen, Links und Dateien."
+      actionLabel="Modul erfassen"
+      action={openCreate}
     />
   {:else}
     {#each programs as program (program.id)}
@@ -178,6 +192,7 @@
   .count {
     font-family: var(--font-mono);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
   }
   .module-grid {
@@ -189,11 +204,12 @@
     position: relative;
     display: flex;
     border: 1px solid var(--rule);
-    border-radius: var(--radius-3);
+    border-radius: var(--radius-card);
     background: var(--surface);
+    box-shadow: var(--glass-highlight), var(--card-shadow);
     overflow: hidden;
+    transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
   }
-
   .module-link {
     display: flex;
     flex-direction: column;
@@ -203,13 +219,19 @@
     padding: var(--space-4);
     color: var(--ink);
     text-decoration: none;
+    transition: transform 140ms var(--ease-out);
+  }
+  .module-link:active {
+    transform: scale(0.985);
   }
   .mod-code {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--ink-2);
   }
   .mod-code i {
@@ -217,17 +239,19 @@
     height: 8px;
     border-radius: 50%;
     background: var(--mod, var(--accent));
+    flex: none;
   }
   .module-link h3 {
     font-size: var(--text-base);
-    font-weight: 650;
+    font-weight: 600;
   }
   .stats {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
     margin-top: var(--space-2);
-    font-size: 10px;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--ink-3);
   }
   .card-actions {
@@ -235,15 +259,54 @@
     flex-direction: column;
     gap: 2px;
     padding: var(--space-2);
-    opacity: 0.5;
+    opacity: 0;
+    transition: opacity 160ms var(--ease-out);
   }
-  .module-card:hover .card-actions,
   .card-actions:focus-within {
     opacity: 1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .module-card:hover {
+      border-color: var(--rule-strong);
+    }
+    .module-card:hover .card-actions {
+      opacity: 1;
+    }
   }
   @media (pointer: coarse) {
     .card-actions {
       opacity: 1;
+    }
+  }
+  :global(:root[data-phone]) .module-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-top: 1px solid var(--rule);
+  }
+  :global(:root[data-phone]) .module-card {
+    align-items: center;
+    border: 0;
+    border-bottom: 1px solid var(--rule-soft);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  :global(:root[data-phone]) .module-link {
+    min-height: 56px;
+    padding: 12px 4px;
+  }
+  :global(:root[data-phone]) .card-actions {
+    flex-direction: row;
+    align-items: center;
+    padding: 0;
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .module-card,
+    .module-link,
+    .card-actions {
+      transition: none;
     }
   }
 </style>

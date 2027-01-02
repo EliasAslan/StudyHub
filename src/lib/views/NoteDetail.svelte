@@ -1206,7 +1206,7 @@
     color: var(--ink-2);
     cursor: pointer;
     list-style: none;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
   }
   .recent summary:active {
     transform: scale(0.97);
@@ -1233,11 +1233,14 @@
     max-height: min(360px, 60vh);
     overflow-y: auto;
     padding: 4px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
-    background: var(--surface);
-    box-shadow: var(--shadow-2);
-    animation: pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-card);
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    transform-origin: top left;
+    animation: pop-in 160ms var(--ease-out);
   }
   .recent-menu a {
     display: flex;
@@ -1327,11 +1330,15 @@
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     opacity: 0;
-    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 220ms var(--ease-out);
   }
-  .immersive .note-bar:hover,
   .immersive .note-bar:focus-within {
     opacity: 1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .immersive .note-bar:hover {
+      opacity: 1;
+    }
   }
   .immersive .foot-note {
     position: fixed;
@@ -1380,16 +1387,19 @@
     flex-direction: column;
     gap: var(--space-3);
     padding: var(--space-4);
-    background: var(--surface);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
-    box-shadow: var(--shadow-2);
-    animation: pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    transform-origin: top right;
+    animation: pop-in 160ms var(--ease-out);
   }
   @keyframes pop-in {
     from {
       opacity: 0;
-      transform: translate3d(0, -4px, 0);
+      transform: translate3d(0, -4px, 0) scale(0.97);
     }
   }
   .meta-grid {
@@ -1429,10 +1439,10 @@
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
   }
   .icon-btn:active {
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
   @media (hover: hover) and (pointer: fine) {
     .icon-btn:hover {
@@ -1513,7 +1523,7 @@
     cursor: pointer;
     font: inherit;
     font-size: var(--text-xs);
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 160ms var(--ease-out);
   }
   .tpl-chip:active {
     transform: scale(0.97);
@@ -1560,10 +1570,12 @@
     width: min(280px, calc(100vw - 32px));
     max-width: 100%;
     padding: var(--space-1);
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius-3);
-    background: var(--surface);
-    box-shadow: var(--shadow-2);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-card);
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
   }
   .suggest-item {
     display: flex;
@@ -1644,7 +1656,7 @@
     cursor: pointer;
     font: inherit;
     font-size: var(--text-xs);
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 160ms var(--ease-out);
   }
   .conn-chip:active {
     transform: scale(0.97);
@@ -1681,11 +1693,24 @@
     right: 0;
     z-index: 30;
     padding: var(--space-1);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-2);
-    background: var(--surface);
-    box-shadow: var(--shadow-2);
-    animation: pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-control);
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    transform-origin: top right;
+    animation: pop-in 160ms var(--ease-out);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .recent-menu,
+    .meta-sheet,
+    .suggest,
+    .more-menu {
+      background: var(--surface);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   }
   .more-menu :global(.ai-btn) {
     white-space: nowrap;
@@ -1748,7 +1773,7 @@
     }
     .crumbs > a,
     .recent summary {
-      min-height: 36px;
+      min-height: 44px;
     }
     .head-actions {
       flex-wrap: nowrap;
@@ -1776,12 +1801,25 @@
       grid-template-columns: 1fr;
     }
   }
-  :global([data-phone]) .icon-btn {
-    width: 40px;
-    height: 40px;
+  :global(:root[data-phone]) .icon-btn {
+    width: 44px;
+    height: 44px;
   }
-  :global([data-phone]) .recent-menu,
-  :global([data-phone]) .meta-sheet {
+  :global(:root[data-phone]) .crumbs > a,
+  :global(:root[data-phone]) .recent summary,
+  :global(:root[data-phone]) .templates summary,
+  :global(:root[data-phone]) .tpl-chip,
+  :global(:root[data-phone]) .conn-chip,
+  :global(:root[data-phone]) .back-link,
+  :global(:root[data-phone]) .sib a {
+    min-height: 44px;
+  }
+  :global(:root[data-phone]) .sib a {
+    display: inline-flex;
+    align-items: center;
+  }
+  :global(:root[data-phone]) .recent-menu,
+  :global(:root[data-phone]) .meta-sheet {
     position: fixed;
     top: auto;
     right: 12px;

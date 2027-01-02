@@ -4,8 +4,9 @@
    * While a focus round runs it shows the round instead. Used on Heute and
    * in the phone's command centre (compact).
    */
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { appState, moduleColors, toggleHomework, updateSession } from '../stores/app.js';
+  import { morphSwap, trayReveal, stampPop } from '../services/motion.js';
   import { planningState } from '../stores/planning.js';
   import { now as clockNow } from '../stores/clock.js';
   import { todayChoice, choiceFor } from '../stores/viewPrefs.js';
@@ -30,6 +31,8 @@
   } from '../services/pomodoroEngine.js';
   import { formatClock, focusedMinutes, normalizeCycle } from '../services/pomodoro.js';
   import { hapticSuccess, spawnCompletionBurst } from '../services/vfx.js';
+  import { mobileMode } from '../stores/mobile.js';
+  import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
 
   /** Compact: smaller type, no alternatives panel (command centre). */
@@ -45,9 +48,16 @@
   export let openFocusLabel = 'Fokus öffnen';
 
   let timer = null;
-  let tick = Date.now();
+  let tickNow = Date.now();
   let choosing = false;
+  let moreSheetOpen = false;
   let maxMinutes = 0; // 0 = all, or 15 / 30 / 60 time-available filter
+  let heroInnerEl;
+  let altPanelEl;
+  let lastHeroKey = null;
+  let morphCleanup = null;
+  let trayCleanup = null;
+  let stampCleanup = null;
 
   const TIME_FILTERS = [
     { value: 0, label: 'Alle' },
@@ -59,9 +69,15 @@
   onMount(() =>
     subscribePomodoro(({ state }) => {
       timer = state;
-      tick = Date.now();
+      tickNow = Date.now();
     }),
   );
+
+  onDestroy(() => {
+    morphCleanup?.();
+    trayCleanup?.();
+    stampCleanup?.();
+  });
 
   $: nowDate = new Date($clockNow);
   $: today = formatKey(nowDate);
@@ -74,7 +90,32 @@
   $: module = primary?.moduleId ? ($appState.modules || []).find((m) => m.id === primary.moduleId) : null;
   $: timerActive = !!timer;
   $: timerTitle = timer ? linkTitle(timer.link, $appState) : '';
-  $: clock = timer ? formatClock(remainingMs(timer, tick)) : '';
+  $: clock = timer ? formatClock(remainingMs(timer, tickNow)) : '';
+  $: heroKey = timerActive ? `timer:${timer.phase}` : primary ? `item:${primary.key}` : 'quiet';
+  function syncHeroMorph(key, el) {
+    if (!el || key === lastHeroKey) return;
+    const shouldAnimate = lastHeroKey !== null;
+    lastHeroKey = key;
+    if (shouldAnimate) {
+      tick().then(() => {
+        if (!heroInnerEl) return;
+        morphCleanup?.();
+        morphCleanup = morphSwap(heroInnerEl, 0, { blur: 3, duration: 0.22 });
+      });
+    }
+  }
+
+  function syncAltTray(open, isCompact) {
+    if (!open || isCompact) return;
+    tick().then(() => {
+      if (!altPanelEl) return;
+      trayCleanup?.();
+      trayCleanup = trayReveal(altPanelEl);
+    });
+  }
+
+  $: syncHeroMorph(heroKey, heroInnerEl);
+  $: syncAltTray(choosing, compact);
 
   function formatKey(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -113,7 +154,12 @@
   function complete(event) {
     if (!primary) return;
     hapticSuccess();
-    const rect = event?.currentTarget?.getBoundingClientRect?.();
+    const targetEl = event?.currentTarget;
+    if (targetEl) {
+      stampCleanup?.();
+      stampCleanup = stampPop(targetEl);
+    }
+    const rect = targetEl?.getBoundingClientRect?.();
     if (rect) spawnCompletionBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 'var(--ok)');
     if (primary.kind === 'homework') {
       const id = primary.id;
@@ -184,6 +230,12 @@
           ? 'Pause starten'
           : 'Nächste Runde';
 
+  function displayTitle(text) {
+    const s = String(text || '').trim();
+    if (!s) return '';
+    return /^[a-zäöü]/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  }
+
   function metaLine(c) {
     const parts = [];
     if (c.pinned) {
@@ -237,6 +289,7 @@
   </section>
 {:else}
 <section class="now" class:quiet={!timerActive && !primary} aria-labelledby="now-title">
+  <div class="now-inner" bind:this={heroInnerEl}>
   {#if timerActive}
     <div class="timer" class:running={timer.status === STATUS.running}>
       <p class="eyebrow" id="now-title">{timerHeadline}</p>
@@ -263,8 +316,20 @@
       {#if module}
         <span class="mod"><i style:background={$moduleColors.get(module.id)} aria-hidden="true"></i>{module.code || module.title}</span>
       {/if}
+      {#if $mobileMode}
+        <button
+          class="now-more-btn"
+          type="button"
+          aria-label="Weitere Aktionen"
+          aria-haspopup="dialog"
+          aria-expanded={moreSheetOpen}
+          on:click={() => (moreSheetOpen = true)}
+        >
+          <Icon name="more" size={18} />
+        </button>
+      {/if}
     </div>
-    <h2 class="title"><button class="title-link" type="button" on:click={openPrimary}>{primary.title}</button></h2>
+    <h2 class="title"><button class="title-link" type="button" on:click={openPrimary}>{displayTitle(primary.title)}</button></h2>
     <p class="meta">
       <span class="sr-only">Warum jetzt: </span>
       {#each metaLine(primary) as part}<span>{part}</span>{/each}
@@ -274,13 +339,33 @@
         <button class="btn btn-primary" type="button" on:click={start}>
           <Icon name="play" size={15} /> {primary.kind === 'session' ? 'Lernzeit starten' : 'Fokus starten'}
         </button>
-        {#if primary.kind === 'homework' || primary.kind === 'session'}
-          <button class="btn" type="button" on:click={complete}><Icon name="check" size={15} stroke={2.2} /> Erledigt</button>
-        {:else if primary.kind === 'exam'}
-          <button class="btn" type="button" on:click={() => onPlan(primary)}><Icon name="plan" size={15} /> Lernzeit planen</button>
+        {#if $mobileMode && (primary.kind === 'homework' || primary.kind === 'session')}
+          <button
+            class="now-quick-btn"
+            type="button"
+            aria-label="Als erledigt markieren"
+            on:click={complete}
+          >
+            <Icon name="check" size={18} stroke={2.2} />
+          </button>
+        {:else if $mobileMode && primary.kind === 'exam'}
+          <button
+            class="now-quick-btn"
+            type="button"
+            aria-label="Lernzeit planen"
+            on:click={() => onPlan(primary)}
+          >
+            <Icon name="plan" size={18} />
+          </button>
         {/if}
       </div>
+      {#if !$mobileMode}
       <div class="quiet-actions">
+        {#if primary.kind === 'homework' || primary.kind === 'session'}
+          <button class="text-btn strong-text-btn" type="button" on:click={complete}><Icon name="check" size={14} stroke={2.2} /> Erledigt</button>
+        {:else if primary.kind === 'exam'}
+          <button class="text-btn strong-text-btn" type="button" on:click={() => onPlan(primary)}><Icon name="plan" size={14} /> Lernzeit planen</button>
+        {/if}
         {#if !compact && rec.hiddenCount > 0}
           <button class="text-btn" type="button" on:click={restoreHidden}>{rec.hiddenCount} ausgeblendet</button>
         {/if}
@@ -289,9 +374,44 @@
         {/if}
         <button class="text-btn" type="button" on:click={dismiss}>Nicht jetzt</button>
       </div>
+      {/if}
     </div>
+    {#if $mobileMode}
+      <Sheet open={moreSheetOpen} title={displayTitle(primary.title)} on:close={() => (moreSheetOpen = false)}>
+        <div class="now-sheet-list">
+          {#if primary.kind === 'homework' || primary.kind === 'session'}
+            <button type="button" on:click={() => { moreSheetOpen = false; complete(); }}>
+              <Icon name="check" size={18} stroke={2.2} />
+              <span>Als erledigt markieren</span>
+            </button>
+          {/if}
+          {#if primary.kind === 'exam' || primary.kind === 'homework'}
+            <button type="button" on:click={() => { moreSheetOpen = false; onPlan(primary); }}>
+              <Icon name="plan" size={18} />
+              <span>Lernzeit planen</span>
+            </button>
+          {/if}
+          {#if !compact && rec.alternatives.length}
+            <button type="button" on:click={() => { moreSheetOpen = false; choosing = !choosing; }}>
+              <Icon name="menu" size={18} />
+              <span>Andere Aufgabe wählen</span>
+            </button>
+          {/if}
+          {#if !compact && rec.hiddenCount > 0}
+            <button type="button" on:click={() => { moreSheetOpen = false; restoreHidden(); }}>
+              <Icon name="essentials" size={18} />
+              <span>{rec.hiddenCount} ausgeblendet wieder zeigen</span>
+            </button>
+          {/if}
+          <button type="button" class="muted-act" on:click={() => { moreSheetOpen = false; dismiss(); }}>
+            <Icon name="x" size={18} />
+            <span>Nicht jetzt</span>
+          </button>
+        </div>
+      </Sheet>
+    {/if}
     {#if choosing && !compact}
-      <div class="alt-panel">
+      <div class="alt-panel" bind:this={altPanelEl}>
         <div class="time-filter" role="group" aria-label="Verfügbare Zeit">
           <span class="tf-label">Zeit:</span>
           {#each TIME_FILTERS as tf (tf.value)}
@@ -344,6 +464,7 @@
       </div>
     {/if}
   {/if}
+  </div>
 </section>
 {/if}
 
@@ -363,13 +484,13 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 0;
     border-radius: var(--radius-medium);
     -webkit-tap-highlight-color: transparent;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
   }
   .play {
     background: var(--accent);
@@ -431,24 +552,89 @@
     flex: none;
   }
   .now {
+    padding: 20px 24px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: var(--glass-highlight), var(--card-elevated);
+  }
+  .now-inner {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 20px 24px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-large);
-    background: var(--surface);
-    box-shadow: var(--card-elevated);
   }
   .now.quiet {
     background: var(--surface-soft);
-    box-shadow: var(--card-shadow);
+    box-shadow: var(--glass-highlight), var(--card-shadow);
   }
   .now-top {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
+  }
+  .now-more-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -10px -10px -10px auto;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink-3);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  }
+  .now-more-btn:active {
+    background: var(--surface-sunken);
+    color: var(--ink);
+  }
+  .now-sheet-list {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 4px;
+  }
+  .now-sheet-list button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-base);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .now-sheet-list button + button::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 38px;
+    right: 6px;
+    height: 1px;
+    background: var(--rule-soft);
+    pointer-events: none;
+  }
+  .now-sheet-list button :global(svg) {
+    color: var(--ink-2);
+    flex: none;
+  }
+  .now-sheet-list button:active {
+    background: var(--surface-2);
+  }
+  .now-sheet-list .muted-act,
+  .now-sheet-list .muted-act :global(svg) {
+    color: var(--ink-3);
   }
   .eyebrow {
     color: var(--accent-strong);
@@ -523,12 +709,29 @@
     gap: 8px;
   }
   .primary-actions .btn,
-  .timer .actions .btn {
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  .timer .actions .btn,
+  .now-quick-btn {
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .primary-actions .btn:active,
-  .timer .actions .btn:active {
+  .timer .actions .btn:active,
+  .now-quick-btn:active {
     transform: scale(0.97);
+  }
+  .now-quick-btn {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--surface-2);
+    box-shadow: var(--glass-highlight);
+    color: var(--ink-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
   .quiet-actions {
     display: flex;
@@ -537,6 +740,9 @@
     gap: 2px 10px;
   }
   .text-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     min-height: 30px;
     padding: 0 4px;
     border: 0;
@@ -548,7 +754,11 @@
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), color 140ms var(--ease-out);
+  }
+  .strong-text-btn {
+    color: var(--ink-2);
+    font-weight: 600;
   }
   .text-btn:active {
     transform: scale(0.97);
@@ -596,8 +806,8 @@
     color: var(--accent-ink);
   }
   :global(:root[data-phone]) .tf-chip {
-    min-height: 36px;
-    padding: 0 11px;
+    min-height: 44px;
+    padding: 0 12px;
   }
   .alt-empty {
     padding: 10px 4px;
@@ -626,7 +836,7 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .alt:active {
     transform: scale(0.985);
@@ -722,12 +932,11 @@
     }
   }
   :global(:root[data-phone]) .now {
-    padding: 18px 18px 12px;
+    padding: 18px 18px 16px;
     border: 1px solid var(--rule);
-    border-radius: 16px;
+    border-radius: var(--radius-outer);
     background: var(--phone-hero-bg, var(--surface));
-    box-shadow: var(--phone-hero-shadow, var(--card-elevated));
-    gap: 6px;
+    box-shadow: var(--glass-highlight), var(--phone-hero-shadow, var(--card-elevated));
   }
   :global(:root[data-phone]) .now.quiet {
     background: var(--surface-sunken);
@@ -747,25 +956,32 @@
     width: 100%;
     gap: 8px;
   }
-  :global(:root[data-phone]) .primary-actions .btn {
-    flex: 1 1 0;
+  :global(:root[data-phone]) .primary-actions .btn,
+  :global(:root[data-phone]) .timer .actions .btn,
+  :global(:root[data-phone]) .now.quiet .actions .btn {
     min-height: 46px;
     border-radius: 12px;
     font-size: var(--text-sm);
     font-weight: 550;
   }
+  :global(:root[data-phone]) .primary-actions .btn {
+    flex: 1 1 0;
+  }
   :global(:root[data-phone]) .quiet-actions {
     width: 100%;
-    justify-content: flex-end;
-    gap: 4px 8px;
+    justify-content: flex-start;
+    gap: 2px 10px;
     margin-top: 2px;
     padding-top: 4px;
     border-top: 1px solid var(--rule-soft);
   }
   :global(:root[data-phone]) .text-btn {
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 6px;
     font-size: var(--text-xs);
+  }
+  :global(:root[data-phone]) .strong-text-btn {
+    color: var(--accent-strong);
   }
   :global(:root[data-phone]) .alt {
     min-height: 48px;
@@ -775,6 +991,9 @@
   @media (prefers-reduced-motion: reduce) {
     .play,
     .row-done,
+    .now-more-btn,
+    .now-quick-btn,
+    .tf-chip,
     .primary-actions .btn,
     .timer .actions .btn,
     .text-btn,
@@ -783,6 +1002,8 @@
     }
     .play:active,
     .row-done:active,
+    .now-quick-btn:active,
+    .tf-chip:active,
     .primary-actions .btn:active,
     .timer .actions .btn:active,
     .text-btn:active,

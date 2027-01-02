@@ -1,6 +1,8 @@
 <script>
   import { onMount } from 'svelte';
   import { initRouter, route, navigate } from '../router.js';
+  import { todayKey } from '../data/dates.js';
+  import { now as clockNow } from '../stores/clock.js';
   import {
     appState,
     applyTheme,
@@ -77,6 +79,7 @@
   let lastRouteName = null;
   // Phone mode surfaces.
   let commandOpen = false;
+  let commandKind = '';
   let moreOpen = false;
   let planOpen = false;
 
@@ -94,6 +97,9 @@
   $: phoneBrandLabel = ($appState.programs || []).length > 1 && (currentProgram?.name || currentProgram?.title)
     ? (currentProgram.name || currentProgram.title)
     : 'Study Hub';
+  $: phoneToday = todayKey(new Date($clockNow));
+  $: openHwCount = ($appState.homework || []).filter((h) => !h.done).length;
+  $: upcomingExamsCount = ($appState.exams || []).filter((e) => e.date && e.date >= phoneToday).length;
   $: if (typeof document !== 'undefined') {
     if (spaceColor) document.documentElement.style.setProperty('--space', spaceColor);
     else document.documentElement.style.removeProperty('--space');
@@ -103,6 +109,12 @@
 
   export function openCapture(mode = 'note', opts = {}) {
     captureMenuOpen = false;
+    if ($mobileMode && ['homework', 'exam', 'plan', 'module'].includes(mode) && !opts?.initialTitle && !opts?.initialDate && !opts?.initialModuleId) {
+      moreOpen = false;
+      commandKind = mode;
+      commandOpen = true;
+      return;
+    }
     if (mode === 'exam') {
       examDialogOpts = opts || {};
       examDialogOpen = true;
@@ -625,15 +637,25 @@
             <span class="sync-dot" aria-hidden="true"></span>Sync-Fehler
           </a>
         {/if}
-        <button class="phone-search" type="button" on:click={openPalette} aria-label="Suchen">
-          <Icon name="search" size={16} />
-          <span>Suchen</span>
-        </button>
+        <div class="phone-bar-actions">
+          <button class="phone-search" type="button" on:click={openPalette} aria-label="Suchen">
+            <Icon name="search" size={18} />
+          </button>
+        </div>
       </header>
       {#if $route.name === 'homework' || $route.name === 'exams'}
         <nav class="task-switch" aria-label="Aufgaben">
-          <a href="#/homework" class:active={$route.name === 'homework'} aria-current={$route.name === 'homework' ? 'page' : undefined}>Hausaufgaben</a>
-          <a href="#/exams" class:active={$route.name === 'exams'} aria-current={$route.name === 'exams' ? 'page' : undefined}>Prüfungen</a>
+          <div class="task-switch-track" style:--task-index={$route.name === 'exams' ? 1 : 0}>
+            <span class="task-switch-thumb" aria-hidden="true"></span>
+            <a href="#/homework" class:active={$route.name === 'homework'} aria-current={$route.name === 'homework' ? 'page' : undefined}>
+              <span>Hausaufgaben</span>
+              {#if openHwCount > 0}<span class="task-count mono">{openHwCount}</span>{/if}
+            </a>
+            <a href="#/exams" class:active={$route.name === 'exams'} aria-current={$route.name === 'exams' ? 'page' : undefined}>
+              <span>Prüfungen</span>
+              {#if upcomingExamsCount > 0}<span class="task-count mono">{upcomingExamsCount}</span>{/if}
+            </a>
+          </div>
         </nav>
       {/if}
     {/if}
@@ -709,9 +731,9 @@
   </div>
   {:else}
     <MobileDock
-      {commandOpen}
       {moreOpen}
-      onCommand={() => {
+      captureOpen={commandOpen}
+      onCapture={() => {
         moreOpen = false;
         commandOpen = !commandOpen;
       }}
@@ -726,9 +748,9 @@
 {#if $mobileMode}
   <CommandCenter
     open={commandOpen}
-    onClose={() => (commandOpen = false)}
+    initialKind={commandKind}
+    onClose={() => { commandOpen = false; commandKind = ''; }}
     onCapture={(mode) => openCapture(mode)}
-    onPlan={() => (planOpen = true)}
   />
   <MoreSheet open={moreOpen} onClose={() => (moreOpen = false)} />
 {/if}
@@ -938,28 +960,31 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .phone-search {
-    display: inline-flex;
+  .phone-bar-actions {
+    display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 44px;
-    min-width: 44px;
     margin-left: auto;
-    padding: 0 12px;
+    flex: none;
+  }
+  .phone-search {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
     border: 0;
     border-radius: 11px;
-    background: var(--surface-sunken);
+    background: transparent;
     color: var(--ink-2);
     font: inherit;
-    font-size: var(--text-xs);
-    font-weight: 550;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
   .phone-search:active {
-    background: var(--surface-2);
-    transform: scale(0.96);
+    background: var(--surface-sunken);
+    transform: scale(0.95);
   }
   .phone-search:focus-visible,
   .phone-brand:focus-visible {
@@ -970,8 +995,8 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 36px;
-    padding: 4px 10px;
+    min-height: 44px;
+    padding: 4px 12px;
     border-radius: 999px;
     background: var(--warn-soft);
     color: var(--ink);
@@ -980,35 +1005,67 @@
     text-decoration: none;
   }
   .task-switch {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3px;
     width: min(640px, calc(100% - 2 * var(--space-4)));
     margin: 6px auto 0;
-    padding: 3px;
-    border-radius: 12px;
-    background: var(--surface-sunken);
+    padding: 4px;
+    border-radius: var(--radius-card);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), 0 0 0 1px var(--glass-border);
+  }
+  .task-switch-track {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .task-switch-thumb {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 50%;
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    box-shadow: var(--glass-highlight), 0 1px 3px rgb(20 19 17 / 0.08), 0 0 0 0.5px var(--glass-border);
+    transform: translate3d(calc(var(--task-index, 0) * 100%), 0, 0);
+    transition: transform 240ms var(--ease-out);
+    pointer-events: none;
+  }
+  :global([data-theme='dark']) .task-switch-thumb {
+    background: var(--seg-thumb);
+    box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.1), 0 1px 4px rgb(0 0 0 / 0.35);
   }
   .task-switch a {
-    display: grid;
-    place-items: center;
-    min-height: 40px;
-    border-radius: 9px;
-    color: var(--ink-2);
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    border-radius: var(--radius-control);
+    color: var(--ink-3);
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: 550;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
-    transition: color var(--motion-quick), background-color var(--motion-quick), transform 100ms var(--ease-out);
+    transition: color 160ms var(--ease-out), transform 110ms var(--ease-out);
   }
   .task-switch a:active {
     transform: scale(0.97);
   }
   .task-switch a.active {
-    background: var(--seg-thumb);
     color: var(--ink);
     font-weight: 600;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  }
+  .task-count {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+  .task-switch a.active .task-count {
+    color: var(--accent-strong);
   }
   :global(:root[data-phone]) .task-switch + main {
     padding-top: var(--space-4);
@@ -1052,8 +1109,10 @@
     text-decoration: none;
     font-weight: 650;
   }
-  .mobile-brand:hover {
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .mobile-brand:hover {
+      color: var(--ink);
+    }
   }
   .scrim {
     position: fixed;
@@ -1114,8 +1173,10 @@
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
     transition: background-color var(--motion-quick), transform 100ms var(--ease-out);
   }
-  .fab:hover {
-    background: var(--accent-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .fab:hover {
+      background: var(--accent-strong);
+    }
   }
   .fab:active {
     transform: scale(0.96);
@@ -1159,16 +1220,17 @@
     width: min(240px, calc(100vw - 32px));
     padding: var(--space-2);
     border: 0;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    backdrop-filter: blur(18px) saturate(1.4);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
-    box-shadow: 0 0 0 1px var(--rule), 0 10px 28px rgb(0 0 0 / 0.14);
+    border-radius: var(--radius-card);
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), 0 0 0 1px var(--glass-border), var(--glass-shadow);
     transform-origin: bottom right;
     animation: menu-in 170ms var(--ease-out) backwards;
   }
   @media (prefers-reduced-transparency: reduce) {
-    .fab-menu {
+    .fab-menu,
+    .task-switch {
       background: var(--surface);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
@@ -1197,8 +1259,6 @@
   .fab-item:active {
     transform: scale(0.98);
   }
-  /* macOS menus: the hovered item fills with the accent. */
-  .fab-item:hover,
   .fab-item:focus-visible {
     background: var(--accent);
     color: var(--accent-ink);
@@ -1207,9 +1267,18 @@
   .fab-item :global(svg) {
     color: var(--ink-2);
   }
-  .fab-item:hover :global(svg),
   .fab-item:focus-visible :global(svg) {
     color: inherit;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .fab-item:hover {
+      background: var(--accent);
+      color: var(--accent-ink);
+      outline: none;
+    }
+    .fab-item:hover :global(svg) {
+      color: inherit;
+    }
   }
   .shortcut-grid {
     display: grid;

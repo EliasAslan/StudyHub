@@ -4,15 +4,34 @@
    * left (a scrolling row on small screens) and the page on the right.
    * `status` maps a category id to a tone ("ok", "warn", "error") for a dot.
    */
+  import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
   import { SETTINGS_CATEGORIES, categoryHref } from '../data/settingsNav.js';
   import { mobileMode } from '../stores/mobile.js';
   import { settingsReturn, calendarPlace } from '../stores/ui.js';
+  import { morphSwap } from '../services/motion.js';
 
   export let active = 'overview';
   export let status = {};
   export let heading = true;
   export let wide = false;
+
+  let mainEl = null;
+  let lastActive = active;
+  let cleanupMorph = () => {};
+
+  function syncActive(next) {
+    if (next === lastActive) return;
+    lastActive = next;
+    if (mainEl) {
+      cleanupMorph();
+      cleanupMorph = morphSwap(mainEl, 0, { blur: 2, duration: 0.2 });
+    }
+  }
+
+  $: syncActive(active);
+
+  onDestroy(() => cleanupMorph());
 
   $: current = SETTINGS_CATEGORIES.find((c) => c.id === active) || SETTINGS_CATEGORIES[0];
 
@@ -57,7 +76,7 @@
       {/if}
     </header>
   {/if}
-  <div class="settings-main" class:wide>
+  <div class="settings-main" class:wide bind:this={mainEl}>
     <slot />
   </div>
 </div>
@@ -95,7 +114,7 @@
     </div>
   </nav>
 
-  <div class="settings-main" class:wide>
+  <div class="settings-main" class:wide bind:this={mainEl}>
     {#if heading}
       <header class="settings-head">
         <h1>{current.label}</h1>
@@ -166,7 +185,7 @@
     min-height: 34px;
     padding: 6px 10px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-chip);
     background: transparent;
     color: var(--ink-2);
     font: inherit;
@@ -179,7 +198,7 @@
   }
   a:active,
   .nav-help:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
   a :global(svg),
   .nav-help :global(svg) {
@@ -187,10 +206,12 @@
     color: var(--ink-3);
     transition: color var(--motion-quick);
   }
-  a:hover,
-  .nav-help:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    a:hover,
+    .nav-help:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
   }
   a.active {
     background: var(--surface-2);
@@ -284,18 +305,24 @@
   }
   a.phone-back {
     display: inline-flex;
+    align-items: center;
     gap: 2px;
     width: auto;
-    min-height: 40px;
-    margin: -8px 0 2px -8px;
+    min-height: 44px;
+    margin: -6px 0 2px -8px;
     padding: 0 10px 0 4px;
     color: var(--accent-strong);
     font-weight: 600;
   }
-  a.phone-back :global(svg),
-  a.phone-back:hover {
+  a.phone-back :global(svg) {
     background: transparent;
     color: var(--accent-strong);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a.phone-back:hover {
+      background: transparent;
+      color: var(--accent-strong);
+    }
   }
 
   /* Small screens: the categories become one scrolling row above the page. */

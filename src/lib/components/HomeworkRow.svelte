@@ -1,7 +1,8 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy } from 'svelte';
   import { appState, moduleTitle, moduleColors, updateHomework, toggleSubtask, addSubtask } from '../stores/app.js';
   import { tick } from 'svelte';
+  import { stampPop } from '../services/motion.js';
   import { MAX_SUBTASKS } from '../data/entities.js';
   import { formatDate, relativeDayLabel, daysUntil, addDays, todayKey } from '../data/dates.js';
   import { swipe } from '../actions/swipe.js';
@@ -19,6 +20,7 @@
   import Icon from './Icon.svelte';
   import PlanSessionDialog from './PlanSessionDialog.svelte';
   import RescheduleDialog from './RescheduleDialog.svelte';
+  import { hapticSuccess, hapticTap, playCompleteChime, spawnCompletionBurst } from '../services/vfx.js';
 
   export let hw;
   /** Shared clock value so due labels roll over at midnight. */
@@ -72,13 +74,44 @@
   let planOpen = false;
   let moveOpen = false;
   let actionsOpen = false;
+  let boxEl = null;
+  let cleanupPop = () => {};
+
+  onDestroy(() => cleanupPop());
+
+  function handleToggle(event) {
+    if (!hw.done) {
+      hapticSuccess();
+      playCompleteChime();
+      const rect = event?.currentTarget?.getBoundingClientRect?.();
+      if (rect) spawnCompletionBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, modColor || 'var(--ok)');
+      if (boxEl) {
+        cleanupPop();
+        cleanupPop = stampPop(boxEl);
+      }
+    } else {
+      hapticTap(6);
+    }
+    dispatch('toggle', hw);
+  }
 
   // Phone mode: swipe right to tick off, left to move to tomorrow. Both also
   // exist as buttons (the box and the ⋯ menu).
   $: swipeOptions = {
     enabled: $mobileMode,
-    right: { label: hw.done ? 'Wieder öffnen' : 'Erledigt', run: () => dispatch('toggle', hw) },
-    left: hw.done ? null : { label: 'Morgen', run: postpone },
+    right: {
+      label: hw.done ? 'Wieder öffnen' : 'Erledigt',
+      run: () => {
+        if (!hw.done) {
+          hapticSuccess();
+          playCompleteChime();
+          const rect = wrap?.getBoundingClientRect?.();
+          if (rect) spawnCompletionBurst(rect.left + 32, rect.top + rect.height / 2, modColor || 'var(--ok)');
+        }
+        dispatch('toggle', hw);
+      },
+    },
+    left: hw.done ? null : { label: 'Morgen', run: () => { hapticTap(8); postpone(); } },
   };
 
   function postpone() {
@@ -160,10 +193,10 @@
       type="button"
       aria-pressed={hw.done}
       aria-label={`${hw.done ? 'Erledigt' : 'Offen'}: ${hw.title}`}
-      on:click={() => dispatch('toggle', hw)}
+      on:click={handleToggle}
       use:hint={{ text: hw.done ? 'Wieder öffnen' : 'Als erledigt markieren' }}
     >
-      <span class="box" aria-hidden="true">
+      <span class="box" aria-hidden="true" bind:this={boxEl}>
         {#if hw.done}<Icon name="check" size={14} />{/if}
       </span>
     </button>
@@ -376,20 +409,12 @@
     }
   }
 
-  /* Phone mode: icon-only focus button, a sheet for ⋯; rows can be swiped. */
+  /* Phone mode: clean spacious rows — Fokus lives inside the ⋯ sheet; swipe to complete/postpone. */
   :global(:root[data-phone]) .focus-btn {
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--ink-3);
-    opacity: 1;
-    pointer-events: auto;
-  }
-  :global(:root[data-phone]) .focus-label {
     display: none;
+  }
+  :global(:root[data-phone]) .box {
+    border-radius: 50%;
   }
   :global(:root[data-phone]) .more-btn {
     width: 44px;
@@ -401,8 +426,12 @@
   }
   :global(:root[data-phone]) .steps {
     min-width: 44px;
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 10px;
+  }
+  :global(:root[data-phone]) .step,
+  :global(:root[data-phone]) .step-add {
+    min-height: 44px;
   }
   :global(:root[data-phone][data-phone-density='compact']) .hw-row {
     min-height: 44px;
@@ -544,7 +573,7 @@
     gap: 2px;
     min-height: 50px;
     padding: 2px var(--space-1);
-    border-radius: var(--radius-2);
+    border-radius: var(--radius-control);
   }
   @media (hover: hover) and (pointer: fine) {
     .hw-row:hover {
@@ -583,6 +612,12 @@
   .done .box {
     background: var(--accent);
     border-color: var(--accent);
+    animation: hw-check-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes hw-check-pop {
+    0% { transform: scale(0.8); }
+    55% { transform: scale(1.14); }
+    100% { transform: scale(1); }
   }
   .noted {
     display: inline-flex;
@@ -602,6 +637,10 @@
     background: transparent;
     padding: 6px var(--space-1);
     text-align: left;
+    transition: opacity 120ms var(--ease-out);
+  }
+  .body:active {
+    opacity: 0.72;
   }
   .title {
     grid-column: 1;
@@ -774,10 +813,14 @@
     .more-btn,
     .quick-btn,
     .box,
+    .body,
     .steps,
     .sheet-actions button,
     :global(:root[data-phone]) .hw-row {
       transition: none;
+    }
+    .done .box {
+      animation: none;
     }
   }
 </style>

@@ -1,5 +1,6 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
+  import { animateEntrance, morphSwap, trayReveal } from '../services/motion.js';
   import { appState } from '../stores/app.js';
   import { navigate, replacePath, route } from '../router.js';
   import { persistedStore } from '../stores/viewPrefs.js';
@@ -14,6 +15,7 @@
   import KnowledgeSummary from '../components/KnowledgeSummary.svelte';
   import Icon from '../components/Icon.svelte';
   import AiButton from '../components/AiButton.svelte';
+  import { mobileMode } from '../stores/mobile.js';
 
   const filters = persistedStore('studyhub_notes_filters', {
     moduleId: 'all',
@@ -32,14 +34,53 @@
 
   let wide = typeof window !== 'undefined' && window.matchMedia(WIDE_QUERY).matches;
   let filtersOpen = false;
+  let listPaneEl = null;
+  let listScrollEl = null;
+  let filterGridEl = null;
+  let cleanupEntrance = () => {};
+  let cleanupMorph = () => {};
+  let cleanupTray = () => {};
+  let lastScopeSig = '';
 
   onMount(() => {
     const mq = window.matchMedia(WIDE_QUERY);
     const update = () => (wide = mq.matches);
     update();
     mq.addEventListener('change', update);
+    if (listPaneEl) {
+      cleanupEntrance = animateEntrance(listPaneEl, ['.page-head', '.controls', '.part']);
+    }
     return () => mq.removeEventListener('change', update);
   });
+
+  onDestroy(() => {
+    cleanupEntrance();
+    cleanupMorph();
+    cleanupTray();
+  });
+
+  function syncScopeSig(sig) {
+    if (sig === lastScopeSig) return;
+    const prev = lastScopeSig;
+    lastScopeSig = sig;
+    if (prev && listScrollEl) {
+      cleanupMorph();
+      cleanupMorph = morphSwap(listScrollEl, 0, { blur: 2, duration: 0.2 });
+    }
+  }
+
+  function syncFilterTray(isOpen) {
+    if (!isOpen) return;
+    tick().then(() => {
+      if (!filtersOpen || !filterGridEl) return;
+      cleanupTray();
+      cleanupTray = trayReveal(filterGridEl);
+    });
+  }
+
+  $: scopeSig = `${$filters.moduleId}|${$filters.topicId}|${$filters.type}|${$filters.tag}|${!!$filters.favorites}`;
+  $: syncScopeSig(scopeSig);
+  $: syncFilterTray(filtersOpen);
 
   $: modules = $appState.modules || [];
   $: topics = ($appState.topics || []).filter(
@@ -144,7 +185,7 @@
 
 <div class="page" class:wide class:detail={isDetail}>
   {#if wide || !isDetail}
-    <div class="list-pane" class:wide>
+    <div class="list-pane" class:wide bind:this={listPaneEl}>
       <header class="page-head">
         <div class="head-titles">
           <h1>Notizen</h1>
@@ -155,10 +196,11 @@
               ref="notizen"
               prompt="Fasse meine wichtigsten Notizen in wenigen Sätzen zusammen."
               label="Zusammenfassen"
+              iconOnly={$mobileMode}
             />
           {/if}
           <button class="btn btn-primary" type="button" on:click={openCreate}>
-            <Icon name="plus" size={16} /> Notiz erfassen
+            <Icon name="plus" size={16} /> {$mobileMode ? 'Notiz' : 'Notiz erfassen'}
           </button>
         </div>
       </header>
@@ -189,7 +231,7 @@
         </div>
 
         {#if filtersOpen}
-          <div class="filter-grid" id="notes-filter-grid">
+          <div class="filter-grid" id="notes-filter-grid" bind:this={filterGridEl}>
             <select
               class="select"
               value={$filters.topicId}
@@ -279,7 +321,7 @@
       </div>
       {/if}
 
-      <div class="list-scroll">
+      <div class="list-scroll" bind:this={listScrollEl}>
         {#if notes.length}
           {#each sections as section (section.label)}
             <section class="part">
@@ -403,7 +445,7 @@
     cursor: pointer;
     font: inherit;
     font-size: var(--text-sm);
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
   }
   .filter-toggle:active {
     transform: scale(0.97);
@@ -422,15 +464,9 @@
     gap: var(--space-2);
     padding: var(--space-3);
     border: 1px solid var(--rule);
-    border-radius: var(--radius-2);
+    border-radius: var(--radius-card);
     background: var(--surface);
-    animation: panel-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  @keyframes panel-in {
-    from {
-      opacity: 0;
-      transform: translate3d(0, -4px, 0);
-    }
+    box-shadow: var(--glass-highlight), var(--card-shadow);
   }
   .filter-grid .select {
     width: 100%;
@@ -451,7 +487,7 @@
     color: var(--ink-3);
     font: inherit;
     font-size: var(--text-xs);
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
   }
   .scope-row .chip.is-active {
     border-color: var(--accent-soft);
@@ -540,7 +576,7 @@
     height: 1px;
     background: var(--rule-soft);
     pointer-events: none;
-    transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 160ms var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
     .rows :global(.row:hover::before),
@@ -590,7 +626,41 @@
   :global([data-phone]) .head-actions {
     gap: 6px;
   }
-  :global([data-phone]) .scope-row .chip {
+  :global([data-phone]) .filter-toggle {
+    min-height: 44px;
+  }
+  :global([data-phone]) .filter-grid {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    padding: var(--space-3) 0 0;
+  }
+  :global([data-phone]) .tag-filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  :global([data-phone]) .tag-filter-row::-webkit-scrollbar {
+    display: none;
+  }
+  :global([data-phone]) .tag-filter-row .chip {
+    flex: none;
+    min-height: 44px;
+  }
+  :global(:root[data-phone]) .scope-row {
+    flex-wrap: nowrap;
+    margin: 0 calc(-1 * var(--space-4));
+    padding: 0 var(--space-4) 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :global(:root[data-phone]) .scope-row::-webkit-scrollbar {
+    display: none;
+  }
+  :global(:root[data-phone]) .scope-row .chip {
+    flex: none;
     min-height: 44px;
   }
   @media (prefers-reduced-motion: reduce) {

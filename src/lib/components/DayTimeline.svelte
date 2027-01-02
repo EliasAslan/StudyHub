@@ -168,7 +168,7 @@
     font-size: var(--text-sm);
     text-align: left;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out);
   }
   .allday-exam:active {
     transform: scale(0.985);
@@ -231,9 +231,11 @@
   }
   .block-wrap.session {
     background: var(--ev-session-bg);
+    box-shadow: var(--glass-highlight);
   }
   .block-wrap.exam {
     background: var(--ev-exam-bg);
+    box-shadow: var(--glass-highlight);
   }
   .time {
     display: flex;
@@ -266,7 +268,7 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .body:active {
     transform: scale(0.985);
@@ -370,8 +372,9 @@
     font: inherit;
     font-size: var(--text-xs);
     font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
   }
   .free-plan:active {
     transform: scale(0.97);
@@ -392,7 +395,7 @@
     font-size: var(--text-sm);
     font-weight: 500;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .row-btn:active {
     transform: scale(0.97);
@@ -400,7 +403,7 @@
   .now-mark {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     height: 20px;
     color: var(--accent-strong);
     font-family: var(--font-mono);
@@ -425,7 +428,7 @@
     background: color-mix(in srgb, var(--accent) 55%, transparent);
   }
   .now-mark span {
-    width: 56px;
+    width: 52px;
   }
   .fold {
     display: inline-flex;
@@ -443,7 +446,7 @@
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
   }
   .fold:active {
     transform: scale(0.97);
@@ -503,6 +506,11 @@
       color: var(--ink);
     }
   }
+  :global(:root[data-phone]) .allday-exam {
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: var(--radius-control);
+  }
   :global(:root[data-phone]) .item {
     grid-template-columns: 44px minmax(0, 1fr);
     gap: 10px;
@@ -513,30 +521,36 @@
     min-height: 30px;
     padding: 2px 0;
   }
+  :global(:root[data-phone]) .now-mark {
+    gap: 10px;
+  }
   :global(:root[data-phone]) .now-mark span {
     width: 44px;
   }
   :global(:root[data-phone]) .body {
     padding: 9px 10px 9px 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-control);
   }
   :global(:root[data-phone]) .free-plan {
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 8px;
     color: var(--accent-strong);
   }
   :global(:root[data-phone]) .row-btn {
-    min-height: 36px;
-    padding: 0 11px;
-    border-radius: 10px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius-chip);
     font-size: var(--text-xs);
     font-weight: 600;
   }
+  :global(:root[data-phone]) .fold {
+    min-height: 44px;
+  }
   :global(:root[data-phone]) .unplaced-head {
-    margin-left: 56px;
+    margin-left: 54px;
   }
   :global(:root[data-phone]) .unplaced li {
-    padding-left: 56px;
+    padding-left: 54px;
   }
   @media (prefers-reduced-motion: reduce) {
     .allday-exam,

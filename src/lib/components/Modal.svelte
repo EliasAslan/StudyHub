@@ -139,6 +139,8 @@
     justify-content: center;
     padding: var(--space-4);
     background: var(--overlay);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     overscroll-behavior: contain;
     animation: overlay-in 160ms var(--ease-out);
   }
@@ -147,10 +149,12 @@
     max-height: min(86dvh, 760px);
     display: flex;
     flex-direction: column;
-    background: var(--surface);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-3);
-    box-shadow: var(--shadow-3);
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-outer);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
     overflow: hidden;
     animation: modal-in 200ms var(--ease-out);
   }
@@ -163,13 +167,20 @@
   @keyframes modal-in {
     from {
       opacity: 0;
-      transform: translate3d(0, 6px, 0) scale(0.985);
+      transform: translate3d(0, 6px, 0) scale(0.96);
+    }
+  }
+  @keyframes modal-sheet-in {
+    from {
+      transform: translate3d(0, 100%, 0);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .overlay,
+    .overlay {
+      animation: overlay-in 140ms ease-out;
+    }
     .modal {
-      animation: none;
+      animation: overlay-in 140ms ease-out;
     }
   }
   .modal.wide {
@@ -197,7 +208,7 @@
     gap: var(--space-2);
     padding: var(--space-4) var(--space-5);
     border-top: 1px solid var(--rule);
-    background: var(--surface);
+    background: transparent;
   }
   @media (min-width: 640px) {
     .overlay {
@@ -212,8 +223,24 @@
   :global(:root[data-phone]) .modal {
     width: 100%;
     max-height: 92dvh;
-    border-radius: 20px 20px 0 0;
+    border-radius: var(--radius-outer) var(--radius-outer) 0 0;
     border-bottom: 0;
+    animation: modal-sheet-in 260ms var(--ease-drawer);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .overlay,
+    .modal {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .modal {
+      background: var(--surface);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(:root[data-phone]) .modal {
+      animation: overlay-in 140ms ease-out;
+    }
   }
   :global(:root[data-phone]) .modal-foot {
     padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));

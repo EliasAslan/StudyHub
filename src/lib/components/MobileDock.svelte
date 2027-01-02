@@ -1,32 +1,45 @@
 <script>
   /**
-   * Phone mode navigation: four calm destinations around a central quick-capture
-   * button. Supports both floating pill and edge-to-edge docked styles via
-   * per-device mobilePref, and steps aside while the on-screen keyboard is open.
+   * Phone mode navigation: Apple translucent glass sliding segmented dock
+   * paired with a low-profile tactile "+" quick-capture squircle in effortless
+   * bottom-right thumb reach.
    */
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { route } from '../router.js';
   import { mobilePref, normalizeMobilePref } from '../stores/viewPrefs.js';
   import { subscribePomodoro, STATUS } from '../services/pomodoroEngine.js';
   import { hapticTap } from '../services/vfx.js';
+  import { stampPop } from '../services/motion.js';
   import Icon from './Icon.svelte';
 
-  export let onCommand = () => {};
   export let onMore = () => {};
-  export let commandOpen = false;
   export let moreOpen = false;
+  export let onCapture = () => {};
+  export let captureOpen = false;
 
   let keyboard = false;
   let timerRunning = false;
+  let captureEl = null;
+  let stopPop = null;
 
   const PLACES = [
-    { id: 'today', href: '#/', label: 'Heute', icon: 'today', routes: ['today'], slot: 0 },
-    { id: 'plan', href: '#/calendar', label: 'Plan', icon: 'calendar', routes: ['calendar'], slot: 1 },
-    { id: 'tasks', href: '#/homework', label: 'Aufgaben', icon: 'homework', routes: ['homework', 'exams'], slot: 3 },
+    { id: 'today', href: '#/', label: 'Heute', icon: 'today', routes: ['today'] },
+    { id: 'plan', href: '#/calendar', label: 'Plan', icon: 'calendar', routes: ['calendar'] },
+    { id: 'tasks', href: '#/homework', label: 'Aufgaben', icon: 'homework', routes: ['homework', 'exams'] },
   ];
+
+  const ORDER = ['today', 'plan', 'tasks', 'more'];
 
   $: dockStyle = normalizeMobilePref($mobilePref).dock;
   $: active = moreOpen ? 'more' : PLACES.find((p) => p.routes.includes($route.name))?.id || 'more';
+  $: activeIndex = Math.max(0, ORDER.indexOf(active));
+
+  function handleCapture() {
+    hapticTap(8);
+    stopPop?.();
+    stopPop = stampPop(captureEl, { from: 0.92, peak: 1.05 });
+    onCapture();
+  }
 
   /** Text fields bring up the on-screen keyboard; checkboxes and buttons do not. */
   function isTyping(el) {
@@ -68,69 +81,71 @@
       stop();
     };
   });
+
+  onDestroy(() => {
+    stopPop?.();
+  });
 </script>
 
 {#if dockStyle === 'floating'}
   <div class="dock-scrim" class:hidden={keyboard} aria-hidden="true"></div>
 {/if}
 
-<nav
-  class="dock"
+<div
+  class="dock-wrap"
   class:docked={dockStyle === 'docked'}
   class:hidden={keyboard}
-  aria-label="Hauptnavigation"
 >
-  {#each PLACES.slice(0, 2) as place (place.id)}
-    <a
-      class="place"
-      class:active={active === place.id}
-      href={place.href}
-      aria-current={active === place.id ? 'page' : undefined}
-      on:click={() => hapticTap(6)}
-    >
-      <span class="pill"><Icon name={place.icon} size={20} stroke={active === place.id ? 2 : 1.75} /></span>
-      <span class="label">{place.label}</span>
-    </a>
-  {/each}
+  <nav class="dock" class:docked={dockStyle === 'docked'} aria-label="Hauptnavigation">
+    <div class="track" style:--active-index={activeIndex}>
+      <span class="thumb" aria-hidden="true"></span>
+
+      {#each PLACES as place (place.id)}
+        <a
+          class="place"
+          class:active={active === place.id}
+          href={place.href}
+          aria-current={active === place.id ? 'page' : undefined}
+          on:click={() => hapticTap(6)}
+        >
+          <span class="place-icon"><Icon name={place.icon} size={18} stroke={active === place.id ? 2 : 1.7} /></span>
+          <span class="label">{place.label}</span>
+        </a>
+      {/each}
+
+      <button
+        class="place"
+        class:active={active === 'more'}
+        type="button"
+        on:click={() => { hapticTap(6); onMore(); }}
+        aria-haspopup="dialog"
+        aria-expanded={moreOpen}
+      >
+        <span class="place-icon">
+          <Icon name="more" size={18} stroke={active === 'more' ? 2 : 1.7} />
+          {#if timerRunning}<span class="live" aria-hidden="true"></span>{/if}
+        </span>
+        <span class="label">Mehr</span>
+      </button>
+    </div>
+  </nav>
 
   <button
-    class="command"
-    class:open={commandOpen}
+    class="capture-btn"
+    class:docked={dockStyle === 'docked'}
+    class:open={captureOpen}
     type="button"
-    on:click={() => { hapticTap(10); onCommand(); }}
-    aria-label={commandOpen ? 'Schnellaktionen schliessen' : 'Neu erfassen'}
+    bind:this={captureEl}
+    on:click={handleCapture}
+    aria-label={captureOpen ? 'Schnellaktionen schliessen' : 'Neu erfassen'}
     aria-haspopup="dialog"
-    aria-expanded={commandOpen}
+    aria-expanded={captureOpen}
   >
-    <span class="command-icon"><Icon name="plus" size={21} stroke={2} /></span>
-    {#if timerRunning}<span class="live" aria-hidden="true"></span>{/if}
+    <span class="capture-icon" aria-hidden="true">
+      <Icon name="plus" size={20} stroke={2.2} />
+    </span>
   </button>
-
-  {#each PLACES.slice(2) as place (place.id)}
-    <a
-      class="place"
-      class:active={active === place.id}
-      href={place.href}
-      aria-current={active === place.id ? 'page' : undefined}
-      on:click={() => hapticTap(6)}
-    >
-      <span class="pill"><Icon name={place.icon} size={20} stroke={active === place.id ? 2 : 1.75} /></span>
-      <span class="label">{place.label}</span>
-    </a>
-  {/each}
-
-  <button
-    class="place"
-    class:active={active === 'more'}
-    type="button"
-    on:click={() => { hapticTap(6); onMore(); }}
-    aria-haspopup="dialog"
-    aria-expanded={moreOpen}
-  >
-    <span class="pill"><Icon name="more" size={20} stroke={active === 'more' ? 2 : 1.75} /></span>
-    <span class="label">Mehr</span>
-  </button>
-</nav>
+</div>
 
 <style>
   .dock-scrim {
@@ -139,11 +154,11 @@
     bottom: 0;
     left: 0;
     z-index: 55;
-    height: calc(88px + env(safe-area-inset-bottom, 0px));
+    height: calc(84px + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(
       to top,
-      var(--frame) 22%,
-      color-mix(in srgb, var(--frame) 68%, transparent) 58%,
+      var(--frame) 24%,
+      color-mix(in srgb, var(--frame) 68%, transparent) 60%,
       transparent 100%
     );
     pointer-events: none;
@@ -153,86 +168,128 @@
     opacity: 0;
   }
 
-  .dock {
+  .dock-wrap {
     position: fixed;
     left: 50%;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     z-index: 60;
-    display: grid;
-    grid-template-columns: 1fr 1fr 56px 1fr 1fr;
+    display: flex;
     align-items: center;
-    width: min(420px, calc(100vw - 24px));
-    height: 60px;
-    padding: 0 6px;
-    border-radius: 20px;
-    background: color-mix(in srgb, var(--surface) 90%, transparent);
-    backdrop-filter: blur(16px) saturate(1.5);
-    -webkit-backdrop-filter: blur(16px) saturate(1.5);
-    box-shadow:
-      inset 0 0.5px 0 rgb(255 255 255 / 0.55),
-      0 0 0 1px var(--rule),
-      0 10px 28px rgb(20 19 17 / 0.08);
+    gap: 8px;
+    width: min(404px, calc(100vw - 24px));
     transform: translateX(-50%);
     transition:
       transform 240ms var(--ease-out),
       opacity 180ms var(--ease-out);
   }
-
-  .dock.docked {
+  .dock-wrap.docked {
     left: 0;
     right: 0;
     bottom: 0;
     width: 100%;
-    height: calc(60px + env(safe-area-inset-bottom, 0px));
-    padding: 0 8px env(safe-area-inset-bottom, 0px);
-    border-radius: 0;
-    border-top: 1px solid var(--rule);
-    background: color-mix(in srgb, var(--frame) 94%, transparent);
-    box-shadow: none;
+    gap: 8px;
+    padding: 5px 10px calc(5px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight);
     transform: none;
   }
-
-  :global([data-theme='dark']) .dock:not(.docked) {
-    background: color-mix(in srgb, var(--surface) 88%, transparent);
-    box-shadow:
-      inset 0 0.5px 0 rgb(255 255 255 / 0.10),
-      0 0 0 1px var(--rule-strong),
-      0 12px 32px rgb(0 0 0 / 0.45);
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    .dock {
-      background: var(--surface);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
-    .dock.docked {
-      background: var(--frame);
-    }
-  }
-
-  .dock.hidden {
+  .dock-wrap.hidden {
     opacity: 0;
     pointer-events: none;
     transform: translate(-50%, 140%);
   }
-  .dock.docked.hidden {
+  .dock-wrap.docked.hidden {
     transform: translateY(110%);
+  }
+
+  .dock {
+    flex: 1;
+    min-width: 0;
+    height: 54px;
+    padding: 4px;
+    border-radius: var(--radius-outer);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow:
+      var(--glass-highlight),
+      0 0 0 1px var(--glass-border),
+      var(--glass-shadow);
+  }
+
+  .dock.docked {
+    height: 48px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .dock,
+    .dock-wrap.docked,
+    .capture-btn.open {
+      background: var(--surface);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+
+  .track {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    height: 100%;
+  }
+
+  .thumb {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 25%;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow:
+      var(--glass-highlight),
+      0 1px 3px rgb(20 19 17 / 0.08),
+      0 0 0 0.5px var(--glass-border);
+    transform: translate3d(calc(var(--active-index, 0) * 100%), 0, 0);
+    transition: transform 240ms var(--ease-out);
+    pointer-events: none;
+  }
+
+  .dock.docked .thumb {
+    border-radius: var(--radius-control);
+  }
+
+  :global([data-theme='dark']) .thumb {
+    background: var(--seg-thumb);
+    box-shadow:
+      inset 0 0.5px 0 rgb(255 255 255 / 0.12),
+      0 1px 4px rgb(0 0 0 / 0.35);
   }
 
   .place {
     position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
     min-width: 44px;
-    height: 52px;
-    padding: 0;
+    height: 100%;
+    padding: 0 2px;
     border: 0;
-    border-radius: 14px;
-    background: none;
+    border-radius: var(--radius-card);
+    background: transparent;
     color: var(--ink-3);
     font: inherit;
     text-decoration: none;
@@ -240,105 +297,130 @@
     -webkit-tap-highlight-color: transparent;
     transition:
       color 160ms var(--ease-out),
-      transform 120ms var(--ease-out);
+      transform 100ms var(--ease-out);
   }
-  .pill {
+
+  .dock.docked .place {
+    border-radius: var(--radius-control);
+  }
+
+  .place-icon {
+    position: relative;
     display: grid;
     place-items: center;
-    width: 46px;
-    height: 28px;
-    border-radius: 14px;
-    transition:
-      background-color 180ms var(--ease-out),
-      transform 180ms var(--ease-out);
+    line-height: 1;
+    transition: color 160ms var(--ease-out);
   }
+
   .label {
     max-width: 100%;
     overflow: hidden;
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.01em;
+    line-height: 1.15;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
   .place.active {
+    color: var(--ink);
+  }
+  .place.active .place-icon {
     color: var(--accent-strong);
   }
   .place.active .label {
     font-weight: 600;
   }
-  .place.active .pill {
-    background: var(--accent-soft);
-  }
   .place:active {
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
-  .place:focus-visible,
-  .command:focus-visible {
+  .place:focus-visible {
     outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
     outline-offset: -2px;
   }
 
-  .command {
-    position: relative;
+  /* Tactile thumb-reach "+" squircle beside the glass segmented dock */
+  .capture-btn {
+    flex: none;
     display: grid;
     place-items: center;
-    justify-self: center;
-    width: 46px;
-    height: 46px;
+    width: 54px;
+    height: 54px;
     padding: 0;
     border: 0;
-    border-radius: 14px;
-    background: var(--accent);
-    color: var(--accent-ink);
+    border-radius: var(--radius-outer);
+    background: var(--ink);
+    color: var(--surface);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.16),
-      0 2px 8px rgb(20 19 17 / 0.14);
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      var(--glass-shadow);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition:
-      transform 140ms var(--ease-out),
+      transform 100ms var(--ease-out),
       background-color 160ms var(--ease-out),
       color 160ms var(--ease-out);
   }
-  .command:active {
-    transform: scale(0.95);
+  .capture-btn.docked {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--radius-control);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
   }
-  .command.open {
-    background: var(--surface-2);
+  .capture-btn.open {
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
     color: var(--ink);
-    box-shadow: 0 0 0 1px var(--rule-strong);
+    box-shadow:
+      var(--glass-highlight),
+      0 0 0 1px var(--glass-border),
+      var(--glass-shadow);
   }
-  .command-icon {
+  .capture-icon {
     display: grid;
     place-items: center;
     transition: transform 200ms var(--ease-out);
   }
-  .command.open .command-icon {
+  .capture-btn.open .capture-icon {
     transform: rotate(45deg);
+  }
+  .capture-btn:active {
+    transform: scale(0.93);
+  }
+  .capture-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .place:not(.active):hover {
+      color: var(--ink-2);
+    }
+    .capture-btn:not(.open):hover {
+      background: var(--accent-strong);
+      color: var(--accent-ink);
+    }
   }
 
   .live {
     position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 8px;
-    height: 8px;
+    top: -2px;
+    right: -5px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: var(--ok);
-    box-shadow: 0 0 0 2px var(--accent);
-  }
-  .command.open .live {
-    box-shadow: 0 0 0 2px var(--surface-2);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dock,
+    .dock-wrap,
     .dock-scrim,
+    .thumb,
     .place,
-    .pill,
-    .command,
-    .command-icon {
+    .capture-btn,
+    .capture-icon {
       transition: opacity 160ms ease-out;
     }
   }

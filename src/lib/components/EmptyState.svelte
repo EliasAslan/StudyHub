@@ -46,4 +46,9 @@
     max-width: 44ch;
     line-height: 1.55;
   }
+  :global(:root[data-phone]) .empty {
+    border: 0;
+    background: transparent;
+    padding: var(--space-5) 0;
+  }
 </style>

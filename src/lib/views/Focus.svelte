@@ -1,6 +1,7 @@
 <script>
   import { isAppointment } from '../data/appointments.js';
-  import { onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { morphSwap, stampPop, trayReveal } from '../services/motion.js';
   import {
     subscribePomodoro,
     startPomodoro,
@@ -50,6 +51,10 @@
   let focusMode = false;
   let pageRoot = null;
   let timerCard = null;
+  let statusEl = null;
+  let ringWrap = null;
+  let controlsEl = null;
+  let lookPanelEl = null;
   let focusToggle = null;
   let previousOverflow = '';
   let auto = null;
@@ -57,6 +62,18 @@
   let idle = false;
   let idleTimer = 0;
   let lookOpen = false;
+  let prevMode = null;
+  let killMorphControls = null;
+  let killMorphStatus = null;
+  let killStamp = null;
+  let killLookTray = null;
+
+  onDestroy(() => {
+    killMorphControls?.();
+    killMorphStatus?.();
+    killStamp?.();
+    killLookTray?.();
+  });
 
   function wake() {
     idle = false;
@@ -223,6 +240,51 @@
   $: label = state ? phaseLabel(state) : 'Bereit';
   $: round = state ? roundLabel(state).replace('/', ' von ') : '';
   $: timerStatus = workDone ? 'Runde geschafft.' : breakDone ? 'Pause vorbei.' : '';
+  $: timerMode = !state
+    ? 'idle'
+    : workDone
+      ? 'workDone'
+      : breakDone
+        ? 'breakDone'
+        : !isWork
+          ? 'break'
+          : paused
+            ? 'paused'
+            : 'running';
+
+  function syncMode(mode) {
+    if (mode === prevMode) return;
+    const previous = prevMode;
+    prevMode = mode;
+    if (previous === null) return;
+    tick().then(() => {
+      if (controlsEl) {
+        killMorphControls?.();
+        killMorphControls = morphSwap(controlsEl, 0, { blur: 2.5, duration: 0.22 });
+      }
+      if (statusEl) {
+        killMorphStatus?.();
+        killMorphStatus = morphSwap(statusEl, 0, { blur: 2, duration: 0.2 });
+      }
+      if ((mode === 'workDone' || mode === 'breakDone') && ringWrap) {
+        killStamp?.();
+        killStamp = stampPop(ringWrap, { from: 0.96, peak: 1.03 });
+      }
+    });
+  }
+
+  function syncLookTray(isOpen, el) {
+    if (isOpen && el) {
+      killLookTray?.();
+      killLookTray = trayReveal(el, { y: -4, scale: 0.97, duration: 0.2 });
+    } else if (!isOpen) {
+      killLookTray?.();
+      killLookTray = null;
+    }
+  }
+
+  $: syncMode(timerMode);
+  $: syncLookTray(lookOpen, lookPanelEl);
 
   async function setFocusMode(enabled) {
     if (enabled === focusMode) return;
@@ -330,7 +392,7 @@
       </button>
     </div>
     {#if lookOpen}
-      <div class="look-panel" id="focus-look"><FocusLook {prefs} /></div>
+      <div class="look-panel" id="focus-look" bind:this={lookPanelEl}><FocusLook {prefs} /></div>
     {/if}
   {/if}
   <header class="focus-head">
@@ -358,11 +420,18 @@
     </div>
   </header>
 
-  <section class={'timer-card theme-' + (prefs.timerTheme || 'ring')} class:is-break={state && !isWork} style={'--fill:' + progress + '%'} aria-label="Fokus-Timer" tabindex="-1" bind:this={timerCard}>
-    <div class="status-row">
-      <span class="phase">{label}</span>
-      {#if round}<span class="round mono">{round}</span>{/if}
+  <section class={'timer-card theme-' + (prefs.timerTheme || 'ring')} class:is-break={state && !isWork} class:is-running={running} style={'--part:' + progress / 100} aria-label="Fokus-Timer" tabindex="-1" bind:this={timerCard}>
+    <div class="status-row" bind:this={statusEl}>
+      <span class="phase">
+        <span class="phase-dot" class:live={running} class:break={state && !isWork} aria-hidden="true"></span>
+        {label}
+      </span>
+      {#if round}
+        <span class="status-sep" aria-hidden="true">·</span>
+        <span class="round mono">{round}</span>
+      {/if}
       {#if state && state.completedRounds > 0}
+        <span class="status-sep" aria-hidden="true">·</span>
         <span class="rounds mono">{state.completedRounds} {state.completedRounds === 1 ? 'Runde' : 'Runden'}</span>
       {/if}
     </div>
@@ -405,7 +474,7 @@
       </label>
     {/if}
 
-    <div class="ring-wrap">
+    <div class="ring-wrap" bind:this={ringWrap}>
       <TimerFace face={prefs.timerTheme || 'ring'} {clock} {progress} isBreak={!!state && !isWork} label="" />
     </div>
 
@@ -422,6 +491,7 @@
       </div>
     {/if}
 
+    <div class="controls-slot" bind:this={controlsEl}>
     {#if !state}
       <div class="duration" role="group" aria-label="Dauer wählen">
         {#each presets as preset}
@@ -457,7 +527,9 @@
         <button class="btn btn-primary pause-btn" type="button" on:click={toggle}>
           {paused ? 'Fortsetzen' : 'Pausieren'}
         </button>
-        <button class="btn btn-ghost end-btn" class:visible={paused} type="button" on:click={stop} tabindex={paused ? 0 : -1} aria-hidden={!paused}>Beenden</button>
+        {#if paused}
+          <button class="btn btn-ghost end-btn" type="button" on:click={stop}>Beenden</button>
+        {/if}
       </div>
     {:else if workDone}
       <div class="actions">
@@ -496,6 +568,7 @@
         <button class="btn btn-ghost" type="button" on:click={stop}>Beenden</button>
       </div>
     {/if}
+    </div>
   </section>
 
   {#if prefs.showStatistics !== false}
@@ -531,15 +604,16 @@
   .theme-calm::before {
     content: '';
     position: absolute;
-    inset: auto 0 0 0;
-    height: var(--fill, 0%);
+    inset: 0;
     z-index: -1;
-    /* A flat tint rising with the time, no gradient. */
-    background: color-mix(in srgb, var(--accent) 11%, transparent);
-    transition: height 1s linear;
+    /* A flat tint rising with the time via GPU scaleY (zero layout thrash). */
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+    transform-origin: bottom;
+    transform: scaleY(var(--part, 0));
+    transition: transform 1s linear;
   }
   .theme-calm.is-break::before {
-    background: color-mix(in srgb, var(--ok) 11%, transparent);
+    background: color-mix(in srgb, var(--ok) 10%, transparent);
   }
   @media (prefers-reduced-motion: reduce) {
     .theme-calm::before {
@@ -556,6 +630,7 @@
   .focus-head { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--space-4); text-align:left; }
   :global(body.pomodoro-immersive .mobile-head),
   :global(body.pomodoro-immersive .phone-bar),
+  :global(body.pomodoro-immersive .dock-wrap),
   :global(body.pomodoro-immersive .dock),
   :global(body.pomodoro-immersive .tabbar),
   :global(body.pomodoro-immersive .fab) { display:none !important; }
@@ -572,7 +647,6 @@
   @media (max-height: 700px) {
     :global([data-phone]) .timer-card:is(.theme-ring, .theme-wave, .theme-square) .ring-wrap { width: min(56vw, 132px); }
     :global([data-phone]) .timer-card:not(.focus-mode .timer-card) { gap: var(--space-2); padding: var(--space-3); }
-    :global([data-phone]) .duration .chip { min-height: 34px; }
   }
   .focus-mode .focus-head, .focus-mode :global(.pomodoro-stats) { display:none; }
   .focus-mode {
@@ -597,9 +671,8 @@
   .scene-box { position:fixed; inset:0; z-index:-1; background:var(--bg); }
   .focus-mode { isolation:isolate; }
   /* One quiet line of text instead of boxes. */
-  .focus-mode .task { justify-content:center; width:auto; max-width:min(100%, 560px); border-color:transparent; }
-  .focus-mode .round, .focus-mode .rounds { background:color-mix(in srgb, var(--ink) 8%, transparent); color:var(--ink-2); }
-  .focus-mode .duration { border-color:transparent; background:color-mix(in srgb, var(--surface) 72%, transparent); }
+  .focus-mode .task { justify-content:center; width:auto; max-width:min(100%, 560px); border-color:transparent; background:transparent; }
+  .focus-mode .round, .focus-mode .rounds { color:var(--ink-2); }
   .focus-mode .phase, .focus-mode .task-meta { color:var(--ink-2); }
   .focus-mode :global(.clock-label) { color:var(--ink-2); }
   .focus-mode .timer-card.theme-calm { position:static; overflow:visible; isolation:auto; }
@@ -619,23 +692,23 @@
     font:inherit; font-size:var(--text-sm); cursor:pointer;
     transition:background-color var(--motion), color var(--motion), transform 90ms var(--ease-out);
   }
-  .focus-tool:active { transform:scale(0.96); }
-  .focus-tool:hover, .focus-tool:focus-visible, .focus-tool[aria-expanded='true'] { background:color-mix(in srgb, var(--ink) 13%, transparent); color:var(--ink); }
+  .focus-tool:active { transform:scale(0.97); }
+  .focus-tool:focus-visible, .focus-tool[aria-expanded='true'] { background:color-mix(in srgb, var(--ink) 13%, transparent); color:var(--ink); }
+  @media (hover: hover) and (pointer: fine) {
+    .focus-tool:hover { background:color-mix(in srgb, var(--ink) 13%, transparent); color:var(--ink); }
+  }
   .look-panel {
     position:fixed; z-index:1005;
     top:calc(max(16px, env(safe-area-inset-top, 0px)) + 50px);
     right:max(16px, env(safe-area-inset-right, 0px));
     width:min(360px, calc(100vw - 32px)); max-height:calc(100dvh - 90px);
     padding:4px 16px 8px; overflow:auto; overscroll-behavior:contain;
-    border-radius:var(--radius-large);
-    background:color-mix(in srgb, var(--surface) 92%, transparent);
-    backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4);
-    box-shadow:var(--shadow-3, var(--shadow-2)), 0 0 0 1px var(--rule);
+    border:1px solid var(--glass-border);
+    border-radius:var(--radius-outer);
+    background:var(--glass-surface);
+    backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+    box-shadow:var(--glass-highlight), var(--glass-shadow);
     transform-origin:top right;
-    animation:look-in 170ms var(--ease-out) backwards;
-  }
-  @keyframes look-in {
-    from { opacity:0; transform:scale(0.96) translateY(-4px); }
   }
   @media (prefers-reduced-transparency: reduce) {
     .focus-tool { background:var(--surface-2); backdrop-filter:none; -webkit-backdrop-filter:none; }
@@ -657,22 +730,23 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-4);
-    padding: clamp(var(--space-5), 4vw, var(--space-6));
+    gap: var(--space-5);
+    padding: clamp(var(--space-5), 4.5vw, var(--space-7));
     border: 1px solid var(--rule);
     border-radius: var(--radius-large);
     background: var(--surface);
-    box-shadow: var(--card-elevated);
+    box-shadow: var(--card-shadow);
     font-variant-numeric: tabular-nums;
   }
   .task {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    width: min(100%, 460px);
+    width: min(100%, 420px);
     padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
     border: 1px solid var(--rule);
     border-radius: var(--radius-2);
+    background: var(--surface-soft);
     color: var(--ink-3);
     text-align: left;
   }
@@ -686,7 +760,7 @@
     overflow: hidden;
     color: var(--ink);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -702,17 +776,19 @@
     border-radius: var(--radius-1);
     background: transparent;
     color: var(--ink-3);
-    transition: background-color var(--motion-quick), color var(--motion-quick), transform 80ms var(--ease-out);
+    transition: background-color var(--motion-quick), color var(--motion-quick), transform 100ms var(--ease-out);
   }
-  .task-clear:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .task-clear:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
   }
   .task-clear:active {
-    transform: scale(0.94);
+    transform: scale(0.95);
   }
   .task-pick {
-    width: min(100%, 460px);
+    width: min(100%, 420px);
   }
   .task-pick .select {
     width: 100%;
@@ -722,35 +798,49 @@
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: 8px;
     font-size: var(--text-xs);
     color: var(--ink-3);
+    letter-spacing: 0.01em;
   }
   .phase {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     font-weight: 500;
-    color: var(--accent-strong);
+    color: var(--ink-2);
+  }
+  .phase-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--rule-strong);
+    transition: background-color var(--motion-quick);
+  }
+  .phase-dot.live {
+    background: var(--accent);
+  }
+  .phase-dot.break {
+    background: var(--ok);
+  }
+  .status-sep {
+    color: var(--rule-strong);
+    user-select: none;
   }
   .round,
   .rounds {
-    padding: 4px var(--space-3);
-    border-radius: var(--radius-2);
-    background: var(--surface-2);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
-    color: var(--ink-2);
+    color: var(--ink-3);
     letter-spacing: 0;
-  }
-  .round {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
   }
   /* The ring gives way on short screens, so the start button stays in view
      on a 768 px laptop without scrolling. */
   .ring-wrap {
     position: relative;
-    width: min(78vw, clamp(200px, 100dvh - 480px, 320px));
+    width: min(76vw, clamp(200px, 100dvh - 480px, 310px));
     aspect-ratio: 1;
   }
   .theme-digits .ring-wrap,
@@ -762,21 +852,24 @@
     aspect-ratio: auto;
     min-height: 190px;
   }
+  .controls-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+    width: 100%;
+  }
   .duration {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    padding: var(--space-2);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-3);
-    background: var(--surface-soft);
   }
   .duration .chip {
-    min-height: 40px;
+    min-height: 36px;
     padding: 0 14px;
-    border-radius: 8px;
+    border-radius: var(--radius-2);
   }
   .custom {
     display: flex;
@@ -784,7 +877,8 @@
     margin-left: var(--space-1);
   }
   .start {
-    min-width: 200px;
+    min-width: 196px;
+    min-height: 44px;
   }
   .actions {
     display: flex;
@@ -796,37 +890,11 @@
     align-items: center;
   }
   .pause-btn {
-    min-width: 160px;
-    transition: transform var(--motion), background-color var(--motion);
+    min-width: 164px;
+    min-height: 44px;
   }
-  .pause-btn:active {
-    transform: scale(0.97);
-  }
-  /* "Beenden" only appears while paused — it slides in next to the pause button. */
   .end-btn {
-    max-width: 0;
-    min-width: 0;
-    padding-inline: 0;
-    border-color: transparent;
-    opacity: 0;
-    transform: translateX(-8px);
-    overflow: hidden;
-    pointer-events: none;
-    transition:
-      max-width var(--motion),
-      min-width var(--motion),
-      padding var(--motion),
-      opacity var(--motion),
-      transform var(--motion);
-  }
-  .end-btn.visible {
-    max-width: 140px;
-    min-width: 96px;
-    padding-inline: var(--space-4);
-    border-color: var(--rule);
-    opacity: 1;
-    transform: translateX(0);
-    pointer-events: auto;
+    min-height: 44px;
   }
   .breaks {
     display: flex;
@@ -845,5 +913,16 @@
     }
     .focus-mode .ring-wrap { width: min(40vh, 300px, 64vw); }
     .focus-mode .timer-card { gap: var(--space-3); }
+  }
+  /* Phone touch-target floor (declared after base rules so cascade order wins). */
+  :global([data-phone]) .duration .chip {
+    min-height: 44px;
+  }
+  :global([data-phone]) .task-clear {
+    width: 44px;
+    height: 44px;
+  }
+  :global([data-phone]) .focus-tool {
+    min-height: 44px;
   }
 </style>

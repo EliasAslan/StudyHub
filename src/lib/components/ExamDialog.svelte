@@ -1,16 +1,19 @@
 <script>
   /**
-   * Unified Exam create/edit dialog — single source of truth across Exams,
-   * Calendar, ModuleDetail, Home/Shell quick capture, and Phone CommandCenter.
+   * Unified Exam create/edit dialog — Paper Index Card language across mobile
+   * and desktop (borderless title + subject ink bar, direct-tap inline calendar,
+   * subject-dot pills, hairline disclosure & grade section, crisp footer).
    */
-  import { createEventDispatcher, tick } from 'svelte';
+  import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import TimeField from './TimeField.svelte';
-  import { appState, createExam, updateExam, deleteExam, restoreEntity } from '../stores/app.js';
+  import { appState, moduleColors, createExam, updateExam, deleteExam, restoreEntity } from '../stores/app.js';
   import { now as clockNow } from '../stores/clock.js';
-  import { todayKey, addDays } from '../data/dates.js';
+  import { todayKey, addDays, formatDate } from '../data/dates.js';
   import { parseCapture } from '../data/naturalDate.js';
-  import { examConflicts, examConflictText, lessonsOnDate, toMinutes } from '../data/planning.js';
+  import { examConflicts, examConflictText, lessonsOnDate, nextLessonDateForModule, toMinutes } from '../data/planning.js';
   import { toast } from '../stores/toast.js';
+  import { hapticTap } from '../services/vfx.js';
+  import { trayReveal, stampPop } from '../services/motion.js';
   import Modal from './Modal.svelte';
   import DatePicker from './DatePicker.svelte';
   import NumberStepper from './NumberStepper.svelte';
@@ -18,7 +21,6 @@
   import Icon from './Icon.svelte';
   import ItemNotes from './ItemNotes.svelte';
   import { navigate } from '../router.js';
-  import DueSuggestions from './DueSuggestions.svelte';
 
   export let open = false;
   export let exam = null;
@@ -43,11 +45,24 @@
   let timeTouched = false;
   let moduleTouched = false;
   let smartOverrides = {};
+  let calOpen = false;
   let detailsOpen = false;
+  let saveBtn = null;
+  let stopPop = null;
+
+  function revealTray(node) {
+    const stop = trayReveal(node, { y: 6, scale: 0.97, duration: 0.22 });
+    return { destroy: () => stop() };
+  }
+
+  onDestroy(() => {
+    stopPop?.();
+  });
 
   $: modules = $appState.modules || [];
   $: dayNow = new Date($clockNow);
   $: today = todayKey(dayNow);
+  $: tomorrow = addDays(today, 1);
 
   function blankForm() {
     return {
@@ -65,6 +80,7 @@
   async function init() {
     gradeError = '';
     smartOverrides = {};
+    calOpen = false;
     if (exam) {
       form = {
         title: exam.title || '',
@@ -82,7 +98,6 @@
       detailsOpen = Boolean(exam.time || exam.durationMinutes || exam.notes?.trim() || focusOn === 'notes');
     } else {
       form = blankForm();
-      // A date from the context (calendar day) is a default: a date typed in the title still wins.
       dateTouched = false;
       timeTouched = false;
       moduleTouched = Boolean(initialModuleId || lockModule);
@@ -102,7 +117,6 @@
     wasOpen = false;
   }
 
-  // Smart writing active while creating a new exam
   $: parsed = !exam
     ? parseCapture(form.title, $appState, dayNow, {
         allow: { date: !dateTouched, time: !timeTouched, module: !moduleTouched, estimate: false, important: false },
@@ -113,43 +127,33 @@
   $: effectiveDate = (!exam && !dateTouched && parsed?.dueDate) ? parsed.dueDate : form.date;
   $: shownTime = (!timeTouched && parsed?.time) || form.time || '';
   $: shownModule = (!moduleTouched && parsed?.moduleId) || form.moduleId || '';
+  $: activeModule = shownModule ? modules.find((m) => m.id === shownModule) : null;
+  $: activeAccent = activeModule ? $moduleColors.get(activeModule.id) || 'var(--danger)' : 'var(--danger)';
+  $: nextLesson = shownModule ? nextLessonDateForModule($appState, shownModule, today) : null;
+  $: inOneWeek = addDays(today, 7);
   $: detailsCount = (shownTime ? 1 : 0) + (form.durationMinutes ? 1 : 0) + (form.notes?.trim() ? 1 : 0);
   $: dateWarning = effectiveDate ? examConflictText(examConflicts($appState, { id: exam?.id || '', date: effectiveDate })) : '';
   $: showResult = Boolean(exam) || Boolean(effectiveDate && effectiveDate <= today);
+
+  function shortDateLabel(key) {
+    if (!key) return 'Datum wählen';
+    if (key === today) return 'Heute';
+    if (key === tomorrow) return 'Morgen';
+    return formatDate(key, 'short');
+  }
 
   function close() {
     open = false;
     dispatch('close');
   }
 
-  $: recentSubjects = (() => {
-    if (exam || lockModule) return [];
-    const seen = new Set();
-    const out = [];
-    for (const off of [0, -1, -2, -3]) {
-      const k = addDays(today, off);
-      const dayLabel = off === 0 ? 'Heute' : off === -1 ? 'Gestern' : '';
-      if (!dayLabel) {
-        const d = new Date(`${k}T12:00:00`);
-        if (d.getDay() === 0 || d.getDay() === 6) continue;
-      }
-      for (const l of lessonsOnDate($appState, k)) {
-        if (!l.moduleId || seen.has(l.moduleId)) continue;
-        const m = modules.find((x) => x.id === l.moduleId);
-        if (!m) continue;
-        seen.add(l.moduleId);
-        out.push({ id: m.id, label: m.code || m.title });
-      }
-      if (out.length >= 6) break;
-    }
-    return out.slice(0, 6);
-  })();
-
-  function applySuggestedDate(pickedDate) {
+  function pickDate(pickedDate) {
+    hapticTap(6);
     form.date = pickedDate;
     dateTouched = true;
+    calOpen = false;
     const modId = shownModule;
-    if (modId && (!timeTouched || !form.durationMinutes)) {
+    if (modId && pickedDate && (!timeTouched || !form.durationMinutes)) {
       const match = lessonsOnDate($appState, pickedDate).find((l) => l.moduleId === modId);
       if (match) {
         if (!timeTouched && match.start) form.time = match.start;
@@ -160,6 +164,12 @@
         }
       }
     }
+  }
+
+  function toggleModule(id) {
+    hapticTap(6);
+    form.moduleId = shownModule === id ? '' : id;
+    moduleTouched = true;
   }
 
   function save(keepOpen = false) {
@@ -190,6 +200,8 @@
     };
 
     const saved = exam ? updateExam(exam.id, payload) : createExam(payload);
+    stopPop?.();
+    stopPop = stampPop(saveBtn, { from: 0.92, peak: 1.05 });
     toast(exam ? 'Prüfung gespeichert' : 'Prüfung erfasst');
     dispatch('saved', saved);
     if (keepOpen && !exam) {
@@ -197,6 +209,7 @@
       smartOverrides = {};
       dateTouched = false;
       timeTouched = false;
+      calOpen = false;
       moduleTouched = Boolean(finalModuleId);
       tick().then(() => titleInput?.focus?.());
       return;
@@ -205,7 +218,6 @@
     dispatch('close');
   }
 
-  /** Leaving for a note keeps what was changed here. */
   function openNote(path) {
     save();
     if (!open) navigate(path);
@@ -224,74 +236,120 @@
   }
 </script>
 
-<Modal {open} title={exam ? 'Prüfung bearbeiten' : 'Neue Prüfung'} on:close={close}>
-  <form class="exam-form" id={uid} on:submit|preventDefault={() => save(false)}>
-    <div class="field">
-      <span id="{uid}-title-label">Titel</span>
-      <SmartInput
-        bind:this={titleInput}
-        ariaLabelledby="{uid}-title-label"
-        autofocus
-        bind:value={form.title}
-        bind:overrides={smartOverrides}
-        tokens={parsed?.tokens || []}
-        {modules}
-        placeholder="z. B. FR 08:15 Mathe oder LB1 Webapplikation"
-      />
-    </div>
-
-    {#if !lockModule}
-      <label class="field">
-        <span>Modul</span>
-        <select
-          class="select"
-          value={shownModule}
-          on:change={(e) => {
-            form.moduleId = e.currentTarget.value;
-            moduleTouched = true;
-          }}
-        >
-          <option value="">Kein Modul</option>
-          {#each modules as m (m.id)}<option value={m.id}>{m.code ? `${m.code} · ` : ''}{m.title}</option>{/each}
-        </select>
-      </label>
-    {/if}
-
-    {#if recentSubjects.length}
-      <div class="recent-subjects" role="group" aria-label="Kürzlich im Unterricht">
-        <span class="recent-label">Kürzlich:</span>
-        {#each recentSubjects as sub (sub.id)}
-          <button
-            class="chip"
-            type="button"
-            aria-pressed={shownModule === sub.id}
-            on:click={() => {
-              form.moduleId = sub.id;
-              moduleTouched = true;
-            }}
-          >{sub.label}</button>
-        {/each}
+<Modal {open} title={exam ? 'Prüfung' : 'Neue Prüfung'} on:close={close}>
+  <form class="paper-form" style:--comp-accent={activeAccent} id={uid} on:submit|preventDefault={() => save(false)}>
+    <!-- Paper Index Card Header -->
+    <div class="card-canvas">
+      <span class="ink-bar" aria-hidden="true"></span>
+      <div class="canvas-fields">
+        <div class="title-wrap">
+          <SmartInput
+            bind:this={titleInput}
+            ariaLabel="Titel der Prüfung"
+            autofocus
+            bind:value={form.title}
+            bind:overrides={smartOverrides}
+            tokens={parsed?.tokens || []}
+            {modules}
+            placeholder="Welche Prüfung? (z. B. FR 08:15 Mathe)"
+          />
+        </div>
+        <p class="live-meta">
+          {#if activeModule}
+            <span class="meta-mod">
+              <i style:background={$moduleColors.get(activeModule.id)} aria-hidden="true"></i>
+              {activeModule.code || activeModule.title}
+            </span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+          {/if}
+          <span>{shortDateLabel(effectiveDate)}</span>
+          {#if shownTime}
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span class="mono">{shownTime}</span>
+          {/if}
+          {#if form.durationMinutes}
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span class="mono">{form.durationMinutes} Min</span>
+          {/if}
+        </p>
       </div>
+    </div>
+
+    <!-- Direct-tap Date Section -->
+    <section class="section">
+      <div class="section-head">
+        <span class="section-label" id="{uid}-date-label">Datum</span>
+        <button
+          type="button"
+          class="cal-toggle"
+          class:open={calOpen}
+          aria-expanded={calOpen}
+          on:click={() => { hapticTap(6); calOpen = !calOpen; }}
+        >
+          <Icon name="calendar" size={14} />
+          <span>{shortDateLabel(effectiveDate)}</span>
+          <Icon name={calOpen ? 'chevronUp' : 'chevronDown'} size={13} />
+        </button>
+      </div>
+
+      <div class="pill-row" role="group" aria-labelledby="{uid}-date-label">
+        {#if nextLesson}
+          <button type="button" class="pill" class:active={effectiveDate === nextLesson} on:click={() => pickDate(nextLesson)}>
+            {activeModule?.code ? `Nächste ${activeModule.code}` : 'Nächste Lektion'}
+          </button>
+        {/if}
+        <button type="button" class="pill" class:active={effectiveDate === tomorrow} on:click={() => pickDate(tomorrow)}>Morgen</button>
+        <button type="button" class="pill" class:active={effectiveDate === inOneWeek} on:click={() => pickDate(inOneWeek)}>In 7 Tagen</button>
+      </div>
+
+      {#if calOpen}
+        <div class="cal-tray" use:revealTray>
+          <DatePicker
+            inline
+            required
+            value={effectiveDate}
+            moduleId={shownModule}
+            showQuick={false}
+            ariaLabel="Prüfungsdatum wählen"
+            on:pick={(e) => pickDate(e.detail)}
+          />
+        </div>
+      {/if}
+
+      {#if dateWarning}
+        <p class="date-warning" role="status"><Icon name="help" size={14} /> {dateWarning}</p>
+      {/if}
+    </section>
+
+    <!-- Subject-dot Pills -->
+    {#if !lockModule && modules.length}
+      <section class="section">
+        <span class="section-label">Fach</span>
+        <div class="subject-wrap" role="group" aria-label="Fach wählen">
+          {#each modules as m (m.id)}
+            <button
+              type="button"
+              class="subject-pill"
+              class:active={shownModule === m.id}
+              aria-pressed={shownModule === m.id}
+              on:click={() => toggleModule(m.id)}
+            >
+              <i style:background={$moduleColors.get(m.id)} aria-hidden="true"></i>
+              <span>{m.code || m.title}</span>
+            </button>
+          {/each}
+        </div>
+      </section>
     {/if}
 
-    <div class="field">
-      <span id="{uid}-date-label">Datum</span>
-      <DatePicker ariaLabelledby="{uid}-date-label" value={effectiveDate} on:change={(e) => { form.date = e.detail; dateTouched = true; }} />
-    </div>
-    <DueSuggestions
-      moduleId={(!exam && !moduleTouched && parsed?.moduleId) || form.moduleId}
-      current={effectiveDate}
-      on:pick={(e) => applySuggestedDate(e.detail)}
-    />
-    {#if dateWarning}<p class="date-warning" role="status"><Icon name="help" size={14} /> {dateWarning}</p>{/if}
-
+    <!-- Hairline Disclosure: Time, Duration & Preparation -->
     <div class="more-block">
       <button
         class="more-toggle"
         type="button"
         aria-expanded={detailsOpen}
         aria-controls="{uid}-details"
-        on:click={() => (detailsOpen = !detailsOpen)}
+        on:click={() => { hapticTap(6); detailsOpen = !detailsOpen; }}
       >
         <span>Uhrzeit & Vorbereitung</span>
         {#if detailsCount && !detailsOpen}
@@ -303,7 +361,7 @@
       </button>
 
       {#if detailsOpen}
-        <div class="more-body" id="{uid}-details">
+        <div class="more-body" id="{uid}-details" use:revealTray>
           <div class="when-time">
             <label class="field time">
               <span>Uhrzeit <em>optional</em></span>
@@ -331,12 +389,13 @@
 
     {#if exam}<ItemNotes kind="exam" id={exam.id} on:open={(e) => openNote(e.detail)} />{/if}
 
+    <!-- Hairline Result Section (Zero Nested Box Soup) -->
     {#if showResult}
-      <fieldset class="result">
-        <legend>Ergebnis</legend>
+      <section class="section">
+        <span class="section-label">Ergebnis</span>
         <div class="result-grid">
           <label class="field">
-            <span>Note (1–6, halbe Schritte)</span>
+            <span>Note (1–6)</span>
             <NumberStepper
               bind:value={form.grade}
               bind:inputEl={gradeInput}
@@ -357,7 +416,7 @@
             <input class="input" bind:value={form.gradeNote} placeholder="z. B. gut vorbereitet" />
           </label>
         </div>
-      </fieldset>
+      </section>
     {/if}
   </form>
 
@@ -370,28 +429,178 @@
     <span class="spacer"></span>
     <button class="btn btn-ghost" type="button" on:click={close}>Abbrechen</button>
     {#if !exam}
-      <button class="btn" type="button" on:click={() => save(true)}>Speichern & nächste</button>
+      <button class="btn next-btn" type="button" on:click={() => save(true)}>Weitere</button>
     {/if}
-    <button class="btn btn-primary" type="submit" form={uid}>{exam ? 'Speichern' : 'Erfassen'}</button>
+    <button class="btn btn-primary" type="submit" form={uid} bind:this={saveBtn}>{exam ? 'Speichern' : 'Erfassen'}</button>
   </svelte:fragment>
 </Modal>
 
 <style>
-  .recent-subjects {
+  .paper-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .card-canvas {
+    position: relative;
+    display: flex;
+    padding: 2px 0 2px 14px;
+  }
+  .ink-bar {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--comp-accent, var(--danger));
+    transition: background-color 200ms var(--ease-out);
+  }
+  .canvas-fields {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .title-wrap :global(.smart-field) {
+    min-height: 36px;
+    padding: 2px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.28;
+  }
+  .title-wrap :global(.smart-field:focus) {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .live-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+  .meta-mod {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .meta-mod i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .meta-sep {
+    color: var(--ink-3);
+  }
+
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .section-label {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-3);
+    letter-spacing: 0.01em;
+  }
+  .cal-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-chip);
+    background: var(--surface-sunken);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
+  }
+  .cal-toggle:active {
+    transform: scale(0.96);
+  }
+  .cal-toggle.open {
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .cal-tray {
+    padding: 10px;
+    border-radius: var(--radius-card);
+    background: var(--glass-bg);
+    box-shadow: var(--glass-highlight), 0 0 0 1px var(--glass-border);
+  }
+
+  .pill-row,
+  .subject-wrap {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
   }
-  .recent-label {
+  .pill,
+  .subject-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-chip);
+    background: var(--surface);
+    color: var(--ink-2);
+    font: inherit;
     font-size: var(--text-xs);
-    color: var(--ink-3);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 130ms var(--ease-out), border-color 130ms var(--ease-out), color 130ms var(--ease-out), transform 100ms var(--ease-out);
   }
-  .exam-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+  .pill:active,
+  .subject-pill:active {
+    transform: scale(0.96);
   }
+  .pill.active,
+  .subject-pill.active {
+    border-color: var(--comp-accent, var(--accent));
+    background: color-mix(in srgb, var(--comp-accent, var(--accent)) 12%, var(--surface));
+    color: var(--ink);
+  }
+  .subject-pill i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+  }
+
   .field em {
     font-style: normal;
     font-weight: 400;
@@ -399,26 +608,23 @@
     font-size: var(--text-xs);
   }
   .more-block {
-    border-top: 1px solid var(--rule);
-    padding-top: var(--space-2);
+    border-top: 1px solid var(--rule-soft);
+    padding-top: 10px;
   }
   .more-toggle {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 0;
+    min-height: 36px;
+    padding: 0 2px;
     border: 0;
     background: none;
     color: var(--ink-2);
     font-size: var(--text-xs);
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
-    transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .more-toggle:hover {
-      color: var(--ink);
-    }
+    -webkit-tap-highlight-color: transparent;
+    transition: color 140ms var(--ease-out);
   }
   .more-badge {
     font-size: 0.6875rem;
@@ -429,7 +635,7 @@
   }
   .more-chev {
     display: inline-flex;
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 160ms var(--ease-out);
   }
   .more-chev.open {
     transform: rotate(180deg);
@@ -437,32 +643,13 @@
   .more-body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    margin-top: var(--space-2);
+    gap: 12px;
+    margin-top: 10px;
   }
   .when-time {
     display: grid;
     grid-template-columns: 1fr 110px;
     gap: var(--space-3);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .more-toggle,
-    .more-chev {
-      transition: none;
-    }
-  }
-  .result {
-    margin: var(--space-2) 0 0;
-    padding: var(--space-3) var(--space-4) var(--space-4);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-medium);
-    background: var(--surface-2);
-  }
-  .result legend {
-    padding: 0 6px;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--ink-2);
   }
   .result-grid {
     display: grid;
@@ -474,23 +661,70 @@
     color: var(--danger);
     margin-top: 2px;
   }
+  .date-warning {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 2px 0 0;
+    font-size: var(--text-xs);
+    color: var(--warn);
+  }
   .spacer {
     flex: 1;
   }
   .danger {
     color: var(--danger);
   }
+
+  @media (hover: hover) and (pointer: fine) {
+    .pill:not(.active):hover,
+    .subject-pill:not(.active):hover {
+      border-color: var(--rule-strong);
+      color: var(--ink);
+    }
+    .cal-toggle:not(.open):hover {
+      background: var(--surface-2);
+    }
+    .more-toggle:hover {
+      color: var(--ink);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .pill,
+    .subject-pill,
+    .cal-toggle,
+    .more-toggle {
+      min-height: 44px;
+    }
+  }
+  :global(:root[data-phone]) .pill,
+  :global(:root[data-phone]) .subject-pill,
+  :global(:root[data-phone]) .cal-toggle,
+  :global(:root[data-phone]) .more-toggle {
+    min-height: 44px;
+  }
+
   @media (max-width: 540px) {
     .result-grid {
       grid-template-columns: 1fr;
     }
   }
-  .date-warning {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: -4px 0 0;
-    font-size: var(--text-sm);
-    color: var(--warn);
+  @media (max-width: 440px) {
+    .next-btn {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ink-bar,
+    .cal-tray,
+    .pill,
+    .subject-pill,
+    .cal-toggle,
+    .more-chev {
+      animation: none;
+      transition: opacity 140ms ease-out;
+    }
   }
 </style>
